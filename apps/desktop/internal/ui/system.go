@@ -156,7 +156,7 @@ func (a *App) domainCard(id string, span int) ui.Element {
 					ui.Text(func() string { return locales.BrowserFilesCount(s.Get().Count) }).
 						Style(style.FontSize(24), style.FontWeight(600), style.SingleLine(true))
 					ui.Spacer()
-					cardFootFn(func() string { return s.Get().help() })
+					cardFootFn(func() string { return s.Get().Help() })
 				} else {
 					cardFoot(locales.BrowserFilesUnavailable())
 				}

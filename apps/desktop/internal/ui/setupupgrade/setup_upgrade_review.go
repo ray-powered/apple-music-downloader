@@ -1,4 +1,4 @@
-package ui
+package setupupgrade
 
 import (
 	"fmt"
@@ -7,15 +7,16 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
 
 const (
-	flacReviewTabDamaged  = "damaged"
-	flacReviewTabExisting = "existing"
-	flacReviewTabSync     = "sync"
+	FlacReviewTabDamaged  = "damaged"
+	FlacReviewTabExisting = "existing"
+	FlacReviewTabSync     = "sync"
 )
 
 // setupFLACReviewStep renders ALAC -> FLAC Step 4 (pre-conversion preview &
@@ -23,13 +24,13 @@ const (
 // Apple Music source-damaged ALAC files (with a clear explanation that
 // transcoded FLAC is not strictly lossless), pre-existing sibling .flac skips,
 // and hook-converted DB path sync candidates.
-func (a *App) setupFLACReviewStep(kicker string) {
-	f := &a.su
+func (a View) setupFLACReviewStep(kicker string) {
+	f := a.SetupForm()
 	ui.Dynamic(func() {
-		_ = a.sig.revSetup.Get()
-		_ = a.sig.revServer.Get()
+		_ = a.RevSetup().Get()
+		_ = a.RevServer().Get()
 
-		t := a.upgradeTool(client.UpgradeToolALACToFLAC)
+		t := a.UpgradeTool(client.UpgradeToolALACToFLAC)
 		var probe *client.UpgradeProbeSummary
 		if t != nil {
 			probe = t.Probe
@@ -56,19 +57,19 @@ type flacReviewMetric struct {
 	color style.Color
 }
 
-func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
+func (a View) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 	var metrics []flacReviewMetric
 	if probe == nil {
 		metrics = append(metrics, flacReviewMetric{
 			label: locales.UpgradeFLACMetricConvert(),
 			value: locales.UpgradeScanningStat(),
-			color: adaptiveInk.Faint,
+			color: uitheme.AdaptiveInk.Faint,
 		})
 	} else {
-		convColor := adaptiveInk.Accent
+		convColor := uitheme.AdaptiveInk.Accent
 		convExtra := ""
 		if probe.Actionable == 0 {
-			convColor = adaptiveInk.OK
+			convColor = uitheme.AdaptiveInk.OK
 		} else if probe.EstimatedBytes > 0 {
 			convExtra = formatUpgradeBytes(probe.EstimatedBytes)
 		}
@@ -82,21 +83,21 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 			metrics = append(metrics, flacReviewMetric{
 				label: locales.UpgradeFLACMetricDamaged(),
 				value: locales.UpgradeFLACCountUnit(probe.DamagedSources),
-				color: adaptiveInk.Warn,
+				color: uitheme.AdaptiveInk.Warn,
 			})
 		}
 		if probe.ExistingFLAC > 0 {
 			metrics = append(metrics, flacReviewMetric{
 				label: locales.UpgradeFLACMetricExisting(),
 				value: locales.UpgradeFLACCountUnit(probe.ExistingFLAC),
-				color: adaptiveInk.Muted,
+				color: uitheme.AdaptiveInk.Muted,
 			})
 		}
 		if probe.DBPathSync > 0 {
 			metrics = append(metrics, flacReviewMetric{
 				label: locales.UpgradeFLACMetricSync(),
 				value: locales.UpgradeFLACSyncCountUnit(probe.DBPathSync),
-				color: adaptiveInk.OK,
+				color: uitheme.AdaptiveInk.OK,
 			})
 		}
 	}
@@ -106,7 +107,7 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 			style.Grow(grow), style.Basis(0), style.MinWidth(0),
 			style.Padding(0, padR, 0, padL), style.Gap(3),
 		).Children(func() {
-			ui.Text(m.label).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(m.label).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(6)).Children(func() {
 				ui.Text(m.value).Style(
 					uikit.MetaStyle(14.5), style.FontWeight(600),
@@ -115,7 +116,7 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 				)
 				if m.extra != "" {
 					ui.Text(m.extra).Style(
-						uikit.MetaStyle(11.5), style.TextColor(adaptiveInk.Faint),
+						uikit.MetaStyle(11.5), style.TextColor(uitheme.AdaptiveInk.Faint),
 						style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1),
 					)
 				}
@@ -123,19 +124,19 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 		})
 	}
 
-	ui.DynamicOn(a.isPhone, func(phone bool) {
+	ui.DynamicOn(a.IsPhone, func(phone bool) {
 		if phone && len(metrics) > 2 {
 			// Render 2×2 grid on narrow phones instead of 4 cramped columns.
 			ui.Column().Key("flac-review-metrics").Style(
 				style.Width(style.Fill),
-				style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
-			).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line.Alpha(0.65)}).Children(func() {
+				style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
+			).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line.Alpha(0.65)}).Children(func() {
 				for rowStart := 0; rowStart < len(metrics); rowStart += 2 {
 					rowEnd := min(rowStart+2, len(metrics))
 					ui.Row().Style(
 						style.Width(style.Fill),
 						style.Padding(10, 0), style.Align(style.Center),
-					).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line.Alpha(0.65)}).Children(func() {
+					).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line.Alpha(0.65)}).Children(func() {
 						for j := rowStart; j < rowEnd; j++ {
 							padL, padR := float32(12), float32(12)
 							if j == rowStart {
@@ -153,9 +154,9 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 		}
 		ui.Row().Key("flac-review-metrics").Style(
 			style.Width(style.Fill),
-			style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
+			style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 			style.Padding(12, 0), style.Align(style.Center),
-		).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line.Alpha(0.65)}).Children(func() {
+		).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line.Alpha(0.65)}).Children(func() {
 			for i, m := range metrics {
 				padL, padR := float32(14), float32(14)
 				if i == 0 {
@@ -174,36 +175,36 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 	})
 }
 
-func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
+func (a View) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 	if probe == nil {
 		return
 	}
 	var cats []string
 	if probe.DamagedSources > 0 {
-		cats = append(cats, flacReviewTabDamaged)
+		cats = append(cats, FlacReviewTabDamaged)
 	}
 	if probe.ExistingFLAC > 0 {
-		cats = append(cats, flacReviewTabExisting)
+		cats = append(cats, FlacReviewTabExisting)
 	}
 	if probe.DBPathSync > 0 {
-		cats = append(cats, flacReviewTabSync)
+		cats = append(cats, FlacReviewTabSync)
 	}
 	if len(cats) == 0 {
 		ui.Row().Key("flac-review-clean").Style(
 			style.Width(style.Fill), style.Gap(14), style.Align(style.Center), style.Padding(8, 0),
 		).Children(func() {
-			uikit.IconWell(34, adaptiveInk.OKSoft).Children(func() {
-				ui.Icon(icCheck).Style(style.FontSize(16), style.TextColor(adaptiveInk.OK))
+			uikit.IconWell(34, uitheme.AdaptiveInk.OKSoft).Children(func() {
+				ui.Icon(uitheme.IcCheck).Style(style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.OK))
 			})
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 				ui.Text(locales.UpgradeFLACCleanTitle()).Style(style.FontSize(14), style.FontWeight(600), style.LineHeight(1.35))
-				ui.Text(locales.UpgradeFLACCleanBody()).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
+				ui.Text(locales.UpgradeFLACCleanBody()).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.5))
 			})
 		})
 		return
 	}
 
-	active := a.su.upgradePreviewTab
+	active := a.SetupForm().UpgradePreviewTab
 	valid := false
 	for _, c := range cats {
 		if c == active {
@@ -217,18 +218,18 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 
 	tabMeta := func(cat string) (label, explain string, ic *ui.SVG, accent, soft style.Color) {
 		switch cat {
-		case flacReviewTabDamaged:
+		case FlacReviewTabDamaged:
 			return locales.UpgradeFLACTabDamaged(probe.DamagedSources),
 				locales.UpgradeFLACDamagedExplain(),
-				icWarn, adaptiveInk.Warn, adaptiveInk.WarnSoft
-		case flacReviewTabExisting:
+				uitheme.IcWarn, uitheme.AdaptiveInk.Warn, uitheme.AdaptiveInk.WarnSoft
+		case FlacReviewTabExisting:
 			return locales.UpgradeFLACTabExisting(probe.ExistingFLAC),
 				locales.UpgradeFLACExistingExplain(),
-				icDisk, adaptiveInk.Muted, adaptiveInk.Wash
+				uitheme.IcDisk, uitheme.AdaptiveInk.Muted, uitheme.AdaptiveInk.Wash
 		default:
 			return locales.UpgradeFLACTabSync(probe.DBPathSync),
 				locales.UpgradeFLACSyncExplain(),
-				icCheck, adaptiveInk.OK, adaptiveInk.OKSoft
+				uitheme.IcCheck, uitheme.AdaptiveInk.OK, uitheme.AdaptiveInk.OKSoft
 		}
 	}
 
@@ -241,7 +242,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 				lbl, _, ic, col, _ := tabMeta(cats[0])
 				ui.Row().Style(style.Align(style.Center), style.Gap(7), style.Shrink(1), style.MinWidth(0)).Children(func() {
 					ui.Icon(ic).Style(style.FontSize(13.5), style.TextColor(col), style.NoShrink(true))
-					ui.Text(lbl).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
+					ui.Text(lbl).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
 				})
 			} else {
 				renderTabs := func() {
@@ -250,17 +251,17 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 							c := cat
 							lbl, _, _, col, _ := tabMeta(c)
 							isActive := c == active
-							txtCol := adaptiveInk.Muted
+							txtCol := uitheme.AdaptiveInk.Muted
 							borderCol := style.Color{}
 							weight := 500
 							if isActive {
-								txtCol = adaptiveInk.Fg
-								if c == flacReviewTabDamaged {
-									txtCol = adaptiveInk.Warn
+								txtCol = uitheme.AdaptiveInk.Fg
+								if c == FlacReviewTabDamaged {
+									txtCol = uitheme.AdaptiveInk.Warn
 								}
 								borderCol = col
-								if c == flacReviewTabExisting {
-									borderCol = adaptiveInk.Fg
+								if c == FlacReviewTabExisting {
+									borderCol = uitheme.AdaptiveInk.Fg
 								}
 								weight = 600
 							}
@@ -269,10 +270,10 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 								style.BorderWidth(0, 0, 2, 0), style.BorderColor(borderCol),
 								style.NoShrink(true),
 							).OnClick(func() {
-								if a.su.upgradePreviewTab == c {
+								if a.SetupForm().UpgradePreviewTab == c {
 									return
 								}
-								a.su.upgradePreviewTab = c
+								a.SetupForm().UpgradePreviewTab = c
 								a.Sync()
 							})
 							b.Children(func() {
@@ -281,7 +282,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 						}
 					})
 				}
-				ui.DynamicOn(a.isPhone, func(phone bool) {
+				ui.DynamicOn(a.IsPhone, func(phone bool) {
 					if phone {
 						uikit.ScrollXStrip("flac-review-tabs-scroll", renderTabs).Style(style.Width(style.Fill))
 						return
@@ -293,11 +294,11 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 
 		// Fixed-height 1-line explanatory banner on desktop (U-02 & U-08);
 		// flexible height on phone so wrapped text never clips vertically.
-		uikit.InlineBanner("flac-review-explain-"+active, bannerNeutral,
+		uikit.InlineBanner("flac-review-explain-"+active, uikit.BannerNeutral,
 			style.Background(activeSoft),
 			style.Gap(8),
 			style.Dynamic(func() style.Attr {
-				if a.isPhone() {
+				if a.IsPhone() {
 					return style.Of(style.MinHeight(34), style.Padding(8, 12))
 				}
 				return style.Of(style.Height(34), style.Padding(0, 12))
@@ -314,7 +315,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 		// height to 180px so tab switching causes 0px vertical jitter (U-02).
 		listAttrs := []style.Attr{
 			style.Width(style.Fill),
-			style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line),
+			style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 		}
 		if len(cats) > 1 {
 			listAttrs = append(listAttrs, style.Height(180))
@@ -323,29 +324,29 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 		}
 
 		ui.ScrollView().Key("flac-review-list-" + active).Style(listAttrs...).Children(func() {
-			ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line.Alpha(0.55)}).Children(func() {
+			ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line.Alpha(0.55)}).Children(func() {
 				switch active {
-				case flacReviewTabDamaged:
+				case FlacReviewTabDamaged:
 					for i, df := range probe.DamagedFiles {
 						flacReviewFileRow(
 							fmt.Sprintf("dmg-%d", i),
-							icWarn, adaptiveInk.Warn,
+							uitheme.IcWarn, uitheme.AdaptiveInk.Warn,
 							df.Path,
 							formatDamagedPreviewBadge(df),
-							adaptiveInk.Warn,
+							uitheme.AdaptiveInk.Warn,
 						)
 					}
 					if rem := probe.DamagedSources - len(probe.DamagedFiles); rem > 0 {
 						flacReviewMoreRow(rem)
 					}
-				case flacReviewTabExisting:
+				case FlacReviewTabExisting:
 					for i, p := range probe.ExistingFLACFiles {
 						flacReviewFileRow(
 							fmt.Sprintf("ex-%d", i),
-							icDisk, adaptiveInk.Muted,
+							uitheme.IcDisk, uitheme.AdaptiveInk.Muted,
 							p,
 							locales.UpgradeFLACExistingRowTag(),
-							adaptiveInk.Muted,
+							uitheme.AdaptiveInk.Muted,
 						)
 					}
 					if rem := probe.ExistingFLAC - len(probe.ExistingFLACFiles); rem > 0 {
@@ -355,10 +356,10 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 					for i, p := range probe.DBPathSyncFiles {
 						flacReviewFileRow(
 							fmt.Sprintf("sync-%d", i),
-							icCheck, adaptiveInk.OK,
+							uitheme.IcCheck, uitheme.AdaptiveInk.OK,
 							p,
 							locales.UpgradeFLACSyncRowTag(),
-							adaptiveInk.OK,
+							uitheme.AdaptiveInk.OK,
 						)
 					}
 					if rem := probe.DBPathSync - len(probe.DBPathSyncFiles); rem > 0 {
@@ -378,7 +379,7 @@ func flacReviewFileRow(key string, ic *ui.SVG, icColor style.Color, path, badge 
 		ui.Icon(ic).Style(style.FontSize(12), style.TextColor(icColor), style.NoShrink(true))
 		ui.Text(path).Style(
 			style.Grow(1), style.Shrink(1), style.MinWidth(0),
-			style.FontSize(12.5), style.TextColor(adaptiveInk.Fg),
+			style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Fg),
 			style.SingleLine(true), style.Ellipsis("…"),
 		)
 		ui.Text(badge).Style(
@@ -394,7 +395,7 @@ func flacReviewMoreRow(remaining int) {
 		style.Align(style.Center), style.Justify(style.Center),
 	).Children(func() {
 		ui.Text(locales.UpgradeFLACMoreFiles(remaining)).Style(
-			style.FontSize(11.5), style.TextColor(adaptiveInk.Faint), style.SingleLine(true),
+			style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Faint), style.SingleLine(true),
 		)
 	})
 }
@@ -413,9 +414,9 @@ func formatDamagedPreviewBadge(df client.UpgradeProbeDamagedFile) string {
 	return locales.UpgradeFLACDamagedRowPackets(max(1, df.PatchedPackets))
 }
 
-func (a *App) setupFLACReviewOptionsRecap(probe *client.UpgradeProbeSummary, f *setupForm) {
+func (a View) setupFLACReviewOptionsRecap(probe *client.UpgradeProbeSummary, f *SetupForm) {
 	scopeLbl := locales.UpgradeScopeDB()
-	if f.upgradeScope == client.UpgradeScopeDir {
+	if f.UpgradeScope == client.UpgradeScopeDir {
 		scopeLbl = locales.UpgradeScopeDir()
 	}
 	coverLbl := locales.UpgradeFLACCoverModeAllJPEG()
@@ -434,7 +435,7 @@ func (a *App) setupFLACReviewOptionsRecap(probe *client.UpgradeProbeSummary, f *
 		parts = append(parts, locales.UpgradeFLACOversizedNotice(probe.OversizedCovers))
 	}
 	ui.Text(strings.Join(parts, " · ")).Style(
-		style.FontSize(11.5), style.TextColor(adaptiveInk.Muted),
+		style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Muted),
 		style.SingleLine(true), style.Ellipsis("…"),
 	)
 }

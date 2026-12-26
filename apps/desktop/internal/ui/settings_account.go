@@ -7,76 +7,12 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/region"
-	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/setupupgrade"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/credstore"
 )
-
-// loginForm is what the Account section's form holds between frames. The
-// password stays only until its answer is in: what was typed stays on screen
-// until then, so a step that answers within a frame moves nothing.
-type loginForm struct {
-	user, pass, code string
-	// sent is set when a step left, and ends with its answer (settle).
-	sent bool
-	// logout is the Apple ID typed to log out an account the wrapper does
-	// not name; logoutOpen shows its dialog and logoutAsk keeps the input
-	// visible while the user types.
-	logout     string
-	logoutAsk  bool
-	logoutOpen bool
-	// adding shows the login while accounts are logged in, until one more
-	// is.
-	adding bool
-
-	userSig       *ui.Signal[string]
-	passSig       *ui.Signal[string]
-	codeSig       *ui.Signal[string]
-	logoutSig     *ui.Signal[string]
-	logoutOpenSig *ui.Signal[bool]
-}
-
-func (f *loginForm) ensureSignals() {
-	if f.userSig == nil {
-		f.userSig = ui.NewSignal(f.user)
-	}
-	if f.passSig == nil {
-		f.passSig = ui.NewSignal(f.pass)
-	}
-	if f.codeSig == nil {
-		f.codeSig = ui.NewSignal(f.code)
-	}
-	if f.logoutSig == nil {
-		f.logoutSig = ui.NewSignal(f.logout)
-	}
-	if f.logoutOpenSig == nil {
-		f.logoutOpenSig = ui.NewSignal(f.logoutOpen)
-	}
-}
-
-func (f *loginForm) syncSignals() {
-	f.ensureSignals()
-	f.userSig.Set(f.user)
-	f.passSig.Set(f.pass)
-	f.codeSig.Set(f.code)
-	f.logoutSig.Set(f.logout)
-	f.logoutOpenSig.Set(f.logoutOpen)
-}
-
-// settle forgets the password and the code once the step they went with has
-// its answer, and closes Add account (clearing the Apple ID draft) once the
-// login is through.
-func (f *loginForm) settle(l store.Login) {
-	if f.sent && !l.Busy {
-		if l.Err == "" && l.LoginID == "" {
-			f.adding = false
-			f.user = ""
-		}
-		f.pass, f.code, f.sent = "", "", false
-	}
-}
 
 type loginCardMode int
 
@@ -98,17 +34,17 @@ func (a *App) accountSession() {
 	sv := &a.Store.Server
 	l := &a.Store.Login
 	f := &a.set.login
-	f.settle(a.Store.Login)
-	f.userSig = ui.NewSignal(f.user)
-	f.passSig = ui.NewSignal(f.pass)
-	f.codeSig = ui.NewSignal(f.code)
+	f.Settle(a.Store.Login)
+	f.UserSig = ui.NewSignal(f.User)
+	f.PassSig = ui.NewSignal(f.Pass)
+	f.CodeSig = ui.NewSignal(f.Code)
 	ui.WatchFunc(func() struct{} {
 		_ = a.sig.revLogin.Get()
 		_ = a.sig.revSettingsForm.Get()
 		return struct{}{}
 	}, func(_, _ struct{}) {
-		f.settle(a.Store.Login)
-		f.syncSignals()
+		f.Settle(a.Store.Login)
+		f.SyncSignals()
 	}, nil)
 
 	ui.Show(func() bool {
@@ -283,22 +219,22 @@ func (a *App) openAccountLogin(appleID string, reopenDevices bool) {
 		a.Store.ArmReopenDeviceSlots()
 	}
 	f := &a.set.login
-	f.ensureSignals()
-	f.adding, f.user, f.pass, f.code, f.sent = true, appleID, "", "", false
-	f.userSig.Set(appleID)
-	f.passSig.Set("")
-	f.codeSig.Set("")
+	f.EnsureSignals()
+	f.Adding, f.User, f.Pass, f.Code, f.Sent = true, appleID, "", "", false
+	f.UserSig.Set(appleID)
+	f.PassSig.Set("")
+	f.CodeSig.Set("")
 	a.Sync()
 }
 
 func (a *App) cancelAccountAdd() {
 	f := &a.set.login
-	f.ensureSignals()
+	f.EnsureSignals()
 	a.Store.CancelLogin()
-	f.adding, f.user, f.pass, f.code, f.sent = false, "", "", "", false
-	f.userSig.Set("")
-	f.passSig.Set("")
-	f.codeSig.Set("")
+	f.Adding, f.User, f.Pass, f.Code, f.Sent = false, "", "", "", false
+	f.UserSig.Set("")
+	f.PassSig.Set("")
+	f.CodeSig.Set("")
 	a.Sync()
 }
 
@@ -317,7 +253,7 @@ func (a *App) accountInlineLoginBody() {
 		if w == nil {
 			return lastMode
 		}
-		adding := f.adding && w.LoginSupported
+		adding := f.Adding && w.LoginSupported
 		var m loginCardMode
 		switch {
 		case l.LoginID != "":
@@ -353,19 +289,19 @@ func (a *App) accountInlineLoginBody() {
 func (a *App) credentials(another bool) {
 	f := &a.set.login
 	l := &a.Store.Login
-	f.ensureSignals()
+	f.EnsureSignals()
 	waitFn := func() bool {
 		_ = a.sig.revLogin.Get()
 		return a.waited(l.Busy, l.Since)
 	}
 	submit := func() {
-		u, p := f.userSig.Peek(), f.passSig.Peek()
-		f.user, f.pass = u, p
+		u, p := f.UserSig.Peek(), f.PassSig.Peek()
+		f.User, f.Pass = u, p
 		if u == "" || p == "" || l.Busy {
 			return
 		}
 		a.Store.StartLogin(u, p)
-		f.sent = true
+		f.Sent = true
 		a.Sync()
 	}
 	if !another {
@@ -387,15 +323,15 @@ func (a *App) credentials(another bool) {
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 	})).Children(func() {
-		user := uikit.Field("apple-id", f.userSig, locales.AccountAppleID(), false)
+		user := uikit.Field("apple-id", f.UserSig, locales.AccountAppleID(), false)
 		user.OnChange(func() {
-			f.user = f.userSig.Peek()
+			f.User = f.UserSig.Peek()
 			a.Sync()
 		}).OnSubmit(submit)
 		user.Disabled(waitFn)
-		box, pass := fieldBox("password", f.passSig, locales.AccountPassword(), false)
+		box, pass := fieldBox("password", f.PassSig, locales.AccountPassword(), false)
 		pass.Password(true).OnChange(func() {
-			f.pass = f.passSig.Peek()
+			f.Pass = f.PassSig.Peek()
 			a.Sync()
 		}).OnSubmit(submit)
 		pass.Disabled(waitFn)
@@ -425,7 +361,7 @@ func (a *App) credentials(another bool) {
 					text = locales.ActionLoggingIn()
 				}
 				uikit.ButtonRooms(buttonPrimary, text, nil, false, locales.ActionLogIn(), locales.ActionLoggingIn()).Disabled(func() bool {
-					return f.userSig.Get() == "" || f.passSig.Get() == "" || waitFn()
+					return f.UserSig.Get() == "" || f.PassSig.Get() == "" || waitFn()
 				}).Style(style.Height(32)).OnClick(submit)
 			})
 		})
@@ -435,24 +371,24 @@ func (a *App) credentials(another bool) {
 func (a *App) codeStep() {
 	f := &a.set.login
 	l := &a.Store.Login
-	f.ensureSignals()
+	f.EnsureSignals()
 	waitFn := func() bool {
 		_ = a.sig.revLogin.Get()
 		return a.waited(l.Busy, l.Since)
 	}
 	submit := func() {
-		code := f.codeSig.Peek()
-		f.code = code
-		if !sixDigits(code) || l.Busy {
+		code := f.CodeSig.Peek()
+		f.Code = code
+		if !setupupgrade.SixDigits(code) || l.Busy {
 			return
 		}
 		a.Store.SubmitCode(code)
-		f.sent = true
+		f.Sent = true
 		a.Sync()
 	}
 	ui.Text(locales.AccountCodePrompt()).Style(style.FontSize(13), style.FontWeight(600))
 	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center)).Children(func() {
-		box, in := fieldBox("code", f.codeSig, locales.AccountSixDigitCode(), true)
+		box, in := fieldBox("code", f.CodeSig, locales.AccountSixDigitCode(), true)
 		box.Style(style.Dynamic(func() style.Attr {
 			if a.isPhone() {
 				return style.Of(style.Grow(1), style.Width(style.Fill), style.MaxWidth(style.Percent(100)), style.MinWidth(120))
@@ -460,7 +396,7 @@ func (a *App) codeStep() {
 			return style.Of(style.Grow(0), style.Width(160))
 		}))
 		in.OnChange(func() {
-			f.code = f.codeSig.Peek()
+			f.Code = f.CodeSig.Peek()
 			a.Sync()
 		}).OnSubmit(submit)
 		in.Disabled(waitFn)
@@ -470,7 +406,7 @@ func (a *App) codeStep() {
 				text = locales.ActionVerifying()
 			}
 			uikit.ButtonRooms(buttonPrimary, text, nil, false, locales.ActionVerify(), locales.ActionVerifying()).Disabled(func() bool {
-				return !sixDigits(f.codeSig.Get()) || waitFn()
+				return !setupupgrade.SixDigits(f.CodeSig.Get()) || waitFn()
 			}).Style(style.Height(32)).OnClick(submit)
 			// While the code is checked, Cancel ends that check; either way the
 			// next login starts from the password.
@@ -480,8 +416,8 @@ func (a *App) codeStep() {
 			}
 			uikit.ButtonRooms(buttonGhost, again, nil, false, locales.ActionStartOver(), locales.ActionCancel()).Style(style.Height(32)).OnClick(func() {
 				a.Store.CancelLogin()
-				f.code = ""
-				f.codeSig.Set("")
+				f.Code = ""
+				f.CodeSig.Set("")
 				a.Sync()
 			})
 		})
@@ -493,7 +429,7 @@ func (a *App) codeStep() {
 func (a *App) signedIn() {
 	f := &a.set.login
 	l := &a.Store.Login
-	f.ensureSignals()
+	f.EnsureSignals()
 	waitFn := func() bool {
 		_ = a.sig.revLogin.Get()
 		return a.waited(l.Busy, l.Since)
@@ -501,9 +437,9 @@ func (a *App) signedIn() {
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.AccountLoggedIn()).Style(style.FontSize(13), style.Grow(1))
 		button(buttonPlain, locales.ActionLogOutEllipsis(), nil).Disabled(waitFn).OnClick(func() {
-			f.logout, f.logoutAsk, f.logoutOpen = "", true, true
-			f.logoutSig.Set("")
-			f.logoutOpenSig.Set(true)
+			f.Logout, f.LogoutAsk, f.LogoutOpen = "", true, true
+			f.LogoutSig.Set("")
+			f.LogoutOpenSig.Set(true)
 			a.Sync()
 		})
 	})
@@ -513,49 +449,49 @@ func (a *App) signedIn() {
 // Apple ID is typed when it is not known.
 func (a *App) logoutDialog() {
 	f := &a.set.login
-	f.ensureSignals()
-	ui.Watch(f.logoutOpenSig.Get, func(open, prev bool) {
-		if prev && !open && f.logoutOpen {
-			f.logoutOpen = false
+	f.EnsureSignals()
+	ui.Watch(f.LogoutOpenSig.Get, func(open, prev bool) {
+		if prev && !open && f.LogoutOpen {
+			f.LogoutOpen = false
 			a.Sync()
 		}
 	})
-	a.dialogBase(f.logoutOpenSig, func(_, panel ui.Element) {
-		named := !f.logoutAsk && f.logout != ""
+	a.dialogBase(f.LogoutOpenSig, func(_, panel ui.Element) {
+		named := !f.LogoutAsk && f.Logout != ""
 		title := locales.AccountLogOutTitle()
 		if named {
-			title = locales.AccountLogOutUserTitle(f.logout)
+			title = locales.AccountLogOutUserTitle(f.Logout)
 		}
 		panel.Key("logout").Role(ui.RoleAlertDialog).Label(title).Style(a.dialogWidth(440))
 		ui.Text(title).Style(style.FontSize(15), style.FontWeight(650))
 		bodyEl := ui.Text(locales.AccountLogOutBody()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted))
 		panel.DescribedBy(bodyEl)
 		submit := func() {
-			id := f.logoutSig.Peek()
-			f.logout = id
+			id := f.LogoutSig.Peek()
+			f.Logout = id
 			if id == "" {
 				return
 			}
 			a.Store.Logout(id)
-			f.logoutOpen = false
-			f.logoutOpenSig.Set(false)
+			f.LogoutOpen = false
+			f.LogoutOpenSig.Set(false)
 			a.Sync()
 		}
 		if !named {
-			in := uikit.Field("logout-id", f.logoutSig, locales.AccountAppleID(), false)
+			in := uikit.Field("logout-id", f.LogoutSig, locales.AccountAppleID(), false)
 			in.OnChange(func() {
-				f.logout = f.logoutSig.Peek()
+				f.Logout = f.LogoutSig.Peek()
 				a.Sync()
 			}).OnSubmit(submit)
 		}
 		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(6, 0, 0, 0)).Children(func() {
 			button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() {
-				f.logoutOpen = false
-				f.logoutOpenSig.Set(false)
+				f.LogoutOpen = false
+				f.LogoutOpenSig.Set(false)
 				a.Sync()
 			})
 			button(buttonPrimary, locales.ActionLogOut(), nil).Disabled(func() bool {
-				return f.logoutSig.Get() == ""
+				return f.LogoutSig.Get() == ""
 			}).Style(style.Background(adaptiveInk.Bad)).OnClick(submit)
 		})
 	})
@@ -799,17 +735,4 @@ func cleanLoginErrorDetail(reason string, redundantPrefixes ...string) string {
 		}
 	}
 	return s
-}
-
-// sixDigits reports a two-step code as Apple sends it.
-func sixDigits(s string) bool {
-	if len(s) != 6 {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
 }

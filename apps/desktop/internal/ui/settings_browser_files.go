@@ -8,132 +8,9 @@ import (
 	"amdl/apps/desktop/locales"
 )
 
-// BrowserFiles saves the standalone browser's in-memory downloads. Neither
-// the picked directory's display name nor the scratch path is a config value.
-type BrowserFiles struct {
-	Watch                func(change func(BrowserFileStatus)) (initial BrowserFileStatus, stop func())
-	Pick, Resume, Forget func(done func(error))
-	RetryZip             func(id string) func()
-	operation            *ui.Signal[browserFileOperation]
-	status               *ui.Signal[BrowserFileStatus]
-	dismissedPrompt      *ui.Signal[bool]
-}
-
-// A permission prompt can outlive the settings screen.
-type browserFileOperation struct {
-	busy    bool
-	failure string
-}
-
-type BrowserFileStatus struct {
-	Supported             bool
-	State, Name           string
-	Count, Pending        int
-	MirrorError, ZipError string
-}
-
-func (s BrowserFileStatus) help() string {
-	switch {
-	case s.ZipError != "":
-		return locales.BrowserFilesFailed()
-	case s.MirrorError != "":
-		return locales.BrowserFilesWriteFailed(s.Name)
-	case !s.Supported:
-		return locales.BrowserFilesZipOnly()
-	case s.State == "prompt":
-		return locales.BrowserFilesPrompt(s.Name)
-	case s.State != "granted":
-		return locales.BrowserFilesHint()
-	case s.Pending > 0:
-		return locales.BrowserFilesWriting(s.Name)
-	default:
-		return s.Name
-	}
-}
-
-// Share one subscription across the window when mounted in App.View, falling
-// back to a local subscription for standalone widget tests.
-func (files *BrowserFiles) watchStatus() *ui.Signal[BrowserFileStatus] {
-	c := ui.Current()
-	var status *ui.Signal[BrowserFileStatus]
-	mounted := true
-	initial, stop := files.Watch(func(s BrowserFileStatus) {
-		c.Post(func() {
-			if mounted {
-				status.Set(s)
-			}
-		})
-	})
-	status = ui.NewSignal(initial)
-	ui.OnCleanup(func() {
-		mounted = false
-		stop()
-	})
-	return status
-}
-
-func (files *BrowserFiles) sharedStatus() *ui.Signal[BrowserFileStatus] {
-	if files.status != nil {
-		return files.status
-	}
-	return files.watchStatus()
-}
-
-func (files *BrowserFiles) ensureState() (*ui.Signal[browserFileOperation], *ui.Signal[bool]) {
-	if files.operation == nil {
-		files.operation = ui.NewSignal(browserFileOperation{})
-	}
-	if files.dismissedPrompt == nil {
-		files.dismissedPrompt = ui.NewSignal(false)
-	}
-	return files.operation, files.dismissedPrompt
-}
-
-func (files *BrowserFiles) runAction(c *ui.Context, action func(func(error))) func() {
-	op, _ := files.ensureState()
-	return func() {
-		if action == nil || op.Peek().busy {
-			return
-		}
-		op.Set(browserFileOperation{busy: true})
-		action(func(err error) {
-			c.Post(func() {
-				var result browserFileOperation
-				if err != nil {
-					result.failure = err.Error()
-				}
-				op.Set(result)
-			})
-		})
-	}
-}
-
-// bindBrowserFiles keeps a single window-scoped subscription so Queue,
-// Settings navigation marks, mobile tab indicators, and Settings rows react
-// together when browser folder permissions change or expire in the background.
-func (a *App) bindBrowserFiles() {
-	files := a.BrowserFiles
-	if files == nil || files.Watch == nil {
-		return
-	}
-	status := files.watchStatus()
-	_, dismissed := files.ensureState()
-	files.status = status
-	ui.OnCleanup(func() {
-		if files.status == status {
-			files.status = nil
-		}
-	})
-	ui.Watch(func() string { return status.Get().State }, func(next, _ string) {
-		if next != "prompt" && dismissed.Peek() {
-			dismissed.Set(false)
-		}
-	})
-}
-
 func (a *App) browserFilesStatus() *ui.Signal[BrowserFileStatus] {
-	if a.BrowserFiles != nil && a.BrowserFiles.status != nil {
-		return a.BrowserFiles.status
+	if a.BrowserFiles != nil && a.BrowserFiles.Status != nil {
+		return a.BrowserFiles.Status
 	}
 	return a.set.browserFiles
 }
@@ -144,10 +21,10 @@ func (a *App) browserFilesPromptBanner() {
 		return
 	}
 	c := ui.Current()
-	status := files.sharedStatus()
-	op, dismissed := files.ensureState()
-	busy := func() bool { return op.Get().busy }
-	resume := files.runAction(c, files.Resume)
+	status := files.SharedStatus()
+	op, dismissed := files.EnsureState()
+	busy := func() bool { return op.Get().Busy }
+	resume := files.RunAction(c, files.Resume)
 
 	show := func() bool {
 		if dismissed.Get() {
@@ -247,12 +124,12 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 	c := ui.Current()
 	status := a.browserFilesStatus()
 	if status == nil {
-		status = files.sharedStatus()
+		status = files.SharedStatus()
 	}
-	op, _ := files.ensureState()
-	busy := func() bool { return op.Get().busy }
+	op, _ := files.EnsureState()
+	busy := func() bool { return op.Get().Busy }
 	run := func(action func(func(error))) func() {
-		return files.runAction(c, action)
+		return files.RunAction(c, action)
 	}
 
 	// Keep the same two lines through permission, write and export changes.
@@ -278,13 +155,13 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 				}).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 			})
 			help := func() string {
-				if op.Get().failure != "" {
+				if op.Get().Failure != "" {
 					return locales.BrowserFilesFailed()
 				}
-				return status.Get().help()
+				return status.Get().Help()
 			}
 			ui.Text(help).Tooltip(func() string {
-				if msg := op.Get().failure; msg != "" {
+				if msg := op.Get().Failure; msg != "" {
 					return msg
 				}
 				if msg := status.Get().ZipError; msg != "" {
@@ -296,7 +173,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 				return help()
 			}).Style(style.FontSize(12), uikit.SettingsHelpTextStyle(), style.TextColor(func() style.Color {
 				s := status.Get()
-				if op.Get().failure != "" || s.MirrorError != "" || s.ZipError != "" {
+				if op.Get().Failure != "" || s.MirrorError != "" || s.ZipError != "" {
 					return adaptiveInk.Bad
 				}
 				if s.Supported && s.State == "prompt" {

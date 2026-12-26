@@ -36,8 +36,8 @@ func TestLogoutDialogKeepsInputWhileTyping(t *testing.T) {
 	if _, ok := tt.Find("Apple ID"); !ok {
 		t.Fatalf("Apple ID input disappeared while typing: %q", tt.Texts())
 	}
-	if a.set.login.logout != "someone@icloud.com" {
-		t.Fatalf("logout draft = %q, want someone@icloud.com", a.set.login.logout)
+	if a.set.login.Logout != "someone@icloud.com" {
+		t.Fatalf("logout draft = %q, want someone@icloud.com", a.set.login.Logout)
 	}
 	if tt.HasText("Log out s?") {
 		t.Fatalf("dialog title mutated to single typed char: %q", tt.Texts())

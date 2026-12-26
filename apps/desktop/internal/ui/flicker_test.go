@@ -214,7 +214,7 @@ func TestWaitingStatesShowOnlyOnceTheRequestIsSlow(t *testing.T) {
 			a, run := liveApp(t, remoteSettings())
 			a.GoSettings("account")
 			a.Store.Server.Read, a.Store.Server.Wrapper = time.Now(), serving
-			a.set.login.user, a.set.login.pass = "someone@example.com", "not-a-real-password"
+			a.set.login.User, a.set.login.Pass = "someone@example.com", "not-a-real-password"
 			return liveTester(a), run, func() bool { return !a.Store.Login.Busy }
 		}},
 		{"download", "Download 1 album", "Starting…", func(t *testing.T) (*ui.Tester, func(func() bool), func() bool) {

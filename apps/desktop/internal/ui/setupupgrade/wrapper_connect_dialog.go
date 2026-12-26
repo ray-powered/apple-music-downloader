@@ -1,4 +1,4 @@
-package ui
+package setupupgrade
 
 import (
 	"net/http"
@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
@@ -24,28 +25,28 @@ type redeemedWrapperCred struct {
 func (redeemedWrapperCred) String() string   { return "[redacted]" }
 func (redeemedWrapperCred) GoString() string { return "redeemedWrapperCred{redacted}" }
 
-type wrapperConnectState struct {
-	req          WrapperConnectRequest
-	open         bool
-	busy         bool
-	ticketBurned bool
-	errMsg       string
+type WrapperConnectState struct {
+	Req          WrapperConnectRequest
+	Open         bool
+	Busy         bool
+	TicketBurned bool
+	ErrMsg       string
 	seq          uint64
 	redeemed     *redeemedWrapperCred
 }
 
-func (st *wrapperConnectState) clearSecrets() {
+func (st *WrapperConnectState) clearSecrets() {
 	if st == nil {
 		return
 	}
-	st.req.Ticket, st.req.Token = "", ""
+	st.Req.Ticket, st.Req.Token = "", ""
 	if st.redeemed != nil {
 		*st.redeemed = redeemedWrapperCred{}
 		st.redeemed = nil
 	}
 }
 
-func (st *wrapperConnectState) reusableRedeemed(req WrapperConnectRequest) (token string, maxRPS *int, ok bool) {
+func (st *WrapperConnectState) reusableRedeemed(req WrapperConnectRequest) (token string, maxRPS *int, ok bool) {
 	if st == nil || st.redeemed == nil || req.Server == "" || req.Ticket == "" {
 		return "", nil, false
 	}
@@ -76,19 +77,19 @@ func redactConnectError(msg string, secrets ...string) string {
 
 // OpenWrapperConnect opens the confirmation dialog for a validated
 // amdl://wrapper/connect request without performing any network I/O.
-func (a *App) OpenWrapperConnect(req WrapperConnectRequest) {
-	a.ensureSignals()
+func (a View) OpenWrapperConnect(req WrapperConnectRequest) {
+	a.EnsureSignals()
 	var nextSeq uint64 = 1
-	if a.wrapperConnect != nil {
-		nextSeq = a.wrapperConnect.seq + 1
-		a.wrapperConnect.open = false
-		a.wrapperConnect.busy = false
-		a.wrapperConnect.seq = nextSeq
-		a.wrapperConnect.clearSecrets()
+	if (*a.WrapperState()) != nil {
+		nextSeq = (*a.WrapperState()).seq + 1
+		(*a.WrapperState()).Open = false
+		(*a.WrapperState()).Busy = false
+		(*a.WrapperState()).seq = nextSeq
+		(*a.WrapperState()).clearSecrets()
 	}
-	a.wrapperConnect = &wrapperConnectState{
-		req:  req,
-		open: true,
+	(*a.WrapperState()) = &WrapperConnectState{
+		Req:  req,
+		Open: true,
 		seq:  nextSeq,
 	}
 	a.Sync()
@@ -96,27 +97,27 @@ func (a *App) OpenWrapperConnect(req WrapperConnectRequest) {
 
 // CloseWrapperConnect dismisses the remote wrapper connect confirmation dialog,
 // clears any in-memory credentials, and invalidates any in-flight callbacks.
-func (a *App) CloseWrapperConnect() {
-	if a.wrapperConnect == nil {
+func (a View) CloseWrapperConnect() {
+	if (*a.WrapperState()) == nil {
 		return
 	}
-	if !a.wrapperConnect.open {
-		a.wrapperConnect.clearSecrets()
+	if !(*a.WrapperState()).Open {
+		(*a.WrapperState()).clearSecrets()
 		return
 	}
-	a.wrapperConnect.open = false
-	a.wrapperConnect.busy = false
-	a.wrapperConnect.seq++
-	a.wrapperConnect.clearSecrets()
+	(*a.WrapperState()).Open = false
+	(*a.WrapperState()).Busy = false
+	(*a.WrapperState()).seq++
+	(*a.WrapperState()).clearSecrets()
 	a.Sync()
 }
 
-func (a *App) currentRemoteWrapperHost() string {
+func (a View) currentRemoteWrapperHost() string {
 	var raw string
-	if a.Store != nil {
-		if w := a.Store.Server.Wrapper; w != nil && w.Remote != nil && w.Remote.Configured && strings.TrimSpace(w.Remote.Address) != "" {
+	if a.Store() != nil {
+		if w := a.Store().Server.Wrapper; w != nil && w.Remote != nil && w.Remote.Configured && strings.TrimSpace(w.Remote.Address) != "" {
 			raw = w.Remote.Address
-		} else if v := strings.TrimSpace(uikit.ValueText(a.Store.Config.Value("wrapper.address"))); v != "" {
+		} else if v := strings.TrimSpace(uikit.ValueText(a.Store().Config.Value("wrapper.address"))); v != "" {
 			raw = v
 		}
 	}
@@ -130,11 +131,11 @@ func (a *App) currentRemoteWrapperHost() string {
 	return raw
 }
 
-func (a *App) wrapperConnectBackendReady() bool {
-	if a.Store == nil || a.Store.Client() == nil {
+func (a View) wrapperConnectBackendReady() bool {
+	if a.Store() == nil || a.Store().Client() == nil {
 		return false
 	}
-	if a.Act != nil && (a.Act.Starting() || a.Act.StartErr() != "") {
+	if a.Actions() != nil && (a.Actions().Starting() || a.Actions().StartErr() != "") {
 		return false
 	}
 	return true
@@ -158,68 +159,68 @@ func wrapperRedeemErrorText(res WrapperRedeemResult) string {
 	}
 }
 
-func (a *App) confirmWrapperConnect() {
-	st := a.wrapperConnect
-	if st == nil || !st.open || st.busy || st.ticketBurned {
+func (a View) ConfirmWrapperConnect() {
+	st := (*a.WrapperState())
+	if st == nil || !st.Open || st.Busy || st.TicketBurned {
 		return
 	}
 	if !a.wrapperConnectBackendReady() {
 		return
 	}
-	req := st.req
+	req := st.Req
 	reusedToken, reusedMaxRPS, reuseRedeemed := st.reusableRedeemed(req)
 	if !reuseRedeemed && st.redeemed != nil {
 		*st.redeemed = redeemedWrapperCred{}
 		st.redeemed = nil
 	}
-	st.busy = true
-	st.errMsg = ""
+	st.Busy = true
+	st.ErrMsg = ""
 	st.seq++
 	seq := st.seq
 	a.Sync()
 
 	stale := func() bool {
-		return a.wrapperConnect != st || st.seq != seq || !st.open ||
-			st.req.Server != req.Server || st.req.Ticket != req.Ticket || st.req.Token != req.Token
+		return (*a.WrapperState()) != st || st.seq != seq || !st.Open ||
+			st.Req.Server != req.Server || st.Req.Ticket != req.Ticket || st.Req.Token != req.Token
 	}
 
 	saveToken := func(token string, maxRPS *int) {
-		if a.Store == nil {
+		if a.Store() == nil {
 			if !stale() {
-				st.busy = false
-				st.errMsg = locales.StoreNotConnected()
+				st.Busy = false
+				st.ErrMsg = locales.StoreNotConnected()
 				a.Sync()
 			}
 			return
 		}
 		// Always persist the user-confirmed req.Server (same-origin pinned).
-		a.Store.SetRemoteWrapperWithRateLimit(req.Server, token, maxRPS, func(errMsg string) {
+		a.Store().SetRemoteWrapperWithRateLimit(req.Server, token, maxRPS, func(errMsg string) {
 			if stale() {
 				return
 			}
-			st.busy = false
+			st.Busy = false
 			if errMsg == store.ErrSaveSuperseded {
 				a.Sync()
 				return
 			}
 			if errMsg != "" {
-				st.errMsg = redactConnectError(errMsg, req.Ticket, req.Token, token)
+				st.ErrMsg = redactConnectError(errMsg, req.Ticket, req.Token, token)
 				a.Sync()
 				return
 			}
-			st.open = false
+			st.Open = false
 			st.seq++
 			st.clearSecrets()
 			// Clear stale manual drafts/errors/refusals and let Setup transition straight to ready.
-			a.clearFieldDraft("wrapper.address")
-			a.clearFieldDraft("wrapper.token")
-			a.clearFieldDraft("wrapper.max_requests_per_second")
-			a.su.forceSignIn = false
-			a.su.remoteWrapperMode = false
-			a.su.rwSaving = false
-			a.su.rwSeq++
-			a.su.rwErr = ""
-			a.Store.AccountNotice(locales.WrapperConnectSuccess(req.Host), false)
+			a.ClearFieldDraft("wrapper.address")
+			a.ClearFieldDraft("wrapper.token")
+			a.ClearFieldDraft("wrapper.max_requests_per_second")
+			a.SetupForm().ForceSignIn = false
+			a.SetupForm().RemoteWrapperMode = false
+			a.SetupForm().RwSaving = false
+			a.SetupForm().RwSeq++
+			a.SetupForm().rwErr = ""
+			a.Store().AccountNotice(locales.WrapperConnectSuccess(req.Host), false)
 			a.Sync()
 		})
 	}
@@ -230,21 +231,21 @@ func (a *App) confirmWrapperConnect() {
 	}
 
 	if req.Ticket != "" {
-		if a.Act == nil {
-			st.busy = false
-			st.errMsg = locales.StoreNotConnected()
+		if a.Actions() == nil {
+			st.Busy = false
+			st.ErrMsg = locales.StoreNotConnected()
 			a.Sync()
 			return
 		}
-		a.Act.RedeemWrapperTicket(req.Server, req.Ticket, func(res WrapperRedeemResult) {
+		a.Actions().RedeemWrapperTicket(req.Server, req.Ticket, func(res WrapperRedeemResult) {
 			if stale() {
 				return
 			}
 			if res.Err != "" || strings.TrimSpace(res.Token) == "" {
-				st.busy = false
-				st.errMsg = redactConnectError(wrapperRedeemErrorText(res), req.Ticket, req.Token, res.Token)
+				st.Busy = false
+				st.ErrMsg = redactConnectError(wrapperRedeemErrorText(res), req.Ticket, req.Token, res.Token)
 				if res.HTTPStatus == http.StatusGone || res.HTTPStatus == http.StatusForbidden || res.HTTPStatus == http.StatusBadRequest {
-					st.ticketBurned = true
+					st.TicketBurned = true
 					st.clearSecrets()
 				}
 				a.Sync()
@@ -266,15 +267,15 @@ func (a *App) confirmWrapperConnect() {
 	saveToken(req.Token, nil)
 }
 
-func (a *App) wrapperConnectDialog() {
-	a.ensureSignals()
-	ui.Watch(a.sig.wrapperConnectOpen.Get, func(open, prev bool) {
-		if prev && !open && a.wrapperConnect != nil && a.wrapperConnect.open {
+func (a View) WrapperConnectDialog() {
+	a.EnsureSignals()
+	ui.Watch(a.WrapperConnectOpen().Get, func(open, prev bool) {
+		if prev && !open && (*a.WrapperState()) != nil && (*a.WrapperState()).Open {
 			a.CloseWrapperConnect()
 		}
 	})
-	a.dialogBase(a.sig.wrapperConnectOpen, func(_, panel ui.Element) {
-		panel.Key("wrapper-connect-dialog").Label(locales.SetupRemoteWrapperTitle()).Style(a.dialogWidth(460))
+	a.DialogBase(a.WrapperConnectOpen(), func(_, panel ui.Element) {
+		panel.Key("wrapper-connect-dialog").Label(locales.SetupRemoteWrapperTitle()).Style(a.DialogWidth(460))
 
 		type dialogSnap struct {
 			open         bool
@@ -288,25 +289,25 @@ func (a *App) wrapperConnectDialog() {
 			errMsg       string
 		}
 		readSnap := func() dialogSnap {
-			_ = a.sig.revWrapperConnect.Get()
-			_ = a.sig.revServer.Get()
-			_ = a.sig.revConfig.Get()
-			_ = a.sig.revConn.Get()
-			_ = a.sig.appRuntime.Get()
-			st := a.wrapperConnect
-			if st == nil || !st.open {
+			_ = a.RevWrapperConnect().Get()
+			_ = a.RevServer().Get()
+			_ = a.RevConfig().Get()
+			_ = a.RevConn().Get()
+			_ = a.RuntimeSettings()
+			st := (*a.WrapperState())
+			if st == nil || !st.Open {
 				return dialogSnap{}
 			}
 			return dialogSnap{
-				open:         st.open,
-				host:         st.req.Host,
-				server:       st.req.Server,
-				name:         st.req.Name,
+				open:         st.Open,
+				host:         st.Req.Host,
+				server:       st.Req.Server,
+				name:         st.Req.Name,
 				existingHost: a.currentRemoteWrapperHost(),
-				busy:         st.busy,
+				busy:         st.Busy,
 				backendReady: a.wrapperConnectBackendReady(),
-				ticketBurned: st.ticketBurned,
-				errMsg:       st.errMsg,
+				ticketBurned: st.TicketBurned,
+				errMsg:       st.ErrMsg,
 			}
 		}
 
@@ -319,7 +320,7 @@ func (a *App) wrapperConnectDialog() {
 					style.FontSize(15.5), style.FontWeight(650),
 				)
 				ui.Text(locales.WrapperConnectBody()).Style(
-					style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45),
+					style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45),
 				)
 			})
 
@@ -332,7 +333,7 @@ func (a *App) wrapperConnectDialog() {
 				style.Direction(style.Horizontal),
 				style.Align(style.Center),
 			).Children(func() {
-				ui.Icon(icServer).Style(style.FontSize(18), style.TextColor(adaptiveInk.Accent), style.NoShrink(true))
+				ui.Icon(uitheme.IcServer).Style(style.FontSize(18), style.TextColor(uitheme.AdaptiveInk.Accent), style.NoShrink(true))
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 						ui.Text(sn.host).Key("wrapper-connect-host").Style(
@@ -341,13 +342,13 @@ func (a *App) wrapperConnectDialog() {
 						)
 						if sn.name != "" && !strings.EqualFold(sn.name, sn.host) {
 							ui.Text("· "+sn.name).Style(
-								style.FontSize(12), style.TextColor(adaptiveInk.Muted),
+								style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted),
 								style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
 							)
 						}
 					})
 					uikit.Mono(sn.server, 11.5).Style(
-						style.TextColor(adaptiveInk.Muted),
+						style.TextColor(uitheme.AdaptiveInk.Muted),
 						style.SingleLine(true), style.Ellipsis("…"),
 					).Tooltip(sn.server)
 				})
@@ -358,12 +359,12 @@ func (a *App) wrapperConnectDialog() {
 				if strings.EqualFold(sn.existingHost, sn.host) {
 					warnText = locales.WrapperConnectUpdateWarning(sn.existingHost)
 				}
-				uikit.InlineBanner("wrapper-connect-replace", bannerWarn,
+				uikit.InlineBanner("wrapper-connect-replace", uikit.BannerWarn,
 					style.Padding(9, 12), style.Align(style.Start),
 				).Children(func() {
-					ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true), style.Margin(2, 0, 0, 0))
+					ui.Icon(uitheme.IcWarn).Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true), style.Margin(2, 0, 0, 0))
 					ui.Text(warnText).TooltipTruncated().Style(
-						style.FontSize(12), style.TextColor(adaptiveInk.Fg), style.LineHeight(1.45),
+						style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Fg), style.LineHeight(1.45),
 						style.Grow(1), style.Shrink(1), style.MinWidth(0),
 					)
 				})
@@ -371,31 +372,31 @@ func (a *App) wrapperConnectDialog() {
 
 			if !sn.backendReady && !sn.busy {
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-					ui.Spinner().Style(style.FontSize(13), style.TextColor(adaptiveInk.Accent))
+					ui.Spinner().Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Accent))
 					ui.Text(locales.SetupStartingAMDL()).Style(
-						style.FontSize(12), style.TextColor(adaptiveInk.Muted),
+						style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted),
 					)
 				})
 			}
 
 			if sn.errMsg != "" {
 				ui.Text(sn.errMsg).Key("wrapper-connect-error").Style(
-					style.FontSize(12.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.45),
+					style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.45),
 				)
 			}
 
 			ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(4, 0, 0, 0)).Children(func() {
-				button(buttonPlain, locales.ActionCancel(), nil).Key("wrapper-connect-cancel").OnClick(func() {
+				uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).Key("wrapper-connect-cancel").OnClick(func() {
 					a.CloseWrapperConnect()
 				})
 				verb := locales.WrapperConnectAction()
 				if sn.busy {
 					verb = locales.WrapperConnectConnecting()
 				}
-				uikit.ButtonRooms(buttonPrimary, verb, nil, sn.busy || !sn.backendReady || sn.ticketBurned,
+				uikit.ButtonRooms(uikit.ButtonPrimary, verb, nil, sn.busy || !sn.backendReady || sn.ticketBurned,
 					locales.WrapperConnectAction(), locales.WrapperConnectConnecting(),
 				).Key("wrapper-connect-confirm").OnClick(func() {
-					a.confirmWrapperConnect()
+					a.ConfirmWrapperConnect()
 				})
 			})
 		})

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/setupupgrade"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
@@ -315,9 +316,9 @@ func (a *App) updateStatusCard(u *updater.Updater) {
 		switch level {
 		case updater.LevelBreaking:
 			glyph = updateGlyphWarn
-			badge = func() { releaseLevelPill(updater.LevelBreaking).Style(style.NoShrink(true)) }
+			badge = func() { setupupgrade.ReleaseLevelPill(updater.LevelBreaking).Style(style.NoShrink(true)) }
 		case updater.LevelImportant:
-			badge = func() { releaseLevelPill(updater.LevelImportant).Style(style.NoShrink(true)) }
+			badge = func() { setupupgrade.ReleaseLevelPill(updater.LevelImportant).Style(style.NoShrink(true)) }
 		}
 		updateRowBadge(glyph, title, badge, status, func() {
 			if u.CanInstall && rel != nil && rel.Install != nil {

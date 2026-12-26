@@ -176,7 +176,7 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if resetSelector != "a2" {
 		t.Fatalf("ResetLockedAccount selector = %q, want a2", resetSelector)
 	}
-	if !a.set.login.adding || a.set.login.user != "locked@example.com" {
+	if !a.set.login.Adding || a.set.login.User != "locked@example.com" {
 		t.Fatalf("after reset login form = %+v, want adding=true user=locked@example.com", a.set.login)
 	}
 }

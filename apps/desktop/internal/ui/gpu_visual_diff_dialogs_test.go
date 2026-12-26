@@ -312,7 +312,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		const id = "settings-logout-modal-1280"
 		gpuDiffDialogClick(t, tt, ui.RoleButton, locales.ActionLogOutEllipsis(), id)
 		gpuDiffSettle(tt, 4)
-		if !a.set.login.logoutOpen || !a.set.login.logoutOpenSig.Peek() {
+		if !a.set.login.LogoutOpen || !a.set.login.LogoutOpenSig.Peek() {
 			t.Fatalf("%s (%s): settings logout dialog did not open", id, gpuDiffLocale())
 		}
 		if fld, ok := tt.AccessByRole(ui.RoleTextField, locales.AccountAppleID()); !ok || fld.Offscreen || fld.Bounds.W <= 0 {
@@ -327,7 +327,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Account log out confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.login.logoutOpen || a.set.login.logoutOpenSig.Peek() })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.login.LogoutOpen || a.set.login.LogoutOpenSig.Peek() })
 		tt.Close()
 	}
 
@@ -416,7 +416,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		})
 		gpuDiffSettle(tt, 4)
 		const id = "wrapper-connect-modal-1280"
-		if a.wrapperConnect == nil || !a.wrapperConnect.open || !a.sig.wrapperConnectOpen.Peek() {
+		if a.wrapperConnect == nil || !a.wrapperConnect.Open || !a.sig.wrapperConnectOpen.Peek() {
 			t.Fatalf("%s (%s): wrapper connect modal did not open", id, gpuDiffLocale())
 		}
 		gpuDiffDialogAssertOpen(t, tt, id,
@@ -432,7 +432,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Width:       1280, Height: 800, Theme: theme,
 		})
 		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool {
-			return a.sig.wrapperConnectOpen.Peek() || (a.wrapperConnect != nil && a.wrapperConnect.open)
+			return a.sig.wrapperConnectOpen.Peek() || (a.wrapperConnect != nil && a.wrapperConnect.Open)
 		})
 		tt.Close()
 	}

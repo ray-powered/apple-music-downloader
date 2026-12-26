@@ -30,25 +30,6 @@ import (
 	"amdl/internal/themes"
 )
 
-// Screen is a page of the main window.
-type Screen int
-
-// Screens. Home, the zero Screen, is the one the window opens on.
-const (
-	ScreenHome Screen = iota
-	ScreenQueue
-	ScreenSettings
-	// ScreenAlbum is the one page of an album and of a download (OpenAlbum,
-	// OpenJob).
-	ScreenAlbum
-	// ScreenSetup checks and installs what a mode needs (OpenSetup).
-	ScreenSetup
-	// ScreenLibrary is amdl's records and the Apple Music library.
-	ScreenLibrary
-	// ScreenRecognize identifies songs from audio clips.
-	ScreenRecognize
-)
-
 // Actions are what the screens ask of the app around them.
 type Actions interface {
 	// ApplySettings saves the settings and, when the mode or its address
@@ -162,27 +143,6 @@ type Actions interface {
 	// POST <server>/connect/redeem off the UI thread (only after explicit user
 	// confirmation) and calls done on the UI thread.
 	RedeemWrapperTicket(server, ticket string, done func(WrapperRedeemResult))
-}
-
-// WrapperConnectRequest holds a validated amdl://wrapper/connect deep link
-// awaiting explicit user confirmation before any network I/O or config write.
-type WrapperConnectRequest struct {
-	Server string // canonical validated base URL (e.g. https://hm.amdl.dev)
-	Host   string // authoritative host shown in confirmation UI (e.g. hm.amdl.dev)
-	Ticket string // one-time ticket (ticket mode)
-	Token  string // static bearer token (direct mode)
-	Name   string // optional display label hint only
-}
-
-// WrapperRedeemResult reports the outcome of POST <server>/connect/redeem.
-type WrapperRedeemResult struct {
-	Address      string
-	Token        string
-	Name         string
-	Tier         string
-	ServerMaxRPS float64
-	HTTPStatus   int
-	Err          string
 }
 
 // LocalBackendState describes this computer's local backend on disk without
@@ -771,16 +731,16 @@ func (a *App) dismissScreenDialogs(prev, next Screen) {
 		if a.Store != nil {
 			a.Store.DismissMediaCDNCheck()
 		}
-		a.set.dismissSyncGuide()
+		a.set.DismissSyncGuide()
 		a.set.edit.closeConfirm()
 		a.dismissAccountSectionDialogs()
 	}
 }
 
 func (a *App) dismissAccountSectionDialogs() {
-	a.set.login.logoutOpen = false
-	if a.set.login.logoutOpenSig != nil && a.set.login.logoutOpenSig.Peek() {
-		a.set.login.logoutOpenSig.Set(false)
+	a.set.login.LogoutOpen = false
+	if a.set.login.LogoutOpenSig != nil && a.set.login.LogoutOpenSig.Peek() {
+		a.set.login.LogoutOpenSig.Set(false)
 	}
 	if a.Store != nil && a.Store.DeviceSlots.Open {
 		a.Store.CloseDeviceSlots()

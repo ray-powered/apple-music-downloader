@@ -312,7 +312,7 @@ func (a *App) ensureSignals() {
 	}
 	a.sig.dropSinceNano = ui.NewSignal(dropNano)
 	a.sig.downloadAsk = ui.NewSignal(a.asking)
-	a.sig.syncGuide = ui.NewSignal(a.set.syncGuide)
+	a.sig.syncGuide = ui.NewSignal(a.set.SyncGuide)
 	a.sig.albumRepairingID = ui.NewSignal("")
 	a.sig.focusFieldReq = ui.NewSignal(uint64(0))
 	a.sig.jobRevs = map[string]*entityRev{}
@@ -353,7 +353,7 @@ func (a *App) ensureSignals() {
 	a.sig.ruleOpen = ui.NewSignal(a.RuleAsk != nil && a.RuleAsk.Open)
 	a.sig.tuneOpen = ui.NewSignal(a.tune.open)
 	a.sig.updateNotesOpen = ui.NewSignal(a.updateNotesOpen)
-	a.sig.wrapperConnectOpen = ui.NewSignal(a.wrapperConnect != nil && a.wrapperConnect.open)
+	a.sig.wrapperConnectOpen = ui.NewSignal(a.wrapperConnect != nil && a.wrapperConnect.Open)
 
 	txt := a.fieldTxt
 	if a.Store != nil && txt == "" {
@@ -714,7 +714,7 @@ func (a *App) syncAppFields() {
 		a.updateNotesOpen = false
 	}
 	a.sig.updateNotesOpen.Set(a.updateNotesOpen)
-	a.sig.wrapperConnectOpen.Set(a.wrapperConnect != nil && a.wrapperConnect.open)
+	a.sig.wrapperConnectOpen.Set(a.wrapperConnect != nil && a.wrapperConnect.Open)
 	a.sig.appRuntime.Set(a.snapshotAppRuntime())
 	a.sig.copiedURL.Set(a.copiedURL)
 	a.sig.dropping.Set(a.dropping)
@@ -724,7 +724,7 @@ func (a *App) syncAppFields() {
 	}
 	a.sig.dropSinceNano.Set(dropNano)
 	a.sig.downloadAsk.Set(a.asking)
-	a.sig.syncGuide.Set(a.set.syncGuide)
+	a.sig.syncGuide.Set(a.set.SyncGuide)
 	if a.focusField {
 		bumpSignal(a.sig.focusFieldReq)
 	}

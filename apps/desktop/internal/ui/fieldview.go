@@ -161,16 +161,6 @@ const (
 	localAccountAllDisabled
 )
 
-func isUsableLocalAccount(a client.Account) bool {
-	if a.State == client.AccountMissing || a.Locked || a.NeedsLogin || a.DeviceLimitReached {
-		return false
-	}
-	if a.State == client.AccountActive && !a.Enabled {
-		return false
-	}
-	return true
-}
-
 // allLocalAccountsDisabled reports whether local accounts exist and are signed
 // in (AccountActive) yet every one of them is disabled (Enabled == false), with
 // no active remote wrapper serving requests instead.
@@ -183,7 +173,7 @@ func allLocalAccountsDisabled(accounts []client.Account, w *client.WrapperStatus
 	}
 	hasDisabledActive := false
 	for _, acc := range accounts {
-		if isUsableLocalAccount(acc) {
+		if uikit.IsUsableLocalAccount(acc) {
 			return false
 		}
 		if acc.State == client.AccountActive && !acc.Enabled && !acc.Locked && !acc.NeedsLogin && !acc.DeviceLimitReached {
@@ -204,7 +194,7 @@ func (a *App) localAccountState() localAccountStatus {
 	if sv.Accounts != nil {
 		hasDisabledActive := false
 		for _, acct := range sv.Accounts {
-			if isUsableLocalAccount(acct) {
+			if uikit.IsUsableLocalAccount(acct) {
 				return localAccountOK
 			}
 			if acct.State == client.AccountActive && !acct.Enabled && !acct.Locked && !acct.NeedsLogin && !acct.DeviceLimitReached {
@@ -1276,7 +1266,7 @@ func (a *App) chooseLocalFolder(key, start string, apply func(string)) {
 	available := func() bool {
 		return s != nil && s == a.Store && a.Screen == screen &&
 			a.Settings.Mode == mode.Standalone && a.BrowserFiles == nil &&
-			s.Config.LockedBy(key) == "" && (screen != ScreenSetup || a.su.mode == mode.Standalone)
+			s.Config.LockedBy(key) == "" && (screen != ScreenSetup || a.su.Mode == mode.Standalone)
 	}
 	if !available() {
 		return

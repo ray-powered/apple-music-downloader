@@ -59,8 +59,8 @@ func (a *App) View() {
 
 	ui.Effect(func() {
 		_ = a.sig.revLogin.Get()
-		a.set.login.settle(a.Store.Login)
-		a.su.login.settle(a.Store.Login)
+		a.set.login.Settle(a.Store.Login)
+		a.su.Login.Settle(a.Store.Login)
 	})
 
 	// Follow window width for sidebar auto-collapse and compact layout.

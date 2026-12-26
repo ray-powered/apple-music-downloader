@@ -183,7 +183,7 @@ func TestSetupContainmentBlocksRoutingDuringFirstRunAndLockedUpgrade(t *testing.
 	t.Run("locked legacy upgrade busy", func(t *testing.T) {
 		a, act := newTestApp(remoteSettings())
 		a.OpenUpgradePipeline(&mode.LegacyWrapper{HasWrapperDir: true}, false, false)
-		a.su.upgradeBusy = true
+		a.su.UpgradeBusy = true
 		assertBlocked(t, "locked legacy busy", a, act)
 	})
 }

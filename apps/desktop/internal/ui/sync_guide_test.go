@@ -416,8 +416,8 @@ func TestSyncGuideSkipsUnusableAccountsAndKeepsHonestToast(t *testing.T) {
 				t.Fatalf("sync guide listed unusable account %q", accountLabel(skip))
 			}
 		}
-		g := a.set.syncGuide
-		if g == nil || !g.selected["a_ok"] || len(g.selected) != 1 {
+		g := a.set.SyncGuide
+		if g == nil || !g.Selected["a_ok"] || len(g.Selected) != 1 {
 			t.Fatalf("selected = %+v, want only a_ok", g)
 		}
 		a.applySyncGuide(g)
@@ -491,7 +491,7 @@ func TestSyncGuideGuardUnloadedInFlightAndLiveAccounts(t *testing.T) {
 		t.Fatalf("unloaded master switch = %+v (ok=%v), want Disabled=true", info, ok)
 	}
 	a.openSyncGuide(syncGuideFromMaster, "")
-	if a.set.syncGuideOpen.Peek() {
+	if a.set.SyncGuideOpen.Peek() {
 		t.Fatal("openSyncGuide opened while unloaded")
 	}
 
@@ -516,7 +516,7 @@ func TestSyncGuideGuardUnloadedInFlightAndLiveAccounts(t *testing.T) {
 	a.Store.Server.Accounts[1].Enabled = false
 	a.flushStoreDelta(store.DirtyDelta{Domains: store.DirtyServer})
 	tt.Frame()
-	if a.set.syncGuideOpen.Peek() || a.set.syncGuide != nil {
+	if a.set.SyncGuideOpen.Peek() || a.set.SyncGuide != nil {
 		t.Fatal("syncGuide stayed open after last active account disabled")
 	}
 
@@ -538,8 +538,8 @@ func TestSyncGuideGuardUnloadedInFlightAndLiveAccounts(t *testing.T) {
 	}
 	_ = tt.Click("Auto-download new albums")
 	tt.Frame()
-	if a.set.syncGuideOpen.Peek() || resetCalls.Load() != 1 {
-		t.Fatalf("reopened or duplicated while in flight: open=%v calls=%d", a.set.syncGuideOpen.Peek(), resetCalls.Load())
+	if a.set.SyncGuideOpen.Peek() || resetCalls.Load() != 1 {
+		t.Fatalf("reopened or duplicated while in flight: open=%v calls=%d", a.set.SyncGuideOpen.Peek(), resetCalls.Load())
 	}
 	relReset.Do(func() { close(resetGate) })
 	run(func() bool { tt.Frame(); return !a.Store.AccountChanging() && a.Store.Notice.Error })
@@ -590,7 +590,7 @@ func TestSettingsScopedDialogsDismissOnLeave(t *testing.T) {
 			name:  "syncGuide",
 			open:  func() { _ = tt.Click("Auto-download new albums") },
 			leave: func() { a.Go(ScreenHome) },
-			check: func() bool { return a.set.syncGuideOpen.Peek() || a.set.syncGuide != nil },
+			check: func() bool { return a.set.SyncGuideOpen.Peek() || a.set.SyncGuide != nil },
 		},
 		{
 			name: "confirmDialog",
@@ -636,7 +636,7 @@ func TestSettingsScopedDialogsDismissOnLeave(t *testing.T) {
 				_ = tt.Click(locales.ActionLogOutEllipsis())
 			},
 			leave: func() { a.setMobileSettingsSection("general") },
-			check: func() bool { return a.set.login.logoutOpen || a.set.login.logoutOpenSig.Peek() },
+			check: func() bool { return a.set.login.LogoutOpen || a.set.login.LogoutOpenSig.Peek() },
 		},
 	} {
 		tc.open()

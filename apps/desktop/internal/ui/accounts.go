@@ -168,7 +168,7 @@ func (a *App) accountList(canToggleAdd func() bool) {
 		if w == nil {
 			return false
 		}
-		adding := f.adding && w.LoginSupported
+		adding := f.Adding && w.LoginSupported
 		return adding || l.LoginID != "" || l.Err != ""
 	}
 	isAdding := func() bool {
@@ -179,7 +179,7 @@ func (a *App) accountList(canToggleAdd func() bool) {
 		if w == nil {
 			return false
 		}
-		return (f.adding && w.LoginSupported) || l.LoginID != ""
+		return (f.Adding && w.LoginSupported) || l.LoginID != ""
 	}
 
 	uikit.SettingsCard().Key("account-list").Style(style.Padding(4, 0), style.Gap(0)).Children(func() {
@@ -677,7 +677,7 @@ func (a *App) syncAccountCanReset(accountID string) bool {
 	}
 	for _, acc := range a.Store.Server.Accounts {
 		if acc.ID == accountID {
-			return isUsableLocalAccount(acc)
+			return uikit.IsUsableLocalAccount(acc)
 		}
 	}
 	return true

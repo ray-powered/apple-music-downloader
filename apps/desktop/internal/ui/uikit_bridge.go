@@ -41,6 +41,16 @@ const heroArtist = uikit.HeroArtist
 const heroColGap = uikit.HeroColGap
 const heroTopGap = uikit.HeroTopGap
 const mobileHeroCover = uikit.MobileHeroCover
+
+type Screen = uikit.Screen
+
+const ScreenHome = uikit.ScreenHome
+const ScreenQueue = uikit.ScreenQueue
+const ScreenSettings = uikit.ScreenSettings
+const ScreenAlbum = uikit.ScreenAlbum
+const ScreenSetup = uikit.ScreenSetup
+const ScreenLibrary = uikit.ScreenLibrary
+const ScreenRecognize = uikit.ScreenRecognize
 const trackRowHeight = uikit.TrackRowHeight
 const trackControl = uikit.TrackControl
 const trackPadX = uikit.TrackPadX

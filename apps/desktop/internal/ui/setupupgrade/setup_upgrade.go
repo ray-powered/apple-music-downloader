@@ -1,4 +1,4 @@
-package ui
+package setupupgrade
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shareext"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
@@ -24,124 +25,124 @@ func upgradeDisplayVersion(raw string) string {
 	return mode.ReleaseMinor(raw)
 }
 
-func (a *App) currentReleaseVersion() string {
-	if v := strings.TrimSpace(a.AppVersion); v != "" {
+func (a View) currentReleaseVersion() string {
+	if v := strings.TrimSpace(a.AppVersion()); v != "" {
 		return v
 	}
-	if a.Updater != nil && strings.TrimSpace(a.Updater.Current) != "" {
-		return a.Updater.Current
+	if a.Updater() != nil && strings.TrimSpace(a.Updater().Current) != "" {
+		return a.Updater().Current
 	}
 	return buildinfo.Get().Version
 }
 
-func (a *App) currentUpgradeTitle() string {
+func (a View) CurrentUpgradeTitle() string {
 	return locales.SetupUpgradeTitle(upgradeDisplayVersion(a.currentReleaseVersion()))
 }
 
-func (a *App) supportsTagPadding() bool {
-	if a.Settings.Mode != mode.Remote {
+func (a View) SupportsTagPadding() bool {
+	if a.Settings().Mode != mode.Remote {
 		return true
 	}
-	t := a.Store.Upgrades.Tool(client.UpgradeToolFaststartM4A)
+	t := a.Store().Upgrades.Tool(client.UpgradeToolFaststartM4A)
 	return t != nil && (t.SupportsTagPadding || t.Probe != nil && t.Probe.PaddingChecked)
 }
 
-func (a *App) alreadyOfferedFaststart() bool {
-	t := a.Store.Upgrades.Tool(client.UpgradeToolFaststartM4A)
+func (a View) AlreadyOfferedFaststart() bool {
+	t := a.Store().Upgrades.Tool(client.UpgradeToolFaststartM4A)
 	// The 2.5 wizard did not set the dismissal when a run was sent to the
 	// background. Its welcome marker is available even before the server is
 	// (LastSeenVersion was introduced in 2.5, so any non-empty value means the
 	// user is already on 2.5+ and should not be hijacked by the legacy wizard).
-	return a.Settings.UpgradeDismissed(client.UpgradeToolFaststartM4A) ||
-		a.Settings.LastSeenVersion != "" ||
+	return a.Settings().UpgradeDismissed(client.UpgradeToolFaststartM4A) ||
+		a.Settings().LastSeenVersion != "" ||
 		t != nil && (t.Dismissed || t.PaddingOnly() || t.LastRun != nil && t.LastRun.Migrated > 0)
 }
 
-// markReleaseWelcomeSeen persists LastSeenVersion (and clears any pending
+// MarkReleaseWelcomeSeen persists LastSeenVersion (and clears any pending
 // relaunch welcome flag) once the user completes or skips the welcome stage.
-func (a *App) markReleaseWelcomeSeen() {
-	if a.Demo || a.Act == nil {
+func (a View) MarkReleaseWelcomeSeen() {
+	if a.Demo() || a.Actions() == nil {
 		return
 	}
 	ver := a.currentReleaseVersion()
-	next := a.Settings
+	next := a.Settings()
 	next.MarkReleaseWelcomeSeen(ver)
-	if next == a.Settings {
+	if next == a.Settings() {
 		return
 	}
-	a.Settings = next
-	a.Act.ApplySettings(next)
+	a.SetSettings(next)
+	a.Actions().ApplySettings(next)
 }
 
 // markWASMWelcomeSeen records the current AMDL version in this browser's
 // localStorage once the user enters AMDL from the WASM welcome screen.
-func (a *App) markWASMWelcomeSeen() {
-	if a.Demo || a.MarkWASMWelcomeSeen == nil {
+func (a View) markWASMWelcomeSeen() {
+	if a.Demo() || a.MarkWASMWelcomeSeen() == nil {
 		return
 	}
-	a.MarkWASMWelcomeSeen(a.currentReleaseVersion())
+	a.MarkWASMWelcomeSeen()(a.currentReleaseVersion())
 }
 
 // OpenWASMConsoleWelcome opens ScreenSetup on the one-time WebAssembly
 // console welcome screen for the current browser and AMDL version.
-func (a *App) OpenWASMConsoleWelcome(first bool) {
-	a.openUpgradeStages(nil, []upgradePipelineStage{upgradeStageWASMWelcome}, first)
+func (a View) OpenWASMConsoleWelcome(first bool) {
+	a.openUpgradeStages(nil, []UpgradePipelineStage{UpgradeStageWASMWelcome}, first)
 }
 
 // OpenUpgradeToolGuide opens ScreenSetup on a specific backend migration tool
 // (e.g. client.UpgradeToolFaststartM4A, client.UpgradeToolALACToFLAC, or
 // client.UpgradeToolALACRepair).
-func (a *App) OpenUpgradeToolGuide(toolID string, first bool) {
-	stage := upgradePipelineStage(toolID)
-	if stage != upgradeStageFaststart && stage != upgradeStageALACToFLAC && stage != upgradeStageALACRepair {
-		stage = upgradeStageFaststart
+func (a View) OpenUpgradeToolGuide(toolID string, first bool) {
+	stage := UpgradePipelineStage(toolID)
+	if stage != UpgradeStageFaststart && stage != UpgradeStageALACToFLAC && stage != upgradeStageALACRepair {
+		stage = UpgradeStageFaststart
 	}
-	a.openUpgradeStages(nil, []upgradePipelineStage{stage}, first)
+	a.openUpgradeStages(nil, []UpgradePipelineStage{stage}, first)
 }
 
 // OpenReleaseUpgrade opens ScreenSetup on a unified post-update pipeline in
 // priority order: blocking legacy wrapper cleanup first, then recommended
 // Faststart M4A migration, finishing with the concise release highlights page
 // (which links to opt-in tools like ALAC-to-FLAC without auto-expanding them).
-func (a *App) OpenReleaseUpgrade(includeWelcome bool, legacy *mode.LegacyWrapper, includeFaststart bool, first bool) {
-	var stages []upgradePipelineStage
+func (a View) OpenReleaseUpgrade(includeWelcome bool, legacy *mode.LegacyWrapper, includeFaststart bool, first bool) {
+	var stages []UpgradePipelineStage
 	if legacy != nil && legacy.HasAnything() {
-		stages = append(stages, upgradeStageLegacy)
+		stages = append(stages, UpgradeStageLegacy)
 	}
-	if includeFaststart && !(includeWelcome && a.alreadyOfferedFaststart()) {
-		stages = append(stages, upgradeStageFaststart)
+	if includeFaststart && !(includeWelcome && a.AlreadyOfferedFaststart()) {
+		stages = append(stages, UpgradeStageFaststart)
 	}
 	if includeWelcome {
-		stages = append(stages, upgradeStageWelcome, upgradeStageALACInfo, upgradeStageChanges)
+		stages = append(stages, UpgradeStageWelcome, UpgradeStageALACInfo, UpgradeStageChanges)
 	}
 	a.openUpgradeStages(legacy, stages, first)
 	if includeWelcome {
-		a.su.upgradeWelcomeFlow = true
+		a.SetupForm().upgradeWelcomeFlow = true
 		a.Sync()
 	}
 }
 
 // OpenReleaseWelcome opens ScreenSetup on the post-update release pipeline,
 // putting recommended Faststart migration ahead of the highlights summary.
-func (a *App) OpenReleaseWelcome(includeFaststart bool, first bool) {
+func (a View) OpenReleaseWelcome(includeFaststart bool, first bool) {
 	a.OpenReleaseUpgrade(true, nil, includeFaststart, first)
 }
 
 // OpenUpgradePipeline opens ScreenSetup on one unified multi-version upgrade
 // pipeline (for example [LegacyWrapper, FaststartM4A] when upgrading across
 // v2.3 -> v2.5+). Stages advance linearly without resetting step progress.
-func (a *App) OpenUpgradePipeline(legacy *mode.LegacyWrapper, includeFaststart bool, first bool) {
+func (a View) OpenUpgradePipeline(legacy *mode.LegacyWrapper, includeFaststart bool, first bool) {
 	a.OpenReleaseUpgrade(false, legacy, includeFaststart, first)
 }
 
-func (a *App) openUpgradeStages(legacy *mode.LegacyWrapper, stages []upgradePipelineStage, first bool) {
+func (a View) openUpgradeStages(legacy *mode.LegacyWrapper, stages []UpgradePipelineStage, first bool) {
 	if len(stages) == 0 {
 		a.OpenSetup(mode.Standalone)
 		return
 	}
-	back := a.Screen
-	if back == ScreenSetup || back == ScreenAlbum {
-		back = ScreenHome
+	back := a.Screen()
+	if back == uikit.ScreenSetup || back == uikit.ScreenAlbum {
+		back = uikit.ScreenHome
 	}
 	scope := client.UpgradeScopeDB
 	upgradeDir := ""
@@ -150,12 +151,12 @@ func (a *App) openUpgradeStages(legacy *mode.LegacyWrapper, stages []upgradePipe
 	step := 0
 	hasTools := false
 	for _, st := range stages {
-		if st == upgradeStageFaststart || st == upgradeStageALACToFLAC || st == upgradeStageALACRepair {
+		if st == UpgradeStageFaststart || st == UpgradeStageALACToFLAC || st == upgradeStageALACRepair {
 			hasTools = true
 		}
 	}
-	if stages[0] == upgradeStageFaststart || stages[0] == upgradeStageALACToFLAC || stages[0] == upgradeStageALACRepair {
-		if tool := a.Store.Upgrades.Tool(string(stages[0])); tool != nil {
+	if stages[0] == UpgradeStageFaststart || stages[0] == UpgradeStageALACToFLAC || stages[0] == upgradeStageALACRepair {
+		if tool := a.Store().Upgrades.Tool(string(stages[0])); tool != nil {
 			if tool.Options.Scope == client.UpgradeScopeDir {
 				scope = client.UpgradeScopeDir
 			}
@@ -171,99 +172,99 @@ func (a *App) openUpgradeStages(legacy *mode.LegacyWrapper, stages []upgradePipe
 			}
 		}
 	}
-	modeKind := a.Settings.Mode
+	modeKind := a.Settings().Mode
 	if legacy != nil && legacy.HasAnything() {
 		modeKind = mode.Standalone
 	}
-	f := &a.su
-	*f = setupForm{
-		first:            first,
-		back:             back,
-		mode:             modeKind,
-		serverAddr:       a.Settings.RemoteURL,
-		rwSeq:            f.rwSeq + 1,
-		upgrade:          legacy,
-		upgradeStages:    stages,
-		upgradeStageIdx:  0,
-		upgradeSession:   f.upgradeSession + 1,
+	f := a.SetupForm()
+	*f = SetupForm{
+		First:            first,
+		Back:             back,
+		Mode:             modeKind,
+		ServerAddr:       a.Settings().RemoteURL,
+		RwSeq:            f.RwSeq + 1,
+		Upgrade:          legacy,
+		UpgradeStages:    stages,
+		UpgradeStageIdx:  0,
+		UpgradeSession:   f.UpgradeSession + 1,
 		upgradeTools:     hasTools,
-		upgradeStep:      step,
-		upgradeScope:     scope,
-		upgradeDir:       upgradeDir,
+		UpgradeStep:      step,
+		UpgradeScope:     scope,
+		UpgradeDir:       upgradeDir,
 		upgradeMtime:     preserveMtime,
 		upgradeCoverMode: coverMode,
 	}
-	if legacy != nil && legacy.HasAnything() && a.Setup != nil {
-		a.Setup.ForgetServer()
+	if legacy != nil && legacy.HasAnything() && a.Setup() != nil {
+		a.Setup().ForgetServer()
 	}
-	f.ensureSignals()
-	f.syncSignals()
-	a.Store.CloseDetail()
-	a.setScreen(ScreenSetup)
+	f.EnsureSignals()
+	f.SyncSignals()
+	a.Store().CloseDetail()
+	a.SetScreen(uikit.ScreenSetup)
 	a.Sync()
-	if hasTools && !a.Store.Upgrades.Loaded && !a.Store.Upgrades.Loading {
-		a.Store.LoadUpgrades(nil)
+	if hasTools && !a.Store().Upgrades.Loaded && !a.Store().Upgrades.Loading {
+		a.Store().LoadUpgrades(nil)
 	}
 	// If the user opened an opt-in tool (like alac-to-flac-v1 or alac-remote-repair-v1)
 	// that has never been scanned yet and is idle, kick off a fast read-only scan immediately.
-	if stages[0] == upgradeStageALACToFLAC || stages[0] == upgradeStageALACRepair || (stages[0] == upgradeStageFaststart && !first) {
-		if tool := a.Store.Upgrades.Tool(string(stages[0])); tool != nil && tool.State == client.UpgradeStateIdle && tool.Probe == nil && !a.Store.Upgrades.HasActive() {
-			a.Store.ScanUpgrade(tool.ID, a.currentUpgradeOptionsFor(tool.ID))
+	if stages[0] == UpgradeStageALACToFLAC || stages[0] == upgradeStageALACRepair || (stages[0] == UpgradeStageFaststart && !first) {
+		if tool := a.Store().Upgrades.Tool(string(stages[0])); tool != nil && tool.State == client.UpgradeStateIdle && tool.Probe == nil && !a.Store().Upgrades.HasActive() {
+			a.Store().ScanUpgrade(tool.ID, a.CurrentUpgradeOptionsFor(tool.ID))
 		}
 	}
 }
 
 // OpenUpgrade opens ScreenSetup on the legacy wrapper cleanup stage.
-func (a *App) OpenUpgrade(legacy *mode.LegacyWrapper) {
+func (a View) OpenUpgrade(legacy *mode.LegacyWrapper) {
 	a.OpenUpgradePipeline(legacy, false, true)
 }
 
 // OpenUpgradeGuide opens ScreenSetup on the Faststart migration stage.
-func (a *App) OpenUpgradeGuide(first bool) {
+func (a View) OpenUpgradeGuide(first bool) {
 	a.OpenUpgradePipeline(nil, true, first)
 }
 
-func isWelcomePipelineStage(stage upgradePipelineStage) bool {
-	return stage == upgradeStageWelcome || stage == upgradeStageALACInfo || stage == upgradeStageChanges
+func isWelcomePipelineStage(stage UpgradePipelineStage) bool {
+	return stage == UpgradeStageWelcome || stage == UpgradeStageALACInfo || stage == UpgradeStageChanges
 }
 
 // shortSetupViewport reports whether the window is a compact short desktop/tablet
 // height (<640 DIP, e.g. 1280x560) where the upgrade wizard pins its footer and
 // tightens vertical spacing.
-func (a *App) shortSetupViewport() bool {
-	h := a.winHeight()
-	return !a.isPhone() && h > 0 && h < 640
+func (a View) shortSetupViewport() bool {
+	h := a.WinHeight()
+	return !a.IsPhone() && h > 0 && h < 640
 }
 
 // setupUpgradePipeline renders the unified multi-version upgrade pipeline:
 // spacious unboxed stage content + balanced macOS footer with centered dots.
-func (a *App) setupUpgradePipeline() {
+func (a View) setupUpgradePipeline() {
 	a.setupUpgradePipelineBody()
 	a.setupUpgradePipelineFooter()
 }
 
-func (a *App) upgradePipelineStageKey() upgradePipelineStage {
-	_ = a.sig.revSetup.Get()
-	st := a.currentUpgradeStage()
+func (a View) upgradePipelineStageKey() UpgradePipelineStage {
+	_ = a.RevSetup().Get()
+	st := a.CurrentUpgradeStage()
 	if isWelcomePipelineStage(st) {
-		return upgradeStageWelcome
+		return UpgradeStageWelcome
 	}
 	return st
 }
 
-func (a *App) setupUpgradePipelineBody() {
-	a.su.ensureSignals()
-	ui.DynamicOn(a.upgradePipelineStageKey, func(stage upgradePipelineStage) {
+func (a View) setupUpgradePipelineBody() {
+	a.SetupForm().EnsureSignals()
+	ui.DynamicOn(a.upgradePipelineStageKey, func(stage UpgradePipelineStage) {
 		switch stage {
-		case upgradeStageWelcome:
+		case UpgradeStageWelcome:
 			a.setupWelcomePipelineBody()
-		case upgradeStageWASMWelcome:
+		case UpgradeStageWASMWelcome:
 			a.setupWASMWelcomePipelineBody()
-		case upgradeStageLegacy:
+		case UpgradeStageLegacy:
 			a.setupLegacyPipelineBody()
-		case upgradeStageFaststart:
+		case UpgradeStageFaststart:
 			a.setupToolPipelineBody(client.UpgradeToolFaststartM4A)
-		case upgradeStageALACToFLAC:
+		case UpgradeStageALACToFLAC:
 			a.setupToolPipelineBody(client.UpgradeToolALACToFLAC)
 		case upgradeStageALACRepair:
 			a.setupToolPipelineBody(client.UpgradeToolALACRepair)
@@ -271,19 +272,19 @@ func (a *App) setupUpgradePipelineBody() {
 	})
 }
 
-func (a *App) setupUpgradePipelineFooter() {
-	a.su.ensureSignals()
-	ui.DynamicOn(a.upgradePipelineStageKey, func(stage upgradePipelineStage) {
+func (a View) setupUpgradePipelineFooter() {
+	a.SetupForm().EnsureSignals()
+	ui.DynamicOn(a.upgradePipelineStageKey, func(stage UpgradePipelineStage) {
 		switch stage {
-		case upgradeStageWelcome:
+		case UpgradeStageWelcome:
 			a.setupWelcomePipelineFooter()
-		case upgradeStageWASMWelcome:
+		case UpgradeStageWASMWelcome:
 			a.setupWASMWelcomePipelineFooter()
-		case upgradeStageLegacy:
+		case UpgradeStageLegacy:
 			a.setupLegacyPipelineFooter()
-		case upgradeStageFaststart:
+		case UpgradeStageFaststart:
 			a.setupToolPipelineFooter(client.UpgradeToolFaststartM4A)
-		case upgradeStageALACToFLAC:
+		case UpgradeStageALACToFLAC:
 			a.setupToolPipelineFooter(client.UpgradeToolALACToFLAC)
 		case upgradeStageALACRepair:
 			a.setupToolPipelineFooter(client.UpgradeToolALACRepair)
@@ -297,42 +298,42 @@ func (a *App) setupUpgradePipelineFooter() {
 // window height.
 const welcomeStageBodyHeight float32 = 376
 
-func (a *App) finishWelcomeToSettings(section string) {
-	a.markReleaseWelcomeSeen()
-	a.su.upgrade = nil
-	a.su.upgradeStages = nil
-	a.su.upgradeStageIdx = 0
-	a.su.upgradeWelcomeFlow = false
-	a.su.upgradeTools = false
-	a.su.upgradeStep = 0
-	a.su.first = false
-	a.goSettingsAllowed(section)
+func (a View) FinishWelcomeToSettings(section string) {
+	a.MarkReleaseWelcomeSeen()
+	a.SetupForm().Upgrade = nil
+	a.SetupForm().UpgradeStages = nil
+	a.SetupForm().UpgradeStageIdx = 0
+	a.SetupForm().upgradeWelcomeFlow = false
+	a.SetupForm().upgradeTools = false
+	a.SetupForm().UpgradeStep = 0
+	a.SetupForm().First = false
+	a.GoSettingsAllowed(section)
 }
 
-func (a *App) welcomeOpenQualitySettingsButton(key string) {
-	button(buttonPlain, locales.UpgradeWelcomeOpenQualitySettings(), icShield).Key(key).Style(
+func (a View) welcomeOpenQualitySettingsButton(key string) {
+	uikit.Button(uikit.ButtonPlain, locales.UpgradeWelcomeOpenQualitySettings(), uitheme.IcShield).Key(key).Style(
 		style.Height(26), style.Padding(0, 10), style.NoShrink(true),
 	).OnClick(func() {
-		a.finishWelcomeToSettings("quality")
+		a.FinishWelcomeToSettings("quality")
 	})
 }
 
-func (a *App) setupWelcomePipelineBody() {
-	f := &a.su
-	f.ensureSignals()
+func (a View) setupWelcomePipelineBody() {
+	f := a.SetupForm()
+	f.EnsureSignals()
 
 	readShareExt := func() shareext.Status {
-		if a.Act == nil {
+		if a.Actions() == nil {
 			return shareext.Status{State: shareext.StateUnavailable}
 		}
-		return a.Act.ShareExtensionStatus()
+		return a.Actions().ShareExtensionStatus()
 	}
 	shareExtOn := ui.NewSignal(readShareExt().Enabled())
 	shareExtErr := ui.NewSignal("")
 	var shareExtBusy bool
 	ui.WatchFunc(func() bool {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		return readShareExt().Enabled()
 	}, func(on, _ bool) {
 		if !shareExtBusy {
@@ -341,7 +342,7 @@ func (a *App) setupWelcomePipelineBody() {
 	}, nil)
 
 	type welcomeKey struct {
-		stage    upgradePipelineStage
+		stage    UpgradePipelineStage
 		idx      int
 		step     int
 		shareExt bool
@@ -349,7 +350,7 @@ func (a *App) setupWelcomePipelineBody() {
 	ui.Box().Style(
 		style.Width(style.Fill),
 		style.Dynamic(func() style.Attr {
-			if a.isPhone() || a.shortSetupViewport() {
+			if a.IsPhone() || a.shortSetupViewport() {
 				return style.MinHeight(0)
 			}
 			return style.Height(welcomeStageBodyHeight)
@@ -357,31 +358,31 @@ func (a *App) setupWelcomePipelineBody() {
 		style.Justify(style.Center),
 	).Children(func() {
 		ui.DynamicOn(func() welcomeKey {
-			_ = a.sig.revSetup.Get()
-			_ = a.sig.revServer.Get()
-			_ = a.sig.appRuntime.Get()
-			return welcomeKey{a.currentUpgradeStage(), f.upgradeStageIdx, f.upgradeStep, readShareExt().Available()}
+			_ = a.RevSetup().Get()
+			_ = a.RevServer().Get()
+			_ = a.RuntimeSettings()
+			return welcomeKey{a.CurrentUpgradeStage(), f.UpgradeStageIdx, f.UpgradeStep, readShareExt().Available()}
 		}, func(key welcomeKey) {
 			kicker := a.upgradeStageKicker()
-			if key.stage == upgradeStageWelcome {
+			if key.stage == UpgradeStageWelcome {
 				ui.Column().Key("welcome-highlights-stage").Style(style.Width(style.Fill), style.Gap(16)).Children(func() {
-					title := a.currentUpgradeTitle()
+					title := a.CurrentUpgradeTitle()
 					if key.idx > 0 {
 						title = locales.UpgradeWelcomeMoreTitle(upgradeDisplayVersion(a.currentReleaseVersion()))
 					}
 					upgradePipelineHeader(key.idx == 0, kicker, title, "")
-					upgradeAiryFactListCompact(welcomeHighlightFacts(), 14, 0)
+					upgradeAiryFactListCompact(WelcomeHighlightFacts(), 14, 0)
 				})
 				return
 			}
 
-			if key.stage == upgradeStageALACInfo {
+			if key.stage == UpgradeStageALACInfo {
 				ui.Column().Key("welcome-alac-info-stage").Style(style.Width(style.Fill), style.Gap(12)).Children(func() {
 					upgradePipelineHeader(false, kicker, locales.UpgradeWelcomeALACPageTitle(), "")
 					upgradeWelcomeALACFlowDiagram()
-					upgradeAiryFactListCompact(welcomeALACPrincipleFacts(), 10, 0)
-					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
-					upgradeAiryFactListCompact(welcomeALACLimitFacts(), 10, 0)
+					upgradeAiryFactListCompact(WelcomeALACPrincipleFacts(), 10, 0)
+					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(uitheme.AdaptiveInk.Line))
+					upgradeAiryFactListCompact(WelcomeALACLimitFacts(), 10, 0)
 				})
 				return
 			}
@@ -391,55 +392,55 @@ func (a *App) setupWelcomePipelineBody() {
 
 				// 1. Optional remote v2 lossless ALAC repair quick link
 				ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
-					uikit.IconWell(34, adaptiveInk.AccentSoft, style.Margin(3, 0, 0, 0)).Children(func() {
-						ui.Icon(icShield).Style(style.FontSize(16), style.TextColor(adaptiveInk.Accent))
+					uikit.IconWell(34, uitheme.AdaptiveInk.AccentSoft, style.Margin(3, 0, 0, 0)).Children(func() {
+						ui.Icon(uitheme.IcShield).Style(style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.Accent))
 					})
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 						ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {
 							ui.Text(locales.UpgradeWelcomeALACRepairTitle()).Style(
-								style.FontSize(14), style.FontWeight(600), style.TextColor(adaptiveInk.Fg),
+								style.FontSize(14), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg),
 								style.Grow(1), style.Shrink(1), style.MinWidth(0),
 							)
 							a.welcomeOpenQualitySettingsButton("welcome-open-quality-settings-btn")
 						})
-						ui.Text(locales.UpgradeWelcomeALACRepairBody()).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.55))
+						ui.Text(locales.UpgradeWelcomeALACRepairBody()).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.55))
 					})
 				})
 
 				// 2. macOS-only Share Extension quick toggle (hidden on Linux/Windows/Wasm)
 				if key.shareExt {
-					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
+					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(uitheme.AdaptiveInk.Line))
 					ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
 						uikit.IconWellFn(34, func() style.Color {
 							if shareExtOn.Get() {
-								return adaptiveInk.OKSoft
+								return uitheme.AdaptiveInk.OKSoft
 							}
-							return adaptiveInk.Wash
+							return uitheme.AdaptiveInk.Wash
 						}, style.Margin(1, 0, 0, 0)).Children(func() {
-							ui.Icon(icLink).Style(style.FontSize(16), style.TextColor(func() style.Color {
+							ui.Icon(uitheme.IcLink).Style(style.FontSize(16), style.TextColor(func() style.Color {
 								if shareExtOn.Get() {
-									return adaptiveInk.OK
+									return uitheme.AdaptiveInk.OK
 								}
-								return adaptiveInk.Muted
+								return uitheme.AdaptiveInk.Muted
 							}))
 						})
 						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 							ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {
 								ui.Text(locales.SettingsShareExtTitle()).Style(
-									style.FontSize(14), style.FontWeight(600), style.TextColor(adaptiveInk.Fg),
+									style.FontSize(14), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg),
 									style.Grow(1), style.Shrink(1), style.MinWidth(0),
 								)
 								uikit.Toggle("welcome-share-extension", shareExtOn, locales.SettingsShareExtTitle()).
 									Style(style.NoShrink(true)).
 									OnChange(func() {
-										if a.Act == nil || shareExtBusy {
+										if a.Actions() == nil || shareExtBusy {
 											shareExtOn.Set(readShareExt().Enabled())
 											return
 										}
 										want := shareExtOn.Peek()
 										shareExtBusy = true
 										shareExtErr.Set("")
-										a.Act.SetShareExtensionEnabled(want, func(next shareext.Status, errMsg string) {
+										a.Actions().SetShareExtensionEnabled(want, func(next shareext.Status, errMsg string) {
 											shareExtBusy = false
 											if errMsg != "" {
 												shareExtErr.Set(errMsg)
@@ -452,11 +453,11 @@ func (a *App) setupWelcomePipelineBody() {
 										})
 									})
 							})
-							ui.Text(locales.UpgradeWelcomeShareExtBody()).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.55))
+							ui.Text(locales.UpgradeWelcomeShareExtBody()).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.55))
 							ui.Show(func() bool { return shareExtErr.Get() != "" }, func() {
 								ui.Row().Style(style.Padding(2, 0, 0, 0)).Children(func() {
 									ui.Text(func() string { return shareExtErr.Get() }).Style(
-										style.FontSize(11.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.4),
+										style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.4),
 										style.SingleLine(true), style.Ellipsis("…"),
 									)
 								})
@@ -465,12 +466,12 @@ func (a *App) setupWelcomePipelineBody() {
 					})
 				}
 
-				ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
+				ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(uitheme.AdaptiveInk.Line))
 
 				// 3. Automatic SQLite v22 upgrade & remote backend rate-limit note
 				upgradeAiryFactListCompact([]upgradeAiryFact{
 					{
-						Icon:  icDisk,
+						Icon:  uitheme.IcDisk,
 						Title: locales.UpgradeWelcomeDBTitle(),
 						Body:  locales.UpgradeWelcomeDBBody(),
 						Tone:  "ok",
@@ -482,27 +483,27 @@ func (a *App) setupWelcomePipelineBody() {
 
 }
 
-func (a *App) setupWelcomePipelineFooter() {
-	f := &a.su
-	f.ensureSignals()
+func (a View) setupWelcomePipelineFooter() {
+	f := a.SetupForm()
+	f.EnsureSignals()
 	type footerKey struct {
-		stage   upgradePipelineStage
+		stage   UpgradePipelineStage
 		step    int
 		hasMore bool
 		canBack bool
 	}
 	ui.DynamicOn(func() footerKey {
-		_ = a.sig.revSetup.Get()
-		canBack := f.upgradeStep > 0 || (f.upgradeStageIdx > 0 && (f.upgradeStages[f.upgradeStageIdx-1] != upgradeStageLegacy || f.upgrade != nil))
-		return footerKey{a.currentUpgradeStage(), f.upgradeStep, f.upgradeStageIdx+1 < len(f.upgradeStages), canBack}
+		_ = a.RevSetup().Get()
+		canBack := f.UpgradeStep > 0 || (f.UpgradeStageIdx > 0 && (f.UpgradeStages[f.UpgradeStageIdx-1] != UpgradeStageLegacy || f.Upgrade != nil))
+		return footerKey{a.CurrentUpgradeStage(), f.UpgradeStep, f.UpgradeStageIdx+1 < len(f.UpgradeStages), canBack}
 	}, func(fk footerKey) {
 		switch fk.stage {
-		case upgradeStageWelcome, upgradeStageALACInfo:
+		case UpgradeStageWelcome, UpgradeStageALACInfo:
 			a.upgradePipelineFooter(
 				fk.canBack, false, func() { a.stepUpgradePipelineBack() },
 				"", false, nil,
 				locales.UpgradeStepNext(), false, func() {
-					a.advanceUpgradeStage()
+					a.AdvanceUpgradeStage()
 				},
 				locales.UpgradeStepNext(), locales.UpgradeEnterAMDLAction(),
 			)
@@ -511,8 +512,8 @@ func (a *App) setupWelcomePipelineFooter() {
 				fk.canBack, false, func() { a.stepUpgradePipelineBack() },
 				"", false, nil,
 				locales.UpgradeEnterAMDLAction(), false, func() {
-					a.markReleaseWelcomeSeen()
-					a.advanceUpgradeStage()
+					a.MarkReleaseWelcomeSeen()
+					a.AdvanceUpgradeStage()
 				},
 				locales.UpgradeStepNext(), locales.UpgradeEnterAMDLAction(),
 			)
@@ -520,20 +521,20 @@ func (a *App) setupWelcomePipelineFooter() {
 	})
 }
 
-func (a *App) setupWASMWelcomePipelineBody() {
+func (a View) setupWASMWelcomePipelineBody() {
 	ui.Column().Key("wasm-welcome-stage").Style(style.Width(style.Fill), style.Gap(18)).Children(func() {
 		upgradePipelineHeader(true, locales.WasmWelcomeEyebrow(), locales.WasmWelcomeTitle(), "")
-		upgradeAiryFactListCompact(wasmWelcomeHighlightFacts(), 16, 2)
+		upgradeAiryFactListCompact(WasmWelcomeHighlightFacts(), 16, 2)
 	})
 }
 
-func (a *App) setupWASMWelcomePipelineFooter() {
+func (a View) setupWASMWelcomePipelineFooter() {
 	skipLabel := ""
 	var onSkip func()
-	if a.SwitchToClassicConsole != nil {
+	if a.SwitchToClassicConsole() != nil {
 		skipLabel = locales.ActionSwitchClassicConsole()
 		onSkip = func() {
-			a.SwitchToClassicConsole()
+			a.SwitchToClassicConsole()()
 		}
 	}
 	a.upgradePipelineFooter(
@@ -541,15 +542,15 @@ func (a *App) setupWASMWelcomePipelineFooter() {
 		skipLabel, false, onSkip,
 		locales.UpgradeEnterAMDLAction(), false, func() {
 			a.markWASMWelcomeSeen()
-			a.advanceUpgradeStage()
+			a.AdvanceUpgradeStage()
 		},
 		locales.UpgradeEnterAMDLAction(),
 	)
 }
 
-func (a *App) setupLegacyPipelineBody() {
-	f := &a.su
-	legacy := f.upgrade
+func (a View) setupLegacyPipelineBody() {
+	f := a.SetupForm()
+	legacy := f.Upgrade
 	if legacy == nil {
 		return
 	}
@@ -559,8 +560,8 @@ func (a *App) setupLegacyPipelineBody() {
 		compact bool
 	}
 	ui.DynamicOn(func() legacyBodyKey {
-		_ = a.sig.revSetup.Get()
-		return legacyBodyKey{step: f.upgradeStep, compact: a.shortSetupViewport()}
+		_ = a.RevSetup().Get()
+		return legacyBodyKey{step: f.UpgradeStep, compact: a.shortSetupViewport()}
 	}, func(lk legacyBodyKey) {
 		step := lk.step
 		gap := float32(24)
@@ -570,32 +571,32 @@ func (a *App) setupLegacyPipelineBody() {
 		ui.Column().Key(fmt.Sprintf("legacy-stage-%d", step)).Style(style.Width(style.Fill), style.Gap(gap)).Children(func() {
 			kicker := a.upgradeStageKicker()
 			if step == 0 {
-				title := a.currentUpgradeTitle()
-				if f.upgradeStageIdx > 0 {
+				title := a.CurrentUpgradeTitle()
+				if f.UpgradeStageIdx > 0 {
 					title = locales.UpgradeStageLegacyLabel()
 				}
-				upgradePipelineHeader(f.upgradeStageIdx == 0, kicker, title, locales.SetupUpgradeStepOverviewSub())
+				upgradePipelineHeader(f.UpgradeStageIdx == 0, kicker, title, locales.SetupUpgradeStepOverviewSub())
 				upgradeAiryArchCompare()
-				upgradeAiryFactList(legacyOverviewFacts())
+				upgradeAiryFactList(LegacyOverviewFacts())
 				return
 			}
 			upgradePipelineHeader(false, kicker, locales.SetupUpgradeStepConfirmTitle(), locales.SetupUpgradeStepConfirmSub())
 			var detected []upgradeAiryFact
 			if legacy.WrapperAddress != "" {
 				detected = append(detected, upgradeAiryFact{
-					Icon: icServer, Title: locales.SetupUpgradeWrapperAddrTitle(),
+					Icon: uitheme.IcServer, Title: locales.SetupUpgradeWrapperAddrTitle(),
 					Body: legacy.WrapperAddress, Tone: "warn",
 				})
 			}
 			if len(legacy.Accounts) > 0 {
 				detected = append(detected, upgradeAiryFact{
-					Icon: icPerson, Title: locales.SetupUpgradeAccountsTitle(),
+					Icon: uitheme.IcPerson, Title: locales.SetupUpgradeAccountsTitle(),
 					Body: legacyAccountsSummary(legacy.Accounts), Tone: "warn",
 				})
 			}
 			if legacy.HasWrapperDir {
 				detected = append(detected, upgradeAiryFact{
-					Icon: icDisk, Title: locales.SetupUpgradeWrapperDirTitle(),
+					Icon: uitheme.IcDisk, Title: locales.SetupUpgradeWrapperDirTitle(),
 					Body: locales.SetupUpgradeWrapperDirSub(), Tone: "muted",
 				})
 			}
@@ -604,20 +605,20 @@ func (a *App) setupLegacyPipelineBody() {
 	})
 
 	ui.Show(func() bool {
-		_ = a.sig.revSetup.Get()
-		return f.upgradeErr != ""
+		_ = a.RevSetup().Get()
+		return f.UpgradeErr != ""
 	}, func() {
 		ui.Text(func() string {
-			_ = a.sig.revSetup.Get()
-			return f.upgradeErr
-		}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.45))
+			_ = a.RevSetup().Get()
+			return f.UpgradeErr
+		}).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.45))
 	})
 
 }
 
-func (a *App) setupLegacyPipelineFooter() {
-	f := &a.su
-	if f.upgrade == nil {
+func (a View) setupLegacyPipelineFooter() {
+	f := a.SetupForm()
+	if f.Upgrade == nil {
 		return
 	}
 	type legacyNavKey struct {
@@ -626,11 +627,11 @@ func (a *App) setupLegacyPipelineFooter() {
 		hasMore bool
 	}
 	ui.DynamicOn(func() legacyNavKey {
-		_ = a.sig.revSetup.Get()
+		_ = a.RevSetup().Get()
 		return legacyNavKey{
-			step:    f.upgradeStep,
-			busy:    f.upgradeBusy,
-			hasMore: f.upgradeStageIdx+1 < len(f.upgradeStages),
+			step:    f.UpgradeStep,
+			busy:    f.UpgradeBusy,
+			hasMore: f.UpgradeStageIdx+1 < len(f.UpgradeStages),
 		}
 	}, func(nk legacyNavKey) {
 		skipLbl := locales.SetupUpgradeKeepLink()
@@ -638,27 +639,27 @@ func (a *App) setupLegacyPipelineFooter() {
 			skipLbl = locales.UpgradeStepSkipStage()
 		}
 		onSkip := func() {
-			if f.upgradeBusy {
+			if f.UpgradeBusy {
 				return
 			}
-			a.Act.SkipLegacyWrapper()
-			f.upgradeErr = ""
-			if f.upgradeStageIdx+1 < len(f.upgradeStages) {
-				a.advanceUpgradeStage()
+			a.Actions().SkipLegacyWrapper()
+			f.UpgradeErr = ""
+			if f.UpgradeStageIdx+1 < len(f.UpgradeStages) {
+				a.AdvanceUpgradeStage()
 				return
 			}
-			f.upgrade = nil
-			f.upgradeStages = nil
-			f.upgradeSession++
-			a.leaveSetup(ScreenHome)
+			f.Upgrade = nil
+			f.UpgradeStages = nil
+			f.UpgradeSession++
+			a.LeaveSetup(uikit.ScreenHome)
 		}
 		if nk.step == 0 {
-			canBack := f.upgradeStageIdx > 0
+			canBack := f.UpgradeStageIdx > 0
 			a.upgradePipelineFooter(
 				canBack, nk.busy, func() { a.stepUpgradePipelineBack() },
 				skipLbl, nk.busy, onSkip,
 				locales.UpgradeStepNext(), false, func() {
-					f.upgradeStep = 1
+					f.UpgradeStep = 1
 					a.Sync()
 				},
 			)
@@ -670,7 +671,7 @@ func (a *App) setupLegacyPipelineFooter() {
 		}
 		a.upgradePipelineFooter(
 			true, nk.busy, func() {
-				if f.upgradeBusy {
+				if f.UpgradeBusy {
 					return
 				}
 				a.stepUpgradePipelineBack()
@@ -683,77 +684,77 @@ func (a *App) setupLegacyPipelineFooter() {
 	})
 }
 
-func (a *App) triggerLegacyWrapperCleanup() {
-	f := &a.su
-	legacy := f.upgrade
-	if legacy == nil || f.upgradeBusy {
+func (a View) triggerLegacyWrapperCleanup() {
+	f := a.SetupForm()
+	legacy := f.Upgrade
+	if legacy == nil || f.UpgradeBusy {
 		return
 	}
-	f.upgradeBusy = true
-	f.upgradeErr = ""
+	f.UpgradeBusy = true
+	f.UpgradeErr = ""
 	prefill := strings.TrimSpace(legacy.PrefillEmail)
 	a.Sync()
-	a.Act.ClearLegacyWrapper(func(errMsg string) {
-		f.upgradeBusy = false
+	a.Actions().ClearLegacyWrapper(func(errMsg string) {
+		f.UpgradeBusy = false
 		if errMsg != "" {
-			f.upgradeErr = errMsg
+			f.UpgradeErr = errMsg
 			a.Sync()
 			return
 		}
-		f.upgrade = nil
-		f.upgradeErr = ""
+		f.Upgrade = nil
+		f.UpgradeErr = ""
 		// In a multi-stage demo pipeline, advance directly to the next stage
 		// inside the same pipeline so progress never resets.
-		if a.Demo && f.upgradeStageIdx+1 < len(f.upgradeStages) {
-			a.advanceUpgradeStage()
+		if a.Demo() && f.UpgradeStageIdx+1 < len(f.UpgradeStages) {
+			a.AdvanceUpgradeStage()
 			return
 		}
-		f.upgradeStages = nil
+		f.UpgradeStages = nil
 		f.upgradeTools = false
-		f.upgradeStep = 0
-		f.first = true
-		f.mode = mode.Standalone
+		f.UpgradeStep = 0
+		f.First = true
+		f.Mode = mode.Standalone
 		if prefill != "" {
-			f.login.user = prefill
-			f.login.pass = ""
-			f.login.code = ""
-			f.login.syncSignals()
+			f.Login.User = prefill
+			f.Login.Pass = ""
+			f.Login.Code = ""
+			f.Login.SyncSignals()
 		}
 		a.Sync()
 	})
 }
 
-func (a *App) upgradeTool(id string) *client.UpgradeTool {
-	if a.Store == nil {
+func (a View) UpgradeTool(id string) *client.UpgradeTool {
+	if a.Store() == nil {
 		return nil
 	}
 	if id != "" {
-		if t := a.Store.Upgrades.Tool(id); t != nil {
+		if t := a.Store().Upgrades.Tool(id); t != nil {
 			return t
 		}
 	}
-	if id == client.UpgradeToolFaststartM4A && len(a.Store.Upgrades.Tools) > 0 {
-		return &a.Store.Upgrades.Tools[0]
+	if id == client.UpgradeToolFaststartM4A && len(a.Store().Upgrades.Tools) > 0 {
+		return &a.Store().Upgrades.Tools[0]
 	}
 	return nil
 }
 
-func (a *App) primaryUpgradeTool() *client.UpgradeTool {
-	return a.upgradeTool(client.UpgradeToolFaststartM4A)
+func (a View) primaryUpgradeTool() *client.UpgradeTool {
+	return a.UpgradeTool(client.UpgradeToolFaststartM4A)
 }
 
 // upgradeToolState normalizes tool state for display and CTA gating when
 // loading/polling upgrades fails or completes without the requested tool.
-func (a *App) upgradeToolState(toolID string) (st string, stalled bool) {
-	t := a.upgradeTool(toolID)
-	if a.Store != nil && !a.Store.Upgrades.Loading && !a.Store.Upgrades.Busy && a.Store.Upgrades.Err != "" &&
-		(t == nil || (t.State == client.UpgradeStateScanning && !a.Store.Upgrades.Polling())) {
+func (a View) upgradeToolState(toolID string) (st string, stalled bool) {
+	t := a.UpgradeTool(toolID)
+	if a.Store() != nil && !a.Store().Upgrades.Loading && !a.Store().Upgrades.Busy && a.Store().Upgrades.Err != "" &&
+		(t == nil || (t.State == client.UpgradeStateScanning && !a.Store().Upgrades.Polling())) {
 		return client.UpgradeStateFailed, true
 	}
 	if t != nil {
 		return t.State, false
 	}
-	if a.Store != nil && a.Store.Upgrades.Loaded && !a.Store.Upgrades.Loading {
+	if a.Store() != nil && a.Store().Upgrades.Loaded && !a.Store().Upgrades.Loading {
 		return client.UpgradeStateIdle, false
 	}
 	return client.UpgradeStateScanning, false
@@ -765,47 +766,47 @@ type setupFootItem struct {
 	onClick func()
 }
 
-func (a *App) dismissUpgradeClient(id string) {
-	if a.Demo || id == "" {
+func (a View) dismissUpgradeClient(id string) {
+	if a.Demo() || id == "" {
 		return
 	}
-	if a.Settings.UpgradeDismissed(id) {
+	if a.Settings().UpgradeDismissed(id) {
 		return
 	}
-	s := a.Settings
+	s := a.Settings()
 	s.DismissUpgrade(id)
-	a.Settings = s
-	a.Act.ApplySettings(s)
+	a.SetSettings(s)
+	a.Actions().ApplySettings(s)
 }
 
 // LeaveUpgradeGuide clears upgrade pipeline state and exits ScreenSetup.
-func (a *App) LeaveUpgradeGuide() {
-	a.leaveUpgradeGuide()
+func (a View) LeaveUpgradeGuide() {
+	a.ExitUpgradeGuide()
 }
 
-func (a *App) leaveUpgradeGuide() {
-	a.su.upgrade = nil
-	a.su.upgradeErr = ""
-	a.su.upgradeStages = nil
-	a.su.upgradeStageIdx = 0
-	a.su.upgradeSession++
-	a.su.upgradeWelcomeFlow = false
-	a.su.upgradeTools = false
-	a.su.upgradeStep = 0
-	if a.su.first || a.su.back == ScreenSetup {
-		if a.Demo {
-			a.leaveSetup(ScreenQueue)
+func (a View) ExitUpgradeGuide() {
+	a.SetupForm().Upgrade = nil
+	a.SetupForm().UpgradeErr = ""
+	a.SetupForm().UpgradeStages = nil
+	a.SetupForm().UpgradeStageIdx = 0
+	a.SetupForm().UpgradeSession++
+	a.SetupForm().upgradeWelcomeFlow = false
+	a.SetupForm().upgradeTools = false
+	a.SetupForm().UpgradeStep = 0
+	if a.SetupForm().First || a.SetupForm().Back == uikit.ScreenSetup {
+		if a.Demo() {
+			a.LeaveSetup(uikit.ScreenQueue)
 		} else {
-			a.leaveSetup(ScreenHome)
+			a.LeaveSetup(uikit.ScreenHome)
 		}
 		return
 	}
-	a.leaveSetup(a.su.back)
+	a.LeaveSetup(a.SetupForm().Back)
 }
 
-func (a *App) setupToolPipelineBody(toolID string) {
-	f := &a.su
-	f.ensureSignals()
+func (a View) setupToolPipelineBody(toolID string) {
+	f := a.SetupForm()
+	f.EnsureSignals()
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 
@@ -820,8 +821,8 @@ func (a *App) setupToolPipelineBody(toolID string) {
 		compact      bool
 	}
 	ui.DynamicOn(func() bodyKey {
-		_ = a.sig.revSetup.Get()
-		_ = a.sig.revServer.Get()
+		_ = a.RevSetup().Get()
+		_ = a.RevServer().Get()
 		st, stalled := a.upgradeToolState(toolID)
 		phase := "wizard"
 		if st == client.UpgradeStateRunning {
@@ -831,12 +832,12 @@ func (a *App) setupToolPipelineBody(toolID string) {
 		}
 		return bodyKey{
 			toolID:       toolID,
-			step:         f.upgradeStep,
-			locked:       a.upgradeWizardLocked(),
+			step:         f.UpgradeStep,
+			locked:       a.UpgradeWizardLocked(),
 			phase:        phase,
-			paddingOnly:  a.upgradeTool(toolID).PaddingOnly(),
-			legacyServer: !isFLAC && !isALACRepair && !a.supportsTagPadding(),
-			scanning:     f.upgradeStep == 0 && st == client.UpgradeStateScanning && !stalled,
+			paddingOnly:  a.UpgradeTool(toolID).PaddingOnly(),
+			legacyServer: !isFLAC && !isALACRepair && !a.SupportsTagPadding(),
+			scanning:     f.UpgradeStep == 0 && st == client.UpgradeStateScanning && !stalled,
 			compact:      a.shortSetupViewport(),
 		}
 	}, func(bk bodyKey) {
@@ -875,13 +876,13 @@ func (a *App) setupToolPipelineBody(toolID string) {
 		switch bk.step {
 		case 0:
 			ui.Column().Key(toolID+"-step-0").Style(style.Width(style.Fill), style.Gap(stepGap)).Children(func() {
-				title := a.currentUpgradeTitle()
+				title := a.CurrentUpgradeTitle()
 				sub := locales.UpgradeGuideSubtitle()
 				if bk.legacyServer {
 					sub = locales.UpgradeLegacyGuideSubtitle()
 				}
 				if isFLAC {
-					if f.upgradeStageIdx > 0 || !f.upgradeWelcomeFlow {
+					if f.UpgradeStageIdx > 0 || !f.upgradeWelcomeFlow {
 						title = locales.UpgradeFLACTitle()
 					}
 					sub = locales.UpgradeFLACSubtitle()
@@ -892,13 +893,13 @@ func (a *App) setupToolPipelineBody(toolID string) {
 				if bk.scanning {
 					sub = locales.UpgradeGuideScanningSubtitle()
 				}
-				if !isFLAC && !isALACRepair && (f.upgradeStageIdx > 0 || (!f.first && !f.upgradeWelcomeFlow)) {
+				if !isFLAC && !isALACRepair && (f.UpgradeStageIdx > 0 || (!f.First && !f.upgradeWelcomeFlow)) {
 					title = locales.UpgradeFaststartTitle()
 				}
 				if bk.paddingOnly && !bk.scanning {
 					kicker, title, sub = locales.UpgradeTagOptional(), locales.UpgradeTagTitle(), locales.UpgradeTagSubtitle()
 				}
-				upgradePipelineHeader(f.upgradeStageIdx == 0 && !bk.compact, kicker, title, sub)
+				upgradePipelineHeader(f.UpgradeStageIdx == 0 && !bk.compact, kicker, title, sub)
 				a.setupToolStatusStrip(toolID)
 				if isFLAC {
 					upgradeAiryCompare(alacToFLACCompareRows())
@@ -920,11 +921,11 @@ func (a *App) setupToolPipelineBody(toolID string) {
 				}
 				upgradePipelineHeader(false, kicker, title, sub)
 				if isFLAC {
-					upgradeAiryFactList(alacToFLACEffectFacts())
+					upgradeAiryFactList(AlacToFLACEffectFacts())
 				} else if isALACRepair {
-					upgradeAiryFactList(alacRepairEffectFacts())
+					upgradeAiryFactList(AlacRepairEffectFacts())
 				} else {
-					facts := faststartEffectFacts()
+					facts := FaststartEffectFacts()
 					if bk.paddingOnly {
 						facts[1].Title, facts[1].Body = locales.UpgradeTagNewTag(), locales.UpgradeTagHashBody()
 					}
@@ -952,26 +953,26 @@ func (a *App) setupToolPipelineBody(toolID string) {
 	})
 
 	ui.Show(func() bool {
-		_ = a.sig.revServer.Get()
-		t := a.upgradeTool(toolID)
-		return a.Store.Upgrades.Err != "" || (t != nil && t.LastError != "")
+		_ = a.RevServer().Get()
+		t := a.UpgradeTool(toolID)
+		return a.Store().Upgrades.Err != "" || (t != nil && t.LastError != "")
 	}, func() {
 		ui.Text(func() string {
-			_ = a.sig.revServer.Get()
-			if a.Store.Upgrades.Err != "" {
-				return a.Store.Upgrades.Err
+			_ = a.RevServer().Get()
+			if a.Store().Upgrades.Err != "" {
+				return a.Store().Upgrades.Err
 			}
-			if t := a.upgradeTool(toolID); t != nil {
+			if t := a.UpgradeTool(toolID); t != nil {
 				return t.LastError
 			}
 			return ""
-		}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.45), a.revealMotion())
+		}).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.45), a.RevealMotion())
 	})
 }
 
-func (a *App) setupToolPipelineFooter(toolID string) {
-	f := &a.su
-	f.ensureSignals()
+func (a View) setupToolPipelineFooter(toolID string) {
+	f := a.SetupForm()
+	f.EnsureSignals()
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 
@@ -991,15 +992,15 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 		canBack      bool
 	}
 	ui.DynamicOn(func() ctaKey {
-		_ = a.sig.revSetup.Get()
-		_ = a.sig.revServer.Get()
-		t := a.upgradeTool(toolID)
+		_ = a.RevSetup().Get()
+		_ = a.RevServer().Get()
+		t := a.UpgradeTool(toolID)
 		st, loadFailed := a.upgradeToolState(toolID)
 		act := 0
 		dbSync := 0
 		hasProbe := false
 		scopeMatches := false
-		wantScope := f.upgradeScope
+		wantScope := f.UpgradeScope
 		if wantScope != client.UpgradeScopeDir {
 			wantScope = client.UpgradeScopeDB
 		}
@@ -1013,15 +1014,15 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			}
 			scopeMatches = probeScope == wantScope
 			if scopeMatches && isALACRepair && wantScope == client.UpgradeScopeDir {
-				scopeMatches = strings.TrimSpace(t.Options.Dir) == strings.TrimSpace(f.upgradeDir)
+				scopeMatches = strings.TrimSpace(t.Options.Dir) == strings.TrimSpace(f.UpgradeDir)
 			}
 		}
-		canBack := f.upgradeStep > 0 || (f.upgradeStageIdx > 0 && (f.upgradeStages[f.upgradeStageIdx-1] != upgradeStageLegacy || f.upgrade != nil))
+		canBack := f.UpgradeStep > 0 || (f.UpgradeStageIdx > 0 && (f.UpgradeStages[f.UpgradeStageIdx-1] != UpgradeStageLegacy || f.Upgrade != nil))
 		return ctaKey{
 			toolID:       toolID,
-			step:         f.upgradeStep,
-			stageIdx:     f.upgradeStageIdx,
-			hasMore:      f.upgradeStageIdx+1 < len(f.upgradeStages),
+			step:         f.UpgradeStep,
+			stageIdx:     f.UpgradeStageIdx,
+			hasMore:      f.UpgradeStageIdx+1 < len(f.UpgradeStages),
 			state:        st,
 			loadFailed:   loadFailed,
 			actionable:   act,
@@ -1029,31 +1030,31 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			hasProbe:     hasProbe,
 			scopeMatches: scopeMatches,
 			paddingOnly:  t.PaddingOnly(),
-			busy:         a.Store.Upgrades.Busy || a.Store.Upgrades.Loading,
+			busy:         a.Store().Upgrades.Busy || a.Store().Upgrades.Loading,
 			canBack:      canBack,
 		}
 	}, func(ck ctaKey) {
-		t := a.upgradeTool(toolID)
+		t := a.UpgradeTool(toolID)
 		retryLoad := func() {
-			session := a.su.upgradeSession
-			stageIdx := a.su.upgradeStageIdx
-			connGen := a.Store.ConnGen()
-			a.Store.LoadUpgrades(func() {
-				if a.Screen != ScreenSetup ||
-					a.su.upgradeSession != session ||
-					a.su.upgradeStageIdx != stageIdx ||
-					a.currentUpgradeStage() != upgradePipelineStage(toolID) ||
-					a.Store == nil || a.Store.ConnGen() != connGen {
+			session := a.SetupForm().UpgradeSession
+			stageIdx := a.SetupForm().UpgradeStageIdx
+			connGen := a.Store().ConnGen()
+			a.Store().LoadUpgrades(func() {
+				if a.Screen() != uikit.ScreenSetup ||
+					a.SetupForm().UpgradeSession != session ||
+					a.SetupForm().UpgradeStageIdx != stageIdx ||
+					a.CurrentUpgradeStage() != UpgradePipelineStage(toolID) ||
+					a.Store() == nil || a.Store().ConnGen() != connGen {
 					return
 				}
-				if tool := a.upgradeTool(toolID); tool != nil && tool.State == client.UpgradeStateIdle && tool.Probe == nil && !a.Store.Upgrades.HasActive() {
-					a.Store.ScanUpgrade(tool.ID, a.currentUpgradeOptionsFor(toolID))
+				if tool := a.UpgradeTool(toolID); tool != nil && tool.State == client.UpgradeStateIdle && tool.Probe == nil && !a.Store().Upgrades.HasActive() {
+					a.Store().ScanUpgrade(tool.ID, a.CurrentUpgradeOptionsFor(toolID))
 				}
 			})
 		}
 		scanOrReload := func() {
 			if t != nil {
-				a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+				a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 				return
 			}
 			retryLoad()
@@ -1061,7 +1062,7 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 
 		closeLbl := locales.UpgradeEnterAMDLAction()
 		bgCloseLbl := locales.UpgradeMoveBackgroundAction()
-		if !f.first && !f.upgradeWelcomeFlow {
+		if !f.First && !f.upgradeWelcomeFlow {
 			closeLbl = locales.ActionDone()
 			bgCloseLbl = locales.UpgradeMoveBackgroundManual()
 		}
@@ -1070,21 +1071,21 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			bgLbl := bgCloseLbl
 			onBg := func() {
 				if f.upgradeWelcomeFlow {
-					a.markReleaseWelcomeSeen()
+					a.MarkReleaseWelcomeSeen()
 				}
-				a.leaveUpgradeGuide()
+				a.ExitUpgradeGuide()
 			}
 			if ck.hasMore {
 				bgLbl = locales.UpgradeMoveBackgroundContinue()
 				onBg = func() {
-					a.advanceUpgradeStage()
+					a.AdvanceUpgradeStage()
 				}
 			}
 			a.upgradePipelineFooter(
 				false, false, nil,
 				locales.UpgradeCancelFootnote(), false, func() {
 					if t != nil {
-						a.Store.CancelUpgrade(t.ID)
+						a.Store().CancelUpgrade(t.ID)
 					}
 				},
 				bgLbl, false, func() {
@@ -1104,16 +1105,16 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			a.upgradePipelineFooter(
 				false, false, nil,
 				locales.UpgradeScanAgain(), ck.busy, func() {
-					f.upgradeStep = 0
+					f.UpgradeStep = 0
 					scanOrReload()
 					a.Sync()
 				},
 				doneLbl, false, func() {
 					if t != nil {
-						a.Store.DismissUpgrade(t.ID, true)
+						a.Store().DismissUpgrade(t.ID, true)
 						a.dismissUpgradeClient(t.ID)
 					}
-					a.advanceUpgradeStage()
+					a.AdvanceUpgradeStage()
 				},
 				locales.UpgradeStepNext(), closeLbl,
 			)
@@ -1124,23 +1125,23 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 		if ck.paddingOnly {
 			skipLbl = locales.UpgradeTagLater()
 		}
-		if ck.state == client.UpgradeStateScanning && f.first {
+		if ck.state == client.UpgradeStateScanning && f.First {
 			skipLbl = locales.UpgradeSkipScanFootnote()
 		} else if ck.actionable == 0 && ck.dbPathSync == 0 && ck.state == client.UpgradeStateIdle && ck.hasProbe {
 			skipLbl = ""
 		}
 		onSkip := func() {
 			if t != nil {
-				a.Store.DismissUpgrade(t.ID, true)
+				a.Store().DismissUpgrade(t.ID, true)
 				a.dismissUpgradeClient(t.ID)
 			}
-			a.advanceUpgradeStage()
+			a.AdvanceUpgradeStage()
 		}
 
 		if ck.step == 0 {
 			nextLbl := locales.UpgradeStepNext()
 			onNext := func() {
-				f.upgradeStep = 1
+				f.UpgradeStep = 1
 				a.Sync()
 			}
 			// For ALAC repair, keep "Next" active on Step 0 even when the DB scope
@@ -1150,19 +1151,19 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 				if ck.hasMore {
 					onNext = func() {
 						if t != nil {
-							a.Store.DismissUpgrade(t.ID, true)
+							a.Store().DismissUpgrade(t.ID, true)
 							a.dismissUpgradeClient(t.ID)
 						}
-						a.advanceUpgradeStage()
+						a.AdvanceUpgradeStage()
 					}
 				} else {
 					nextLbl = closeLbl
 					onNext = func() {
 						if t != nil {
-							a.Store.DismissUpgrade(t.ID, true)
+							a.Store().DismissUpgrade(t.ID, true)
 							a.dismissUpgradeClient(t.ID)
 						}
-						a.advanceUpgradeStage()
+						a.AdvanceUpgradeStage()
 					}
 				}
 			}
@@ -1179,7 +1180,7 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 				true, false, func() { a.stepUpgradePipelineBack() },
 				skipLbl, false, onSkip,
 				locales.UpgradeStepNext(), false, func() {
-					f.upgradeStep = 2
+					f.UpgradeStep = 2
 					a.Sync()
 				},
 			)
@@ -1204,8 +1205,8 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			default:
 				label = locales.UpgradeStepNext()
 				onClick = func() {
-					f.upgradeStep = 3
-					f.upgradePreviewTab = ""
+					f.UpgradeStep = 3
+					f.UpgradePreviewTab = ""
 					a.Sync()
 				}
 			}
@@ -1254,10 +1255,10 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 			onClick = func() {
 				if t != nil {
 					if ck.actionable == 0 && ck.dbPathSync == 0 {
-						a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+						a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 						return
 					}
-					a.Store.RunUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+					a.Store().RunUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 				}
 			}
 		default:
@@ -1271,14 +1272,14 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 				}
 				onClick = func() {
 					if t != nil {
-						a.Store.RunUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+						a.Store().RunUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 					}
 				}
 			} else if isFLAC && ck.dbPathSync > 0 {
 				label = locales.UpgradeFLACSyncOnlyAction(ck.dbPathSync)
 				onClick = func() {
 					if t != nil {
-						a.Store.RunUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+						a.Store().RunUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 					}
 				}
 			} else if ck.hasProbe {
@@ -1288,10 +1289,10 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 				}
 				onClick = func() {
 					if t != nil {
-						a.Store.DismissUpgrade(t.ID, true)
+						a.Store().DismissUpgrade(t.ID, true)
 						a.dismissUpgradeClient(t.ID)
 					}
-					a.advanceUpgradeStage()
+					a.AdvanceUpgradeStage()
 				}
 			} else {
 				label = locales.UpgradeRescanAction()
@@ -1317,51 +1318,51 @@ func (a *App) setupToolPipelineFooter(toolID string) {
 	})
 }
 
-func (a *App) currentUpgradeOptionsFor(toolID string) client.UpgradeOptions {
-	scope := a.su.upgradeScope
+func (a View) CurrentUpgradeOptionsFor(toolID string) client.UpgradeOptions {
+	scope := a.SetupForm().UpgradeScope
 	if scope != client.UpgradeScopeDir {
 		scope = client.UpgradeScopeDB
 	}
 	opts := client.UpgradeOptions{
 		Scope:           scope,
-		PreserveModTime: client.UpgradeBoolPtr(a.su.upgradeMtime),
+		PreserveModTime: client.UpgradeBoolPtr(a.SetupForm().upgradeMtime),
 	}
 	if toolID == client.UpgradeToolALACToFLAC {
-		cm := a.su.upgradeCoverMode
+		cm := a.SetupForm().upgradeCoverMode
 		if cm == "" {
 			cm = client.UpgradeCoverModeAllJPEG
 		}
 		opts.CoverMode = cm
 	}
 	if toolID == client.UpgradeToolALACRepair && scope == client.UpgradeScopeDir {
-		opts.Dir = strings.TrimSpace(a.su.upgradeDir)
+		opts.Dir = strings.TrimSpace(a.SetupForm().UpgradeDir)
 	}
 	return opts
 }
 
 // setupToolStatusStrip renders a clean unboxed live status strip directly
 // on the backdrop (no opaque gray box cage).
-func (a *App) setupToolStatusStrip(toolID string) {
+func (a View) setupToolStatusStrip(toolID string) {
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 	pctAnim := ui.AnimateTo(func() float32 {
-		_ = a.sig.revServer.Get()
+		_ = a.RevServer().Get()
 		return a.toolProgressPct(toolID)
 	}, ui.Snappy)
 
 	ui.Column().Key(toolID+"-status-strip").Style(
 		style.Width(style.Fill),
-		style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
+		style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 		style.Padding(12, 0), style.Gap(10),
 	).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(30), style.Gap(12), style.Align(style.Center)).Children(func() {
 			ui.DynamicOn(func() string {
-				_ = a.sig.revServer.Get()
+				_ = a.RevServer().Get()
 				st, stalled := a.upgradeToolState(toolID)
 				if stalled {
 					return client.UpgradeStateFailed
 				}
-				if t := a.upgradeTool(toolID); t != nil && t.State == client.UpgradeStateIdle && t.Probe != nil && t.Probe.Actionable == 0 && t.Probe.DBPathSync == 0 {
+				if t := a.UpgradeTool(toolID); t != nil && t.State == client.UpgradeStateIdle && t.Probe != nil && t.Probe.Actionable == 0 && t.Probe.DBPathSync == 0 {
 					return client.UpgradeStateDone
 				}
 				return st
@@ -1370,23 +1371,23 @@ func (a *App) setupToolStatusStrip(toolID string) {
 				var ic *ui.SVG
 				switch st {
 				case client.UpgradeStateDone:
-					bg, fg, ic = adaptiveInk.OKSoft, adaptiveInk.OK, icCheck
+					bg, fg, ic = uitheme.AdaptiveInk.OKSoft, uitheme.AdaptiveInk.OK, uitheme.IcCheck
 				case client.UpgradeStateFailed:
-					bg, fg, ic = adaptiveInk.BadSoft, adaptiveInk.Bad, icWarn
+					bg, fg, ic = uitheme.AdaptiveInk.BadSoft, uitheme.AdaptiveInk.Bad, uitheme.IcWarn
 				case client.UpgradeStateScanning, client.UpgradeStateRunning:
-					bg = adaptiveInk.AccentSoft
+					bg = uitheme.AdaptiveInk.AccentSoft
 				default:
 					if isFLAC {
-						bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, icNote
+						bg, fg, ic = uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, uitheme.IcNote
 					} else if isALACRepair {
-						bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, icShield
+						bg, fg, ic = uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, uitheme.IcShield
 					} else {
-						bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, icBolt
+						bg, fg, ic = uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, uitheme.IcBolt
 					}
 				}
 				uikit.IconWell(30, bg).Children(func() {
 					if ic == nil {
-						ui.Spinner().Style(style.FontSize(14), style.TextColor(adaptiveInk.Accent))
+						ui.Spinner().Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Accent))
 					} else {
 						ui.Icon(ic).Style(style.FontSize(14), style.TextColor(fg))
 					}
@@ -1394,22 +1395,22 @@ func (a *App) setupToolStatusStrip(toolID string) {
 			})
 
 			ui.Text(func() string {
-				_ = a.sig.revServer.Get()
-				if st, _ := a.upgradeToolState(toolID); st == client.UpgradeStateScanning && a.upgradeTool(toolID) != nil {
+				_ = a.RevServer().Get()
+				if st, _ := a.upgradeToolState(toolID); st == client.UpgradeStateScanning && a.UpgradeTool(toolID) != nil {
 					return locales.UpgradeScanningMeta(0, 0)
 				}
-				return a.toolSubText(toolID)
-			}).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.FontSize(13), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
+				return a.ToolSubText(toolID)
+			}).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
 
 			ui.Text(func() string {
-				_ = a.sig.revServer.Get()
-				return a.toolStatText(toolID)
+				_ = a.RevServer().Get()
+				return a.ToolStatText(toolID)
 			}).Style(
 				uikit.MetaStyle(12.5), style.FontWeight(600),
 				style.SingleLine(true), style.NoShrink(true),
 				style.TextColor(func() style.Color {
-					_ = a.sig.revServer.Get()
-					return a.toolStatColor(toolID)
+					_ = a.RevServer().Get()
+					return a.ToolStatColor(toolID)
 				}),
 			)
 		})
@@ -1419,8 +1420,8 @@ func (a *App) setupToolStatusStrip(toolID string) {
 		// oversized cover notice), Failed, and Done states (U-02).
 		ui.Box().Style(style.Width(style.Fill), style.Height(32), style.Justify(style.Center)).Children(func() {
 			ui.DynamicOn(func() string {
-				_ = a.sig.revServer.Get()
-				t := a.upgradeTool(toolID)
+				_ = a.RevServer().Get()
+				t := a.UpgradeTool(toolID)
 				if st, _ := a.upgradeToolState(toolID); t != nil && st == client.UpgradeStateScanning {
 					return "scanning"
 				}
@@ -1433,57 +1434,57 @@ func (a *App) setupToolStatusStrip(toolID string) {
 				case "scanning":
 					ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
 						ui.Box().Style(
-							style.Width(style.Fill), style.Height(4), style.Radius(radiusFull),
-							style.Background(adaptiveInk.Track), style.Overflow(style.Clip),
+							style.Width(style.Fill), style.Height(4), style.Radius(uitheme.RadiusFull),
+							style.Background(uitheme.AdaptiveInk.Track), style.Overflow(style.Clip),
 						).Children(func() {
 							ui.Box().Style(
-								style.Height(style.Fill), style.Radius(radiusFull),
-								style.Background(adaptiveInk.Accent),
+								style.Height(style.Fill), style.Radius(uitheme.RadiusFull),
+								style.Background(uitheme.AdaptiveInk.Accent),
 								style.Width(func() style.Length { return style.Percent(pctAnim.Get()) }),
 							)
 						})
 						ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Gap(10)).Children(func() {
 							ui.Text(func() string {
-								_ = a.sig.revServer.Get()
+								_ = a.RevServer().Get()
 								return a.toolProgressLeft(toolID)
-							}).Style(uikit.MetaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
+							}).Style(uikit.MetaStyle(11), style.TextColor(uitheme.AdaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 							ui.Text(func() string {
-								_ = a.sig.revServer.Get()
+								_ = a.RevServer().Get()
 								return a.toolProgressRight(toolID)
-							}).Style(uikit.MetaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.NoShrink(true))
+							}).Style(uikit.MetaStyle(11), style.TextColor(uitheme.AdaptiveInk.Faint), style.SingleLine(true), style.NoShrink(true))
 						})
 					})
 				case "oversized":
-					uikit.InlineBanner("", bannerWarn,
+					uikit.InlineBanner("", uikit.BannerWarn,
 						style.Height(32), style.Padding(0, 10), style.Gap(7),
 					).Children(func() {
-						ui.Icon(icWarn).Style(style.FontSize(13), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
+						ui.Icon(uitheme.IcWarn).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true))
 						ui.Text(func() string {
-							_ = a.sig.revServer.Get()
-							if t := a.upgradeTool(toolID); t != nil && t.Probe != nil {
+							_ = a.RevServer().Get()
+							if t := a.UpgradeTool(toolID); t != nil && t.Probe != nil {
 								return locales.UpgradeFLACOversizedNotice(t.Probe.OversizedCovers)
 							}
 							return ""
-						}).Style(style.FontSize(12), style.TextColor(adaptiveInk.Warn), style.SingleLine(true), style.Ellipsis("…"))
+						}).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Warn), style.SingleLine(true), style.Ellipsis("…"))
 					})
 				default:
 					ui.Box().Style(
-						style.Width(style.Fill), style.Height(4), style.Radius(radiusFull),
-						style.Background(adaptiveInk.Track), style.Overflow(style.Clip),
+						style.Width(style.Fill), style.Height(4), style.Radius(uitheme.RadiusFull),
+						style.Background(uitheme.AdaptiveInk.Track), style.Overflow(style.Clip),
 					).Children(func() {
 						ui.Box().Style(
-							style.Height(style.Fill), style.Radius(radiusFull),
+							style.Height(style.Fill), style.Radius(uitheme.RadiusFull),
 							style.Background(func() style.Color {
-								_ = a.sig.revServer.Get()
-								t := a.upgradeTool(toolID)
+								_ = a.RevServer().Get()
+								t := a.UpgradeTool(toolID)
 								if t != nil && (t.State == client.UpgradeStateDone || (t.Probe != nil && t.Probe.Actionable == 0)) {
-									return adaptiveInk.OK
+									return uitheme.AdaptiveInk.OK
 								}
-								return adaptiveInk.Accent.Alpha(0.55)
+								return uitheme.AdaptiveInk.Accent.Alpha(0.55)
 							}),
 							style.Width(func() style.Length {
-								_ = a.sig.revServer.Get()
-								t := a.upgradeTool(toolID)
+								_ = a.RevServer().Get()
+								t := a.UpgradeTool(toolID)
 								if t == nil {
 									return style.Percent(0)
 								}
@@ -1508,9 +1509,9 @@ func (a *App) setupToolStatusStrip(toolID string) {
 }
 
 // setupToolLiveProgressBlock renders the spacious running migration meter.
-func (a *App) setupToolLiveProgressBlock(toolID string) {
+func (a View) setupToolLiveProgressBlock(toolID string) {
 	pctAnim := ui.AnimateTo(func() float32 {
-		_ = a.sig.revServer.Get()
+		_ = a.RevServer().Get()
 		return a.toolProgressPct(toolID)
 	}, ui.Snappy)
 
@@ -1519,49 +1520,49 @@ func (a *App) setupToolLiveProgressBlock(toolID string) {
 	).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Gap(12)).Children(func() {
 			ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Align(style.Center), style.Gap(10)).Children(func() {
-				ui.Spinner().Style(style.FontSize(15), style.TextColor(adaptiveInk.Accent))
+				ui.Spinner().Style(style.FontSize(15), style.TextColor(uitheme.AdaptiveInk.Accent))
 				ui.Text(func() string {
-					_ = a.sig.revServer.Get()
-					return a.toolSubText(toolID)
+					_ = a.RevServer().Get()
+					return a.ToolSubText(toolID)
 				}).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.FontSize(13.5), style.FontWeight(550), style.SingleLine(true), style.Ellipsis("…"))
 			})
 			ui.Text(func() string {
-				_ = a.sig.revServer.Get()
-				return a.toolStatText(toolID)
+				_ = a.RevServer().Get()
+				return a.ToolStatText(toolID)
 			}).Style(
-				style.Font(MonoFont), style.FontSize(13), style.FontWeight(600),
-				style.FontFeatures("tnum"), style.TextColor(adaptiveInk.Accent), style.NoShrink(true),
+				style.Font(uitheme.MonoFont), style.FontSize(13), style.FontWeight(600),
+				style.FontFeatures("tnum"), style.TextColor(uitheme.AdaptiveInk.Accent), style.NoShrink(true),
 			)
 		})
 
 		ui.Box().Style(
-			style.Width(style.Fill), style.Height(6), style.Radius(radiusFull),
-			style.Background(adaptiveInk.Track), style.Overflow(style.Clip),
+			style.Width(style.Fill), style.Height(6), style.Radius(uitheme.RadiusFull),
+			style.Background(uitheme.AdaptiveInk.Track), style.Overflow(style.Clip),
 		).Children(func() {
 			ui.Box().Style(
-				style.Height(style.Fill), style.Radius(radiusFull),
-				style.Background(adaptiveInk.Accent),
+				style.Height(style.Fill), style.Radius(uitheme.RadiusFull),
+				style.Background(uitheme.AdaptiveInk.Accent),
 				style.Width(func() style.Length { return style.Percent(pctAnim.Get()) }),
 			)
 		})
 
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Gap(12)).Children(func() {
 			ui.Text(func() string {
-				_ = a.sig.revServer.Get()
+				_ = a.RevServer().Get()
 				return a.toolProgressLeft(toolID)
-			}).Style(uikit.MetaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
+			}).Style(uikit.MetaStyle(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 			ui.Text(func() string {
-				_ = a.sig.revServer.Get()
+				_ = a.RevServer().Get()
 				return a.toolProgressRight(toolID)
-			}).Style(uikit.MetaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.NoShrink(true))
+			}).Style(uikit.MetaStyle(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.NoShrink(true))
 		})
 	})
 }
 
 // setupToolOptionsPanel renders the spacious Step 3 configuration controls
 // directly on the backdrop without an enclosing gray box.
-func (a *App) setupToolOptionsPanel(toolID string) {
-	f := &a.su
+func (a View) setupToolOptionsPanel(toolID string) {
+	f := a.SetupForm()
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 	ui.Column().Key(toolID+"-options-panel").Style(
@@ -1572,7 +1573,7 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(3)).Children(func() {
 				ui.Text(locales.UpgradeScopeLabel()).Style(style.FontSize(13.5), style.FontWeight(600))
 				ui.Text(func() string {
-					if f.upgradeScopeSig.Get() == 1 {
+					if f.UpgradeScopeSig.Get() == 1 {
 						if isALACRepair {
 							return locales.UpgradeALACRepairScopeDirDesc()
 						}
@@ -1582,15 +1583,15 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 						return locales.UpgradeALACRepairScopeDBDesc()
 					}
 					return locales.UpgradeScopeDBDesc()
-				}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
+				}).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45))
 			})
-			ui.DynamicOn(a.isPhone, func(phone bool) {
+			ui.DynamicOn(a.IsPhone, func(phone bool) {
 				renderSeg := func() {
 					labels := []string{locales.UpgradeScopeDB(), locales.UpgradeScopeDir()}
 					if isALACRepair {
 						labels = []string{locales.SettingsALACRepairScopeDB(), locales.SettingsALACRepairScopeDir()}
 					}
-					uikit.Segmented("upgrade-scope-seg-"+toolID, f.upgradeScopeSig, labels, nil)
+					uikit.Segmented("upgrade-scope-seg-"+toolID, f.UpgradeScopeSig, labels, nil)
 				}
 				if phone {
 					uikit.ScrollXStrip("upgrade-scope-scroll-"+toolID, renderSeg).Style(style.Width(style.Fill))
@@ -1599,7 +1600,7 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 				ui.Row().Children(renderSeg)
 			})
 			ui.Watch(func() int {
-				return f.upgradeScopeSig.Get()
+				return f.UpgradeScopeSig.Get()
 			}, func(idx, prev int) {
 				if idx == prev {
 					return
@@ -1608,57 +1609,57 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 				if idx == 1 {
 					nextScope = client.UpgradeScopeDir
 				}
-				if f.upgradeScope == nextScope {
+				if f.UpgradeScope == nextScope {
 					return
 				}
-				f.upgradeScope = nextScope
+				f.UpgradeScope = nextScope
 				a.Sync()
-				if t := a.upgradeTool(toolID); t != nil {
-					a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+				if t := a.UpgradeTool(toolID); t != nil {
+					a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 				}
 			})
 
 			if isALACRepair {
 				ui.Show(func() bool {
-					return f.upgradeScopeSig.Get() == 1
+					return f.UpgradeScopeSig.Get() == 1
 				}, func() {
-					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center), a.settingsReveal()).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center), a.SettingsReveal()).Children(func() {
 						ui.TextInput(f.upgradeDirSig).Key("upgrade-alac-repair-dir").
 							Placeholder(locales.SettingsALACRepairDirPlaceholder()).
 							Style(
 								style.Grow(1), style.Height(34), style.Padding(0, 10),
-								style.Radius(radiusControl), style.Background(adaptiveInk.Track),
-								style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
-								style.FontSize(12.5), style.TextColor(adaptiveInk.Fg),
+								style.Radius(uitheme.RadiusControl), style.Background(uitheme.AdaptiveInk.Track),
+								style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line),
+								style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Fg),
 							).OnChange(func() {
-							f.upgradeDir = f.upgradeDirSig.Peek()
+							f.UpgradeDir = f.upgradeDirSig.Peek()
 							a.Sync()
 						})
 						ui.Show(func() bool {
-							return a.sig.appRuntime.Get().Settings.Mode == mode.Standalone
+							return a.RuntimeSettings().Mode == mode.Standalone
 						}, func() {
-							button(buttonPlain, locales.ActionChooseEllipsis(), nil).Style(style.Height(34), style.NoShrink(true)).OnClick(func() {
+							uikit.Button(uikit.ButtonPlain, locales.ActionChooseEllipsis(), nil).Style(style.Height(34), style.NoShrink(true)).OnClick(func() {
 								start := strings.TrimSpace(f.upgradeDirSig.Peek())
 								if start == "" {
-									start = uikit.ValueText(a.configVal("download.downloads_dir"))
+									start = uikit.ValueText(a.ConfigVal("download.downloads_dir"))
 								}
-								a.Act.ChooseFolder(start, func(dir string) {
+								a.Actions().ChooseFolder(start, func(dir string) {
 									if dir != "" {
-										f.upgradeDir = dir
+										f.UpgradeDir = dir
 										f.upgradeDirSig.Set(dir)
 										a.Sync()
-										if t := a.upgradeTool(toolID); t != nil {
-											a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+										if t := a.UpgradeTool(toolID); t != nil {
+											a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 										}
 									}
 								})
 							})
 						})
-						button(buttonPlain, locales.SettingsALACRepairScan(), nil).Style(style.Height(34), style.NoShrink(true)).OnClick(func() {
-							f.upgradeDir = f.upgradeDirSig.Peek()
+						uikit.Button(uikit.ButtonPlain, locales.SettingsALACRepairScan(), nil).Style(style.Height(34), style.NoShrink(true)).OnClick(func() {
+							f.UpgradeDir = f.upgradeDirSig.Peek()
 							a.Sync()
-							if t := a.upgradeTool(toolID); t != nil {
-								a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(toolID))
+							if t := a.UpgradeTool(toolID); t != nil {
+								a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(toolID))
 							}
 						})
 					})
@@ -1666,12 +1667,12 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 			}
 		})
 
-		ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
+		ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(uitheme.AdaptiveInk.Line))
 
 		ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Center)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 				ui.Text(locales.UpgradePreserveMtimeLabel()).Style(style.FontSize(13.5), style.FontWeight(600))
-				ui.Text(locales.UpgradePreserveMtimeDesc()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
+				ui.Text(locales.UpgradePreserveMtimeDesc()).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45))
 			})
 			uikit.Toggle("upgrade-preserve-mtime-"+toolID, f.upgradeMtimeSig, locales.UpgradePreserveMtimeLabel()).Style(style.NoShrink(true)).OnChange(func() {
 				f.upgradeMtime = f.upgradeMtimeSig.Peek()
@@ -1680,13 +1681,13 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 		})
 
 		if isFLAC {
-			ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
+			ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(uitheme.AdaptiveInk.Line))
 
 			ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(3)).Children(func() {
 					ui.Text(locales.UpgradeFLACCoverModeLabel()).Style(style.FontSize(13.5), style.FontWeight(600))
 					ui.Text(func() string {
-						switch f.upgradeCoverModeSig.Get() {
+						switch f.UpgradeCoverModeSig.Get() {
 						case 1:
 							return locales.UpgradeFLACCoverModeOversizedDesc()
 						case 2:
@@ -1694,11 +1695,11 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 						default:
 							return locales.UpgradeFLACCoverModeAllJPEGDesc()
 						}
-					}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
+					}).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45))
 				})
-				ui.DynamicOn(a.isPhone, func(phone bool) {
+				ui.DynamicOn(a.IsPhone, func(phone bool) {
 					renderSeg := func() {
-						uikit.Segmented("upgrade-cover-mode-seg", f.upgradeCoverModeSig, []string{
+						uikit.Segmented("upgrade-cover-mode-seg", f.UpgradeCoverModeSig, []string{
 							locales.UpgradeFLACCoverModeAllJPEG(),
 							locales.UpgradeFLACCoverModeOversized(),
 							locales.UpgradeFLACCoverModeNone(),
@@ -1711,7 +1712,7 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 					ui.Row().Children(renderSeg)
 				})
 				ui.Watch(func() int {
-					return f.upgradeCoverModeSig.Get()
+					return f.UpgradeCoverModeSig.Get()
 				}, func(idx, prev int) {
 					if idx == prev {
 						return
@@ -1728,14 +1729,14 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 	})
 }
 
-func (a *App) toolStatText(toolID string) string {
+func (a View) ToolStatText(toolID string) string {
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 	st, stalled := a.upgradeToolState(toolID)
 	if stalled {
 		return locales.ActionTestFailed()
 	}
-	t := a.upgradeTool(toolID)
+	t := a.UpgradeTool(toolID)
 	if t == nil {
 		if isFLAC || isALACRepair || st != client.UpgradeStateScanning {
 			return ""
@@ -1790,38 +1791,38 @@ func (a *App) toolStatText(toolID string) string {
 	}
 }
 
-func (a *App) toolStatColor(toolID string) style.Color {
+func (a View) ToolStatColor(toolID string) style.Color {
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	if _, stalled := a.upgradeToolState(toolID); stalled {
-		return adaptiveInk.Bad
+		return uitheme.AdaptiveInk.Bad
 	}
-	t := a.upgradeTool(toolID)
+	t := a.UpgradeTool(toolID)
 	if t == nil {
-		return adaptiveInk.Faint
+		return uitheme.AdaptiveInk.Faint
 	}
 	switch t.State {
 	case client.UpgradeStateScanning:
-		return adaptiveInk.Faint
+		return uitheme.AdaptiveInk.Faint
 	case client.UpgradeStateDone:
-		return adaptiveInk.OK
+		return uitheme.AdaptiveInk.OK
 	case client.UpgradeStateFailed:
-		return adaptiveInk.Bad
+		return uitheme.AdaptiveInk.Bad
 	default:
 		if t.Probe != nil && t.Probe.Actionable == 0 && (!isFLAC || t.Probe.DBPathSync == 0) {
 			if t.Probe.Scanned == 0 {
-				return adaptiveInk.Muted
+				return uitheme.AdaptiveInk.Muted
 			}
-			return adaptiveInk.OK
+			return uitheme.AdaptiveInk.OK
 		}
-		return adaptiveInk.Accent
+		return uitheme.AdaptiveInk.Accent
 	}
 }
 
-func (a *App) toolSubText(toolID string) string {
+func (a View) ToolSubText(toolID string) string {
 	isFLAC := toolID == client.UpgradeToolALACToFLAC
 	isALACRepair := toolID == client.UpgradeToolALACRepair
 	st, stalled := a.upgradeToolState(toolID)
-	t := a.upgradeTool(toolID)
+	t := a.UpgradeTool(toolID)
 	if stalled || (t == nil && st != client.UpgradeStateScanning) {
 		if isFLAC {
 			return locales.UpgradeFLACNotScannedSub()
@@ -1829,7 +1830,7 @@ func (a *App) toolSubText(toolID string) string {
 		if isALACRepair {
 			return locales.UpgradeALACRepairNotScannedSub()
 		}
-		if !a.supportsTagPadding() {
+		if !a.SupportsTagPadding() {
 			return locales.UpgradeLegacyFaststartSub()
 		}
 		return locales.UpgradeGuideSubtitle()
@@ -1862,7 +1863,7 @@ func (a *App) toolSubText(toolID string) string {
 		return locales.UpgradeGuideRunningSubtitle()
 	case client.UpgradeStateDone:
 		if t.LastRun != nil {
-			return locales.UpgradeDoneSub(t.LastRun.Skipped, t.LastRun.Failed, formatUpgradeDuration(t.LastRun.DurationMS), a.su.upgradeMtime)
+			return locales.UpgradeDoneSub(t.LastRun.Skipped, t.LastRun.Failed, formatUpgradeDuration(t.LastRun.DurationMS), a.SetupForm().upgradeMtime)
 		}
 		if isFLAC {
 			return locales.UpgradeFLACDoneSubtitle()
@@ -1903,7 +1904,7 @@ func (a *App) toolSubText(toolID string) string {
 			if t.PaddingOnly() {
 				return locales.UpgradeTagSub(formatUpgradeBytes(t.Probe.EstimatedBytes))
 			}
-			if !a.supportsTagPadding() {
+			if !a.SupportsTagPadding() {
 				return locales.UpgradeLegacyFaststartStatusSub(formatUpgradeBytes(t.Probe.EstimatedBytes))
 			}
 			return locales.UpgradeFaststartSub(formatUpgradeBytes(t.Probe.EstimatedBytes))
@@ -1914,15 +1915,15 @@ func (a *App) toolSubText(toolID string) string {
 		if isALACRepair {
 			return locales.UpgradeALACRepairNotScannedSub()
 		}
-		if !a.supportsTagPadding() {
+		if !a.SupportsTagPadding() {
 			return locales.UpgradeLegacyFaststartSub()
 		}
 		return locales.UpgradeGuideSubtitle()
 	}
 }
 
-func (a *App) toolProgressPct(toolID string) float32 {
-	t := a.upgradeTool(toolID)
+func (a View) toolProgressPct(toolID string) float32 {
+	t := a.UpgradeTool(toolID)
 	if t == nil || t.Progress == nil || t.Progress.Total <= 0 {
 		return 18
 	}
@@ -1936,8 +1937,8 @@ func (a *App) toolProgressPct(toolID string) float32 {
 	return pct
 }
 
-func (a *App) toolProgressLeft(toolID string) string {
-	t := a.upgradeTool(toolID)
+func (a View) toolProgressLeft(toolID string) string {
+	t := a.UpgradeTool(toolID)
 	if t == nil || t.Progress == nil {
 		return ""
 	}
@@ -1950,8 +1951,8 @@ func (a *App) toolProgressLeft(toolID string) string {
 	return ""
 }
 
-func (a *App) toolProgressRight(toolID string) string {
-	t := a.upgradeTool(toolID)
+func (a View) toolProgressRight(toolID string) string {
+	t := a.UpgradeTool(toolID)
 	if t == nil || t.Progress == nil || t.Progress.Total <= 0 {
 		return ""
 	}
@@ -1977,7 +1978,7 @@ func formatUpgradeDuration(ms int64) string {
 // demoUpgradeScenarioBar renders a single quiet popover menu trigger in the
 // top-left titlebar exclusively during interactive WASM / -demo sessions,
 // avoiding pill clutter while keeping every scenario one click away.
-func (a *App) demoUpgradeScenarioBar() {
+func (a View) demoUpgradeScenarioBar() {
 	scenarioLabel := func(id string) string {
 		zh := locales.Current() == "zh-Hans" || locales.Current() == "zh-Hant"
 		switch id {
@@ -2021,29 +2022,29 @@ func (a *App) demoUpgradeScenarioBar() {
 		for _, id := range scenarios {
 			sc := id
 			title := scenarioLabel(sc)
-			if a.DemoActiveScenario == sc || (a.DemoActiveScenario == "" && sc == "ready") {
+			if a.DemoActiveScenario() == sc || (a.DemoActiveScenario() == "" && sc == "ready") {
 				title = "✓ " + title
 			}
-			m.Item(title).OnClick(func() { a.DemoScenario(sc) })
+			m.Item(title).OnClick(func() { a.DemoScenario()(sc) })
 		}
 		m.Separator()
 		themeLabel := uikit.Pick(zh, "切换浅色主题", "Switch to Light")
-		if a.Theme == "light" {
+		if a.Theme() == "light" {
 			themeLabel = uikit.Pick(zh, "切换深色主题", "Switch to Dark")
 		}
-		m.Item(themeLabel).OnClick(func() { a.DemoScenario("toggle-theme") })
+		m.Item(themeLabel).OnClick(func() { a.DemoScenario()("toggle-theme") })
 		langLabel := "切换中文"
 		if zh {
 			langLabel = "Switch to English"
 		}
-		m.Item(langLabel).OnClick(func() { a.DemoScenario("toggle-lang") })
+		m.Item(langLabel).OnClick(func() { a.DemoScenario()("toggle-lang") })
 	})
 	b.Children(func() {
 		ui.Text(func() string {
-			_ = a.sig.revSetup.Get()
-			return "Demo · " + scenarioLabel(a.DemoActiveScenario)
+			_ = a.RevSetup().Get()
+			return "Demo · " + scenarioLabel(a.DemoActiveScenario())
 		}).Style(style.FontSize(12), style.FontWeight(500), uikit.StGhostChildInk, style.SingleLine(true))
-		ui.Icon(icChevron).Style(style.FontSize(11), uikit.StGhostChildInk)
+		ui.Icon(uitheme.IcChevron).Style(style.FontSize(11), uikit.StGhostChildInk)
 	})
 }
 

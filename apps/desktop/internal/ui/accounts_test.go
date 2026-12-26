@@ -146,7 +146,7 @@ func TestAddAccountOpensTheLoginAndCancelClosesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if tt.HasText("Cancel sign-in") || tt.HasText("Log in") || !tt.HasText("Add account") || a.set.login.adding {
+	if tt.HasText("Cancel sign-in") || tt.HasText("Log in") || !tt.HasText("Add account") || a.set.login.Adding {
 		t.Errorf("Cancel sign-in left the login open: %q", tt.Texts())
 	}
 	// The limit's refusal says the backend's words inside the account card.
@@ -508,14 +508,14 @@ func TestAddAccountClearsPreviousLoginEmailWhileLogInAgainPrefills(t *testing.T)
 	// 1. Successful login settle clears f.user, whereas a failed login keeps it
 	// so the user can correct the password without retyping their Apple ID.
 	var form loginForm
-	form.adding, form.user, form.pass, form.code, form.sent = true, "yuriik@126.com", "secret", "123456", true
-	form.settle(store.Login{Err: "wrong password"})
-	if form.user != "yuriik@126.com" || form.pass != "" || form.code != "" || form.sent || !form.adding {
+	form.Adding, form.User, form.Pass, form.Code, form.Sent = true, "yuriik@126.com", "secret", "123456", true
+	form.Settle(store.Login{Err: "wrong password"})
+	if form.User != "yuriik@126.com" || form.Pass != "" || form.Code != "" || form.Sent || !form.Adding {
 		t.Fatalf("failed settle state = %+v, want user preserved and pass/code/sent cleared", form)
 	}
-	form.pass, form.sent = "secret2", true
-	form.settle(store.Login{})
-	if form.user != "" || form.pass != "" || form.code != "" || form.sent || form.adding {
+	form.Pass, form.Sent = "secret2", true
+	form.Settle(store.Login{})
+	if form.User != "" || form.Pass != "" || form.Code != "" || form.Sent || form.Adding {
 		t.Fatalf("successful settle state = %+v, want user/pass/code/adding all cleared", form)
 	}
 
@@ -525,16 +525,16 @@ func TestAddAccountClearsPreviousLoginEmailWhileLogInAgainPrefills(t *testing.T)
 	accts[1].NeedsLogin = true
 	a, tt := accountsSettings(accts)
 	tt.SetReduceMotion(true)
-	a.set.login.user = "yuriik@126.com"
-	a.set.login.syncSignals()
+	a.set.login.User = "yuriik@126.com"
+	a.set.login.SyncSignals()
 	tt.Frame()
 
 	if err := tt.Click("Add account"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.login.user != "" || a.set.login.userSig.Peek() != "" {
-		t.Fatalf("Add account kept stale user draft: user=%q sig=%q", a.set.login.user, a.set.login.userSig.Peek())
+	if a.set.login.User != "" || a.set.login.UserSig.Peek() != "" {
+		t.Fatalf("Add account kept stale user draft: user=%q sig=%q", a.set.login.User, a.set.login.UserSig.Peek())
 	}
 
 	// 3. Cancel sign-in, then clicking "Log in again" on an expired row must
@@ -547,8 +547,8 @@ func TestAddAccountClearsPreviousLoginEmailWhileLogInAgainPrefills(t *testing.T)
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.login.user != "b@icloud.com" || a.set.login.userSig.Peek() != "b@icloud.com" {
-		t.Fatalf("Log in again did not prefill target Apple ID: user=%q sig=%q", a.set.login.user, a.set.login.userSig.Peek())
+	if a.set.login.User != "b@icloud.com" || a.set.login.UserSig.Peek() != "b@icloud.com" {
+		t.Fatalf("Log in again did not prefill target Apple ID: user=%q sig=%q", a.set.login.User, a.set.login.UserSig.Peek())
 	}
 }
 
@@ -814,8 +814,8 @@ func TestLibrarySyncStartOverStatusBoardAndReauthCleanup(t *testing.T) {
 		})
 		defer tt.Close()
 		a.Store.DeviceSlots = store.DeviceSlotsState{Open: true, AccountID: "a1", Label: "a@icloud.com · US", AppleID: "a@icloud.com", ReauthRequired: true, Err: "expired"}
-		a.set.login.ensureSignals()
-		a.set.login.pass, a.set.login.code, a.set.login.sent = "old-pass", "123456", true
+		a.set.login.EnsureSignals()
+		a.set.login.Pass, a.set.login.Code, a.set.login.Sent = "old-pass", "123456", true
 		a.Store.Login.Err, a.Store.Login.Code = "old err", "bad"
 		a.Sync()
 		tt.Frame()
@@ -824,7 +824,7 @@ func TestLibrarySyncStartOverStatusBoardAndReauthCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if !a.Store.DeviceSlots.ReopenAfterLogin || a.set.login.user != "a@icloud.com" || a.set.login.pass != "" || a.set.login.code != "" || a.Store.Login.Err != "" {
+		if !a.Store.DeviceSlots.ReopenAfterLogin || a.set.login.User != "a@icloud.com" || a.set.login.Pass != "" || a.set.login.Code != "" || a.Store.Login.Err != "" {
 			t.Fatalf("reauth kept stale state: slots=%+v form=%+v login=%+v", a.Store.DeviceSlots, a.set.login, a.Store.Login)
 		}
 		if err := tt.Click(locales.AccountCancelSignIn()); err != nil {
@@ -835,14 +835,14 @@ func TestLibrarySyncStartOverStatusBoardAndReauthCleanup(t *testing.T) {
 			t.Fatalf("Cancel sign-in left armed DeviceSlots: %+v", a.Store.DeviceSlots)
 		}
 		// Row-level Log in again also clears stale pass/code/err.
-		a.set.login.pass, a.set.login.code, a.Store.Login.Err = "stale", "999999", "err"
+		a.set.login.Pass, a.set.login.Code, a.Store.Login.Err = "stale", "999999", "err"
 		a.Sync()
 		tt.Frame()
 		if err := tt.Click(locales.AccountLogInAgainLabel("a@icloud.com · United States")); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if a.set.login.user != "a@icloud.com" || a.set.login.pass != "" || a.set.login.code != "" || a.Store.Login.Err != "" {
+		if a.set.login.User != "a@icloud.com" || a.set.login.Pass != "" || a.set.login.Code != "" || a.Store.Login.Err != "" {
 			t.Fatalf("row relogin kept stale state: form=%+v login=%+v", a.set.login, a.Store.Login)
 		}
 	})

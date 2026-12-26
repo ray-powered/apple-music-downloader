@@ -1,4 +1,4 @@
-package ui
+package setupupgrade
 
 import (
 	"github.com/egoist/mygo/style"
@@ -6,6 +6,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/setup"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
@@ -14,18 +15,18 @@ import (
 // server lacks is fixed on the server. A test that answers quickly changes
 // nothing until its answer lands; a slow one dims the last results, which
 // stay, and the Server row says it is testing.
-func (a *App) setupRemote() {
+func (a View) setupRemote() {
 	c := ui.Current()
-	f := &a.su
-	s := a.Setup
+	f := a.SetupForm()
+	s := a.Setup()
 	if s == nil {
 		return
 	}
-	f.ensureSignals()
+	f.EnsureSignals()
 
 	runTest := func() {
-		addr := f.serverAddrSig.Peek()
-		f.serverAddr = addr
+		addr := f.ServerAddrSig.Peek()
+		f.ServerAddr = addr
 		testing := s.Testing != "" && s.Testing == addr
 		if testing || addr == "" {
 			return
@@ -36,15 +37,15 @@ func (a *App) setupRemote() {
 	}
 
 	uikit.Card().Style(
-		style.Padding(0), style.Gap(0), style.Radius(radiusTile),
-		style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
+		style.Padding(0), style.Gap(0), style.Radius(uitheme.RadiusTile),
+		style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line),
 	).Children(func() {
 		a.setupAnimatedHeight("setup-remote-clip", func() {
-			ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
+			ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line}).Children(func() {
 				renderServerInput := func(stacked bool) {
-					in := uikit.FieldLabeled("setup-server", locales.SettingsServerAddress(), f.serverAddrSig, "https://amdl.example.com", true)
+					in := uikit.FieldLabeled("setup-server", locales.SettingsServerAddress(), f.ServerAddrSig, "https://amdl.example.com", true)
 					in.OnChange(func() {
-						f.serverAddr = f.serverAddrSig.Peek()
+						f.ServerAddr = f.ServerAddrSig.Peek()
 						a.Sync()
 					}).OnSubmit(runTest)
 					if stacked {
@@ -52,17 +53,17 @@ func (a *App) setupRemote() {
 					} else {
 						in.Style(style.Height(36))
 					}
-					btn := button(buttonPlain, locales.ActionTestConnection(), nil).Style(style.Height(36)).Disabled(func() bool {
-						_ = a.sig.revSetup.Get()
-						addr := f.serverAddrSig.Get()
+					btn := uikit.Button(uikit.ButtonPlain, locales.ActionTestConnection(), nil).Style(style.Height(36)).Disabled(func() bool {
+						_ = a.RevSetup().Get()
+						addr := f.ServerAddrSig.Get()
 						testing := s.Testing != "" && s.Testing == addr
-						return a.waited(testing, f.serverFrom) || addr == ""
+						return a.Waited(testing, f.serverFrom) || addr == ""
 					}).OnClick(runTest)
 					if stacked {
 						btn.Style(style.Width(style.Fill))
 					}
 				}
-				ui.DynamicOn(a.isPhone, func(phone bool) {
+				ui.DynamicOn(a.IsPhone, func(phone bool) {
 					if phone {
 						ui.Column().Style(style.Width(style.Fill), style.Padding(14, 16), style.Gap(8)).Children(func() {
 							renderServerInput(true)
@@ -83,11 +84,11 @@ func (a *App) setupRemote() {
 					folder     setup.Line
 				}
 				ui.DynamicOn(func() remoteBodyKey {
-					_ = a.sig.revSetup.Get()
+					_ = a.RevSetup().Get()
 					sv := s.Server
-					tested := sv.Address != "" && sv.Address == f.serverAddr
-					testing := s.Testing != "" && s.Testing == f.serverAddr
-					slow := a.waited(testing, f.serverFrom)
+					tested := sv.Address != "" && sv.Address == f.ServerAddr
+					testing := s.Testing != "" && s.Testing == f.ServerAddr
+					slow := a.Waited(testing, f.serverFrom)
 					if !tested {
 						return remoteBodyKey{slow: slow}
 					}
@@ -107,7 +108,7 @@ func (a *App) setupRemote() {
 						if rk.slow {
 							attrs = append(attrs, style.Opacity(0.5))
 						}
-						list := ui.Column().Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line})
+						list := ui.Column().Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line})
 						if len(attrs) > 0 {
 							list.Style(attrs...)
 						}
@@ -139,14 +140,14 @@ func (a *App) setupRemote() {
 		total  int
 	}
 	ui.DynamicOn(func() remoteFootKey {
-		_ = a.sig.revSetup.Get()
+		_ = a.RevSetup().Get()
 		sv := s.Server
-		tested := sv.Address != "" && sv.Address == f.serverAddr
+		tested := sv.Address != "" && sv.Address == f.ServerAddr
 		if !tested {
 			return remoteFootKey{}
 		}
-		testing := s.Testing != "" && s.Testing == f.serverAddr
-		slow := a.waited(testing, f.serverFrom)
+		testing := s.Testing != "" && s.Testing == f.ServerAddr
+		slow := a.Waited(testing, f.serverFrom)
 		ready, total := 0, 0
 		for _, l := range []setup.Line{sv.Reach, sv.Account} {
 			total++
@@ -156,7 +157,7 @@ func (a *App) setupRemote() {
 		}
 		return remoteFootKey{
 			tested: true,
-			same:   a.Settings.Mode == mode.Remote && a.Settings.RemoteURL == f.serverAddr,
+			same:   a.Settings().Mode == mode.Remote && a.Settings().RemoteURL == f.ServerAddr,
 			usable: sv.Reach.State == setup.Ready && !slow,
 			ready:  ready,
 			total:  total,
@@ -166,8 +167,8 @@ func (a *App) setupRemote() {
 			return
 		}
 		if fk.same {
-			button(buttonPrimary, locales.ActionDone(), nil).Style(style.Width(style.Fill), style.Height(42), style.Radius(radiusMenu)).OnClick(func() {
-				a.closeSetup()
+			uikit.Button(uikit.ButtonPrimary, locales.ActionDone(), nil).Style(style.Width(style.Fill), style.Height(42), style.Radius(uitheme.RadiusMenu)).OnClick(func() {
+				a.CloseSetup()
 			})
 			return
 		}
@@ -176,14 +177,12 @@ func (a *App) setupRemote() {
 		if !fk.usable {
 			return
 		}
-		button(buttonPrimary, locales.SetupUseThisServer(), nil).Style(style.Width(style.Fill), style.Height(42), style.Radius(radiusMenu)).OnClick(func() {
-			next := a.Settings
-			next.Mode, next.RemoteURL = mode.Remote, f.serverAddr
-			a.Act.ApplySettings(next)
-			if a.set.loaded {
-				a.set.syncConnectionSettings(next)
-			}
-			a.leaveSetup(ScreenHome)
+		uikit.Button(uikit.ButtonPrimary, locales.SetupUseThisServer(), nil).Style(style.Width(style.Fill), style.Height(42), style.Radius(uitheme.RadiusMenu)).OnClick(func() {
+			next := a.Settings()
+			next.Mode, next.RemoteURL = mode.Remote, f.ServerAddr
+			a.Actions().ApplySettings(next)
+			a.SyncConnectionSettings(next)
+			a.LeaveSetup(uikit.ScreenHome)
 		})
 	})
 }
@@ -198,7 +197,7 @@ func remoteRow(key, title string, l setup.Line, required bool) {
 	}
 	var action func()
 	if required && st != setup.Ready && st != setup.Unchecked {
-		action = func() { uikit.Pill(pillWarn, nil, locales.SetupOnTheServer()) }
+		action = func() { uikit.Pill(uikit.PillWarn, nil, locales.SetupOnTheServer()) }
 	}
 	setupRow(key, st, title, l.Text, false, action, nil)
 }

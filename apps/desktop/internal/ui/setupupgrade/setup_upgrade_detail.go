@@ -1,54 +1,55 @@
-package ui
+package setupupgrade
 
 import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
 
-// upgradePipelineStage identifies one logical upgrade or migration stage in a
+// UpgradePipelineStage identifies one logical upgrade or migration stage in a
 // unified multi-version pipeline (e.g. [LegacyWrapper, FaststartM4A] when
 // upgrading across v2.3 -> v2.5+).
-type upgradePipelineStage string
+type UpgradePipelineStage string
 
 const (
-	upgradeStageWelcome     upgradePipelineStage = "release-welcome"
-	upgradeStageALACInfo    upgradePipelineStage = "release-alac-info"
-	upgradeStageChanges     upgradePipelineStage = "release-changes"
-	upgradeStageWASMWelcome upgradePipelineStage = "wasm-welcome"
-	upgradeStageLegacy      upgradePipelineStage = "legacy-wrapper"
-	upgradeStageFaststart   upgradePipelineStage = client.UpgradeToolFaststartM4A
-	upgradeStageALACToFLAC  upgradePipelineStage = client.UpgradeToolALACToFLAC
-	upgradeStageALACRepair  upgradePipelineStage = client.UpgradeToolALACRepair
+	UpgradeStageWelcome     UpgradePipelineStage = "release-welcome"
+	UpgradeStageALACInfo    UpgradePipelineStage = "release-alac-info"
+	UpgradeStageChanges     UpgradePipelineStage = "release-changes"
+	UpgradeStageWASMWelcome UpgradePipelineStage = "wasm-welcome"
+	UpgradeStageLegacy      UpgradePipelineStage = "legacy-wrapper"
+	UpgradeStageFaststart   UpgradePipelineStage = client.UpgradeToolFaststartM4A
+	UpgradeStageALACToFLAC  UpgradePipelineStage = client.UpgradeToolALACToFLAC
+	upgradeStageALACRepair  UpgradePipelineStage = client.UpgradeToolALACRepair
 )
 
-func (s upgradePipelineStage) toolID() string {
+func (s UpgradePipelineStage) toolID() string {
 	switch s {
-	case upgradeStageFaststart, upgradeStageALACToFLAC, upgradeStageALACRepair:
+	case UpgradeStageFaststart, UpgradeStageALACToFLAC, upgradeStageALACRepair:
 		return string(s)
 	default:
 		return ""
 	}
 }
 
-func (s upgradePipelineStage) stepCount() int {
+func (s UpgradePipelineStage) stepCount() int {
 	switch s {
-	case upgradeStageWelcome:
+	case UpgradeStageWelcome:
 		return 1
-	case upgradeStageALACInfo:
+	case UpgradeStageALACInfo:
 		return 1
-	case upgradeStageChanges:
+	case UpgradeStageChanges:
 		return 1
-	case upgradeStageWASMWelcome:
+	case UpgradeStageWASMWelcome:
 		return 1
-	case upgradeStageLegacy:
+	case UpgradeStageLegacy:
 		return 2
-	case upgradeStageFaststart:
+	case UpgradeStageFaststart:
 		return 3
-	case upgradeStageALACToFLAC:
+	case UpgradeStageALACToFLAC:
 		return 4
 	case upgradeStageALACRepair:
 		return 3
@@ -57,21 +58,21 @@ func (s upgradePipelineStage) stepCount() int {
 	}
 }
 
-func (s upgradePipelineStage) label(version string) string {
+func (s UpgradePipelineStage) label(version string) string {
 	switch s {
-	case upgradeStageWelcome:
+	case UpgradeStageWelcome:
 		return locales.UpgradeStageWelcomeLabel(version)
-	case upgradeStageALACInfo:
+	case UpgradeStageALACInfo:
 		return locales.UpgradeStageALACInfoLabel()
-	case upgradeStageChanges:
+	case UpgradeStageChanges:
 		return locales.UpgradeStageChangesLabel()
-	case upgradeStageWASMWelcome:
+	case UpgradeStageWASMWelcome:
 		return locales.WasmWelcomeEyebrow()
-	case upgradeStageLegacy:
+	case UpgradeStageLegacy:
 		return locales.UpgradeStageLegacyLabel()
-	case upgradeStageFaststart:
+	case UpgradeStageFaststart:
 		return locales.UpgradeStageFaststartLabel()
-	case upgradeStageALACToFLAC:
+	case UpgradeStageALACToFLAC:
 		return locales.UpgradeStageALACToFLACLabel()
 	case upgradeStageALACRepair:
 		return locales.SettingsALACRepairTitle()
@@ -97,7 +98,7 @@ type upgradeCompareRow struct {
 }
 
 var (
-	icArrowHead = icon(`<path d="M5.5 3.5 10.5 8l-5 4.5"/>`)
+	icArrowHead = uitheme.Icon(`<path d="M5.5 3.5 10.5 8l-5 4.5"/>`)
 )
 
 // upgradeAiryFact is one unboxed macOS-style feature or impact row rendered
@@ -110,75 +111,75 @@ type upgradeAiryFact struct {
 	Action func()
 }
 
-func (a *App) upgradePipelineActive() bool {
-	return len(a.su.upgradeStages) > 0 || a.su.upgrade != nil || a.su.upgradeTools
+func (a View) UpgradePipelineActive() bool {
+	return len(a.SetupForm().UpgradeStages) > 0 || a.SetupForm().Upgrade != nil || a.SetupForm().upgradeTools
 }
 
-func (a *App) currentUpgradeStage() upgradePipelineStage {
-	if a.su.upgradeStageIdx >= 0 && a.su.upgradeStageIdx < len(a.su.upgradeStages) {
-		return a.su.upgradeStages[a.su.upgradeStageIdx]
+func (a View) CurrentUpgradeStage() UpgradePipelineStage {
+	if a.SetupForm().UpgradeStageIdx >= 0 && a.SetupForm().UpgradeStageIdx < len(a.SetupForm().UpgradeStages) {
+		return a.SetupForm().UpgradeStages[a.SetupForm().UpgradeStageIdx]
 	}
-	if a.su.upgrade != nil {
-		return upgradeStageLegacy
+	if a.SetupForm().Upgrade != nil {
+		return UpgradeStageLegacy
 	}
-	if a.su.upgradeTools {
-		return upgradeStageFaststart
+	if a.SetupForm().upgradeTools {
+		return UpgradeStageFaststart
 	}
 	return ""
 }
 
-func (a *App) upgradeWizardLocked() bool {
-	switch st := a.currentUpgradeStage(); st {
-	case upgradeStageLegacy:
-		return a.su.upgradeBusy
-	case upgradeStageFaststart, upgradeStageALACToFLAC, upgradeStageALACRepair:
-		t := a.upgradeTool(string(st))
+func (a View) UpgradeWizardLocked() bool {
+	switch st := a.CurrentUpgradeStage(); st {
+	case UpgradeStageLegacy:
+		return a.SetupForm().UpgradeBusy
+	case UpgradeStageFaststart, UpgradeStageALACToFLAC, upgradeStageALACRepair:
+		t := a.UpgradeTool(string(st))
 		return t != nil && t.State == client.UpgradeStateRunning
 	default:
 		return false
 	}
 }
 
-func (a *App) stepUpgradePipelineBack() bool {
-	f := &a.su
-	if f.upgradeStep > 0 {
-		f.upgradeStep--
-		f.upgradeErr = ""
+func (a View) stepUpgradePipelineBack() bool {
+	f := a.SetupForm()
+	if f.UpgradeStep > 0 {
+		f.UpgradeStep--
+		f.UpgradeErr = ""
 		a.Sync()
 		return true
 	}
 	// Allow stepping back into an earlier stage only if it has not been cleared
 	// away (e.g. skipped legacy wrapper still has legacy info or demo replay).
-	if f.upgradeStageIdx > 0 {
-		prev := f.upgradeStages[f.upgradeStageIdx-1]
-		if prev == upgradeStageLegacy && f.upgrade == nil {
+	if f.UpgradeStageIdx > 0 {
+		prev := f.UpgradeStages[f.UpgradeStageIdx-1]
+		if prev == UpgradeStageLegacy && f.Upgrade == nil {
 			return false
 		}
-		f.upgradeStageIdx--
-		f.upgradeStep = prev.stepCount() - 1
-		f.upgradeErr = ""
+		f.UpgradeStageIdx--
+		f.UpgradeStep = prev.stepCount() - 1
+		f.UpgradeErr = ""
 		a.Sync()
 		return true
 	}
 	return false
 }
 
-// advanceUpgradeStage moves to the next stage in the unified pipeline, or exits
+// AdvanceUpgradeStage moves to the next stage in the unified pipeline, or exits
 // cleanly to AMDL when the final stage finishes or is skipped.
-func (a *App) advanceUpgradeStage() {
-	f := &a.su
-	f.upgradeErr = ""
-	if f.upgradeStageIdx+1 < len(f.upgradeStages) {
-		f.upgradeStageIdx++
-		f.upgradeStep = 0
-		next := f.upgradeStages[f.upgradeStageIdx]
-		if next == upgradeStageFaststart || next == upgradeStageALACToFLAC || next == upgradeStageALACRepair {
+func (a View) AdvanceUpgradeStage() {
+	f := a.SetupForm()
+	f.UpgradeErr = ""
+	if f.UpgradeStageIdx+1 < len(f.UpgradeStages) {
+		f.UpgradeStageIdx++
+		f.UpgradeStep = 0
+		next := f.UpgradeStages[f.UpgradeStageIdx]
+		if next == UpgradeStageFaststart || next == UpgradeStageALACToFLAC || next == upgradeStageALACRepair {
 			f.upgradeTools = true
-			if t := a.upgradeTool(string(next)); t != nil {
+			if t := a.UpgradeTool(string(next)); t != nil {
 				if t.Options.Scope == client.UpgradeScopeDir {
-					f.upgradeScope = client.UpgradeScopeDir
+					f.UpgradeScope = client.UpgradeScopeDir
 				}
-				f.upgradeDir = t.Options.Dir
+				f.UpgradeDir = t.Options.Dir
 				if t.Options.PreserveModTime != nil {
 					f.upgradeMtime = *t.Options.PreserveModTime
 				}
@@ -186,39 +187,39 @@ func (a *App) advanceUpgradeStage() {
 					f.upgradeCoverMode = t.Options.CoverMode
 				}
 				if t.State == client.UpgradeStateFailed || t.State == client.UpgradeStateCancelled {
-					f.upgradeStep = next.stepCount() - 1
+					f.UpgradeStep = next.stepCount() - 1
 				}
 			}
-			f.syncSignals()
-			if !a.Store.Upgrades.Loaded && !a.Store.Upgrades.Loading {
-				a.Store.LoadUpgrades(nil)
+			f.SyncSignals()
+			if !a.Store().Upgrades.Loaded && !a.Store().Upgrades.Loading {
+				a.Store().LoadUpgrades(nil)
 			}
-			if next == upgradeStageALACToFLAC || next == upgradeStageALACRepair {
-				if t := a.Store.Upgrades.Tool(string(next)); t != nil && t.State == client.UpgradeStateIdle && t.Probe == nil && !a.Store.Upgrades.HasActive() {
-					a.Store.ScanUpgrade(t.ID, a.currentUpgradeOptionsFor(t.ID))
+			if next == UpgradeStageALACToFLAC || next == upgradeStageALACRepair {
+				if t := a.Store().Upgrades.Tool(string(next)); t != nil && t.State == client.UpgradeStateIdle && t.Probe == nil && !a.Store().Upgrades.HasActive() {
+					a.Store().ScanUpgrade(t.ID, a.CurrentUpgradeOptionsFor(t.ID))
 				}
 			}
 		}
 		a.Sync()
 		return
 	}
-	if f.upgradeWelcomeFlow || isWelcomePipelineStage(a.currentUpgradeStage()) {
-		a.markReleaseWelcomeSeen()
+	if f.upgradeWelcomeFlow || isWelcomePipelineStage(a.CurrentUpgradeStage()) {
+		a.MarkReleaseWelcomeSeen()
 	}
-	if a.currentUpgradeStage() == upgradeStageWASMWelcome {
+	if a.CurrentUpgradeStage() == UpgradeStageWASMWelcome {
 		a.markWASMWelcomeSeen()
 	}
-	a.leaveUpgradeGuide()
+	a.ExitUpgradeGuide()
 }
 
 // upgradeStageKicker returns a quiet eyebrow string ("Stage 1 of 2 · Retire
 // Legacy Wrapper") only when the pipeline spans multiple upgrade stages.
-func (a *App) upgradeStageKicker() string {
-	stages := a.su.upgradeStages
+func (a View) upgradeStageKicker() string {
+	stages := a.SetupForm().UpgradeStages
 	if len(stages) <= 1 {
 		return ""
 	}
-	idx := a.su.upgradeStageIdx
+	idx := a.SetupForm().UpgradeStageIdx
 	if idx < 0 || idx >= len(stages) {
 		return ""
 	}
@@ -237,7 +238,7 @@ func upgradePipelineHeaderWithAction(showIcon bool, kicker, title, subtitle stri
 			appBrandMark(44, 1, style.Margin(0, 0, 4, 0))
 		}
 		if kicker != "" {
-			ui.Text(kicker).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Accent))
+			ui.Text(kicker).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Accent))
 		}
 		if right != nil {
 			ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
@@ -248,7 +249,7 @@ func upgradePipelineHeaderWithAction(showIcon bool, kicker, title, subtitle stri
 			uikit.Display(title, 25)
 		}
 		if subtitle != "" {
-			ui.Text(subtitle).Style(style.FontSize(13.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.55))
+			ui.Text(subtitle).Style(style.FontSize(13.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.55))
 		}
 	})
 }
@@ -258,11 +259,11 @@ func upgradePipelineHeaderWithAction(showIcon bool, kicker, title, subtitle stri
 // Accent, and future steps stay faint. When a single-stage migration tool has
 // nothing to act on or is already running/done, hide the dots so the footer
 // never displays a dangling step indicator beside a single terminal button.
-func (a *App) upgradeFooterStepDots() {
-	if a.upgradeWizardLocked() {
+func (a View) upgradeFooterStepDots() {
+	if a.UpgradeWizardLocked() {
 		return
 	}
-	stages := a.su.upgradeStages
+	stages := a.SetupForm().UpgradeStages
 	if len(stages) == 0 {
 		return
 	}
@@ -272,8 +273,8 @@ func (a *App) upgradeFooterStepDots() {
 			if st == client.UpgradeStateRunning || st == client.UpgradeStateDone {
 				return
 			}
-			t := a.upgradeTool(toolID)
-			if toolID != client.UpgradeToolALACRepair && a.su.upgradeStep == 0 && st == client.UpgradeStateIdle &&
+			t := a.UpgradeTool(toolID)
+			if toolID != client.UpgradeToolALACRepair && a.SetupForm().UpgradeStep == 0 && st == client.UpgradeStateIdle &&
 				t != nil && t.Probe != nil && t.Probe.Actionable == 0 && t.Probe.DBPathSync == 0 {
 				return
 			}
@@ -292,18 +293,18 @@ func (a *App) upgradeFooterStepDots() {
 			ui.Row().Style(style.Align(style.Center), style.Gap(5)).Children(func() {
 				for step := range n {
 					w := float32(5)
-					col := adaptiveInk.Line2
+					col := uitheme.AdaptiveInk.Line2
 					switch {
-					case si < a.su.upgradeStageIdx:
-						col = adaptiveInk.OK
-					case si == a.su.upgradeStageIdx && step < a.su.upgradeStep:
-						col = adaptiveInk.Accent.Alpha(0.45)
-					case si == a.su.upgradeStageIdx && step == a.su.upgradeStep:
+					case si < a.SetupForm().UpgradeStageIdx:
+						col = uitheme.AdaptiveInk.OK
+					case si == a.SetupForm().UpgradeStageIdx && step < a.SetupForm().UpgradeStep:
+						col = uitheme.AdaptiveInk.Accent.Alpha(0.45)
+					case si == a.SetupForm().UpgradeStageIdx && step == a.SetupForm().UpgradeStep:
 						w = 16
-						col = adaptiveInk.Accent
+						col = uitheme.AdaptiveInk.Accent
 					}
 					ui.Box().Style(
-						style.Width(w), style.Height(5), style.Radius(radiusFull),
+						style.Width(w), style.Height(5), style.Radius(uitheme.RadiusFull),
 						style.Background(col),
 					)
 				}
@@ -321,14 +322,14 @@ func upgradeAiryFactList(facts []upgradeAiryFact) {
 func upgradeAiryFactListCompact(facts []upgradeAiryFact, gap, padY float32) {
 	ui.Column().Style(style.Width(style.Fill), style.Gap(gap), style.Padding(padY, 0)).Children(func() {
 		for _, fact := range facts {
-			bg, fg := adaptiveInk.Wash, adaptiveInk.Muted
+			bg, fg := uitheme.AdaptiveInk.Wash, uitheme.AdaptiveInk.Muted
 			switch fact.Tone {
 			case "ok":
-				bg, fg = adaptiveInk.OKSoft, adaptiveInk.OK
+				bg, fg = uitheme.AdaptiveInk.OKSoft, uitheme.AdaptiveInk.OK
 			case "warn":
-				bg, fg = adaptiveInk.WarnSoft, adaptiveInk.Warn
+				bg, fg = uitheme.AdaptiveInk.WarnSoft, uitheme.AdaptiveInk.Warn
 			case "accent":
-				bg, fg = adaptiveInk.AccentSoft, adaptiveInk.Accent
+				bg, fg = uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
 				uikit.IconWell(34, bg, style.Margin(1, 0, 0, 0)).Children(func() {
@@ -348,7 +349,7 @@ func upgradeAiryFactListCompact(facts []upgradeAiryFact, gap, padY float32) {
 						ui.Text(fact.Title).Style(style.FontSize(14), style.FontWeight(600), style.LineHeight(1.35))
 					}
 					if fact.Body != "" {
-						ui.Text(fact.Body).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.55))
+						ui.Text(fact.Body).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.55))
 					}
 				})
 			})
@@ -369,10 +370,10 @@ func upgradeMiniAppMark(muted bool) {
 // upgradeFlowConnector draws a crisp horizontal hairline connector with an
 // integrated arrowhead between architecture nodes.
 func upgradeFlowConnector(accent bool) {
-	col := adaptiveInk.Line2
+	col := uitheme.AdaptiveInk.Line2
 	h := float32(1)
 	if accent {
-		col = adaptiveInk.Accent
+		col = uitheme.AdaptiveInk.Accent
 		h = 1.5
 	}
 	ui.Row().Style(style.Grow(1), style.MinWidth(14), style.Align(style.Center)).Children(func() {
@@ -384,9 +385,9 @@ func upgradeFlowConnector(accent bool) {
 // upgradeFlowNode draws one clean architectural pill/chip with a leading icon.
 func upgradeFlowNode(iconEl func(), text string, bg, fg, border style.Color, faded bool) {
 	attrs := []style.Attr{
-		style.Height(34), style.Radius(radiusControl),
+		style.Height(34), style.Radius(uitheme.RadiusControl),
 		style.Dynamic(func() style.Attr {
-			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == uikit.LayoutPhone {
 				return style.Of(style.Padding(0, 9), style.Gap(6))
 			}
 			return style.Of(style.Padding(0, 12), style.Gap(8))
@@ -418,13 +419,13 @@ func upgradeAiryArchCompare() {
 		// Row 1: v2.3 & earlier (3-hop, muted/retired middle hop).
 		ui.Column().Style(style.Width(style.Fill), style.Gap(9)).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Gap(8), style.Wrap(true)).Children(func() {
-				ui.Text(locales.SetupUpgradeDetailOldBadge()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(adaptiveInk.Muted))
-				ui.Text(locales.SetupUpgradeDetailOldTag()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Faint))
+				ui.Text(locales.SetupUpgradeDetailOldBadge()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Muted))
+				ui.Text(locales.SetupUpgradeDetailOldTag()).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Faint))
 			})
 			ui.Row().Style(
 				style.Width(style.Fill), style.Align(style.Center),
 				style.Dynamic(func() style.Attr {
-					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == uikit.LayoutPhone {
 						return style.Of(style.Wrap(true), style.GapX(4), style.GapY(8))
 					}
 					return style.Gap(8)
@@ -433,19 +434,19 @@ func upgradeAiryArchCompare() {
 				upgradeFlowNode(
 					func() { upgradeMiniAppMark(true) },
 					"AMDL",
-					adaptiveInk.Wash, adaptiveInk.Muted, style.Color{}, true,
+					uitheme.AdaptiveInk.Wash, uitheme.AdaptiveInk.Muted, style.Color{}, true,
 				)
 				upgradeFlowConnector(false)
 				upgradeFlowNode(
-					func() { ui.Icon(icServer).Style(style.FontSize(13), style.TextColor(adaptiveInk.Warn)) },
+					func() { ui.Icon(uitheme.IcServer).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Warn)) },
 					"Wrapper",
-					adaptiveInk.WarnSoft, adaptiveInk.Warn, style.Color{}, true,
+					uitheme.AdaptiveInk.WarnSoft, uitheme.AdaptiveInk.Warn, style.Color{}, true,
 				)
 				upgradeFlowConnector(false)
 				upgradeFlowNode(
-					func() { ui.Icon(icNote).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted)) },
+					func() { ui.Icon(uitheme.IcNote).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted)) },
 					"Apple Music",
-					adaptiveInk.Wash, adaptiveInk.Muted, style.Color{}, true,
+					uitheme.AdaptiveInk.Wash, uitheme.AdaptiveInk.Muted, style.Color{}, true,
 				)
 			})
 		})
@@ -453,13 +454,13 @@ func upgradeAiryArchCompare() {
 		// Row 2: Current AMDL (clean direct built-in path).
 		ui.Column().Style(style.Width(style.Fill), style.Gap(9)).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Gap(8), style.Wrap(true)).Children(func() {
-				ui.Text(locales.SetupUpgradeDetailNewBadge()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(adaptiveInk.Fg))
-				ui.Text(locales.SetupUpgradeDetailNewTag()).Style(style.FontSize(11.5), style.FontWeight(550), style.TextColor(adaptiveInk.OK))
+				ui.Text(locales.SetupUpgradeDetailNewBadge()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg))
+				ui.Text(locales.SetupUpgradeDetailNewTag()).Style(style.FontSize(11.5), style.FontWeight(550), style.TextColor(uitheme.AdaptiveInk.OK))
 			})
 			ui.Row().Style(
 				style.Width(style.Fill), style.Align(style.Center),
 				style.Dynamic(func() style.Attr {
-					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == uikit.LayoutPhone {
 						return style.Of(style.Wrap(true), style.GapX(6), style.GapY(8))
 					}
 					return style.Gap(10)
@@ -468,13 +469,13 @@ func upgradeAiryArchCompare() {
 				upgradeFlowNode(
 					func() { upgradeMiniAppMark(false) },
 					locales.SetupUpgradeDetailSegNative(),
-					adaptiveInk.AccentSoft, adaptiveInk.Accent, style.Color{}, false,
+					uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, style.Color{}, false,
 				)
 				upgradeFlowConnector(true)
 				upgradeFlowNode(
-					func() { ui.Icon(icNote).Style(style.FontSize(13), style.TextColor(adaptiveInk.OK)) },
+					func() { ui.Icon(uitheme.IcNote).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.OK)) },
 					"Apple Music",
-					adaptiveInk.OKSoft, adaptiveInk.OK, style.Color{}, false,
+					uitheme.AdaptiveInk.OKSoft, uitheme.AdaptiveInk.OK, style.Color{}, false,
 				)
 			})
 		})
@@ -491,36 +492,36 @@ func upgradeAiryCompare(rows []upgradeCompareRow) {
 		for _, row := range rows {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center)).Children(func() {
-					ui.Text(row.Badge).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Fg))
+					ui.Text(row.Badge).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg))
 					if row.Tag != "" {
-						tagCol := adaptiveInk.Faint
+						tagCol := uitheme.AdaptiveInk.Faint
 						if row.TagTone == "ok" {
-							tagCol = adaptiveInk.OK
+							tagCol = uitheme.AdaptiveInk.OK
 						} else if row.TagTone == "accent" {
-							tagCol = adaptiveInk.Accent
+							tagCol = uitheme.AdaptiveInk.Accent
 						}
 						ui.Text(row.Tag).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(tagCol))
 					}
 				})
 				// Continuous single-track bar with razor-clean 1px internal dividers.
 				ui.Row().Style(
-					style.Width(style.Fill), style.Height(30), style.Radius(radiusControl),
+					style.Width(style.Fill), style.Height(30), style.Radius(uitheme.RadiusControl),
 					style.Overflow(style.Clip),
-					style.Background(adaptiveInk.Wash),
-				).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Ground}).Children(func() {
+					style.Background(uitheme.AdaptiveInk.Wash),
+				).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Ground}).Children(func() {
 					for _, seg := range row.Segments {
-						bg := adaptiveInk.Wash
-						fg := adaptiveInk.Muted
+						bg := uitheme.AdaptiveInk.Wash
+						fg := uitheme.AdaptiveInk.Muted
 						switch seg.Tone {
 						case "accent":
-							bg = adaptiveInk.AccentSoft
-							fg = adaptiveInk.Accent
+							bg = uitheme.AdaptiveInk.AccentSoft
+							fg = uitheme.AdaptiveInk.Accent
 						case "ok":
-							bg = adaptiveInk.OKSoft
-							fg = adaptiveInk.OK
+							bg = uitheme.AdaptiveInk.OKSoft
+							fg = uitheme.AdaptiveInk.OK
 						case "muted":
-							bg = adaptiveInk.Wash.Alpha(0.55)
-							fg = adaptiveInk.Faint
+							bg = uitheme.AdaptiveInk.Wash.Alpha(0.55)
+							fg = uitheme.AdaptiveInk.Faint
 						}
 						w := seg.Weight
 						if w <= 0 {
@@ -532,14 +533,14 @@ func upgradeAiryCompare(rows []upgradeCompareRow) {
 							style.Padding(0, 8), style.Align(style.Center), style.Justify(style.Center),
 						).Children(func() {
 							ui.Text(seg.Label).Style(
-								style.Font(MonoFont), style.FontSize(11), style.FontWeight(600),
+								style.Font(uitheme.MonoFont), style.FontSize(11), style.FontWeight(600),
 								style.TextColor(fg), style.SingleLine(true), style.Ellipsis("…"),
 							)
 						})
 					}
 				})
 				if row.Caption != "" {
-					ui.Text(row.Caption).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
+					ui.Text(row.Caption).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45))
 				}
 			})
 		}
@@ -549,7 +550,7 @@ func upgradeAiryCompare(rows []upgradeCompareRow) {
 // upgradePipelineFooter renders the calm, balanced macOS Setup Assistant action
 // bar: quiet Back / Skip on the left, grouped step dots in the center, and a
 // composed primary CTA on the right.
-func (a *App) upgradePipelineFooter(
+func (a View) upgradePipelineFooter(
 	showPrev bool, prevDisabled bool, onPrev func(),
 	skipLabel string, skipDisabled bool, onSkip func(),
 	primaryLabel string, primaryDisabled bool, onPrimary func(),
@@ -557,13 +558,13 @@ func (a *App) upgradePipelineFooter(
 ) {
 	renderLeft := func() {
 		if showPrev {
-			b := button(buttonGhost, locales.UpgradeStepPrev(), icBack).Disabled(prevDisabled).Style(style.Height(36))
+			b := uikit.Button(uikit.ButtonGhost, locales.UpgradeStepPrev(), uitheme.IcBack).Disabled(prevDisabled).Style(style.Height(36))
 			if onPrev != nil {
 				b.OnClick(onPrev)
 			}
 		}
 		if skipLabel != "" {
-			b := button(buttonGhost, skipLabel, nil).Disabled(skipDisabled).Style(style.Height(36))
+			b := uikit.Button(uikit.ButtonGhost, skipLabel, nil).Disabled(skipDisabled).Style(style.Height(36))
 			if onSkip != nil {
 				b.OnClick(onSkip)
 			}
@@ -571,8 +572,8 @@ func (a *App) upgradePipelineFooter(
 	}
 	renderPrimary := func(padX float32) {
 		if primaryLabel != "" {
-			b := uikit.ButtonRooms(buttonPrimary, primaryLabel, nil, primaryDisabled, primaryRooms...).Style(
-				style.Height(38), style.Padding(0, padX), style.Radius(radiusControl), style.NoShrink(true),
+			b := uikit.ButtonRooms(uikit.ButtonPrimary, primaryLabel, nil, primaryDisabled, primaryRooms...).Style(
+				style.Height(38), style.Padding(0, padX), style.Radius(uitheme.RadiusControl), style.NoShrink(true),
 			)
 			if onPrimary != nil {
 				b.OnClick(onPrimary)
@@ -580,11 +581,11 @@ func (a *App) upgradePipelineFooter(
 		}
 	}
 
-	ui.DynamicOn(a.isPhone, func(phone bool) {
+	ui.DynamicOn(a.IsPhone, func(phone bool) {
 		if phone {
 			ui.Column().Style(
 				style.Width(style.Fill),
-				style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line),
+				style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 				style.Margin(6, 0, 0, 0), style.Padding(12, 0, 0, 0),
 				style.Gap(10), style.Align(style.Stretch),
 			).Children(func() {
@@ -607,7 +608,7 @@ func (a *App) upgradePipelineFooter(
 
 		ui.Row().Style(
 			style.Width(style.Fill),
-			style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line),
+			style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 			style.Dynamic(func() style.Attr {
 				if a.shortSetupViewport() {
 					return style.Of(style.Margin(0), style.Padding(12, 0, 0, 0))
@@ -674,28 +675,28 @@ func faststartCompareRows(paddingOnly, legacyServer bool) []upgradeCompareRow {
 	return rows
 }
 
-func faststartEffectFacts() []upgradeAiryFact {
+func FaststartEffectFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icCheck,
+			Icon:  uitheme.IcCheck,
 			Title: locales.UpgradeFaststartFactLosslessTitle(),
 			Body:  locales.UpgradeFaststartFactLosslessBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icWarn,
+			Icon:  uitheme.IcWarn,
 			Title: locales.UpgradeFaststartFactHashTitle(),
 			Body:  locales.UpgradeFaststartFactHashBody(),
 			Tone:  "warn",
 		},
 		{
-			Icon:  icClock,
+			Icon:  uitheme.IcClock,
 			Title: locales.UpgradeFaststartFactMtimeTitle(),
 			Body:  locales.UpgradeFaststartFactMtimeBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icDisk,
+			Icon:  uitheme.IcDisk,
 			Title: locales.UpgradeFaststartFactSafetyTitle(),
 			Body:  locales.UpgradeFaststartFactSafetyBody(),
 			Tone:  "ok",
@@ -703,16 +704,16 @@ func faststartEffectFacts() []upgradeAiryFact {
 	}
 }
 
-func legacyOverviewFacts() []upgradeAiryFact {
+func LegacyOverviewFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icCheck,
+			Icon:  uitheme.IcCheck,
 			Title: locales.SetupUpgradeFactKeepTitle(),
 			Body:  locales.SetupUpgradeFactKeepBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icPerson,
+			Icon:  uitheme.IcPerson,
 			Title: locales.SetupUpgradeFactReloginTitle(),
 			Body:  locales.SetupUpgradeFactReloginBody(),
 			Tone:  "warn",
@@ -748,28 +749,28 @@ func alacToFLACCompareRows() []upgradeCompareRow {
 	}
 }
 
-func alacToFLACEffectFacts() []upgradeAiryFact {
+func AlacToFLACEffectFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icCheck,
+			Icon:  uitheme.IcCheck,
 			Title: locales.UpgradeFLACFactLosslessTitle(),
 			Body:  locales.UpgradeFLACFactLosslessBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icNote,
+			Icon:  uitheme.IcNote,
 			Title: locales.UpgradeFLACFactLossyTitle(),
 			Body:  locales.UpgradeFLACFactLossyBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icWarn,
+			Icon:  uitheme.IcWarn,
 			Title: locales.UpgradeFLACFactCoverTitle(),
 			Body:  locales.UpgradeFLACFactCoverBody(),
 			Tone:  "warn",
 		},
 		{
-			Icon:  icDisk,
+			Icon:  uitheme.IcDisk,
 			Title: locales.UpgradeFLACFactSafetyTitle(),
 			Body:  locales.UpgradeFLACFactSafetyBody(),
 			Tone:  "ok",
@@ -803,28 +804,28 @@ func alacRepairCompareRows() []upgradeCompareRow {
 	}
 }
 
-func alacRepairEffectFacts() []upgradeAiryFact {
+func AlacRepairEffectFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icShield,
+			Icon:  uitheme.IcShield,
 			Title: locales.UpgradeALACRepairFactVerifyTitle(),
 			Body:  locales.UpgradeALACRepairFactVerifyBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icCheck,
+			Icon:  uitheme.IcCheck,
 			Title: locales.UpgradeALACRepairFactInPlaceTitle(),
 			Body:  locales.UpgradeALACRepairFactInPlaceBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icFolder,
+			Icon:  uitheme.IcFolder,
 			Title: locales.UpgradeALACRepairFactScopeTitle(),
 			Body:  locales.UpgradeALACRepairFactScopeBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icDisk,
+			Icon:  uitheme.IcDisk,
 			Title: locales.UpgradeALACRepairFactSafetyTitle(),
 			Body:  locales.UpgradeALACRepairFactSafetyBody(),
 			Tone:  "ok",
@@ -832,28 +833,28 @@ func alacRepairEffectFacts() []upgradeAiryFact {
 	}
 }
 
-func welcomeHighlightFacts() []upgradeAiryFact {
+func WelcomeHighlightFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icUpload,
+			Icon:  uitheme.IcUpload,
 			Title: locales.UpgradeWelcomeFactCloudTitle(),
 			Body:  locales.UpgradeWelcomeFactCloudBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icRecognize,
+			Icon:  uitheme.IcRecognize,
 			Title: locales.UpgradeWelcomeFactRecognizeTitle(),
 			Body:  locales.UpgradeWelcomeFactRecognizeBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icShield,
+			Icon:  uitheme.IcShield,
 			Title: locales.UpgradeWelcomeFactALACRepairTitle(),
 			Body:  locales.UpgradeWelcomeFactALACRepairBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icLink,
+			Icon:  uitheme.IcLink,
 			Title: locales.UpgradeWelcomeFactPersonalShareTitle(),
 			Body:  locales.UpgradeWelcomeFactPersonalShareBody(),
 			Tone:  "ok",
@@ -867,7 +868,7 @@ func upgradeWelcomeALACFlowDiagram() {
 	ui.Row().Key("welcome-alac-flow-diagram").Style(
 		style.Width(style.Fill), style.Align(style.Center),
 		style.Dynamic(func() style.Attr {
-			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == uikit.LayoutPhone {
 				return style.Of(style.Wrap(true), style.GapX(4), style.GapY(8))
 			}
 			return style.Gap(6)
@@ -876,33 +877,33 @@ func upgradeWelcomeALACFlowDiagram() {
 		upgradeFlowNode(
 			func() { upgradeMiniAppMark(false) },
 			locales.UpgradeWelcomeALACFlowSend(),
-			adaptiveInk.AccentSoft, adaptiveInk.Accent, style.Color{}, false,
+			uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, style.Color{}, false,
 		)
 		upgradeFlowConnector(true)
 		upgradeFlowNode(
-			func() { ui.Icon(icServer).Style(style.FontSize(13), style.TextColor(adaptiveInk.Fg)) },
+			func() { ui.Icon(uitheme.IcServer).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Fg)) },
 			locales.UpgradeWelcomeALACFlowReply(),
-			adaptiveInk.Wash, adaptiveInk.Fg, style.Color{}, false,
+			uitheme.AdaptiveInk.Wash, uitheme.AdaptiveInk.Fg, style.Color{}, false,
 		)
 		upgradeFlowConnector(true)
 		upgradeFlowNode(
-			func() { ui.Icon(icShield).Style(style.FontSize(13), style.TextColor(adaptiveInk.OK)) },
+			func() { ui.Icon(uitheme.IcShield).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.OK)) },
 			locales.UpgradeWelcomeALACFlowVerify(),
-			adaptiveInk.OKSoft, adaptiveInk.OK, style.Color{}, false,
+			uitheme.AdaptiveInk.OKSoft, uitheme.AdaptiveInk.OK, style.Color{}, false,
 		)
 	})
 }
 
-func welcomeALACPrincipleFacts() []upgradeAiryFact {
+func WelcomeALACPrincipleFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icBolt,
+			Icon:  uitheme.IcBolt,
 			Title: locales.UpgradeWelcomeALACHowChallengeTitle(),
 			Body:  locales.UpgradeWelcomeALACHowChallengeBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icShield,
+			Icon:  uitheme.IcShield,
 			Title: locales.UpgradeWelcomeALACHowVerifyTitle(),
 			Body:  locales.UpgradeWelcomeALACHowVerifyBody(),
 			Tone:  "ok",
@@ -910,16 +911,16 @@ func welcomeALACPrincipleFacts() []upgradeAiryFact {
 	}
 }
 
-func welcomeALACLimitFacts() []upgradeAiryFact {
+func WelcomeALACLimitFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icWarn,
+			Icon:  uitheme.IcWarn,
 			Title: locales.UpgradeWelcomeALACLimitScopeTitle(),
 			Body:  locales.UpgradeWelcomeALACLimitScopeBody(),
 			Tone:  "warn",
 		},
 		{
-			Icon:  icServer,
+			Icon:  uitheme.IcServer,
 			Title: locales.UpgradeWelcomeALACLimitFallbackTitle(),
 			Body:  locales.UpgradeWelcomeALACLimitFallbackBody(),
 			Tone:  "muted",
@@ -927,28 +928,28 @@ func welcomeALACLimitFacts() []upgradeAiryFact {
 	}
 }
 
-func wasmWelcomeHighlightFacts() []upgradeAiryFact {
+func WasmWelcomeHighlightFacts() []upgradeAiryFact {
 	return []upgradeAiryFact{
 		{
-			Icon:  icBolt,
+			Icon:  uitheme.IcBolt,
 			Title: locales.WasmWelcomeFactMotionTitle(),
 			Body:  locales.WasmWelcomeFactMotionBody(),
 			Tone:  "accent",
 		},
 		{
-			Icon:  icLaptop,
+			Icon:  uitheme.IcLaptop,
 			Title: locales.WasmWelcomeFactDesktopTitle(),
 			Body:  locales.WasmWelcomeFactDesktopBody(),
 			Tone:  "ok",
 		},
 		{
-			Icon:  icWarn,
+			Icon:  uitheme.IcWarn,
 			Title: locales.WasmWelcomeFactSizeTitle(),
 			Body:  locales.WasmWelcomeFactSizeBody(),
 			Tone:  "warn",
 		},
 		{
-			Icon:  icSync,
+			Icon:  uitheme.IcSync,
 			Title: locales.WasmWelcomeFactSwitchTitle(),
 			Body:  locales.WasmWelcomeFactSwitchBody(),
 			Tone:  "muted",

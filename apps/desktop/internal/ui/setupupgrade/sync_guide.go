@@ -1,4 +1,4 @@
-package ui
+package setupupgrade
 
 import (
 	"slices"
@@ -7,30 +7,31 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
 
-type syncGuideSource int
+type SyncGuideSource int
 
 const (
-	syncGuideFromMaster syncGuideSource = iota
-	syncGuideFromAccount
+	SyncGuideFromMaster SyncGuideSource = iota
+	SyncGuideFromAccount
 )
 
-// syncGuideState holds the open library-sync onboarding confirmation sheet.
-type syncGuideState struct {
-	source     syncGuideSource
+// SyncGuideState holds the open library-sync onboarding confirmation sheet.
+type SyncGuideState struct {
+	source     SyncGuideSource
 	accountID  string
-	selected   map[string]bool
+	Selected   map[string]bool
 	alsoMaster bool
 	startMode  int // 0 = start fresh (reset stale anchors), 1 = continue from last checkpoint
-	open       bool
+	Open       bool
 }
 
-func (a *App) syncAnchorSize(accountID string) int {
-	sv := &a.Store.Server
+func (a View) syncAnchorSize(accountID string) int {
+	sv := &a.Store().Server
 	if sv.Sync == nil {
 		return 0
 	}
@@ -42,8 +43,8 @@ func (a *App) syncAnchorSize(accountID string) int {
 	return 0
 }
 
-func (a *App) masterLibrarySyncEnabled() (on, known bool) {
-	cf := &a.Store.Config
+func (a View) masterLibrarySyncEnabled() (on, known bool) {
+	cf := &a.Store().Config
 	if cf.Values == nil {
 		return false, false
 	}
@@ -51,21 +52,21 @@ func (a *App) masterLibrarySyncEnabled() (on, known bool) {
 	return v, true
 }
 
-func (a *App) activeAccounts() []client.Account {
+func (a View) activeAccounts() []client.Account {
 	var out []client.Account
-	for _, acc := range a.Store.Server.Accounts {
-		if acc.State == client.AccountActive && isUsableLocalAccount(acc) {
+	for _, acc := range a.Store().Server.Accounts {
+		if acc.State == client.AccountActive && uikit.IsUsableLocalAccount(acc) {
 			out = append(out, acc)
 		}
 	}
 	return out
 }
 
-// shouldGuideAccountLibrarySync reports whether turning on Library sync for
+// ShouldGuideAccountLibrarySync reports whether turning on Library sync for
 // account id should open the onboarding/confirmation dialog: always when the
 // account holds an existing checkpoint (backfill risk), when the master switch
 // is currently off, or when no account has Library sync enabled yet.
-func (a *App) shouldGuideAccountLibrarySync(id string) bool {
+func (a View) ShouldGuideAccountLibrarySync(id string) bool {
 	if a.syncAnchorSize(id) > 0 {
 		return true
 	}
@@ -80,36 +81,36 @@ func (a *App) shouldGuideAccountLibrarySync(id string) bool {
 	return true
 }
 
-func (a *App) syncGuideLegacyUnlisted() bool {
-	if a.Store == nil || a.Store.Server.Accounts != nil || a.Store.Server.Wrapper == nil {
+func (a View) syncGuideLegacyUnlisted() bool {
+	if a.Store() == nil || a.Store().Server.Accounts != nil || a.Store().Server.Wrapper == nil {
 		return false
 	}
-	w := a.Store.Server.Wrapper
+	w := a.Store().Server.Wrapper
 	return w.LoggedIn && (w.Remote == nil || !w.Remote.Active)
 }
 
-func (a *App) syncGuideTargetValid(g *syncGuideState) bool {
-	if g == nil || a.Store == nil {
+func (a View) syncGuideTargetValid(g *SyncGuideState) bool {
+	if g == nil || a.Store() == nil {
 		return false
 	}
 	active := a.activeAccounts()
-	if g.source == syncGuideFromAccount {
+	if g.source == SyncGuideFromAccount {
 		return g.accountID != "" && slices.ContainsFunc(active, func(acc client.Account) bool { return acc.ID == g.accountID })
 	}
 	return len(active) > 0 || a.syncGuideLegacyUnlisted()
 }
 
-// openSyncGuide opens the library-sync onboarding confirmation sheet.
-func (a *App) openSyncGuide(source syncGuideSource, accountID string) {
-	if a.Store == nil || a.Store.LibrarySyncEnabling() {
+// OpenSyncGuide opens the library-sync onboarding confirmation sheet.
+func (a View) OpenSyncGuide(source SyncGuideSource, accountID string) {
+	if a.Store() == nil || a.Store().LibrarySyncEnabling() {
 		return
 	}
-	f := &a.set
-	f.ensureSignals()
+	f := a.Guide()
+	a.EnsureSettingsSignals()
 	selected := map[string]bool{}
 	active := a.activeAccounts()
 	switch source {
-	case syncGuideFromAccount:
+	case SyncGuideFromAccount:
 		if accountID == "" || !slices.ContainsFunc(active, func(acc client.Account) bool { return acc.ID == accountID }) {
 			return
 		}
@@ -130,69 +131,69 @@ func (a *App) openSyncGuide(source syncGuideSource, accountID string) {
 		}
 	}
 	masterOn, known := a.masterLibrarySyncEnabled()
-	g := &syncGuideState{
+	g := &SyncGuideState{
 		source:     source,
 		accountID:  accountID,
-		selected:   selected,
-		alsoMaster: source == syncGuideFromAccount && known && !masterOn,
+		Selected:   selected,
+		alsoMaster: source == SyncGuideFromAccount && known && !masterOn,
 		startMode:  0, // safe default: start fresh from now
-		open:       true,
+		Open:       true,
 	}
-	f.syncGuide = g
+	f.SyncGuide = g
 	a.Sync()
-	f.syncGuideOpen.Set(true)
+	f.SyncGuideOpen.Set(true)
 }
 
-func (a *App) closeSyncGuide() {
-	a.set.dismissSyncGuide()
+func (a View) closeSyncGuide() {
+	a.Guide().DismissSyncGuide()
 	a.Sync()
 }
 
-func (f *settingsForm) dismissSyncGuide() {
-	if f.syncGuide != nil {
-		f.syncGuide.open = false
-		f.syncGuide = nil
+func (f *GuideFields) DismissSyncGuide() {
+	if f.SyncGuide != nil {
+		f.SyncGuide.Open = false
+		f.SyncGuide = nil
 	}
-	if f.syncGuideOpen != nil {
-		f.syncGuideOpen.Set(false)
+	if f.SyncGuideOpen != nil {
+		f.SyncGuideOpen.Set(false)
 	}
 }
 
-// syncGuideDialog guides users when turning on or resuming Library sync so they
+// SyncGuideDialog guides users when turning on or resuming Library sync so they
 // understand that existing library items are not downloaded automatically, can
 // coordinate master & account switches together, and choose safely when a
 // previous checkpoint exists.
-func (a *App) syncGuideDialog() {
-	f := &a.set
-	f.ensureSignals()
+func (a View) SyncGuideDialog() {
+	f := a.Guide()
+	a.EnsureSettingsSignals()
 	ui.Watch(func() bool {
-		g := a.sig.syncGuide.Get()
-		return g != nil && g.open
+		g := a.SyncGuide().Get()
+		return g != nil && g.Open
 	}, func(open, _ bool) {
-		f.syncGuideOpen.Set(open)
+		f.SyncGuideOpen.Set(open)
 	})
-	ui.Watch(f.syncGuideOpen.Get, func(open, prev bool) {
-		if prev && !open && f.syncGuide != nil {
-			f.syncGuide.open = false
-			f.syncGuide = nil
+	ui.Watch(f.SyncGuideOpen.Get, func(open, prev bool) {
+		if prev && !open && f.SyncGuide != nil {
+			f.SyncGuide.Open = false
+			f.SyncGuide = nil
 			a.Sync()
 		}
 	})
 	ui.Watch(func() bool {
-		g := a.sig.syncGuide.Get()
-		if g == nil || !g.open {
+		g := a.SyncGuide().Get()
+		if g == nil || !g.Open {
 			return false
 		}
-		_ = a.sig.revServer.Get()
+		_ = a.RevServer().Get()
 		return !a.syncGuideTargetValid(g)
 	}, func(invalid, _ bool) {
 		if invalid {
-			f.syncGuideOpen.Set(false)
+			f.SyncGuideOpen.Set(false)
 		}
 	})
-	a.dialogBase(f.syncGuideOpen, func(_, panel ui.Element) {
-		panel.Key("sync-guide").Label(locales.SyncGuideTitle()).Style(a.dialogWidth(460), style.Gap(16))
-		ui.DynamicOn(a.sig.syncGuide.Get, func(g *syncGuideState) {
+	a.DialogBase(f.SyncGuideOpen, func(_, panel ui.Element) {
+		panel.Key("sync-guide").Label(locales.SyncGuideTitle()).Style(a.DialogWidth(460), style.Gap(16))
+		ui.DynamicOn(a.SyncGuide().Get, func(g *SyncGuideState) {
 			if g == nil {
 				return
 			}
@@ -203,16 +204,16 @@ func (a *App) syncGuideDialog() {
 			ui.Watch(startModeSig.Get, func(v, _ int) { g.startMode = v })
 
 			selectedIDs := func() []string {
-				_ = a.sig.revServer.Get()
+				_ = a.RevServer().Get()
 				_ = selTick.Get()
 				return a.syncGuideAffectedIDs(g, false)
 			}
 			hasStaleAnchor := func() bool {
-				_ = a.sig.revServer.Get()
-				_ = a.sig.revConfig.Get()
+				_ = a.RevServer().Get()
+				_ = a.RevConfig().Get()
 				_ = selTick.Get()
 				masterOn, _ := a.masterLibrarySyncEnabled()
-				willEnableMaster := g.source == syncGuideFromMaster || (alsoMasterSig.Get() && !masterOn)
+				willEnableMaster := g.source == SyncGuideFromMaster || (alsoMasterSig.Get() && !masterOn)
 				for _, id := range a.syncGuideAffectedIDs(g, willEnableMaster) {
 					if a.syncAnchorSize(id) > 0 {
 						return true
@@ -229,28 +230,28 @@ func (a *App) syncGuideDialog() {
 					}
 					return locales.SyncGuideTitle()
 				}).Style(style.FontSize(15.5), style.FontWeight(650))
-				ui.Text(locales.SyncGuideHowItWorks()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
+				ui.Text(locales.SyncGuideHowItWorks()).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45))
 			})
 
 			// Tier 2: Hairline-delimited account list or master-switch row (no nested cards or pills).
 			activeKey := func() string {
-				_ = a.sig.revServer.Get()
-				if g.source != syncGuideFromMaster {
+				_ = a.RevServer().Get()
+				if g.source != SyncGuideFromMaster {
 					return ""
 				}
 				var sb strings.Builder
 				for _, acc := range a.activeAccounts() {
 					sb.WriteString(acc.ID)
 					sb.WriteByte(0)
-					sb.WriteString(accountLabel(acc))
+					sb.WriteString(uikit.AccountLabel(acc))
 					sb.WriteByte('\n')
 				}
 				return sb.String()
 			}
 			showMasterRow := func() bool {
-				_ = a.sig.revConfig.Get()
+				_ = a.RevConfig().Get()
 				masterOn, masterKnown := a.masterLibrarySyncEnabled()
-				return g.source == syncGuideFromAccount && masterKnown && !masterOn
+				return g.source == SyncGuideFromAccount && masterKnown && !masterOn
 			}
 
 			ui.DynamicOn(activeKey, func(key string) {
@@ -260,23 +261,23 @@ func (a *App) syncGuideDialog() {
 				ui.Column().Style(style.Gap(8)).Children(func() {
 					uikit.Label(locales.SyncGuideAccountsLabel())
 					ui.Column().Key("sync-guide-accounts").Style(
-						style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
-					).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
+						style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
+					).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line}).Children(func() {
 						for _, account := range a.activeAccounts() {
 							acc := account
-							accSig := ui.NewSignal(g.selected[acc.ID])
-							name := accountLabel(acc)
+							accSig := ui.NewSignal(g.Selected[acc.ID])
+							name := uikit.AccountLabel(acc)
 							ui.Row().Key("guide-acc-"+acc.ID).Style(style.Height(42), style.Gap(10), style.Align(style.Center)).Children(func() {
 								ui.Text(name).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 								ui.Show(func() bool {
-									_ = a.sig.revServer.Get()
-									_ = a.sig.revConfig.Get()
+									_ = a.RevServer().Get()
+									_ = a.RevConfig().Get()
 									return a.syncAnchorSize(acc.ID) > 0
 								}, func() {
-									ui.Text(locales.SyncGuideHasAnchorBadge()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(adaptiveInk.Warn), style.SingleLine(true), style.NoShrink(true))
+									ui.Text(locales.SyncGuideHasAnchorBadge()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(uitheme.AdaptiveInk.Warn), style.SingleLine(true), style.NoShrink(true))
 								})
 								uikit.Toggle("guide-toggle-"+acc.ID, accSig, name).Style(style.NoShrink(true)).OnChange(func() {
-									g.selected[acc.ID] = accSig.Peek()
+									g.Selected[acc.ID] = accSig.Peek()
 									selTick.Set(selTick.Peek() + 1)
 								})
 							})
@@ -287,12 +288,12 @@ func (a *App) syncGuideDialog() {
 
 			ui.Show(showMasterRow, func() {
 				ui.Row().Key("sync-guide-master-row").Style(
-					style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
+					style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line),
 					style.Padding(12, 0), style.Gap(12), style.Align(style.Center),
 				).Children(func() {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 						ui.Text(locales.SyncGuideAlsoEnableMaster()).Style(style.FontSize(13), style.FontWeight(600))
-						ui.Text(locales.SyncGuideAlsoEnableMasterHelp()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4))
+						ui.Text(locales.SyncGuideAlsoEnableMasterHelp()).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.4))
 					})
 					uikit.Toggle("sync-guide-master", alsoMasterSig, locales.SyncGuideAlsoEnableMaster()).Style(style.NoShrink(true))
 				})
@@ -302,17 +303,17 @@ func (a *App) syncGuideDialog() {
 			ui.Show(hasStaleAnchor, func() {
 				ui.Column().Key("sync-guide-stale").Style(
 					style.Gap(8),
-					style.BorderColor(adaptiveInk.Line),
+					style.BorderColor(uitheme.AdaptiveInk.Line),
 					style.Dynamic(func() style.Attr {
 						if activeKey() == "" && !showMasterRow() {
 							return style.Of(style.BorderWidth(1, 0, 1, 0), style.Padding(14, 0, 14, 0))
 						}
 						return style.Of(style.BorderWidth(0, 0, 1, 0), style.Padding(0, 0, 14, 0))
 					}),
-					a.revealMotion(),
+					a.RevealMotion(),
 				).Children(func() {
 					uikit.Label(locales.SyncGuideStaleTitle())
-					ui.DynamicOn(a.isPhone, func(phone bool) {
+					ui.DynamicOn(a.IsPhone, func(phone bool) {
 						renderSeg := func() {
 							uikit.Segmented("sync-guide-start", startModeSig, []string{
 								locales.SyncGuideStartFresh(),
@@ -330,22 +331,22 @@ func (a *App) syncGuideDialog() {
 							return locales.SyncGuideStartFreshDesc()
 						}
 						return locales.SyncGuideContinueOldDesc()
-					}).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4))
+					}).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.4))
 				})
 			})
 
 			// Tier 3: Footer actions.
 			ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(2, 0, 0, 0)).Children(func() {
-				button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() {
+				uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).OnClick(func() {
 					a.closeSyncGuide()
 				})
-				button(buttonPrimary, locales.SyncGuideConfirm(), nil).Disabled(func() bool {
-					if a.librarySyncBusy() || !a.syncGuideTargetValid(g) {
+				uikit.Button(uikit.ButtonPrimary, locales.SyncGuideConfirm(), nil).Disabled(func() bool {
+					if a.LibrarySyncBusy() || !a.syncGuideTargetValid(g) {
 						return true
 					}
-					return g.source == syncGuideFromMaster && len(selectedIDs()) == 0 && !a.syncGuideLegacyUnlisted()
+					return g.source == SyncGuideFromMaster && len(selectedIDs()) == 0 && !a.syncGuideLegacyUnlisted()
 				}).OnClick(func() {
-					a.applySyncGuide(g)
+					a.ApplySyncGuide(g)
 					a.closeSyncGuide()
 				})
 			})
@@ -358,12 +359,12 @@ func (a *App) syncGuideDialog() {
 // coordination enabled, other active accounts whose LibrarySync switch is
 // already on will also start polling and must be included in stale-checkpoint
 // checks and resets.
-func (a *App) syncGuideAffectedIDs(g *syncGuideState, willEnableMaster bool) []string {
+func (a View) syncGuideAffectedIDs(g *SyncGuideState, willEnableMaster bool) []string {
 	var ids []string
 	active := a.activeAccounts()
 	switch g.source {
-	case syncGuideFromAccount:
-		if g.accountID != "" && g.selected[g.accountID] && slices.ContainsFunc(active, func(acc client.Account) bool { return acc.ID == g.accountID }) {
+	case SyncGuideFromAccount:
+		if g.accountID != "" && g.Selected[g.accountID] && slices.ContainsFunc(active, func(acc client.Account) bool { return acc.ID == g.accountID }) {
 			ids = append(ids, g.accountID)
 		}
 		if willEnableMaster {
@@ -375,7 +376,7 @@ func (a *App) syncGuideAffectedIDs(g *syncGuideState, willEnableMaster bool) []s
 		}
 	default:
 		for _, acc := range active {
-			if g.selected[acc.ID] {
+			if g.Selected[acc.ID] {
 				ids = append(ids, acc.ID)
 			}
 		}
@@ -383,24 +384,24 @@ func (a *App) syncGuideAffectedIDs(g *syncGuideState, willEnableMaster bool) []s
 	return ids
 }
 
-func (a *App) applySyncGuide(g *syncGuideState) {
-	if g == nil || !g.open || a.set.syncGuide != g || a.Store == nil || a.Store.LibrarySyncEnabling() || !a.syncGuideTargetValid(g) {
+func (a View) ApplySyncGuide(g *SyncGuideState) {
+	if g == nil || !g.Open || a.Guide().SyncGuide != g || a.Store() == nil || a.Store().LibrarySyncEnabling() || !a.syncGuideTargetValid(g) {
 		return
 	}
 	var enableAccounts, disableAccounts, resetAccounts []string
 	resetStale := g.startMode == 0
 	masterOn, _ := a.masterLibrarySyncEnabled()
-	enableMaster := g.source == syncGuideFromMaster || (g.alsoMaster && !masterOn)
+	enableMaster := g.source == SyncGuideFromMaster || (g.alsoMaster && !masterOn)
 
 	switch g.source {
-	case syncGuideFromAccount:
+	case SyncGuideFromAccount:
 		if g.accountID != "" {
 			enableAccounts = append(enableAccounts, g.accountID)
 		}
 	default:
 		selectedCount := 0
 		for _, acc := range a.activeAccounts() {
-			want := g.selected[acc.ID]
+			want := g.Selected[acc.ID]
 			if want {
 				selectedCount++
 				if !acc.LibrarySync {
@@ -414,7 +415,7 @@ func (a *App) applySyncGuide(g *syncGuideState) {
 			return
 		}
 	}
-	g.open = false
+	g.Open = false
 	if resetStale {
 		for _, id := range a.syncGuideAffectedIDs(g, enableMaster) {
 			if a.syncAnchorSize(id) > 0 {
@@ -423,5 +424,11 @@ func (a *App) applySyncGuide(g *syncGuideState) {
 		}
 	}
 
-	a.Store.EnableLibrarySync(enableMaster, enableAccounts, disableAccounts, resetAccounts)
+	a.Store().EnableLibrarySync(enableMaster, enableAccounts, disableAccounts, resetAccounts)
+}
+
+// GuideFields keeps the dialog and its visibility signal with the settings form.
+type GuideFields struct {
+	SyncGuide     *SyncGuideState
+	SyncGuideOpen *ui.Signal[bool]
 }

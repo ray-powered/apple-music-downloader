@@ -196,9 +196,9 @@ func TestRemoteSetupInvalidURLNoOnTheServerBadgeAndEscBackAndFinishLater(t *test
 	prefs := mode.DefaultSettings()
 	a, _ := newTestApp(prefs)
 	a.OpenFirstSetup()
-	a.su.mode = mode.Remote
-	a.su.serverAddr = "not-a-url"
-	a.su.syncSignals()
+	a.su.Mode = mode.Remote
+	a.su.ServerAddr = "not-a-url"
+	a.su.SyncSignals()
 	a.Setup.Server = setup.Server{
 		Address:    "not-a-url",
 		State:      setup.Failed,
@@ -222,8 +222,8 @@ func TestRemoteSetupInvalidURLNoOnTheServerBadgeAndEscBackAndFinishLater(t *test
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.su.mode != mode.Standalone {
-		t.Fatalf("Escape on first-run remote setup stayed in mode %v, want Standalone", a.su.mode)
+	if a.su.Mode != mode.Standalone {
+		t.Fatalf("Escape on first-run remote setup stayed in mode %v, want Standalone", a.su.Mode)
 	}
 }
 

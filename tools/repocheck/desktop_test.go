@@ -1004,15 +1004,15 @@ func good() {
 // 3 DIP negative margin + padding bleed so outward focus rings are never
 // clipped) or scrollArea/scrollPane.
 var bareScrollViewRatchet = map[string]int{
-	"page.go":                 1, // album-mobile full-bleed phone scroll
-	"player_lyrics.go":        1, // fractional-scroll edge-faded lyrics viewport
-	"player_spatial.go":       1, // cinema floating head-model list (focus uses background fill, no outward ring)
-	"player_video_deck.go":    1, // cinema floating stream list (focus uses background fill, no outward ring)
-	"settings.go":             1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
-	"setup.go":                1, // setup-scroll full-bleed page scroll with outer padding
-	"setup_upgrade_review.go": 1, // read-only hairline-divided file list (no focusable controls)
-	"update_notes_dialog.go":  1, // read-only release notes body with inner Padding(14, padX, 18, padX)
-	"video_detail.go":         1, // video-detail-scroll full-bleed page scroll
+	"page.go":                              1, // album-mobile full-bleed phone scroll
+	"player_lyrics.go":                     1, // fractional-scroll edge-faded lyrics viewport
+	"player_spatial.go":                    1, // cinema floating head-model list (focus uses background fill, no outward ring)
+	"player_video_deck.go":                 1, // cinema floating stream list (focus uses background fill, no outward ring)
+	"settings.go":                          1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
+	"setupupgrade/setup.go":                1, // setup-scroll full-bleed page scroll with outer padding
+	"setupupgrade/setup_upgrade_review.go": 1, // read-only hairline-divided file list (no focusable controls)
+	"setupupgrade/update_notes_dialog.go":  1, // read-only release notes body with inner Padding(14, padX, 18, padX)
+	"video_detail.go":                      1, // video-detail-scroll full-bleed page scroll
 }
 
 func findBareScrollViews(fset *token.FileSet, f *ast.File) []int {
@@ -1126,9 +1126,9 @@ func good() {
 // down and remounts the inner subtree whenever the outer key flips, silently
 // dropping enter/exit fades and desynchronizing sibling animations.
 var transitionRemountRatchet = map[string]int{
-	"page.go":        1, // pageBand: valKeyMemo -> suffixMemo statSuffixTransition (scoped to one base value)
-	"settings_mv.go": 1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
-	"sync_guide.go":  1, // syncGuideDialog: dialog instance pointer -> hasStaleAnchor revealMotion
+	"page.go":                    1, // pageBand: valKeyMemo -> suffixMemo statSuffixTransition (scoped to one base value)
+	"settings_mv.go":             1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
+	"setupupgrade/sync_guide.go": 1, // syncGuideDialog: dialog instance pointer -> hasStaleAnchor revealMotion
 }
 
 var desktopTransitionHelpers = map[string]bool{
@@ -1141,6 +1141,16 @@ var desktopTransitionHelpers = map[string]bool{
 	"playerTitleFade":      true,
 	"barMotion":            true,
 	"qualityTag":           true,
+}
+
+// A feature invokes the same transitions through exported Host methods.
+func desktopTransitionHelper(name string) bool {
+	for helper := range desktopTransitionHelpers {
+		if strings.EqualFold(name, helper) {
+			return true
+		}
+	}
+	return false
 }
 
 func isDesktopTransitionCall(call *ast.CallExpr) bool {
@@ -1157,9 +1167,9 @@ func isDesktopTransitionCall(call *ast.CallExpr) bool {
 			}
 			return false
 		}
-		return desktopTransitionHelpers[fn.Sel.Name]
+		return desktopTransitionHelper(fn.Sel.Name)
 	case *ast.Ident:
-		return desktopTransitionHelpers[fn.Name]
+		return desktopTransitionHelper(fn.Name)
 	}
 	return false
 }

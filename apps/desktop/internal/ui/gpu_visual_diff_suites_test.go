@@ -127,9 +127,9 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 			},
 		}
 		for _, st := range steps {
-			if a.Screen != ScreenSetup || a.currentUpgradeStage() != st.stage || a.su.upgradeStep != st.step {
+			if a.Screen != ScreenSetup || a.currentUpgradeStage() != st.stage || a.su.UpgradeStep != st.step {
 				t.Fatalf("%s (%s): unexpected wizard state screen=%v stage=%q step=%d, want ScreenSetup/%q/%d",
-					st.id, gpuDiffLocale(), a.Screen, a.currentUpgradeStage(), a.su.upgradeStep, st.stage, st.step)
+					st.id, gpuDiffLocale(), a.Screen, a.currentUpgradeStage(), a.su.UpgradeStep, st.stage, st.step)
 			}
 			if hasWizardBtn(locales.NavHome()) {
 				t.Fatalf("%s (%s): exited upgrade wizard to Home", st.id, gpuDiffLocale())

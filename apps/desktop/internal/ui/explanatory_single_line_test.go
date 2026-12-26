@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shareext"
+	"amdl/apps/desktop/internal/ui/setupupgrade"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -201,42 +202,42 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			assertOneLine(tt, a.uiCtx(), "flac-step1-sub", locales.UpgradeFLACSubtitle(), 13.5, 1.55)
 			assertOneLine(tt, a.uiCtx(), "flac-step1-new-cap", locales.UpgradeFLACCompareNewCaption(), 12, 1.45)
 
-			a.su.upgradeStep = 1
+			a.su.UpgradeStep = 1
 			a.Sync()
 			tt.Frame()
-			for _, f := range alacToFLACEffectFacts() {
+			for _, f := range setupupgrade.AlacToFLACEffectFacts() {
 				assertOneLine(tt, a.uiCtx(), "flac-step2-fact:"+f.Title, f.Body, 13, 1.55)
 			}
 
-			a.su.upgradeStep = 2
+			a.su.UpgradeStep = 2
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step3-sub", locales.UpgradeFLACOptionsSub(), 13.5, 1.55)
 			assertOneLine(tt, a.uiCtx(), "flac-step3-scope-db", locales.UpgradeScopeDBDesc(), 12.5, 1.45)
 			assertOneLine(tt, a.uiCtx(), "flac-step3-mtime", locales.UpgradePreserveMtimeDesc(), 12.5, 1.45)
 			assertOneLine(tt, a.uiCtx(), "flac-step3-cover-all-jpeg", locales.UpgradeFLACCoverModeAllJPEGDesc(), 12.5, 1.45)
-			a.su.upgradeCoverModeSig.Set(1)
+			a.su.UpgradeCoverModeSig.Set(1)
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step3-cover-oversized", locales.UpgradeFLACCoverModeOversizedDesc(), 12.5, 1.45)
-			a.su.upgradeCoverModeSig.Set(2)
+			a.su.UpgradeCoverModeSig.Set(2)
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step3-cover-none", locales.UpgradeFLACCoverModeNoneDesc(), 12.5, 1.45)
-			a.su.upgradeCoverModeSig.Set(0)
+			a.su.UpgradeCoverModeSig.Set(0)
 			tt.Frame()
 
-			a.su.upgradeStep = 3
-			a.su.upgradePreviewTab = flacReviewTabDamaged
+			a.su.UpgradeStep = 3
+			a.su.UpgradePreviewTab = flacReviewTabDamaged
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step4-sub-damaged", locales.UpgradeFLACReviewSubDamaged(), 13.5, 1.55)
 			assertOneLine(tt, a.uiCtx(), "flac-step4-damaged-explain", locales.UpgradeFLACDamagedExplain(), 12, 1.4)
 
-			a.su.upgradePreviewTab = flacReviewTabExisting
+			a.su.UpgradePreviewTab = flacReviewTabExisting
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step4-existing-explain", locales.UpgradeFLACExistingExplain(), 12, 1.4)
 
-			a.su.upgradePreviewTab = flacReviewTabSync
+			a.su.UpgradePreviewTab = flacReviewTabSync
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "flac-step4-sync-explain", locales.UpgradeFLACSyncExplain(), 12, 1.4)
@@ -281,37 +282,37 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			assertOneLine(tt, a.uiCtx(), "tag-space-sub", locales.UpgradeTagSubtitle(), 13.5, 1.55)
 			assertOneLine(tt, a.uiCtx(), "tag-space-old", locales.UpgradeTagOldCaption(), 12, 1.45)
 			assertOneLine(tt, a.uiCtx(), "tag-space-new", locales.UpgradeTagNewCaption(), 12, 1.45)
-			a.su.upgradeStep = 1
+			a.su.UpgradeStep = 1
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "tag-space-hash", locales.UpgradeTagHashBody(), 13, 1.55)
 			probe.MetadataPadding = 0
-			a.su.upgradeStep = 0
+			a.su.UpgradeStep = 0
 			a.Store.Upgrades.Tools[0].State = client.UpgradeStateScanning
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "faststart-scanning-sub", locales.UpgradeGuideScanningSubtitle(), 13.5, 1.55)
 			a.Store.Upgrades.Tools[0].State = client.UpgradeStateIdle
 
-			a.su.upgradeStep = 1
+			a.su.UpgradeStep = 1
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "faststart-step2-sub", locales.UpgradeStepEffectsSub(), 13.5, 1.55)
-			for _, f := range faststartEffectFacts() {
+			for _, f := range setupupgrade.FaststartEffectFacts() {
 				assertOneLine(tt, a.uiCtx(), "faststart-step2-fact:"+f.Title, f.Body, 13, 1.55)
 			}
 
-			a.su.upgradeStep = 2
+			a.su.UpgradeStep = 2
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "faststart-step3-sub", locales.UpgradeStepConfirmSub(), 13.5, 1.55)
 			assertOneLine(tt, a.uiCtx(), "faststart-step3-scope-db", locales.UpgradeScopeDBDesc(), 12.5, 1.45)
 			assertOneLine(tt, a.uiCtx(), "faststart-step3-mtime", locales.UpgradePreserveMtimeDesc(), 12.5, 1.45)
 
-			a.su.upgradeScopeSig.Set(1)
+			a.su.UpgradeScopeSig.Set(1)
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "faststart-step3-scope-dir", locales.UpgradeScopeDirDesc(), 12.5, 1.45)
-			a.su.upgradeScopeSig.Set(0)
+			a.su.UpgradeScopeSig.Set(0)
 
 			a.Store.Upgrades.Tools[0].State = client.UpgradeStateRunning
 			a.Store.Upgrades.Tools[0].Progress = &client.UpgradeProgress{Phase: "running", Processed: 10, Total: 312, CurrentItem: "01. Track.m4a"}
@@ -335,16 +336,16 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			a.Settings.DismissUpgrade(client.UpgradeToolFaststartM4A)
 			a.OpenReleaseWelcome(false, true)
 			tt.Frame()
-			for _, f := range welcomeHighlightFacts() {
+			for _, f := range setupupgrade.WelcomeHighlightFacts() {
 				assertOneLine(tt, a.uiCtx(), "welcome-fact:"+f.Title, f.Body, 13, 1.55)
 			}
 
 			a.advanceUpgradeStage()
 			tt.Frame()
-			for _, f := range welcomeALACPrincipleFacts() {
+			for _, f := range setupupgrade.WelcomeALACPrincipleFacts() {
 				assertOneLine(tt, a.uiCtx(), "welcome-alac-how:"+f.Title, f.Body, 13, 1.55)
 			}
-			for _, f := range welcomeALACLimitFacts() {
+			for _, f := range setupupgrade.WelcomeALACLimitFacts() {
 				assertOneLine(tt, a.uiCtx(), "welcome-alac-limit:"+f.Title, f.Body, 13, 1.55)
 			}
 
@@ -363,11 +364,11 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			a.OpenUpgrade(legacy)
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "legacy-step1-sub", locales.SetupUpgradeStepOverviewSub(), 13.5, 1.55)
-			for _, f := range legacyOverviewFacts() {
+			for _, f := range setupupgrade.LegacyOverviewFacts() {
 				assertOneLine(tt, a.uiCtx(), "legacy-step1-fact:"+f.Title, f.Body, 13, 1.55)
 			}
 
-			a.su.upgradeStep = 1
+			a.su.UpgradeStep = 1
 			a.Sync()
 			tt.Frame()
 			assertOneLine(tt, a.uiCtx(), "legacy-step2-sub", locales.SetupUpgradeStepConfirmSub(), 13.5, 1.55)
@@ -378,7 +379,7 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			a.SwitchToClassicConsole = func() {}
 			a.OpenWASMConsoleWelcome(true)
 			tt.Frame()
-			for _, f := range wasmWelcomeHighlightFacts() {
+			for _, f := range setupupgrade.WasmWelcomeHighlightFacts() {
 				assertOneLine(tt, a.uiCtx(), "wasm-welcome-fact:"+f.Title, f.Body, 13, 1.55)
 			}
 			a.BrowserConsole = false
@@ -749,7 +750,7 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			} {
 				assertOneLineInBox(name, txt, 540, 12, 1.45)
 			}
-			for _, f := range alacRepairEffectFacts() {
+			for _, f := range setupupgrade.AlacRepairEffectFacts() {
 				assertOneLineInBox("alac-repair-fact:"+f.Title, f.Body, 540, 13, 1.55)
 			}
 

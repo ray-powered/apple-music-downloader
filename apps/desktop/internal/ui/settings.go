@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/cdnopt"
+	"amdl/apps/desktop/internal/ui/setupupgrade"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
@@ -75,7 +76,7 @@ type settingsForm struct {
 	codecField   *configField
 	drmOrder     drmOrderDrag
 	// syncGuide is the open library-sync onboarding confirmation sheet.
-	syncGuide *syncGuideState
+	setupupgrade.GuideFields
 	// flacMigratePrompt shows an inline migration-guide shortcut under
 	// download.lossless_format after switching from ALAC to FLAC in this
 	// Settings session until dismissed or switched back to ALAC.
@@ -135,14 +136,14 @@ type settingsForm struct {
 	demoWisp         *ui.Signal[string]
 	demoSaveError    *ui.Signal[bool]
 	browserFiles     *ui.Signal[BrowserFileStatus]
-	syncGuideOpen    *ui.Signal[bool]
-	followTick       *ui.Signal[uint64]
-	secEls           map[string]ui.Element
-	secHeads         map[string]ui.Element
-	secSizes         map[string]ui.Reader[ui.Size]
-	focusSection     string
-	focusSectionKey  bool
-	focusSectionSeq  uint64
+
+	followTick      *ui.Signal[uint64]
+	secEls          map[string]ui.Element
+	secHeads        map[string]ui.Element
+	secSizes        map[string]ui.Reader[ui.Size]
+	focusSection    string
+	focusSectionKey bool
+	focusSectionSeq uint64
 }
 
 func (f *settingsForm) ensureSignals() {
@@ -164,8 +165,8 @@ func (f *settingsForm) ensureSignals() {
 	if f.lyricSizeInvalid == nil {
 		f.lyricSizeInvalid = ui.NewSignal(false)
 	}
-	if f.syncGuideOpen == nil {
-		f.syncGuideOpen = ui.NewSignal(f.syncGuide != nil && f.syncGuide.open)
+	if f.SyncGuideOpen == nil {
+		f.SyncGuideOpen = ui.NewSignal(f.SyncGuide != nil && f.SyncGuide.Open)
 	}
 	if f.followTick == nil {
 		f.followTick = ui.NewSignal(uint64(0))
@@ -422,7 +423,7 @@ func (a *App) settings() {
 	f.ensureSignals()
 
 	if a.BrowserFiles != nil && a.BrowserFiles.Watch != nil {
-		f.browserFiles = a.BrowserFiles.sharedStatus()
+		f.browserFiles = a.BrowserFiles.SharedStatus()
 	}
 	width := a.settingsWidth
 	available := ui.NewMemo(a.settingsBackendAvailable)
@@ -709,9 +710,9 @@ func (a *App) mobileSettingsUtilityCard() {
 			// File System Access grants between sessions).
 			if files := a.BrowserFiles; files != nil && files.Watch != nil {
 				c := ui.Current()
-				bfStatus := files.sharedStatus()
-				op, _ := files.ensureState()
-				resume := files.runAction(c, files.Resume)
+				bfStatus := files.SharedStatus()
+				op, _ := files.EnsureState()
+				resume := files.RunAction(c, files.Resume)
 				ui.Show(func() bool {
 					s := bfStatus.Get()
 					return s.Supported && s.State == "prompt"
@@ -722,7 +723,7 @@ func (a *App) mobileSettingsUtilityCard() {
 						style.Background(adaptiveInk.WarnSoft),
 						style.Hover(style.Background(adaptiveInk.Track)),
 						style.Pressed(style.Background(adaptiveInk.TrackPressed)),
-					).Disabled(func() bool { return op.Get().busy })
+					).Disabled(func() bool { return op.Get().Busy })
 					row.OnClick(resume)
 					row.Children(func() {
 						ui.Box().Style(
