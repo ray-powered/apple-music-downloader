@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -117,7 +118,7 @@ func TestTagMorphPreservesTabularNumeralAlignment(t *testing.T) {
 						style.Position(style.Absolute), style.Left(6), style.Right(4), style.Top(0), style.Bottom(0),
 						style.Overflow(style.Clip),
 					).Children(func() {
-						tagMorphStyled(from, to, st,
+						textmorph.TagMorphStyled(from, to, st,
 							func() float32 { return tVal },
 							func() float32 { return tVal },
 							func() style.Color { return ink },
@@ -151,89 +152,6 @@ func TestTagMorphPreservesTabularNumeralAlignment(t *testing.T) {
 				t.Fatalf("%s (%q) diverged from real single-string tag: MAD=%.3f max=%d", tc.name, tc.label, mad, maxD)
 			}
 		})
-	}
-}
-
-// TestTagMorphNonOverlappingFadeAndSepPairing verifies that tagMorph never
-// drags "/" across an inserted "-bit" word, still pairs pure word-free
-// separator swaps, keeps departing/arriving opacities strictly non-overlapping,
-// and eases width ahead of arriving text when widening (or holds open when
-// narrowing).
-func TestTagMorphNonOverlappingFadeAndSepPairing(t *testing.T) {
-	t.Parallel()
-
-	// Word-inserting gaps must NOT pair "/" with " · ".
-	for _, pair := range [][2]string{
-		{"ALAC 16/44.1", "ALAC 16-bit · 44.1 kHz"},
-		{"ALAC 24/96", "ALAC 24-bit · 96 kHz"},
-		{"ALAC 24/192", "ALAC 24-bit · 192 kHz"},
-	} {
-		a, b := tagPieces(pair[0]), tagPieces(pair[1])
-		matchTagWords(a, b)
-		matchTagSeps(a, b)
-		for _, p := range a {
-			if !p.word && p.match >= 0 {
-				t.Errorf("%q -> %q: non-word separator %q unexpectedly paired with %q across word-inserting gap",
-					pair[0], pair[1], p.text, b[p.match].text)
-			}
-		}
-	}
-
-	// Pure word-free separator swap still pairs "/" with " · ".
-	{
-		a, b := tagPieces("ALAC 24/96"), tagPieces("ALAC 24 · 96")
-		matchTagWords(a, b)
-		matchTagSeps(a, b)
-		pairedSep := false
-		for _, p := range a {
-			if !p.word && p.text == "/" && p.match >= 0 && b[p.match].text == " · " {
-				pairedSep = true
-			}
-		}
-		if !pairedSep {
-			t.Errorf("expected pure word-free separator swap \"ALAC 24/96\" -> \"ALAC 24 · 96\" to pair \"/\" with \" · \"")
-		}
-	}
-
-	// Opacity windows must be strictly disjoint (outOp*inOp == 0) for all t.
-	for _, mode := range []struct {
-		name      string
-		widening  bool
-		narrowing bool
-	}{
-		{"widening", true, false},
-		{"narrowing", false, true},
-		{"equal", false, false},
-	} {
-		out0, in0 := tagMorphFade(0, mode.widening, mode.narrowing)
-		if out0 != 1 || in0 != 0 {
-			t.Errorf("%s at t=0: got (%.2f, %.2f), want (1, 0)", mode.name, out0, in0)
-		}
-		out1, in1 := tagMorphFade(1, mode.widening, mode.narrowing)
-		if out1 != 0 || in1 != 1 {
-			t.Errorf("%s at t=1: got (%.2f, %.2f), want (0, 1)", mode.name, out1, in1)
-		}
-		for i := 0; i <= 100; i++ {
-			k := float32(i) / 100
-			outOp, inOp := tagMorphFade(k, mode.widening, mode.narrowing)
-			if outOp > 0 && inOp > 0 {
-				t.Errorf("%s at t=%.2f: departing (%.3f) and arriving (%.3f) opacities overlap", mode.name, k, outOp, inOp)
-			}
-		}
-	}
-
-	// tagMorphExpand leads when widening, trails when narrowing, and hits exact endpoints.
-	if got := tagMorphExpand(80, 122, 0); got != 0 {
-		t.Errorf("widening t=0: got %.3f, want 0", got)
-	}
-	if got := tagMorphExpand(80, 122, 1); got != 1 {
-		t.Errorf("widening t=1: got %.3f, want 1", got)
-	}
-	if got := tagMorphExpand(80, 122, 0.5); got <= 0.5 {
-		t.Errorf("widening t=0.5: got %.3f, want > 0.5 so room opens ahead of fade-in", got)
-	}
-	if got := tagMorphExpand(122, 80, 0.5); got >= 0.5 {
-		t.Errorf("narrowing t=0.5: got %.3f, want < 0.5 so room stays open during fade-out", got)
 	}
 }
 
@@ -360,13 +278,13 @@ func TestHeroQualityTagFlightKeepsTrailTagAlignedAndZeroPop(t *testing.T) {
 				}
 				tv := f.travel()
 				wt := f.tagExpand()
-				src, dst := f.src[partTag].box, f.tag.box
+				src, dst := f.src[partTag].Box, f.tag.box
 				if dst.W <= src.W {
 					t.Fatalf("detail quality should expand: queue width %.1f, detail width %.1f", src.W, dst.W)
 				}
-				tagX := lerp(src.X, dst.X, tv)
-				tagY := lerp(src.Y, dst.Y, tv)
-				tagW := lerp(src.W, dst.W, wt)
+				tagX := textmorph.Lerp(src.X, dst.X, tv)
+				tagY := textmorph.Lerp(src.Y, dst.Y, tv)
+				tagW := textmorph.Lerp(src.W, dst.W, wt)
 				tagRight := tagX + tagW
 
 				// Track-count text sits vertically centered inside its 18 DIP pill,
@@ -437,7 +355,7 @@ func TestHeroQualityTagFlightKeepsTrailTagAlignedAndZeroPop(t *testing.T) {
 				}
 				if a.fly.moving && a.fly.paired[partTag] == morphs && a.fly.q < 0.20 {
 					lastCloseImg = captureFrameForPixelCheck(t, tt)
-					srcTagBox = a.fly.src[partTag].box
+					srcTagBox = a.fly.src[partTag].Box
 				}
 				if !a.fly.moving && a.fly.q == 0 {
 					break
@@ -525,12 +443,12 @@ func TestHeroSharedALACBadgeFliesSmoothlyWithoutOverlap(t *testing.T) {
 			return false
 		}
 		tv := f.travel()
-		tagRight := lerp(f.src[partTag].box.X, f.tag.box.X, tv) + lerp(f.src[partTag].box.W, f.tag.box.W, f.tagExpand())
+		tagRight := textmorph.Lerp(f.src[partTag].Box.X, f.tag.box.X, tv) + textmorph.Lerp(f.src[partTag].Box.W, f.tag.box.W, f.tagExpand())
 		ax, ay := f.pillPos(partALAC)
 		if ax < tagRight+9.9 {
 			t.Fatalf("%s step %d: flying ALAC pill X=%.2f overlapped quality tag right=%.2f", phase, step, ax, tagRight)
 		}
-		wantY := lerp(f.src[partTag].box.Y, f.tag.box.Y, tv)
+		wantY := textmorph.Lerp(f.src[partTag].Box.Y, f.tag.box.Y, tv)
 		if math.Abs(float64(ay-wantY)) > 1.5 {
 			t.Fatalf("%s step %d: flying ALAC pill Y=%.2f drifted off tag row Y=%.2f", phase, step, ay, wantY)
 		}
@@ -540,12 +458,12 @@ func TestHeroSharedALACBadgeFliesSmoothlyWithoutOverlap(t *testing.T) {
 			if !ok || tr.W <= 0 {
 				t.Fatalf("%s step %d: missing track count %q beside ALAC badge", phase, step, tracksLabel)
 			}
-			alacRight := ax + lerp(f.src[partALAC].box.W, f.pills[partALAC].box.W, tv)
+			alacRight := ax + textmorph.Lerp(f.src[partALAC].Box.W, f.pills[partALAC].box.W, tv)
 			if tr.X < alacRight+9.9 {
 				t.Fatalf("%s step %d: trailing track-count pill X=%.2f overlapped flying ALAC pill right=%.2f", phase, step, tr.X, alacRight)
 			}
-			if math.Abs(float64((tr.Y+tr.H/2)-(ay+f.src[partALAC].box.H/2))) > 2.5 {
-				t.Fatalf("%s step %d: trailing track-count pill Y=%.2f drifted off ALAC pill row Y=%.2f", phase, step, tr.Y+tr.H/2, ay+f.src[partALAC].box.H/2)
+			if math.Abs(float64((tr.Y+tr.H/2)-(ay+f.src[partALAC].Box.H/2))) > 2.5 {
+				t.Fatalf("%s step %d: trailing track-count pill Y=%.2f drifted off ALAC pill row Y=%.2f", phase, step, tr.Y+tr.H/2, ay+f.src[partALAC].Box.H/2)
 			}
 		}
 		return true
@@ -601,7 +519,7 @@ func TestHeroSharedALACBadgeFliesSmoothlyWithoutOverlap(t *testing.T) {
 			sawCloseFlight = true
 			if a.fly.q < 0.20 {
 				lastCloseImg = captureFrameForPixelCheck(t, tt)
-				closePillBox = a.fly.src[partALAC].box
+				closePillBox = a.fly.src[partALAC].Box
 			}
 		}
 		if !a.fly.moving && a.fly.q == 0 {

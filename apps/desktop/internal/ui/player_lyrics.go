@@ -15,6 +15,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -101,7 +102,7 @@ func (a *App) syncedLyrics(travel *ui.Animated, detail func() string) {
 				return
 			}
 			// Let the waiting rows lose their edges before bringing in text.
-			reveal := ui.LiveOpacity(func() float32 { return unit(1 - wait()/.6) })
+			reveal := ui.LiveOpacity(func() float32 { return textmorph.Unit(1 - wait()/.6) })
 			if view.first == nil {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), reveal).Children(func() {
 					ui.Icon(icNote).Style(s.FontSize(32), s.TextColor(deckWhite.Alpha(.52)))
@@ -254,7 +255,7 @@ func prepareLyricFacesWithBudget(c *ui.Context, lines []listening.Line, font, wi
 	// apply (outside owned-write scope), then continue through the pump.
 	firstRun := true
 	ui.Watch(func() int {
-		progress := unit((travel.Get() - start) / (end - start))
+		progress := textmorph.Unit((travel.Get() - start) / (end - start))
 		return max(goal, int(progress*float32(len(lines))))
 	}, func(n, _ int) {
 		if n > goal {
@@ -451,7 +452,7 @@ func (a *App) lyricPage(c *ui.Context, lines []listening.Line, size ui.Size, sca
 						delta := i - max(0, active.Get())
 						order := max(2*delta, -2*delta-1)
 						start := playerPaneStart + .035*float32(min(10, order))
-						return alpha.Get() * smoothstep(start, start+.10, k)
+						return alpha.Get() * textmorph.Smoothstep(start, start+.10, k)
 					}
 					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(padY, padX), s.Origin(0, 0),
 						ui.LivePose(func() s.Transform {
@@ -817,7 +818,7 @@ func (f lyricFace) paint(p *ui.Painter, r ui.Rect, now time.Duration, rest, rowO
 	for i := 0; i < len(f.spans); i++ {
 		w := f.spans[i]
 		box := w.box
-		u := unit(float32(now-w.start) / float32(max(w.end-w.start, 60*time.Millisecond)))
+		u := textmorph.Unit(float32(now-w.start) / float32(max(w.end-w.start, 60*time.Millisecond)))
 		during := u > 0 && u < 1
 		if halo && (now <= w.start || now > w.end+350*time.Millisecond) {
 			continue
@@ -834,12 +835,12 @@ func (f lyricFace) paint(p *ui.Painter, r ui.Rect, now time.Duration, rest, rowO
 		}
 		box.X += r.X
 		box.Y += r.Y
-		strength := unit(float32(w.end-w.start-380*time.Millisecond) / float32(750*time.Millisecond))
+		strength := textmorph.Unit(float32(w.end-w.start-380*time.Millisecond) / float32(750*time.Millisecond))
 		draw := func() { p.Text(f.layout, r.X, r.Y, deckWhite.Alpha(rowOpacity)) }
 		paint := func() {
 			if halo {
-				fade := 1 - unit(float32(now-w.end)/float32(350*time.Millisecond))
-				glow := (.38 + .25*strength) * fade * unit(4*u) * rowOpacity
+				fade := 1 - textmorph.Unit(float32(now-w.end)/float32(350*time.Millisecond))
+				glow := (.38 + .25*strength) * fade * textmorph.Unit(4*u) * rowOpacity
 				box.W *= u
 				p.Clip(box, 0, func() { p.Text(f.layout, r.X, r.Y, deckWhite.Alpha(glow)) })
 				return

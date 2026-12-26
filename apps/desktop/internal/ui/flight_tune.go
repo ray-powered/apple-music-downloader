@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 const (
@@ -108,7 +110,7 @@ func (r *motionRecorder) frac() float32 {
 		if r.expectedDur <= 0 {
 			return 0
 		}
-		return unit(float32(r.pendingAt) / float32(r.expectedDur))
+		return textmorph.Unit(float32(r.pendingAt) / float32(r.expectedDur))
 	}
 	if len(r.frames) == 0 || r.duration <= 0 {
 		return 0
@@ -116,7 +118,7 @@ func (r *motionRecorder) frac() float32 {
 	if !r.viewing {
 		return 1
 	}
-	return unit(float32(r.currentAt()) / float32(r.duration))
+	return textmorph.Unit(float32(r.currentAt()) / float32(r.duration))
 }
 
 func ctxSlowed(c *ui.Context, anim ui.Animation) ui.Animation {
@@ -437,7 +439,7 @@ func (a *App) scrubMotionToFrac(frac float32) {
 		}
 	}
 	r.stopPlayback(false)
-	f := unit(frac)
+	f := textmorph.Unit(frac)
 	best := 0
 	switch {
 	case f <= 0:

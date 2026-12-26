@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/playerrpc"
@@ -574,7 +575,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 	ui.Box().Key("player-video-bg").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
 		s.Background(s.Hex("#08090D")),
-		ui.LiveOpacity(func() float32 { return unit(travel.Get() / deckOpaqueAt) }),
+		ui.LiveOpacity(func() float32 { return textmorph.Unit(travel.Get() / deckOpaqueAt) }),
 	)
 
 	// Right-side queue drawer reveal (matches audio deck's 440ms reveal curve).
@@ -631,7 +632,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 		if from.W <= 0 || from.H <= 0 {
 			return to
 		}
-		return ui.Rect{X: from.X * (1 - k), Y: from.Y * (1 - k), W: lerp(from.W, to.W, k), H: lerp(from.H, to.H, k)}
+		return ui.Rect{X: from.X * (1 - k), Y: from.Y * (1 - k), W: textmorph.Lerp(from.W, to.W, k), H: textmorph.Lerp(from.H, to.H, k)}
 	}
 	capsuleWidth := func() float32 {
 		return min(680, max(240, stageW()-24))
@@ -679,7 +680,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 			ui.LiveOpacity(func() float32 {
 				k := travel.Get()
 				if k == 0 || !p.videoOrigin.Valid() {
-					return unit(k / deckOpaqueAt)
+					return textmorph.Unit(k / deckOpaqueAt)
 				}
 				return 1
 			}),
@@ -743,7 +744,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 					return s.Of(s.Top(s.Px(header()+8)), s.Bottom(24), s.Padding(0, 20, 0, 12), s.Background(s.Transparent))
 				}),
 				ui.LivePose(func() s.Transform { return s.Transform{X: (1 - split()) * drawerW()} }),
-				ui.LiveOpacity(func() float32 { return smoothstep(0.15, 1, split()) * travel.Get() }),
+				ui.LiveOpacity(func() float32 { return textmorph.Smoothstep(0.15, 1, split()) * travel.Get() }),
 			).Children(a.playerQueue)
 		})
 	})

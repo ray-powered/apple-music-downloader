@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
@@ -578,7 +579,7 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 								if p >= 1 {
 									return 1
 								}
-								return unit((p - 0.35) / 0.65)
+								return textmorph.Unit((p - 0.35) / 0.65)
 							}),
 						).Children(func() {
 							label(locales.AlbumDiscNumber(r.disc))

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -102,7 +103,7 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 	dirty, moving := true, false
 	layer.PassThrough(true).Style(
 		s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
-		s.Opacity(func() float32 { return unit(travel.Get() / deckOpaqueAt) }),
+		s.Opacity(func() float32 { return textmorph.Unit(travel.Get() / deckOpaqueAt) }),
 	).Draw(func(paint *ui.Painter, r ui.Rect) {
 		if dirty {
 			dirty = false
@@ -140,7 +141,7 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 		// inside the full-stage Spatial view) so play/pause scale changes never
 		// cast a moving ghost shadow behind the 3D dome.
 		box := artwork()
-		strength := .6 * unit(travel.Peek()) * unit(coverShadow())
+		strength := .6 * textmorph.Unit(travel.Peek()) * textmorph.Unit(coverShadow())
 		center := box.Center()
 		v.Vec2(view, r.W, r.H).Vec4(shadow, center.X-r.X, center.Y-r.Y+box.W*strength/8, box.W/2, strength)
 		opts := shader.Options{Values: v, Images: [4]*ui.Bitmap{prev.Bitmap(), cur.Bitmap()}}

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
@@ -404,7 +405,7 @@ func (a *App) mediaCDNOptimizerDrawer(off func() bool) {
 			style.Height(1),
 			style.Background(adaptiveInk.Line),
 			ui.LiveOpacity(func() float32 {
-				return smoothstep(0.10, 0.55, openProg())
+				return textmorph.Smoothstep(0.10, 0.55, openProg())
 			}),
 		)
 
@@ -412,7 +413,7 @@ func (a *App) mediaCDNOptimizerDrawer(off func() bool) {
 			style.Width(style.Fill),
 			style.Gap(12),
 			ui.LiveOpacity(func() float32 {
-				return smoothstep(0.12, 0.78, openProg())
+				return textmorph.Smoothstep(0.12, 0.78, openProg())
 			}),
 		).Children(func() {
 			// Tier 1: Status & actions toolbar (reactive text, zero full-subtree rebuild).

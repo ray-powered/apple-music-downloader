@@ -14,6 +14,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
 	"amdl/internal/format"
@@ -437,7 +438,7 @@ func (a *App) videoTheaterHero(readJob func() *store.Job, theaterHeight, padX fu
 				if a.pageWidth() < 860 {
 					sz = 22
 				}
-				wrapped := titleBreakWith(c, j.Name(), sz, w)
+				wrapped := textmorph.TitleBreakWith(c, j.Name(), sz, w)
 				return titleSpec{raw: j.Name(), wrapped: wrapped, size: sz}
 			})
 			ui.DynamicOn(titleMemo.Get, func(ts titleSpec) {

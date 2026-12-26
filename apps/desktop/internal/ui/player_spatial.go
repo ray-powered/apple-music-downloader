@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 )
 
@@ -510,13 +511,13 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// back into full sharpness (zero double-sharp overlap).
 		promptDepth := a.deckReveal(func() bool { return !ec3Active() }, 260*time.Millisecond, revealEase)
 		promptVisible := ui.NewMemo(func() bool { return !ec3Active() || promptDepth() > 0.01 }).Get
-		promptPhase := func() float32 { return smoothstep(0.32, 1.0, promptDepth()) }
+		promptPhase := func() float32 { return textmorph.Smoothstep(0.32, 1.0, promptDepth()) }
 		scrimOpacity := func() float32 {
 			op := float32(1)
 			if stageOpacity != nil {
 				op = stageOpacity()
 			}
-			return op * smoothstep(0.0, 0.85, promptDepth())
+			return op * textmorph.Smoothstep(0.0, 0.85, promptDepth())
 		}
 		promptOpacity := func() float32 {
 			op := float32(1)
@@ -536,7 +537,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			if stageOpacity != nil {
 				op = stageOpacity()
 			}
-			d := smoothstep(0.0, 0.85, promptDepth())
+			d := textmorph.Smoothstep(0.0, 0.85, promptDepth())
 			if d <= 0 {
 				return op
 			}
@@ -548,7 +549,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				b = stageBlur()
 			}
 			if runtime.GOOS != "js" {
-				b += float64(smoothstep(0.0, 0.75, promptDepth())) * 4.5
+				b += float64(textmorph.Smoothstep(0.0, 0.75, promptDepth())) * 4.5
 			}
 			return b
 		}
@@ -566,7 +567,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			canvas.Blur(canvasBlur)
 		} else {
 			ui.Effect(func() {
-				promptBlurMix = smoothstep(0.0, 0.75, promptDepth())
+				promptBlurMix = textmorph.Smoothstep(0.0, 0.75, promptDepth())
 				canvas.Repaint()
 			})
 		}
@@ -804,7 +805,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// moves every top and bottom control in exact lockstep, while pane switches
 		// (travel == 1) crossfade cleanly via paneOpacity without vertical drift.
 		spatialEdgeChrome := func(el ui.Element, start, rise float32) ui.Element {
-			shown := func() float32 { return unit((travel.Get() - start) / (1 - start)) }
+			shown := func() float32 { return textmorph.Unit((travel.Get() - start) / (1 - start)) }
 			el.Style(
 				ui.LiveOpacity(func() float32 { return shown() * paneOpacity() }),
 				s.Y(func() float32 { return (1 - shown()) * rise }),

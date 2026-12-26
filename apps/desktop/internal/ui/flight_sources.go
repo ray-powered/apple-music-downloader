@@ -3,6 +3,8 @@ package ui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 // registerSource records a mounted source element on a.fly.sources so
@@ -55,7 +57,7 @@ func (a *App) evalSourceReg(reg *flightSourceReg) bool {
 	if box.W <= 0 || box.H <= 0 {
 		return false
 	}
-	if cur := f.src[reg.part]; cur.ok && !f.sourceNearer(reg.part, box, cur.box) {
+	if cur := f.src[reg.part]; cur.Ok && !f.sourceNearer(reg.part, box, cur.Box) {
 		return false
 	}
 	text := reg.text
@@ -93,7 +95,7 @@ func (a *App) evalSourceReg(reg *flightSourceReg) bool {
 		if reg.spanFn != nil {
 			sp = ui.Untrack(reg.spanFn)
 			text = sp.Text
-			size = spanSize(sp)
+			size = textmorph.SpanSize(sp)
 		}
 		ink = ui.ShapeRichText([]ui.Span{sp}, s.Attr{}, box.W).Width
 	}
@@ -103,22 +105,22 @@ func (a *App) evalSourceReg(reg *flightSourceReg) bool {
 		truncKnown = true
 	}
 	f.src[reg.part] = flightSrc{
-		box:        box,
-		text:       text,
-		size:       size,
-		maxLines:   reg.maxLines,
-		color:      color,
-		ink:        ink,
-		build:      reg.build,
-		hi:         hi,
-		ok:         true,
-		truncated:  truncated,
-		truncKnown: truncKnown,
-		tone:       tone,
-		dim:        dim,
-		shadow:     shadow,
-		border:     reg.border,
-		hasVideo:   hasVideo,
+		Box:        box,
+		Text:       text,
+		Size:       size,
+		MaxLines:   reg.maxLines,
+		Color:      color,
+		Ink:        ink,
+		Build:      reg.build,
+		Hi:         hi,
+		Ok:         true,
+		Truncated:  truncated,
+		TruncKnown: truncKnown,
+		Tone:       tone,
+		Dim:        dim,
+		Shadow:     shadow,
+		Border:     reg.border,
+		HasVideo:   hasVideo,
 	}
 	return true
 }
@@ -130,8 +132,8 @@ func (a *App) evalSourceReg(reg *flightSourceReg) bool {
 // the cover clicked (pick); with neither, shown where cur is not, as a tile
 // on the screen is against one of the same album scrolled out of it.
 func (f *flight) sourceNearer(part flightPart, box, cur ui.Rect) bool {
-	was := f.srcWas[part].box
-	if !f.srcWas[part].ok || was.W <= 0 {
+	was := f.srcWas[part].Box
+	if !f.srcWas[part].Ok || was.W <= 0 {
 		was = ui.Rect{}
 		if part == partCover {
 			was = f.pick
@@ -200,17 +202,17 @@ func (a *App) evalBadgeReg(reg *flightBadgeReg) {
 	}
 	f := &a.fly
 	cover := f.src[partCover]
-	if !cover.ok {
+	if !cover.Ok {
 		cover = f.srcWas[partCover]
 	}
 	b := reg.el.Bounds()
 	if b.W <= 0 || b.H <= 0 {
 		return
 	}
-	if cx, cy := b.X+b.W/2, b.Y+b.H/2; cover.ok && (cx < cover.box.X || cx > cover.box.X+cover.box.W || cy < cover.box.Y || cy > cover.box.Y+cover.box.H) {
+	if cx, cy := b.X+b.W/2, b.Y+b.H/2; cover.Ok && (cx < cover.Box.X || cx > cover.Box.X+cover.Box.W || cy < cover.Box.Y || cy > cover.Box.Y+cover.Box.H) {
 		return
 	}
-	f.src[reg.part] = flightSrc{box: b, build: reg.build, ok: true}
+	f.src[reg.part] = flightSrc{Box: b, Build: reg.build, Ok: true}
 }
 
 // flySourceCover marks el, the cover of the element from with corners of
@@ -350,7 +352,7 @@ func (a *App) flySourceCard(el ui.Element, from string, radius float32) {
 	})
 	if f.onScreenLayer(reg.hasScreen, reg.screen, a.activeUnderScreen()) && f.moving && !f.still && from != "" && from == f.from && el.Valid() {
 		if box := el.Bounds(); box.W > 0 && box.H > 0 {
-			f.card = flightSrc{box: box, size: radius, ok: true}
+			f.card = flightSrc{Box: box, Size: radius, Ok: true}
 		}
 	}
 }

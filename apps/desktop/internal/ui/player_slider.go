@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -366,7 +367,7 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 			r.W = max(0, r.W-2*inset)
 			var frac float32
 			if maxV := peekLimit(); maxV > 0 {
-				frac = unit(float32(at.Peek() / maxV))
+				frac = textmorph.Unit(float32(at.Peek() / maxV))
 			}
 			paintCapsuleSlider(paint, &sliderVals, r, h, frac, unfilled, ink)
 		})

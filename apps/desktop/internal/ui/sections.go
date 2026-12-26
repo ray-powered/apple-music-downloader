@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
@@ -456,7 +457,7 @@ func (a *App) remoteWrapperStatusRow() {
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 			}),
 			ui.LiveOpacity(func() float32 {
-				return smoothstep(0.15, 0.80, openProg())
+				return textmorph.Smoothstep(0.15, 0.80, openProg())
 			}),
 		).Children(func() {
 			ui.Column().Style(style.MinWidth(0), style.Gap(4), style.Dynamic(func() style.Attr {

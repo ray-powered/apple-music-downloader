@@ -148,25 +148,25 @@ func (a *App) flightGuard() {
 	guard.Children(func() {
 		ui.Show(func() bool {
 			_ = a.sig.fly.Get()
-			return a.sig.screen.Get() != ScreenAlbum && f.lostAt == 0 && f.src[partCover].ok
+			return a.sig.screen.Get() != ScreenAlbum && f.lostAt == 0 && f.src[partCover].Ok
 		}, func() {
 			again := ui.ButtonBase().Key("reopen").Label(locales.ActionOpenAgain()).Style(
 				style.Position(style.Absolute),
 				style.Left(func() style.Length {
 					_ = a.sig.fly.Get()
-					return style.Offset(f.src[partCover].box.X - guard.LayoutBounds().X)
+					return style.Offset(f.src[partCover].Box.X - guard.LayoutBounds().X)
 				}),
 				style.Top(func() style.Length {
 					_ = a.sig.fly.Get()
-					return style.Offset(f.src[partCover].box.Y - guard.LayoutBounds().Y)
+					return style.Offset(f.src[partCover].Box.Y - guard.LayoutBounds().Y)
 				}),
 				style.Width(func() style.Length {
 					_ = a.sig.fly.Get()
-					return style.Px(f.src[partCover].box.W)
+					return style.Px(f.src[partCover].Box.W)
 				}),
 				style.Height(func() style.Length {
 					_ = a.sig.fly.Get()
-					return style.Px(f.src[partCover].box.H)
+					return style.Px(f.src[partCover].Box.H)
 				}),
 				style.Cursor(style.CursorPointer),
 			)

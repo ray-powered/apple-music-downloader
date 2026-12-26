@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 )
 
@@ -351,9 +352,9 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 			deckOpacity := func() float32 {
 				t := spatialReveal()
 				if isSpatial() {
-					return 1 - smoothstep(0.0, deckFadeEnd, t)
+					return 1 - textmorph.Smoothstep(0.0, deckFadeEnd, t)
 				}
-				return 1 - smoothstep(1-spatialFadeEnd, 1-spatialFadeStart, t)
+				return 1 - textmorph.Smoothstep(1-spatialFadeEnd, 1-spatialFadeStart, t)
 			}
 			deckBlur := func() float64 {
 				if maxDeckBlur <= 0 || !isSpatial() {
@@ -363,7 +364,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				if t <= 0 || t >= deckFadeEnd {
 					return 0
 				}
-				return maxDeckBlur * float64(smoothstep(0.0, deckFadeEnd, t))
+				return maxDeckBlur * float64(textmorph.Smoothstep(0.0, deckFadeEnd, t))
 			}
 			deckPose := func() s.Transform {
 				t := spatialReveal()
@@ -378,13 +379,13 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				u := clamp32((span-t)/span, 0, 1)
 				return s.Transform{X: spatialSlide * (1 - easeOutCubic(u))}
 			}
-			travelSpatial := func() float32 { return smoothstep(0.68, 1.0, travel.Get()) }
+			travelSpatial := func() float32 { return textmorph.Smoothstep(0.68, 1.0, travel.Get()) }
 			spatialPaneOpacity := func() float32 {
 				t := spatialReveal()
 				if isSpatial() {
-					return smoothstep(spatialFadeStart, spatialFadeEnd, t)
+					return textmorph.Smoothstep(spatialFadeStart, spatialFadeEnd, t)
 				}
-				return smoothstep(1-deckFadeEnd, 1.0, t)
+				return textmorph.Smoothstep(1-deckFadeEnd, 1.0, t)
 			}
 			spatialOpacity := func() float32 {
 				return spatialPaneOpacity() * travelSpatial()
@@ -397,7 +398,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				if t <= 1-deckFadeEnd || t >= 1.0 {
 					return 0
 				}
-				return maxSpatialBlur * float64(1-smoothstep(1-deckFadeEnd, 1.0, t))
+				return maxSpatialBlur * float64(1-textmorph.Smoothstep(1-deckFadeEnd, 1.0, t))
 			}
 			spatialSlidePose := func() s.Transform {
 				t := spatialReveal()
@@ -442,10 +443,10 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				})
 				// Both panes share the same track. Sliding it must not re-wrap
 				// lyrics or rebuild the list on the cover's first moving frame.
-				flight := func() float32 { return unit((travel.Get() - playerPaneStart) / (1 - playerPaneStart)) }
+				flight := func() float32 { return textmorph.Unit((travel.Get() - playerPaneStart) / (1 - playerPaneStart)) }
 				ui.Column().Style(s.Position(s.Absolute), s.Left(right), s.Right(func() s.Length { return s.Px(margin()) }), s.Top(0), s.Bottom(0),
 					ui.LivePose(func() s.Transform { return s.Transform{X: shift(), Y: (1 - flight()) * 24} }),
-					ui.LiveOpacity(func() float32 { return smoothstep(paneFadeStart, 1, split()) * flight() })).Children(func() {
+					ui.LiveOpacity(func() float32 { return textmorph.Smoothstep(paneFadeStart, 1, split()) * flight() })).Children(func() {
 					a.deckPane(lyricsPane, split, func() { a.syncedLyrics(travel, detail.Get) })
 					a.deckPane(queuePane, split, a.playerQueue)
 				})
@@ -684,7 +685,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 						).Children(func() {
 						spatialBtn = deckTool("spatial", locales.PlayerSpatial(), icSpatial, isSpatial, func() { p.togglePane(spatialPane) }).
 							IgnoreInput(spatialHidden).AccessHidden(spatialHidden).
-							Style(ui.LiveOpacity(func() float32 { return smoothstep(0.25, 1.0, spatialBtnReveal()) }))
+							Style(ui.LiveOpacity(func() float32 { return textmorph.Smoothstep(0.25, 1.0, spatialBtnReveal()) }))
 					})
 					lyrics = deckTool("lyrics", locales.PlayerLyrics(), icWords, func() bool { return p.pane.Get() == lyricsPane }, func() { p.togglePane(lyricsPane) }).
 						Style(s.MarginEnd(2))

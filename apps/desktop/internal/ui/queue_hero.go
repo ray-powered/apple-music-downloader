@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
@@ -316,10 +317,10 @@ func (a *App) heroSideOpacity(from string) s.Attr {
 	return ui.LiveOpacity(func() float32 {
 		_ = a.sig.fly.Get()
 		f := &a.fly
-		if !f.moving || f.still || f.from != from || !f.words[partTitle].joinsLine() {
+		if !f.moving || f.still || f.from != from || !f.words[partTitle].JoinsLine() {
 			return 1
 		}
-		return 1 - smoothstep(0, crossover+.10, f.q)
+		return 1 - textmorph.Smoothstep(0, crossover+.10, f.q)
 	})
 }
 
@@ -388,7 +389,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 				if compact {
 					return name
 				}
-				return titleBreakWith(a.uiCtx(), name, heroTitle, widthSig.Get())
+				return textmorph.TitleBreakWith(a.uiCtx(), name, heroTitle, widthSig.Get())
 			}).Style(
 				s.Dynamic(func() s.Attr {
 					_ = a.sig.revJobStatus.Get()

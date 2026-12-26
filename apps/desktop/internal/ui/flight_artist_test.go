@@ -14,6 +14,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -197,13 +198,13 @@ func checkLongArtistFlight(t *testing.T, width, scale float32) {
 		k := a.fly.travel()
 		if k > 0 && k < 1 {
 			sawResize = true
-			src, dst := a.fly.src[partArtist].box, a.fly.texts[partArtist].box
-			if delta := a.fly.artistCopy.Bounds().W - lerp(src.W, dst.W, k); math.Abs(float64(delta)) > 1 {
+			src, dst := a.fly.src[partArtist].Box, a.fly.texts[partArtist].Box
+			if delta := a.fly.artistCopy.Bounds().W - textmorph.Lerp(src.W, dst.W, k); math.Abs(float64(delta)) > 1 {
 				t.Fatalf("artist left its allotted width at t=%.3f by %.2f DIP", k, delta)
 			}
 		}
 		if k == 1 && artist.Empty() {
-			r := a.fly.texts[partArtist].box
+			r := a.fly.texts[partArtist].Box
 			artist = image.Rect(int(r.X*scale), int(r.Y*scale), int((r.X+r.W)*scale), int((r.Y+r.H)*scale))
 			lastMoving = captureForPixelCheck(t, tt, artist)
 		}
@@ -268,10 +269,10 @@ func TestArtistFlightWidthGuardsUntruncatedAndInterpolatesTruncated(t *testing.T
 		for _, shortText := range []string{"ReoNa", "YOASOBI", "MyGO!!!!!"} {
 			fullShortSrc := ui.ShapeText(shortText, style.FontSize(heroBy), 0).Width
 			fullShortDst := ui.ShapeText(shortText, style.FontSize(heroArtist), 0).Width
-			shortSrc := flightSrc{text: shortText, size: heroBy, box: ui.Rect{W: fullShortSrc}}
-			shortDst := flightText{size: heroArtist, box: ui.Rect{W: fullShortDst}}
+			shortSrc := flightSrc{Text: shortText, Size: heroBy, Box: ui.Rect{W: fullShortSrc}}
+			shortDst := flightText{Size: heroArtist, Box: ui.Rect{W: fullShortDst}}
 			for _, k := range []float32{0, 0.05, 0.5, 1} {
-				s := lerp(1, s1, k)
+				s := textmorph.Lerp(1, s1, k)
 				if w := artistFlightWidth(shortSrc, shortDst, k, s); w < fullShortSrc {
 					t.Errorf("%q at t=%.2f (s=%.3f): width %.2f < fullSrc %.2f", shortText, k, s, w, fullShortSrc)
 				}
@@ -281,10 +282,10 @@ func TestArtistFlightWidthGuardsUntruncatedAndInterpolatesTruncated(t *testing.T
 		// Explicit macOS SF Pro optical-tracking case: 17pt advance (70pt) is
 		// narrower than linear 15pt*(17/15) (71.4pt), yet neither endpoint is
 		// truncated. Must never shrink below fullSrc (63pt) mid-flight.
-		sfSrc := flightSrc{text: "MyGO!!!!!", size: heroBy, box: ui.Rect{W: 63}}
-		sfDst := flightText{size: heroArtist, box: ui.Rect{W: 70}}
+		sfSrc := flightSrc{Text: "MyGO!!!!!", Size: heroBy, Box: ui.Rect{W: 63}}
+		sfDst := flightText{Size: heroArtist, Box: ui.Rect{W: 70}}
 		for _, k := range []float32{0, 0.03, 0.5, 1} {
-			s := lerp(1, s1, k)
+			s := textmorph.Lerp(1, s1, k)
 			if w := artistFlightWidthMeasured(sfSrc, sfDst, k, s, 63, 70); w < 64 {
 				t.Errorf("SF Pro optical tracking at t=%.2f: width %.2f < 64", k, w)
 			}
@@ -292,16 +293,16 @@ func TestArtistFlightWidthGuardsUntruncatedAndInterpolatesTruncated(t *testing.T
 
 		// Ground-truth truncKnown=true overrides shaping mismatch (e.g. locale
 		// fallback fonts) so an untruncated live element never spuriously clips.
-		locSrc := flightSrc{text: "MyGO!!!!!", size: heroBy, box: ui.Rect{W: 65}, truncated: false, truncKnown: true}
-		locDst := flightText{size: heroArtist, box: ui.Rect{W: 71}, truncated: false, truncKnown: true}
+		locSrc := flightSrc{Text: "MyGO!!!!!", Size: heroBy, Box: ui.Rect{W: 65}, Truncated: false, TruncKnown: true}
+		locDst := flightText{Size: heroArtist, Box: ui.Rect{W: 71}, Truncated: false, TruncKnown: true}
 		if w := artistFlightWidthMeasured(locSrc, locDst, 1, s1, 64, 73); w < 66 {
 			t.Errorf("truncKnown=false at t=1: width %.2f < 66", w)
 		}
 
 		// Mixed truncation: source truncated, destination untruncated reveals
 		// cleanly to full width at t=1.
-		mixSrc := flightSrc{text: "Medium Artist Name", size: heroBy, box: ui.Rect{W: 120}, truncated: true, truncKnown: true}
-		mixDst := flightText{size: heroArtist, box: ui.Rect{W: 175}, truncated: false, truncKnown: true}
+		mixSrc := flightSrc{Text: "Medium Artist Name", Size: heroBy, Box: ui.Rect{W: 120}, Truncated: true, TruncKnown: true}
+		mixDst := flightText{Size: heroArtist, Box: ui.Rect{W: 175}, Truncated: false, TruncKnown: true}
 		if w0 := artistFlightWidthMeasured(mixSrc, mixDst, 0, 1, 160, 175); w0 != 120 {
 			t.Errorf("src-only truncated at t=0: width %.2f, want 120", w0)
 		}
@@ -311,8 +312,8 @@ func TestArtistFlightWidthGuardsUntruncatedAndInterpolatesTruncated(t *testing.T
 
 		// Mixed truncation: source untruncated, destination truncated starts
 		// untruncated at t=0 and lands at dst.box.W at t=1.
-		revSrc := flightSrc{text: "Medium Artist Name", size: heroBy, box: ui.Rect{W: 160}, truncated: false, truncKnown: true}
-		revDst := flightText{size: heroArtist, box: ui.Rect{W: 140}, truncated: true, truncKnown: true}
+		revSrc := flightSrc{Text: "Medium Artist Name", Size: heroBy, Box: ui.Rect{W: 160}, Truncated: false, TruncKnown: true}
+		revDst := flightText{Size: heroArtist, Box: ui.Rect{W: 140}, Truncated: true, TruncKnown: true}
 		if w0 := artistFlightWidthMeasured(revSrc, revDst, 0, 1, 160, 175); w0 < 161 {
 			t.Errorf("dst-only truncated at t=0: width %.2f < 161", w0)
 		}
@@ -320,8 +321,8 @@ func TestArtistFlightWidthGuardsUntruncatedAndInterpolatesTruncated(t *testing.T
 			t.Errorf("dst-only truncated visual width at t=1: %.2f, want 140", vis1)
 		}
 
-		longSrc := flightSrc{text: longHeroArtist, size: heroBy, box: ui.Rect{W: 410}}
-		longDst := flightText{size: heroArtist, box: ui.Rect{W: 704}}
+		longSrc := flightSrc{Text: longHeroArtist, Size: heroBy, Box: ui.Rect{W: 410}}
+		longDst := flightText{Size: heroArtist, Box: ui.Rect{W: 704}}
 		if w0 := artistFlightWidth(longSrc, longDst, 0, 1); w0 != 410 {
 			t.Errorf("long artist at t=0: width %.2f, want 410", w0)
 		}
@@ -396,10 +397,10 @@ func TestHeroArtistFlightPathAndTruncation(t *testing.T) {
 				}
 				src := f.src[partArtist]
 				dst := f.texts[partArtist]
-				if src.truncKnown && src.truncated {
+				if src.TruncKnown && src.Truncated {
 					t.Fatalf("%s step %d: untruncated source artist %q marked truncated", dir, step, tc.artist)
 				}
-				if dst.truncKnown && dst.truncated {
+				if dst.TruncKnown && dst.Truncated {
 					t.Fatalf("%s step %d: untruncated dest artist %q marked truncated", dir, step, tc.artist)
 				}
 				tval := f.travel()
@@ -419,25 +420,25 @@ func TestHeroArtistFlightPathAndTruncation(t *testing.T) {
 						t.Fatalf("%s step %d: missing visible artist", dir, step)
 					}
 					x, y := el.LocalToWindow(0, 0)
-					dx := x - lerp(src.box.X, dst.box.X, tval)
-					dy := y - lerp(src.box.Y, dst.box.Y, tval)
+					dx := x - textmorph.Lerp(src.Box.X, dst.Box.X, tval)
+					dy := y - textmorph.Lerp(src.Box.Y, dst.Box.Y, tval)
 					if max(math.Abs(float64(dx)), math.Abs(float64(dy))) > 0.251 {
 						t.Errorf("%s step %d (t=%.4f): artist off path by (%.2f, %.2f) physical pixels at 2x", dir, step, tval, 2*dx, 2*dy)
 					}
 					if tval > 0.15 && tval < 0.85 {
-						w := src.box.W
+						w := src.Box.W
 						if f.own[partArtist] {
-							w = dst.box.W
+							w = dst.Box.W
 						}
 						right, _ := el.LocalToWindow(w, 0)
-						if delta := right - x - lerp(src.box.W, dst.box.W, tval); math.Abs(float64(delta)) > 0.01 {
+						if delta := right - x - textmorph.Lerp(src.Box.W, dst.Box.W, tval); math.Abs(float64(delta)) > 0.01 {
 							t.Errorf("%s step %d: artist width drifted %.2f DIP during handoff", dir, step, delta)
 						}
 					}
 				}
 				sc := float32(1)
-				if tval > 0 && src.size > 0 {
-					sc = lerp(1, dst.size/src.size, tval)
+				if tval > 0 && src.Size > 0 {
+					sc = textmorph.Lerp(1, dst.Size/src.Size, tval)
 				}
 				// Verify both the width formula and the actual mounted flying
 				// copy stay >= fullSrc and never report Truncated=true.
@@ -516,37 +517,37 @@ func TestWordMorphRespectsMaxLinesAndSingleLineHeight(t *testing.T) {
 	ui.TakeTurn(t)
 	stillTester(func() {
 		const title = "The Dark Side of the Moon (50th Anniversary)"
-		w24 := titleWidth(title, heroTitleCompact)
+		w24 := textmorph.TitleWidth(title, heroTitleCompact)
 		compactSrc := flightSrc{
-			text:     title,
-			size:     heroTitleCompact,
-			maxLines: 1,
-			box:      ui.Rect{W: w24 * 0.65, H: heroTitleCompact * 1.15},
+			Text:     title,
+			Size:     heroTitleCompact,
+			MaxLines: 1,
+			Box:      ui.Rect{W: w24 * 0.65, H: heroTitleCompact * 1.15},
 		}
-		dst := ui.Rect{W: titleWidth(title, 26) * 0.8, H: 26 * 2.2}
-		if _, ok := wordMorph(compactSrc, displaySpan(title, 26), dst); ok {
+		dst := ui.Rect{W: textmorph.TitleWidth(title, 26) * 0.8, H: 26 * 2.2}
+		if _, ok := textmorph.WordMorph(compactSrc, displaySpan(title, 26), dst); ok {
 			t.Errorf("wordMorph activated on single-line compact source (maxLines=1)")
 		}
 
 		// Even without maxLines set, a 1-line box height must not be split across 2 lines.
 		singleHeightSrc := flightSrc{
-			text: title,
-			size: heroTitle,
-			box:  ui.Rect{W: titleWidth(title, heroTitle) * 0.65, H: heroTitle * 1.15},
+			Text: title,
+			Size: heroTitle,
+			Box:  ui.Rect{W: textmorph.TitleWidth(title, heroTitle) * 0.65, H: heroTitle * 1.15},
 		}
-		dst2 := ui.Rect{W: titleWidth(title, 36) + 10, H: 36 * 1.15}
-		if _, ok := wordMorph(singleHeightSrc, displaySpan(title, 36), dst2); ok {
+		dst2 := ui.Rect{W: textmorph.TitleWidth(title, 36) + 10, H: 36 * 1.15}
+		if _, ok := textmorph.WordMorph(singleHeightSrc, displaySpan(title, 36), dst2); ok {
 			t.Errorf("wordMorph split a single-line box height across multiple lines")
 		}
 
 		// A genuine 2-line hero title morphing to a 1-line album title still uses wordMorph.
 		twoLineSrc := flightSrc{
-			text:     title,
-			size:     heroTitle,
-			maxLines: 2,
-			box:      ui.Rect{W: titleWidth(title, heroTitle) * 0.65, H: heroTitle * 2.2},
+			Text:     title,
+			Size:     heroTitle,
+			MaxLines: 2,
+			Box:      ui.Rect{W: textmorph.TitleWidth(title, heroTitle) * 0.65, H: heroTitle * 2.2},
 		}
-		if _, ok := wordMorph(twoLineSrc, displaySpan(title, 36), dst2); !ok {
+		if _, ok := textmorph.WordMorph(twoLineSrc, displaySpan(title, 36), dst2); !ok {
 			t.Errorf("expected genuine 2-line to 1-line title to still use wordMorph")
 		}
 	}, 400, 100).Frame()
@@ -567,45 +568,45 @@ func TestWordMorphMergesSameLineRunsAndMatchesShapedCaret(t *testing.T) {
 			"バンドリ！カバーコレクションExtra Volume",
 		}
 		for _, title := range cases {
-			fullW := titleWidth(title, heroTitle)
+			fullW := textmorph.TitleWidth(title, heroTitle)
 			srcW := fullW * 0.60
-			dstW := titleWidth(title, 36) + 24
+			dstW := textmorph.TitleWidth(title, 36) + 24
 
-			srcWrapped := titleBreak(title, heroTitle, srcW)
+			srcWrapped := textmorph.TitleBreak(title, heroTitle, srcW)
 			for _, line := range strings.Split(srcWrapped, "\n") {
 				if strings.HasPrefix(line, " ") {
 					t.Errorf("%q: titleBreak left leading space on wrapped line %q", title, line)
 				}
 			}
 			srcLay := c.ShapeText(srcWrapped, style.Of(displayStyleFor(title, heroTitle), style.MaxLines(2), style.Ellipsis("…")), srcW)
-			dstWrapped := titleBreak(title, 36, dstW)
+			dstWrapped := textmorph.TitleBreak(title, 36, dstW)
 			dstLay := c.ShapeText(dstWrapped, style.Of(displayStyleFor(title, 36), style.MaxLines(2), style.Ellipsis("…")), dstW)
 
 			src := flightSrc{
-				text:     title,
-				size:     heroTitle,
-				maxLines: 2,
-				box:      ui.Rect{W: srcW, H: srcLay.Height},
+				Text:     title,
+				Size:     heroTitle,
+				MaxLines: 2,
+				Box:      ui.Rect{W: srcW, H: srcLay.Height},
 			}
 			dst := ui.Rect{W: dstW, H: dstLay.Height}
-			wf, ok := wordMorphWith(c, src, displaySpan(title, 36), dst)
+			wf, ok := textmorph.WordMorphWith(c, src, displaySpan(title, 36), dst)
 			if !ok {
 				t.Fatalf("%q: expected wordMorph to activate (src=%q, dst=%q)", title, srcWrapped, dstWrapped)
 			}
 			// Merging consecutive same-(src.line, dst.line) pieces must produce
 			// at most 3 chunks (2 lines -> 1 line = 2 chunks) instead of ~18
 			// individual per-character elements.
-			if len(wf.src) > 3 {
-				t.Errorf("%q: expected <= 3 merged chunks, got %d (%+v)", title, len(wf.src), wf.src)
+			if len(wf.Src) > 3 {
+				t.Errorf("%q: expected <= 3 merged chunks, got %d (%+v)", title, len(wf.Src), wf.Src)
 			}
-			for i := range wf.src {
-				wantSX, _, _ := srcLay.Caret(wf.src[i].start)
-				if diff := math.Abs(float64(wf.src[i].x - wantSX)); diff > 0.01 {
-					t.Errorf("%q chunk %d (%q): src x=%.3f, want shaped Caret=%.3f", title, i, wf.src[i].text, wf.src[i].x, wantSX)
+			for i := range wf.Src {
+				wantSX, _, _ := srcLay.Caret(wf.Src[i].Start)
+				if diff := math.Abs(float64(wf.Src[i].X - wantSX)); diff > 0.01 {
+					t.Errorf("%q chunk %d (%q): src x=%.3f, want shaped Caret=%.3f", title, i, wf.Src[i].Text, wf.Src[i].X, wantSX)
 				}
-				wantDX, _, _ := dstLay.Caret(wf.dst[i].start)
-				if diff := math.Abs(float64(wf.dst[i].x - wantDX)); diff > 0.01 {
-					t.Errorf("%q chunk %d (%q): dst x=%.3f, want shaped Caret=%.3f", title, i, wf.dst[i].text, wf.dst[i].x, wantDX)
+				wantDX, _, _ := dstLay.Caret(wf.Dst[i].Start)
+				if diff := math.Abs(float64(wf.Dst[i].X - wantDX)); diff > 0.01 {
+					t.Errorf("%q chunk %d (%q): dst x=%.3f, want shaped Caret=%.3f", title, i, wf.Dst[i].Text, wf.Dst[i].X, wantDX)
 				}
 			}
 		}
@@ -626,26 +627,26 @@ func TestUntruncatedHeroArtistHandsOffMidFlightAndStaysCrispOnClose(t *testing.T
 	ui.TakeTurn(t)
 
 	// Unit checks for artistNeedsCopy and textFlightPose.
-	untruncSrc := flightSrc{text: "MyGO!!!!!", size: heroBy, box: ui.Rect{W: 65}, truncated: false, truncKnown: true}
-	untruncDst := flightText{size: heroArtist, box: ui.Rect{W: 72}, truncated: false, truncKnown: true}
+	untruncSrc := flightSrc{Text: "MyGO!!!!!", Size: heroBy, Box: ui.Rect{W: 65}, Truncated: false, TruncKnown: true}
+	untruncDst := flightText{Size: heroArtist, Box: ui.Rect{W: 72}, Truncated: false, TruncKnown: true}
 	if artistNeedsCopy(untruncSrc, untruncDst) {
 		t.Fatal("expected untruncated artist not to require permanent copy")
 	}
-	truncSrc := flightSrc{text: longHeroArtist, size: heroBy, box: ui.Rect{W: 300}, truncated: true, truncKnown: true}
+	truncSrc := flightSrc{Text: longHeroArtist, Size: heroBy, Box: ui.Rect{W: 300}, Truncated: true, TruncKnown: true}
 	if !artistNeedsCopy(truncSrc, untruncDst) {
 		t.Fatal("expected truncated source artist to require copy")
 	}
-	if !artistNeedsCopy(untruncSrc, flightText{size: heroArtist, box: ui.Rect{W: 40}, truncated: true, truncKnown: true}) {
+	if !artistNeedsCopy(untruncSrc, flightText{Size: heroArtist, Box: ui.Rect{W: 40}, Truncated: true, TruncKnown: true}) {
 		t.Fatal("expected truncated dest artist to require copy")
 	}
 
-	if got := textFlightPose(nil, 0.2, -0.3, 1.0018, 65); got != (style.Transform{}) {
+	if got := textmorph.TextFlightPose(nil, 0.2, -0.3, 1.0018, 65); got != (style.Transform{}) {
 		t.Fatalf("sub-half-DIP pose inside unscaled slack should snap to identity, got %+v", got)
 	}
-	if got := textFlightPose(nil, 1.6, -1.2, 1.0018, 65); got != (style.Transform{X: 2, Y: -1}) {
+	if got := textmorph.TextFlightPose(nil, 1.6, -1.2, 1.0018, 65); got != (style.Transform{X: 2, Y: -1}) {
 		t.Fatalf("near-1 scale with >0.5 DIP translation should integer-align without Scale, got %+v", got)
 	}
-	if got := textFlightPose(nil, 12.5, -8.25, 1.12, 65); got.Scale != 1.12 || got.X != 12.5 || got.Y != -8.25 {
+	if got := textmorph.TextFlightPose(nil, 12.5, -8.25, 1.12, 65); got.Scale != 1.12 || got.X != 12.5 || got.Y != -8.25 {
 		t.Fatalf("mid-flight scale should preserve fractional transform, got %+v", got)
 	}
 
@@ -773,32 +774,5 @@ func TestUntruncatedHeroArtistHandsOffMidFlightAndStaysCrispOnClose(t *testing.T
 	)
 	if closeMAD > 1.5 || closeMax > 24 {
 		t.Fatalf("untruncated artist popped on Close landing: MAD=%.3f max=%d (want MAD<=1.5 max<=24)", closeMAD, closeMax)
-	}
-}
-
-// A line joining the preceding one must not cut diagonally across its
-// letters. Exercise the two-line queue title's measured 2x geometry and
-// the inverse path. Both font layers must land on their exact baselines.
-// The run that changes line must never travel diagonally through the
-// progress column or the ascenders of the lead run, even on a reversal.
-func TestTitleReflowStaysOnItsBaseline(t *testing.T) {
-	t.Parallel()
-	w := &wordFlight{
-		src: []wordAt{{baseline: 40}, {baseline: 97, line: 1}},
-		dst: []wordAt{{baseline: 32}, {x: 274, baseline: 32}},
-	}
-	src := flightSrc{box: ui.Rect{X: 504, Y: 120}, size: 46}
-	dst := flightText{box: ui.Rect{X: 548, Y: 130}, size: 36}
-	for i := range 101 {
-		progress := float32(i) / 100
-		x0, y0, size := w.position(0, src, dst, progress)
-		x, y, _ := w.position(1, src, dst, progress)
-		dx, dy := float32(0), 57*size/src.size
-		if progress >= .5 {
-			dx, dy = 274*size/dst.size, 0
-		}
-		if math.Abs(float64(x-x0-dx)) > .01 || math.Abs(float64(y-y0-dy)) > .01 {
-			t.Fatalf("at t=%.2f second run offset=(%.2f,%.2f), want (%.2f,%.2f)", progress, x-x0, y-y0, dx, dy)
-		}
 	}
 }

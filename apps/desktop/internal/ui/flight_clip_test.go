@@ -37,7 +37,7 @@ func TestFlightClipClipsTilesScrolledPastHalfway(t *testing.T) {
 
 	// At q=0 growBox must start at view.Y (below the search bar), not at Y=20.
 	f.q = 0
-	f.src[partCover] = flightSrc{ok: true, box: topClipped, size: 12}
+	f.src[partCover] = flightSrc{Ok: true, Box: topClipped, Size: 12}
 	r, _ := f.growBox(main)
 	if r.Y != view.Y || r.H != 60 {
 		t.Fatalf("growBox at q=0 for top-clipped cover = (Y=%.1f, H=%.1f), want (Y=%.1f, H=60)", r.Y, r.H, view.Y)
@@ -133,7 +133,7 @@ func TestMarkLookCopyDoneCheckSkipsUnderlyingGlyph(t *testing.T) {
 func TestClippedCoverSettlesBeforeHandoff(t *testing.T) {
 	t.Parallel()
 	f := flight{grow: true, moving: true, views: []ui.Rect{{X: 232, Y: 427, W: 1048, H: 373}}}
-	src := flightSrc{ok: true, box: ui.Rect{X: 260, Y: 409, W: 44, H: 44}, size: 4}
+	src := flightSrc{Ok: true, Box: ui.Rect{X: 260, Y: 409, W: 44, H: 44}, Size: 4}
 	dst := ui.Rect{X: 264, Y: 78, W: 248, H: 248}
 	var last float32
 	for n := range 1001 {

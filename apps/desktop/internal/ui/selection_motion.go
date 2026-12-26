@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 var (
@@ -21,7 +23,7 @@ func selectionEase(t float32) float32 {
 func liquidSpan(lo, hi, toLo, toHi, t, limit float32) (float32, float32) {
 	d := max(0, min(toLo-lo, toHi-hi), min(lo-toLo, hi-toHi))
 	pull := min(limit, d*.94) * t * (1 - t)
-	return lerp(lo, toLo, t) - pull, lerp(hi, toHi, t) + pull
+	return textmorph.Lerp(lo, toLo, t) - pull, textmorph.Lerp(hi, toHi, t) + pull
 }
 
 func selectionBox(from, to ui.Rect, t float32) ui.Rect {
@@ -29,7 +31,7 @@ func selectionBox(from, to ui.Rect, t float32) ui.Rect {
 		return to
 	}
 	x, end := liquidSpan(from.X, from.X+from.W, to.X, to.X+to.W, t, 60)
-	return ui.Rect{X: x, Y: lerp(from.Y, to.Y, t), W: end - x, H: lerp(from.H, to.H, t)}
+	return ui.Rect{X: x, Y: textmorph.Lerp(from.Y, to.Y, t), W: end - x, H: textmorph.Lerp(from.H, to.H, t)}
 }
 
 // Only the travelling fill is custom painted. At rest (including the first

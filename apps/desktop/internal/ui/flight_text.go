@@ -1,17 +1,13 @@
 package ui
 
 import (
-	"math"
 	"runtime"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-)
 
-// spanSize extracts the resolved font size from a MyGo 1.0 ui.Span's style.
-func spanSize(span ui.Span) float32 {
-	return style.Resolve(span.Style).FontSize()
-}
+	"amdl/apps/desktop/internal/ui/textmorph"
+)
 
 func (a *App) registerDest(d *flightDestReg) {
 	f := &a.fly
@@ -43,7 +39,7 @@ func (a *App) evalDestReg(d *flightDestReg) {
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if f.still || !src.ok || dst.W <= 0 || src.box.W <= 0 {
+		if f.still || !src.Ok || dst.W <= 0 || src.Box.W <= 0 {
 			f.paired[partKicker] = unpaired
 			return
 		}
@@ -63,7 +59,7 @@ func (a *App) evalDestReg(d *flightDestReg) {
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if !a.tagFlies() || dst.W <= 0 || src.box.W <= 0 {
+		if !a.tagFlies() || dst.W <= 0 || src.Box.W <= 0 {
 			f.paired[partTag] = unpaired
 			return
 		}
@@ -76,7 +72,7 @@ func (a *App) evalDestReg(d *flightDestReg) {
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if f.still || f.grow || !src.ok || dst.W <= 0 || src.box.W <= 0 || src.text == "" || src.text != d.text {
+		if f.still || f.grow || !src.Ok || dst.W <= 0 || src.Box.W <= 0 || src.Text == "" || src.Text != d.text {
 			f.paired[d.part] = unpaired
 			return
 		}
@@ -88,19 +84,19 @@ func (a *App) evalDestReg(d *flightDestReg) {
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if f.still || !src.ok || dst.W <= 0 || src.box.W <= 0 {
+		if f.still || !src.Ok || dst.W <= 0 || src.Box.W <= 0 {
 			f.paired[d.part] = unpaired
 			return
 		}
 		col := d.destColor()
-		ft := flightText{box: dst, size: d.size, color: col}
+		ft := flightText{Box: dst, Size: d.size, Color: col}
 		if d.trunc != nil {
-			ft.truncated = d.trunc.Peek()
-			ft.truncKnown = true
+			ft.Truncated = d.trunc.Peek()
+			ft.TruncKnown = true
 		}
-		if src.build == nil || !sameText(src.text, d.text) {
+		if src.Build == nil || !sameText(src.Text, d.text) {
 			p := flies
-			if d.text != src.text {
+			if d.text != src.Text {
 				p = crosses
 			}
 			f.paired[d.part] = p
@@ -108,32 +104,32 @@ func (a *App) evalDestReg(d *flightDestReg) {
 			return
 		}
 		f.paired[d.part] = morphs
-		if src.text == d.text {
+		if src.Text == d.text {
 			switch d.part {
 			case partArtist:
-				ft.resizeArtist = artistNeedsCopy(src, ft)
-				ft.advance = textAdvance{src.box.W, dst.W}
-				if ft.resizeArtist {
+				ft.ResizeArtist = artistNeedsCopy(src, ft)
+				ft.Advance = textAdvance{From: src.Box.W, To: dst.W}
+				if ft.ResizeArtist {
 					f.own[d.part] = false
 					// A clipped box measures available room, not tracking.
 					c := a.uiCtx()
-					ft.advance = textAdvance{
-						c.ShapeText(src.text, style.FontSize(src.size), 0).Width,
-						c.ShapeText(src.text, style.FontSize(ft.size), 0).Width,
+					ft.Advance = textAdvance{
+						From: c.ShapeText(src.Text, style.FontSize(src.Size), 0).Width,
+						To:   c.ShapeText(src.Text, style.FontSize(ft.Size), 0).Width,
 					}
 				}
 			case partTitle:
 				// A title stretches to fill its column. Only fit the actual
 				// glyph run, and leave wrapping/ellipsis to the existing paths.
 				c := a.uiCtx()
-				from := c.ShapeText(src.text, displayStyleFor(src.text, src.size), 0)
+				from := c.ShapeText(src.Text, displayStyleFor(src.Text, src.Size), 0)
 				to := c.ShapeText(d.text, displayStyleFor(d.text, d.size), 0)
-				if len(from.Lines) == 1 && len(to.Lines) == 1 && from.Width <= src.box.W && to.Width <= dst.W {
-					ft.advance = textAdvance{from.Width, to.Width}
+				if len(from.Lines) == 1 && len(to.Lines) == 1 && from.Width <= src.Box.W && to.Width <= dst.W {
+					ft.Advance = textAdvance{From: from.Width, To: to.Width}
 				} else {
-					key := titleWrapKey{from, to, src.box.W, src.box.H, dst.W, dst.H, src.size, d.size, src.maxLines}
+					key := titleWrapKey{from, to, src.Box.W, src.Box.H, dst.W, dst.H, src.Size, d.size, src.MaxLines}
 					if f.titleWrap.key != key {
-						w, _ := wordMorphWith(c, src, d.span, dst)
+						w, _ := textmorph.WordMorphWith(c, src, d.span, dst)
 						f.titleWrap = titleWrap{key: key, words: w}
 					}
 					f.words[d.part] = f.titleWrap.words
@@ -150,64 +146,33 @@ func (a *App) evalDestReg(d *flightDestReg) {
 // handoff so native 15pt/17pt glyphs swap mid-flight instead of popping at
 // rest or on the first close frame.
 func artistNeedsCopy(src flightSrc, dst flightText) bool {
-	srcTrunc := src.truncated
-	if !src.truncKnown && src.size > 0 && src.box.W > 0 {
-		srcTrunc = ui.ShapeText(src.text, style.FontSize(src.size), 0).Width > src.box.W+0.5
+	srcTrunc := src.Truncated
+	if !src.TruncKnown && src.Size > 0 && src.Box.W > 0 {
+		srcTrunc = ui.ShapeText(src.Text, style.FontSize(src.Size), 0).Width > src.Box.W+0.5
 	}
-	dstTrunc := dst.truncated
-	if !dst.truncKnown && dst.size > 0 && dst.box.W > 0 {
-		dstTrunc = ui.ShapeText(src.text, style.FontSize(dst.size), 0).Width > dst.box.W+0.5
+	dstTrunc := dst.Truncated
+	if !dst.TruncKnown && dst.Size > 0 && dst.Box.W > 0 {
+		dstTrunc = ui.ShapeText(src.Text, style.FontSize(dst.Size), 0).Width > dst.Box.W+0.5
 	}
 	return srcTrunc || dstTrunc
-}
-
-// textFlightPose builds the LivePose transform for a flying/morphing text at
-// offset (dx, dy) and scale sc over a box of width span. Once sc enters MyGo's
-// rasterscale unscaled() slack (~0.43%) and contributes less than half a
-// physical pixel, align the residual translation to the device grid. Rounding
-// whole DIPs instead makes slow landing frames jump two pixels at 2x.
-func textFlightPose(c *ui.Context, dx, dy, sc, span float32) style.Transform {
-	if sc == 0 {
-		sc = 1
-	}
-	ds := math.Abs(float64(sc - 1))
-	if ds < 0.0043 {
-		px := float32(1)
-		if c != nil {
-			px = c.Scale().Get() * c.Zoom()
-		}
-		if ds*float64(max(span, 1)*px) < 0.5 {
-			return style.Transform{
-				X: float32(math.Round(float64(dx*px))) / px,
-				Y: float32(math.Round(float64(dy*px))) / px,
-			}
-		}
-	}
-	return style.Transform{
-		X:       dx,
-		Y:       dy,
-		Scale:   sc,
-		OriginX: style.Frac(0),
-		OriginY: style.Frac(0),
-	}
 }
 
 // Both native layers must trace the same edges across the handoff. Optical
 // tracking means a 15pt name scaled by 17/15 need not be as wide as at 17pt.
 func morphTextPose(c *ui.Context, src flightSrc, dst flightText, t float32, useDst bool) style.Transform {
-	box, size := src.box, src.size
+	box, size := src.Box, src.Size
 	if useDst {
-		box, size = dst.box, dst.size
+		box, size = dst.Box, dst.Size
 	}
 	sc := float32(1)
 	if size > 0 {
-		sc = lerp(src.size, dst.size, t) / size
+		sc = textmorph.Lerp(src.Size, dst.Size, t) / size
 	}
-	dx := lerp(src.box.X, dst.box.X, t) - box.X
-	dy := lerp(src.box.Y, dst.box.Y, t) - box.Y
-	pose := textFlightPose(c, dx, dy, sc, max(box.W, box.H))
-	if dst.advance.valid() && pose.Scale != 0 {
-		pose.ScaleX = dst.advance.scale(t, useDst) / sc
+	dx := textmorph.Lerp(src.Box.X, dst.Box.X, t) - box.X
+	dy := textmorph.Lerp(src.Box.Y, dst.Box.Y, t) - box.Y
+	pose := textmorph.TextFlightPose(c, dx, dy, sc, max(box.W, box.H))
+	if dst.Advance.Valid() && pose.Scale != 0 {
+		pose.ScaleX = dst.Advance.Scale(t, useDst) / sc
 	}
 	return pose
 }
@@ -222,27 +187,27 @@ func (a *App) updateTextOwnLines() {
 		if d.kind != destText || f.paired[d.part] != morphs {
 			continue
 		}
-		if f.texts[d.part].resizeArtist {
+		if f.texts[d.part].ResizeArtist {
 			continue
 		}
-		if f.words[d.part] != nil || f.texts[d.part].advance.valid() {
+		if f.words[d.part] != nil || f.texts[d.part].Advance.Valid() {
 			if in && t >= 0.5 || !in && t <= 0.5 {
 				f.own[d.part] = in
 			}
 			continue
 		}
 		src := f.src[d.part]
-		dst := f.texts[d.part].box
-		if dst.W <= 0 || src.size <= 0 || d.size <= 0 {
+		dst := f.texts[d.part].Box
+		if dst.W <= 0 || src.Size <= 0 || d.size <= 0 {
 			continue
 		}
 		// The lines it left grow with it: past the page's room, it takes the
 		// lines it goes to sooner.
-		x := lerp(src.box.X, dst.X, t)
-		w := src.ink * lerp(1, d.size/src.size, t)
+		x := textmorph.Lerp(src.Box.X, dst.X, t)
+		w := src.Ink * textmorph.Lerp(1, d.size/src.Size, t)
 		if f.own[d.part] {
 			ink := ui.ShapeRichText([]ui.Span{d.span}, style.Attr{}, dst.W).Width
-			w = ink * lerp(src.size/d.size, 1, t)
+			w = ink * textmorph.Lerp(src.Size/d.size, 1, t)
 		}
 		if over := x+w > dst.X+d.destRoom()+0.5; in && (over || t >= 1-textSwap) || !in && (over || t <= textSwap) {
 			f.own[d.part] = in
@@ -279,7 +244,7 @@ func (a *App) flyLabel(el ui.Element, text string, colorFn func() style.Color) {
 				return a.lateShown()
 			}
 			from := f.partsFrom()
-			return unit((f.q - from) / (1 - from))
+			return textmorph.Unit((f.q - from) / (1 - from))
 		}),
 		ui.LivePose(func() style.Transform {
 			_ = a.sig.fly.Get()
@@ -296,7 +261,7 @@ func (a *App) flyLabel(el ui.Element, text string, colorFn func() style.Color) {
 				return 0
 			}
 			from := f.partsFrom()
-			op := unit((f.q - from) / (1 - from))
+			op := textmorph.Unit((f.q - from) / (1 - from))
 			return flightBlurRadius(op)
 		})
 	}
@@ -306,7 +271,7 @@ func (a *App) flyLabel(el ui.Element, text string, colorFn func() style.Color) {
 // from its match under the page in this frame (flyTags).
 func (a *App) tagFlies() bool {
 	f := &a.fly
-	return f.moving && !f.still && f.src[partTag].ok
+	return f.moving && !f.still && f.src[partTag].Ok
 }
 
 // flyTags shows the album page's row of tags as this frame of a flight has
@@ -333,7 +298,7 @@ func (a *App) flyTags(row ui.Element, tagFn func() (ui.Element, string, bool), f
 				return a.lateShown()
 			}
 			from := f.partsFrom()
-			return unit((f.q - from) / (1 - from))
+			return textmorph.Unit((f.q - from) / (1 - from))
 		}),
 		ui.LivePose(func() style.Transform {
 			_ = a.sig.fly.Get()
@@ -341,13 +306,13 @@ func (a *App) flyTags(row ui.Element, tagFn func() (ui.Element, string, bool), f
 				return style.Transform{}
 			}
 			if f.paired[partTag] == morphs {
-				src := f.src[partTag].box
+				src := f.src[partTag].Box
 				dst := f.tag.box
 				t := f.travel()
-				curRight := lerp(src.X, dst.X, t) + lerp(src.W, dst.W, f.tagExpand())
+				curRight := textmorph.Lerp(src.X, dst.X, t) + textmorph.Lerp(src.W, dst.W, f.tagExpand())
 				return style.Transform{
 					X: curRight - (dst.X + dst.W),
-					Y: lerp(src.Y, dst.Y, t) - dst.Y,
+					Y: textmorph.Lerp(src.Y, dst.Y, t) - dst.Y,
 				}
 			}
 			if !f.growing() && !f.still {
@@ -363,7 +328,7 @@ func (a *App) flyTags(row ui.Element, tagFn func() (ui.Element, string, bool), f
 				return 0
 			}
 			from := f.partsFrom()
-			op := unit((f.q - from) / (1 - from))
+			op := textmorph.Unit((f.q - from) / (1 - from))
 			return flightBlurRadius(op)
 		})
 	}
@@ -445,7 +410,7 @@ func (a *App) flyText(el ui.Element, part flightPart, span ui.Span, colorFn func
 	a.ensureSignals()
 	c := ui.Current()
 	f := &a.fly
-	size := spanSize(span)
+	size := textmorph.SpanSize(span)
 	a.registerDest(&flightDestReg{
 		el:      el,
 		part:    part,
@@ -465,7 +430,7 @@ func (a *App) flyText(el ui.Element, part flightPart, span ui.Span, colorFn func
 			_ = a.sig.fly.Get()
 			col := colorFn()
 			if f.moving && f.paired[part] == morphs && f.words[part] == nil && f.own[part] {
-				return mixResolvedFor(c, f.src[part].color, col, f.travel(), a.isDark(c))
+				return mixResolvedFor(c, f.src[part].Color, col, f.travel(), a.isDark(c))
 			}
 			return col
 		}),
@@ -480,9 +445,9 @@ func (a *App) flyText(el ui.Element, part flightPart, span ui.Span, colorFn func
 					return a.lateShown()
 				}
 				from := f.partsFrom()
-				return unit((f.q - from) / (1 - from))
+				return textmorph.Unit((f.q - from) / (1 - from))
 			case crosses:
-				return unit((f.q - f.partsFrom()) / 0.45)
+				return textmorph.Unit((f.q - f.partsFrom()) / 0.45)
 			default:
 				return 1
 			}
@@ -500,23 +465,23 @@ func (a *App) flyText(el ui.Element, part flightPart, span ui.Span, colorFn func
 				return style.Transform{}
 			case flies, crosses:
 				src := f.src[part]
-				dst := f.texts[part].box
-				if !src.ok || dst.W <= 0 {
+				dst := f.texts[part].Box
+				if !src.Ok || dst.W <= 0 {
 					return style.Transform{}
 				}
 				t := f.travel()
 				sc := float32(1)
 				if (part == partTitle || part == partArtist) && size > 0 {
-					sc = lerp(src.size/size, 1, t)
+					sc = textmorph.Lerp(src.Size/size, 1, t)
 				}
-				return textFlightPose(c, lerp(src.box.X, dst.X, t)-dst.X, lerp(src.box.Y, dst.Y, t)-dst.Y, sc, max(dst.W, dst.H))
+				return textmorph.TextFlightPose(c, textmorph.Lerp(src.Box.X, dst.X, t)-dst.X, textmorph.Lerp(src.Box.Y, dst.Y, t)-dst.Y, sc, max(dst.W, dst.H))
 			case morphs:
 				if f.words[part] != nil || !f.own[part] {
 					return style.Transform{}
 				}
 				src := f.src[part]
 				dst := f.texts[part]
-				if !src.ok || dst.box.W <= 0 || size <= 0 {
+				if !src.Ok || dst.Box.W <= 0 || size <= 0 {
 					return style.Transform{}
 				}
 				return morphTextPose(c, src, dst, f.travel(), true)
@@ -535,9 +500,9 @@ func (a *App) flyText(el ui.Element, part flightPart, span ui.Span, colorFn func
 			switch f.paired[part] {
 			case unpaired:
 				from := f.partsFrom()
-				op = unit((f.q - from) / (1 - from))
+				op = textmorph.Unit((f.q - from) / (1 - from))
 			case crosses:
-				op = unit((f.q - f.partsFrom()) / 0.45)
+				op = textmorph.Unit((f.q - f.partsFrom()) / 0.45)
 			}
 			return flightBlurRadius(op)
 		})

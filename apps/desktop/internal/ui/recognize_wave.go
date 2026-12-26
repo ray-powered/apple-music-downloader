@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 // The wave is decoration. Only the central button takes focus or captures a
@@ -36,7 +38,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 		_ = a.sig.revRecognize.Get()
 		target := float32(0)
 		if r.Listening && r.ListenLevel >= recognizeSilenceThreshold {
-			target = float32(math.Sqrt(float64(unit(r.ListenLevel))))
+			target = float32(math.Sqrt(float64(textmorph.Unit(r.ListenLevel))))
 		}
 		if c.Preferences().ReduceMotion || !a.PageMotion {
 			level.Jump(target)
@@ -114,9 +116,9 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 		}
 		// The sidebar's five rounded strokes fold into a single stop glyph.
 		for i, h := range [...]float32{.12, .28, .44, .28, .12} {
-			x := b.X + rad + float32(i-2)*b.W*lerp(.092, .045, t)
-			w := b.W * lerp(.054, .062, t)
-			height := b.H * lerp(h, .242, t)
+			x := b.X + rad + float32(i-2)*b.W*textmorph.Lerp(.092, .045, t)
+			w := b.W * textmorph.Lerp(.054, .062, t)
+			height := b.H * textmorph.Lerp(h, .242, t)
 			left, right := w/2, w/2
 			if i > 0 {
 				left *= 1 - t

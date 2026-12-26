@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
@@ -270,7 +271,7 @@ func (a *App) accountList(canToggleAdd func() bool) {
 				style.Height(1),
 				style.Background(adaptiveInk.Line),
 				ui.LiveOpacity(func() float32 {
-					return smoothstep(0.12, 0.55, openProg())
+					return textmorph.Smoothstep(0.12, 0.55, openProg())
 				}),
 			)
 			ui.Column().Style(
@@ -278,7 +279,7 @@ func (a *App) accountList(canToggleAdd func() bool) {
 				style.Padding(12, 0, 12, 0),
 				style.Gap(10),
 				ui.LiveOpacity(func() float32 {
-					return smoothstep(0.15, 0.80, openProg())
+					return textmorph.Smoothstep(0.15, 0.80, openProg())
 				}),
 			).Children(func() {
 				a.accountInlineLoginBody()

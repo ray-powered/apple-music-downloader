@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -85,7 +86,7 @@ func TestSingleLineTitleHandoffKeepsAdvance(t *testing.T) {
 			advance := func(size float32) float32 {
 				return c.ShapeText(title, displayStyleFor(title, size), 0).Width
 			}
-			w0, w1 := advance(src.size), advance(dst.size)
+			w0, w1 := advance(src.Size), advance(dst.Size)
 			for _, useDst := range []bool{false, true} {
 				pose := morphTextPose(c, src, dst, k, useDst)
 				w := w0
@@ -98,7 +99,7 @@ func TestSingleLineTitleHandoffKeepsAdvance(t *testing.T) {
 				if pose.ScaleX != 0 {
 					w *= pose.ScaleX
 				}
-				if delta := w - lerp(w0, w1, k); math.Abs(float64(delta)) > 0.01 {
+				if delta := w - textmorph.Lerp(w0, w1, k); math.Abs(float64(delta)) > 0.01 {
 					t.Fatalf("title advance drifted %.2f DIP at t=%.3f (dst=%v)", delta, k, useDst)
 				}
 			}
@@ -129,7 +130,7 @@ func runWordMorphTitleZeroPopCheck(t *testing.T, locale string) {
 	const title = "Cosmic Princess Kaguya!"
 	var w42 float32
 	measure := stillTester(func() {
-		w42 = titleWidth(title, heroTitle)
+		w42 = textmorph.TitleWidth(title, heroTitle)
 	}, 600, 100)
 	measure.Frame()
 	measure.Close()
@@ -206,9 +207,9 @@ func runWordMorphTitleZeroPopCheck(t *testing.T, locale string) {
 			if a.fly.own[partTitle] {
 				sawOwnOpen = true
 			}
-			if a.fly.travel() >= 1 && a.fly.texts[partTitle].box.W > 0 {
+			if a.fly.travel() >= 1 && a.fly.texts[partTitle].Box.W > 0 {
 				openTailFrames = append(openTailFrames, captureFrameForPixelCheck(t, tt))
-				dstTitleBox = a.fly.texts[partTitle].box
+				dstTitleBox = a.fly.texts[partTitle].Box
 				dstTagBox = a.fly.tag.box
 				if a.fly.paired[partTag] != morphs || a.fly.tag.text != "ALAC 24-bit · 48 kHz" {
 					t.Fatalf("missing detail quality handoff, pair=%v tag=%q", a.fly.paired[partTag], a.fly.tag.text)
@@ -284,9 +285,9 @@ func runWordMorphTitleZeroPopCheck(t *testing.T, locale string) {
 			}
 			if a.fly.travel() <= 0 && a.fly.q < 0.20 {
 				closeTailFrames = append(closeTailFrames, captureFrameForPixelCheck(t, tt))
-				srcTagBox = a.fly.src[partTag].box
-				if a.fly.paired[partTag] != morphs || a.fly.src[partTag].text != "ALAC 24/48" {
-					t.Fatalf("missing queue quality handoff, pair=%v tag=%q", a.fly.paired[partTag], a.fly.src[partTag].text)
+				srcTagBox = a.fly.src[partTag].Box
+				if a.fly.paired[partTag] != morphs || a.fly.src[partTag].Text != "ALAC 24/48" {
+					t.Fatalf("missing queue quality handoff, pair=%v tag=%q", a.fly.paired[partTag], a.fly.src[partTag].Text)
 				}
 			}
 		} else if a.fly.q == 0 {

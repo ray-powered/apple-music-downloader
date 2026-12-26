@@ -8,6 +8,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 // heroLayout is the head of the album screen: the cover's side, the
@@ -180,7 +182,7 @@ func (l heroLayout) measureTitle(c *ui.Context, title, artist string) (float32, 
 		minSize = 16
 	}
 	for i := 0; ; i++ {
-		wrapped := titleBreakWith(c, title, size, l.width)
+		wrapped := textmorph.TitleBreakWith(c, title, size, l.width)
 		if budget <= 0 || l.width <= 0 || size <= minSize || i == 4 {
 			return size, wrapped
 		}
@@ -321,7 +323,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 									return a.lateShown()
 								}
 								from := a.fly.partsFrom()
-								return unit((a.fly.q - from) / (1 - from))
+								return textmorph.Unit((a.fly.q - from) / (1 - from))
 							}),
 						)
 						if runtime.GOOS != "js" {
@@ -331,7 +333,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 									return 0
 								}
 								from := a.fly.partsFrom()
-								return flightBlurRadius(unit((a.fly.q - from) / (1 - from)))
+								return flightBlurRadius(textmorph.Unit((a.fly.q - from) / (1 - from)))
 							})
 						}
 						rest.Children(func() {

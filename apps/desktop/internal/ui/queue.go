@@ -12,6 +12,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -197,7 +198,7 @@ func (a *App) backdrop() {
 					// instead of double-painting it behind the album page.
 					plain := paletteBackdrop(rk, Palette{}, false)
 					b = plain
-					b.From, b.Mix = &from, smoothstep(0.08, 0.65, unit(f.q))
+					b.From, b.Mix = &from, textmorph.Smoothstep(0.08, 0.65, textmorph.Unit(f.q))
 				} else {
 					// The page brings its own light (growSurface); the screen under
 					// it keeps its own, as a mix, so that the light it keeps at rest
@@ -292,12 +293,12 @@ func (a *App) heroCoverBackdropShadows(host ui.Rect, forGrow bool) [2]widgets.Ba
 			}
 			box := ui.Rect{X: sb.X + p.X, Y: sb.Y + p.Y, W: sb.W * p.Scale, H: sb.H * p.Scale}
 			elev := float32(1)
-			if f.src[partCover].ok {
-				elev = lerp(f.src[partCover].shadow, 1, unit(f.lead()))
+			if f.src[partCover].Ok {
+				elev = textmorph.Lerp(f.src[partCover].Shadow, 1, textmorph.Unit(f.lead()))
 			}
 			op := float32(1)
 			if f.lostAt > 0 && !f.grow {
-				op = unit(f.q / f.lostAt)
+				op = textmorph.Unit(f.q / f.lostAt)
 			}
 			return makeHeroBackdropShadow(host, box, p.Radius, elev, op)
 		}
@@ -305,12 +306,12 @@ func (a *App) heroCoverBackdropShadows(host ui.Rect, forGrow bool) [2]widgets.Ba
 		// place at full resting elevation so it stays locked to the cover.
 		var op float32
 		if f.lostAt > 0 && !f.grow {
-			op = unit(f.q / f.lostAt)
+			op = textmorph.Unit(f.q / f.lostAt)
 		} else if f.growing() {
 			op = a.lateShown()
 		} else {
 			from := f.partsFrom()
-			op = unit((f.q - from) / (1 - from))
+			op = textmorph.Unit((f.q - from) / (1 - from))
 		}
 		return makeHeroBackdropShadow(host, sb, radiusCover, 1, op)
 	}

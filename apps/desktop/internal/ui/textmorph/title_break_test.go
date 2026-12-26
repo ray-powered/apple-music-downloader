@@ -1,4 +1,4 @@
-package ui
+package textmorph
 
 import (
 	"strings"
@@ -20,9 +20,9 @@ func TestALongTitleBreaksBeforeItsQualifiers(t *testing.T) {
 	var evenA, evenB, room float32
 	var even string
 	ui.NewTester(func() {
-		w := func(s string) float32 { return titleWidth(s, 42) }
+		w := func(s string) float32 { return TitleWidth(s, 42) }
 		check := func(title string, width float32, want string) {
-			rows = append(rows, row{title, titleBreak(title, 42, width) + "|" + want})
+			rows = append(rows, row{title, TitleBreak(title, 42, width) + "|" + want})
 		}
 		const love = "First Love (Remastered 2014)"
 		check(love, w(love)+4, love)
@@ -34,7 +34,7 @@ func TestALongTitleBreaksBeforeItsQualifiers(t *testing.T) {
 		check(moon, w("The Dark")+2, moon)
 		const mid = "Love (Is) Blind Tonight"
 		room = w(mid) * 0.7
-		even = titleBreak(mid, 42, room)
+		even = TitleBreak(mid, 42, room)
 		if a, b, ok := strings.Cut(even, "\n"); ok {
 			evenA, evenB = w(a), w(b)
 		}

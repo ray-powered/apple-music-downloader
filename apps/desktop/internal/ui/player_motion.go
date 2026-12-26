@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -114,7 +115,7 @@ func (a *App) deckPane(kind playerPane, split func() float32, content func()) {
 		hidden := func() bool { return off() && (fade.Get() == 0 || split() <= paneFadeStart) }
 		// Only tab changes blend two sets of text in the same space.
 		// Keep the dimmer one soft, using a single layer for the pane.
-		opacity := func() float32 { return smoothstep(.22, .98, fade.Get()) }
+		opacity := func() float32 { return textmorph.Smoothstep(.22, .98, fade.Get()) }
 		blur := func() float64 {
 			// Spend more of the transition on the last pixel of blur,
 			// where a small change makes a large difference in sharpness.
@@ -147,7 +148,7 @@ func (a *App) deckPane(kind playerPane, split func() float32, content func()) {
 }
 
 func deckPart(el ui.Element, progress *ui.Animated, start, rise float32) ui.Element {
-	shown := func() float32 { return unit((progress.Get() - start) / (1 - start)) }
+	shown := func() float32 { return textmorph.Unit((progress.Get() - start) / (1 - start)) }
 	el.Style(s.Opacity(shown), s.Y(func() float32 { return (1 - shown()) * rise }))
 	return deckPartBlur(el, shown)
 }
@@ -420,7 +421,7 @@ func modeKey(key string, size, glyphSize float32, on func() bool, press func(), 
 		// Keep hover and motion on the same SVG. Scaling a layer of moving
 		// children would resample it twice until their last frame.
 		ui.Box().Style(s.Width(glyphSize), s.Height(glyphSize),
-			s.TextColor(func() s.Color { return deckWhite.Alpha(lerp(.76, 1, selected.Get())) })).
+			s.TextColor(func() s.Color { return deckWhite.Alpha(textmorph.Lerp(.76, 1, selected.Get())) })).
 			Children(func() { glyph(selected) })
 	})
 	return b
@@ -464,11 +465,11 @@ func (p *Playback) repeatKeySized(key string, size, glyphSize float32) ui.Elemen
 		mark := ui.AnimateTo(func() float32 { return pick[float32](one(), 1, 0) }, ctxSlowed(c, modeMotion))
 		arrows := ui.Box().Style(s.Width(glyphSize), s.Height(glyphSize), transportHover())
 		arrows.Draw(func(paint *ui.Painter, r ui.Rect) {
-			drawRepeat(paint, r, turns.Peek(), deckWhite.Alpha(lerp(.76, 1, selected.Peek())))
+			drawRepeat(paint, r, turns.Peek(), deckWhite.Alpha(textmorph.Lerp(.76, 1, selected.Peek())))
 		})
 		ui.Effect(func() { _ = turns.Get(); _ = selected.Get(); arrows.Repaint() })
 		ui.Icon(icRepeatOne).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.FontSize(glyphSize), transportHover(),
-			ui.LiveOpacity(mark.Get), ui.LivePose(func() s.Transform { return s.Transform{Scale: lerp(.5, 1, mark.Get())} }))
+			ui.LiveOpacity(mark.Get), ui.LivePose(func() s.Transform { return s.Transform{Scale: textmorph.Lerp(.5, 1, mark.Get())} }))
 	}).Label(func() string { return pick(one(), locales.PlayerRepeatOne(), locales.PlayerRepeat()) })
 }
 
@@ -506,8 +507,8 @@ func (p *Playback) transportIcon(size float32, ink s.Color) {
 		}
 		return icPlayerPlay
 	}).Style(s.FontSize(size), s.TextColor(ink), transportHover(),
-		ui.LivePose(func() s.Transform { return s.Transform{Scale: lerp(.32, 1, amount())} }),
-		ui.LiveOpacity(func() float32 { return lerp(.36, 1, amount()) }))
+		ui.LivePose(func() s.Transform { return s.Transform{Scale: textmorph.Lerp(.32, 1, amount())} }),
+		ui.LiveOpacity(func() float32 { return textmorph.Lerp(.36, 1, amount()) }))
 }
 
 // A click advances one triangle. The leading tip shrinks away as the
@@ -542,9 +543,9 @@ func (p *Playback) skipKey(key, label string, edge, size float32, ink s.Color, d
 					scale := func() float32 {
 						switch i {
 						case -1:
-							return smoothstep(.18, 1, t())
+							return textmorph.Smoothstep(.18, 1, t())
 						case 1:
-							return 1 - smoothstep(0, .72, t())
+							return 1 - textmorph.Smoothstep(0, .72, t())
 						default:
 							return 1
 						}
@@ -589,10 +590,10 @@ func (a *App) deckCover(width func() float32, progress *ui.Animated, ready *ui.S
 		if from.W <= 0 {
 			return r
 		}
-		r.X = lerp(from.X-to.X, r.X, k)
-		r.Y = lerp(from.Y-to.Y, r.Y, k)
-		r.Scale = lerp(from.W/size, z, k)
-		r.Radius = lerp(from.W/8, r.Radius, k)
+		r.X = textmorph.Lerp(from.X-to.X, r.X, k)
+		r.Y = textmorph.Lerp(from.Y-to.Y, r.Y, k)
+		r.Scale = textmorph.Lerp(from.W/size, z, k)
+		r.Radius = textmorph.Lerp(from.W/8, r.Radius, k)
 		return r
 	}
 	video := a.deckVideo()
@@ -600,7 +601,7 @@ func (a *App) deckCover(width func() float32, progress *ui.Animated, ready *ui.S
 		t := p.Current()
 		size := width()
 		return widgets.Cover{ArtTemplate: t.Cover, ArtPx: int(size * 2), Image: a.Art.Preview(t.Cover), ArtKey: artKey, HoldArt: a.holdArt,
-			Video: video(), HoldVideo: a.holdMotion, VideoFadeOut: 1 - unit((progress.Get()-.2)/.7),
+			Video: video(), HoldVideo: a.holdMotion, VideoFadeOut: 1 - textmorph.Unit((progress.Get()-.2)/.7),
 			Placeholder: deckMuted.Alpha(.1), Color: 1, Size: size, Radius: 14, Place: place}
 	}).Key("player-artwork").Label(locales.AlbumArtworkLabel())
 	size := slot.Size()

@@ -1,4 +1,4 @@
-package ui
+package textmorph
 
 import (
 	"sort"
@@ -7,20 +7,22 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 )
 
-// titleBreak is text as a head sets it in at most two lines width wide at
+// TitleBreak is text as a head sets it in at most two lines width wide at
 // size, with a newline where its first line ends: one line when it fits;
 // else before the qualifiers it ends in ("(Remastered 2014)", "[Deluxe]",
 // "「…」") or after a " - ", the earliest such place where both lines fit;
 // else where its two lines come out most even. Text that two lines do not
 // hold is left to wrap as it will and end in an ellipsis.
-func titleBreak(text string, size, width float32) string {
-	return titleBreakWith(nil, text, size, width)
+func TitleBreak(text string, size, width float32) string {
+	return TitleBreakWith(nil, text, size, width)
 }
 
-func titleBreakWith(c *ui.Context, text string, size, width float32) string {
-	st := displayStyleFor(text, size)
+func TitleBreakWith(c *ui.Context, text string, size, width float32) string {
+	st := uitheme.DisplayStyleFor(text, size)
 	return breakMeasuredTitle(text, width, func(s string) float32 { return titleWidthFor(c, s, st) })
 }
 
@@ -78,9 +80,9 @@ func titleWidthFor(c *ui.Context, s string, st style.Attr) float32 {
 	return ui.ShapeText(s, st, 0).Width
 }
 
-// titleWidth is how wide s is set as display sets it at size.
-func titleWidth(s string, size float32) float32 {
-	return titleWidthFor(nil, s, displayStyleFor(s, size))
+// TitleWidth is how wide s is set as display sets it at size.
+func TitleWidth(s string, size float32) float32 {
+	return titleWidthFor(nil, s, uitheme.DisplayStyleFor(s, size))
 }
 
 // qualifierOpen pairs each bracket a title's qualifiers open with the one

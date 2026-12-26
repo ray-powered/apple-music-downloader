@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/textmorph"
 )
 
 // wallDrop is how far below their place the recent covers are as they go
@@ -19,9 +21,9 @@ const wallDrop = 14
 // left them, from outParts down, landing as the flight ends.
 func (f *flight) wallShown() float32 {
 	if f.out {
-		return 1 - smoothstep(0, outParts, f.q)
+		return 1 - textmorph.Smoothstep(0, outParts, f.q)
 	}
-	return 1 - smoothstep(0, inParts+0.15, f.q)
+	return 1 - textmorph.Smoothstep(0, inParts+0.15, f.q)
 }
 
 // flightCopies builds over the album page the copy of each text of it
@@ -69,7 +71,7 @@ func (a *App) flightCopies() {
 				if !f.moving || f.paired[partTag] != morphs {
 					return tagCopyKey{}
 				}
-				return tagCopyKey{active: true, fromText: f.src[partTag].text, toText: f.tag.text}
+				return tagCopyKey{active: true, fromText: f.src[partTag].Text, toText: f.tag.text}
 			}, func(tk tagCopyKey) {
 				if !tk.active {
 					return
@@ -87,8 +89,8 @@ func (a *App) flightCopies() {
 					t := f.travel()
 					dark := a.isDark(c)
 					src, dst := f.src[partTag], f.tag
-					g := lerp(gilt(src.hi), gilt(dst.hi), t)
-					fg := mixResolvedFor(c, src.color, dst.fg, t, dark)
+					g := textmorph.Lerp(gilt(src.Hi), gilt(dst.hi), t)
+					fg := mixResolvedFor(c, src.Color, dst.fg, t, dark)
 					if fg.A == 0 {
 						fg = resolveColorFor(c, adaptiveInk.Muted, dark)
 					}
@@ -104,16 +106,16 @@ func (a *App) flightCopies() {
 					style.Left(func() style.Length {
 						_ = a.sig.fly.Get()
 						o, t := origin(), f.travel()
-						return style.Offset(lerp(f.src[partTag].box.X, f.tag.box.X, t) - o.X)
+						return style.Offset(textmorph.Lerp(f.src[partTag].Box.X, f.tag.box.X, t) - o.X)
 					}),
 					style.Top(func() style.Length {
 						_ = a.sig.fly.Get()
 						o, t := origin(), f.travel()
-						return style.Offset(lerp(f.src[partTag].box.Y, f.tag.box.Y, t) - o.Y)
+						return style.Offset(textmorph.Lerp(f.src[partTag].Box.Y, f.tag.box.Y, t) - o.Y)
 					}),
 					style.Width(func() style.Length {
 						_ = a.sig.fly.Get()
-						return style.Px(lerp(f.src[partTag].box.W, f.tag.box.W, f.tagExpand()))
+						return style.Px(textmorph.Lerp(f.src[partTag].Box.W, f.tag.box.W, f.tagExpand()))
 					}),
 					style.Overflow(style.Clip),
 					style.Dynamic(func() style.Attr { return tagSurface(goldAndFg()) }),
@@ -155,7 +157,7 @@ func (a *App) flightCopies() {
 					fgFn := func() style.Color {
 						_ = a.sig.fly.Get()
 						dark := a.isDark(c)
-						col := mixResolvedFor(c, f.src[p].color, f.pills[p].fg, f.travel(), dark)
+						col := mixResolvedFor(c, f.src[p].Color, f.pills[p].fg, f.travel(), dark)
 						if col.A == 0 {
 							return resolveColorFor(c, adaptiveInk.Muted, dark)
 						}
@@ -271,7 +273,7 @@ func (a *App) flightCopies() {
 				if !f.moving || f.paired[partKicker] != swaps {
 					return kickerSwapKey{}
 				}
-				return kickerSwapKey{active: true, srcText: f.src[partKicker].text, dstText: f.label.text}
+				return kickerSwapKey{active: true, srcText: f.src[partKicker].Text, dstText: f.label.text}
 			}, func(kk kickerSwapKey) {
 				if !kk.active {
 					return
@@ -282,34 +284,34 @@ func (a *App) flightCopies() {
 						style.Left(func() style.Length {
 							_ = a.sig.fly.Get()
 							o, t := origin(), f.travel()
-							return style.Offset(lerp(f.src[partKicker].box.X, f.label.box.X, t) - o.X)
+							return style.Offset(textmorph.Lerp(f.src[partKicker].Box.X, f.label.box.X, t) - o.X)
 						}),
 						style.Top(func() style.Length {
 							_ = a.sig.fly.Get()
 							o, t := origin(), f.travel()
-							return style.Offset(lerp(f.src[partKicker].box.Y, f.label.box.Y, t) - o.Y)
+							return style.Offset(textmorph.Lerp(f.src[partKicker].Box.Y, f.label.box.Y, t) - o.Y)
 						}),
 						style.Width(func() style.Length {
 							_ = a.sig.fly.Get()
 							if useDst {
 								return style.Px(f.label.box.W)
 							}
-							return style.Px(f.src[partKicker].box.W)
+							return style.Px(f.src[partKicker].Box.W)
 						}),
 						style.TextColor(func() style.Color {
 							_ = a.sig.fly.Get()
 							if useDst {
 								return f.label.color
 							}
-							return f.src[partKicker].color
+							return f.src[partKicker].Color
 						}),
 						ui.LiveOpacity(func() float32 {
 							_ = a.sig.fly.Get()
 							t := f.travel()
 							if useDst {
-								return unit((t - 0.4) / 0.4)
+								return textmorph.Unit((t - 0.4) / 0.4)
 							}
-							return 1 - unit((t-0.2)/0.4)
+							return 1 - textmorph.Unit((t-0.2)/0.4)
 						}),
 					)
 				}
@@ -338,19 +340,19 @@ func (a *App) flightCopies() {
 						return textCopyKey{
 							mode:    1,
 							from:    f.from,
-							text:    f.src[part].text,
-							words:   len(w.src),
-							srcSize: f.src[part].size,
-							dstSize: f.texts[part].size,
+							text:    f.src[part].Text,
+							words:   len(w.Src),
+							srcSize: f.src[part].Size,
+							dstSize: f.texts[part].Size,
 						}
 					}
-					if f.paired[part] != morphs || f.src[part].build == nil {
+					if f.paired[part] != morphs || f.src[part].Build == nil {
 						return textCopyKey{}
 					}
-					tk := textCopyKey{mode: 2, from: f.from, text: f.src[part].text}
+					tk := textCopyKey{mode: 2, from: f.from, text: f.src[part].Text}
 					if part == partArtist {
-						tk.srcSize = f.src[part].size
-						tk.dstSize = f.texts[part].size
+						tk.srcSize = f.src[part].Size
+						tk.dstSize = f.texts[part].Size
 					}
 					return tk
 				}, func(tk textCopyKey) {
@@ -362,7 +364,7 @@ func (a *App) flightCopies() {
 						if w0 == nil {
 							return
 						}
-						drawWords(part, w0, src0, dst0, func() bool { return a.isDark(c) }, func() bool {
+						textmorph.DrawWords(part, w0, src0, dst0, func() bool { return a.isDark(c) }, func() bool {
 							_ = a.sig.fly.Get()
 							return f.own[part]
 						}, func() (*wordFlight, flightSrc, flightText, ui.Rect, float32) {
@@ -371,7 +373,7 @@ func (a *App) flightCopies() {
 						})
 					case 2:
 						src0 := f.src[part]
-						if src0.build == nil {
+						if src0.Build == nil {
 							return
 						}
 						// A clipped artist cannot use the page element mid-flight:
@@ -379,19 +381,19 @@ func (a *App) flightCopies() {
 						// one copy, but change its native size and anchor together.
 						useDst := func() bool {
 							_ = a.sig.fly.Get()
-							return f.texts[part].resizeArtist && f.travel() >= 0.5
+							return f.texts[part].ResizeArtist && f.travel() >= 0.5
 						}
 						anchor := func() ui.Rect {
 							if useDst() {
-								return f.texts[part].box
+								return f.texts[part].Box
 							}
-							return f.src[part].box
+							return f.src[part].Box
 						}
 						var artistFullSrc, artistFullDst float32
-						if part == partArtist && src0.size > 0 {
-							artistFullSrc = c.ShapeText(src0.text, style.FontSize(src0.size), 0).Width
-							if dst0 := f.texts[part]; dst0.size > 0 {
-								artistFullDst = c.ShapeText(src0.text, style.FontSize(dst0.size), 0).Width
+						if part == partArtist && src0.Size > 0 {
+							artistFullSrc = c.ShapeText(src0.Text, style.FontSize(src0.Size), 0).Width
+							if dst0 := f.texts[part]; dst0.Size > 0 {
+								artistFullDst = c.ShapeText(src0.Text, style.FontSize(dst0.Size), 0).Width
 							}
 						}
 						ui.Box().Key(part).Style(
@@ -410,7 +412,7 @@ func (a *App) flightCopies() {
 								// theme, overriding the flight color. Only fly the byline.
 								copyEl = ui.Text(tk.text).Style(style.SingleLine(true), style.Ellipsis("…"))
 							} else {
-								copyEl = src0.build()
+								copyEl = src0.Build()
 							}
 							copyEl.Style(
 								style.Position(style.Absolute),
@@ -423,24 +425,24 @@ func (a *App) flightCopies() {
 								style.Width(func() style.Length {
 									_ = a.sig.fly.Get()
 									src, dst, t := f.src[part], f.texts[part], f.travel()
-									if part != partArtist || dst.box.W <= 0 {
-										return style.Px(src.box.W)
+									if part != partArtist || dst.Box.W <= 0 {
+										return style.Px(src.Box.W)
 									}
-									if dst.resizeArtist && dst.advance.valid() {
+									if dst.ResizeArtist && dst.Advance.Valid() {
 										// Layout in the active font's coordinates so the
 										// visible right edge follows the available room.
-										w := lerp(src.box.W, dst.box.W, t) / dst.advance.scale(t, useDst())
+										w := textmorph.Lerp(src.Box.W, dst.Box.W, t) / dst.Advance.Scale(t, useDst())
 										return style.Px(w)
 									}
 									sc := float32(1)
-									if t > 0 && src.size > 0 {
-										sc = lerp(1, dst.size/src.size, t)
+									if t > 0 && src.Size > 0 {
+										sc = textmorph.Lerp(1, dst.Size/src.Size, t)
 									}
 									return style.Px(artistFlightWidthMeasured(src, dst, t, sc, artistFullSrc, artistFullDst))
 								}),
 								style.TextColor(func() style.Color {
 									_ = a.sig.fly.Get()
-									return mixResolvedFor(c, f.src[part].color, f.texts[part].color, f.travel(), a.isDark(c))
+									return mixResolvedFor(c, f.src[part].Color, f.texts[part].Color, f.travel(), a.isDark(c))
 								}),
 								ui.LivePose(func() style.Transform {
 									_ = a.sig.fly.Get()
@@ -454,9 +456,9 @@ func (a *App) flightCopies() {
 							if part == partArtist {
 								copyEl.Style(style.FontSize(func() float32 {
 									if useDst() {
-										return f.texts[part].size
+										return f.texts[part].Size
 									}
-									return f.src[part].size
+									return f.src[part].Size
 								}))
 								f.artistCopy = copyEl
 								ui.OnCleanup(func() {
@@ -484,9 +486,9 @@ func (a *App) flyBadges(origin func() ui.Rect) {
 		part := p
 		ui.Show(func() bool {
 			_ = a.sig.fly.Get()
-			return f.moving && f.src[partCover].ok && f.cover.W > 0 && f.src[partCover].box.W > 0 && f.src[part].ok && f.src[part].build != nil
+			return f.moving && f.src[partCover].Ok && f.cover.W > 0 && f.src[partCover].Box.W > 0 && f.src[part].Ok && f.src[part].Build != nil
 		}, func() {
-			build := f.src[part].build
+			build := f.src[part].Build
 			if build == nil {
 				return
 			}
@@ -494,21 +496,21 @@ func (a *App) flyBadges(origin func() ui.Rect) {
 				style.Position(style.Absolute),
 				style.Left(func() style.Length {
 					_ = a.sig.fly.Get()
-					from, src, t := f.src[partCover].box, f.src[part], f.lead()
-					atX := lerp(from.X, f.cover.X, t)
-					atW := lerp(from.W, f.cover.W, t)
-					x := atX + src.box.X - from.X
-					if src.box.X+src.box.W/2 > from.X+from.W/2 {
-						x = atX + atW - (from.X + from.W - src.box.X)
+					from, src, t := f.src[partCover].Box, f.src[part], f.lead()
+					atX := textmorph.Lerp(from.X, f.cover.X, t)
+					atW := textmorph.Lerp(from.W, f.cover.W, t)
+					x := atX + src.Box.X - from.X
+					if src.Box.X+src.Box.W/2 > from.X+from.W/2 {
+						x = atX + atW - (from.X + from.W - src.Box.X)
 					}
 					return style.Offset(x - origin().X)
 				}),
 				style.Top(func() style.Length {
 					_ = a.sig.fly.Get()
-					from, src, t := f.src[partCover].box, f.src[part], f.lead()
-					atY := lerp(from.Y, f.cover.Y, t)
-					atH := lerp(from.H, f.cover.H, t)
-					y := atY + atH - (from.Y + from.H - src.box.Y)
+					from, src, t := f.src[partCover].Box, f.src[part], f.lead()
+					atY := textmorph.Lerp(from.Y, f.cover.Y, t)
+					atH := textmorph.Lerp(from.H, f.cover.H, t)
+					y := atY + atH - (from.Y + from.H - src.Box.Y)
 					return style.Offset(y - origin().Y)
 				}),
 				ui.LiveOpacity(func() float32 {
@@ -516,11 +518,11 @@ func (a *App) flyBadges(origin func() ui.Rect) {
 					t := f.lead()
 					switch {
 					case f.growing():
-						return 1 - smoothstep(0.02, 0.3, t)
+						return 1 - textmorph.Smoothstep(0.02, 0.3, t)
 					case f.out:
 						return f.underShown()
 					default:
-						return 1 - unit(t/0.35)
+						return 1 - textmorph.Unit(t/0.35)
 					}
 				}),
 			)
@@ -539,45 +541,45 @@ func (a *App) flyBadges(origin func() ui.Rect) {
 // smoothly between src.box.W and dst.box.W without colliding with sibling tags
 // or introducing a spurious ellipsis on an untruncated artist.
 func artistFlightWidth(src flightSrc, dst flightText, t, s float32) float32 {
-	if src.size <= 0 || s <= 0 {
-		return src.box.W
+	if src.Size <= 0 || s <= 0 {
+		return src.Box.W
 	}
-	fullSrc := ui.ShapeText(src.text, style.FontSize(src.size), 0).Width
+	fullSrc := ui.ShapeText(src.Text, style.FontSize(src.Size), 0).Width
 	var fullDst float32
-	if dst.size > 0 {
-		fullDst = ui.ShapeText(src.text, style.FontSize(dst.size), 0).Width
+	if dst.Size > 0 {
+		fullDst = ui.ShapeText(src.Text, style.FontSize(dst.Size), 0).Width
 	}
 	return artistFlightWidthMeasured(src, dst, t, s, fullSrc, fullDst)
 }
 
 func artistFlightWidthMeasured(src flightSrc, dst flightText, t, s, fullSrc, fullDst float32) float32 {
-	if src.size <= 0 || s <= 0 {
-		return src.box.W
+	if src.Size <= 0 || s <= 0 {
+		return src.Box.W
 	}
-	if fullDst <= 0 && dst.size > 0 {
-		fullDst = fullSrc * (dst.size / src.size)
+	if fullDst <= 0 && dst.Size > 0 {
+		fullDst = fullSrc * (dst.Size / src.Size)
 	}
-	srcTrunc := fullSrc > src.box.W+0.5
-	if src.truncKnown {
-		srcTrunc = src.truncated
+	srcTrunc := fullSrc > src.Box.W+0.5
+	if src.TruncKnown {
+		srcTrunc = src.Truncated
 	}
-	dstTrunc := fullDst > dst.box.W+0.5
-	if dst.truncKnown {
-		dstTrunc = dst.truncated
+	dstTrunc := fullDst > dst.Box.W+0.5
+	if dst.TruncKnown {
+		dstTrunc = dst.Truncated
 	}
-	untruncSrc := max(src.box.W, fullSrc) + 1
+	untruncSrc := max(src.Box.W, fullSrc) + 1
 	if !srcTrunc && !dstTrunc {
 		return untruncSrc
 	}
-	startVis := src.box.W
+	startVis := src.Box.W
 	if !srcTrunc {
 		startVis = untruncSrc
 	}
-	endVis := dst.box.W
+	endVis := dst.Box.W
 	if !dstTrunc {
-		endVis = max(endVis, untruncSrc*(dst.size/src.size))
+		endVis = max(endVis, untruncSrc*(dst.Size/src.Size))
 	}
-	return lerp(startVis, endVis, t) / s
+	return textmorph.Lerp(startVis, endVis, t) / s
 }
 
 // sameText reports whether a text of the page and its match say the same,

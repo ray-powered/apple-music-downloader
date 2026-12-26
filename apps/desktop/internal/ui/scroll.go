@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -496,7 +497,7 @@ func (a *App) detailEdgeFadeOpacity() float32 {
 	if !f.moving || f.growing() {
 		return 1
 	}
-	return f.groundShown(false) * smoothstep(0.5, 1, f.light())
+	return f.groundShown(false) * textmorph.Smoothstep(0.5, 1, f.light())
 }
 
 // scrollUsesWallpaperGlass reports whether a card-bearing ScrollView should
