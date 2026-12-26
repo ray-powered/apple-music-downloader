@@ -508,8 +508,8 @@ func TestNowPlayingBlocksInputToTheCoveredWindow(t *testing.T) {
 	if a.Screen != ScreenHome {
 		t.Error("pointer hit Settings through Now Playing")
 	}
-	for _, n := range tt.Access().Nodes {
-		if n.Label == locales.NavSettings() {
+	for _, n := range tt.AccessAll() {
+		if n.Name == locales.NavSettings() {
 			t.Error("covered navigation still exposed to assistive technology")
 		}
 	}

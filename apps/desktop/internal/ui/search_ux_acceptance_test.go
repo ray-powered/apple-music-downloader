@@ -183,7 +183,7 @@ func TestSearchUXSuggestionsDropdownFlow(t *testing.T) {
 	}
 	run(func() bool {
 		tt.Advance(50 * time.Millisecond)
-		return a.Store.Omni.Text == "yoasobi idol" && searchedIdol.Load() > 0 && !tt.HasText("yoasobi")
+		return a.Store.Omni.Text == "yoasobi idol" && searchedIdol.Load() > 0 && !tt.HasExactText("yoasobi")
 	})
 	if a.Store.Omni.Text != "yoasobi idol" {
 		t.Fatalf("field text = %q, want yoasobi idol", a.Store.Omni.Text)

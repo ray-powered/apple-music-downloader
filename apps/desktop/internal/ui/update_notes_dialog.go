@@ -466,10 +466,11 @@ func (a *App) releaseNotesMarkdownOptions() *markdown.Options {
 			Mark:                adaptiveInk.WarnSoft,
 			Checkbox:            adaptiveInk.Accent,
 		},
-		OnLink: func(dest string) {
+		OnLink: func(dest string) bool {
 			if strings.HasPrefix(dest, "https://") || strings.HasPrefix(dest, "http://") {
 				a.Act.OpenURL(dest)
 			}
+			return true
 		},
 		Resolve: func(in parser.Inline) (string, bool) {
 			if in.Kind == parser.Reference {

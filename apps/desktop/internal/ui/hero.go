@@ -94,9 +94,33 @@ func (l heroLayout) metricsKey(c *ui.Context) heroMetricsKey {
 	return heroMetricsKey{weak.Make(c), c.Locale(), c.Theme().Font, activeUIFont, c.Scale().Get(), c.Zoom(), l.compact}
 }
 
+const statUnitSize = 14
+
+// The stats row uses a fixed line box to align numeric and CJK values.
+func (l heroLayout) statMetrics() (size, lineHeight float32) {
+	size = 22
+	if l.compact {
+		size = 18
+	}
+	return size, size * 1.32
+}
+
+// pageBand aligns the value and its smaller unit by baseline. Even with
+// equal line heights, the offset between their boxes adds to the row height.
+func (l heroLayout) statRowHeight(c *ui.Context) float32 {
+	size, lineH := l.statMetrics()
+	fixed := style.FixedLineHeight(lineH)
+	value := c.ShapeText("1.1", style.Of(metaStyle(size), style.FontWeight(600), fixed), 0)
+	unit := c.ShapeText(" GB", style.Of(metaStyle(statUnitSize), fixed), 0)
+	if len(value.Lines) == 0 || len(unit.Lines) == 0 {
+		return lineH
+	}
+	v, u := value.Lines[0].Baseline, unit.Lines[0].Baseline
+	return lineH + max(v, u) - min(v, u)
+}
+
 // titleHeightBudget returns the vertical room available for the title inside
-// l.cover after accounting for the platform's actual shaped heights of the
-// kicker, artist/tag row, stats band, and album progress bar.
+// l.cover after the kicker, artist/tag row, stats band and progress bar.
 func (l heroLayout) titleHeightBudget(c *ui.Context, artist string) float32 {
 	// Artist fallback fonts can change the row height even in one locale.
 	artistH := l.artistHeight(c, artist)
@@ -105,11 +129,7 @@ func (l heroLayout) titleHeightBudget(c *ui.Context, artist string) float32 {
 		return h - artistH
 	}
 	kickerH := c.ShapeText("ALBUM", style.Of(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.77)), 0).Height
-	statSize := float32(22)
-	if l.compact {
-		statSize = 18
-	}
-	statValH := c.ShapeText("0:05", style.Of(metaStyle(statSize), style.FontWeight(600), style.SingleLine(true)), 0).Height
+	statValH := l.statRowHeight(c)
 	progTextH := c.ShapeText("40 / 40", style.Of(metaStyle(12), style.SingleLine(true)), 0).Height
 	bandH := (kickerH + 2 + statValH) + 12 + (8 + 5 + progTextH)
 	fixedH := kickerH + heroTopGap + heroTopGap + heroColGap + bandH

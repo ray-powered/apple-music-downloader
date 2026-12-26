@@ -663,7 +663,7 @@ func TestMotionM4RightHandleDragAndEscCancelPhysics(t *testing.T) {
 			for y := gTop + 6; y < gTop+int(orderRow)-6; y++ {
 				for x := gLeft + 24; x < gLeft+180; x++ {
 					c := img.RGBAAt(x, y)
-					if c.R > 150 && c.G > 150 && c.B > 150 {
+					if c.R > 120 && c.G > 120 && c.B > 120 {
 						bright++
 					}
 				}

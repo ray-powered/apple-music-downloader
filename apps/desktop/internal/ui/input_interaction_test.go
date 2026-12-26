@@ -45,16 +45,14 @@ func tabUntil(t *testing.T, tt *ui.Tester, label string, mods ui.Modifiers, limi
 }
 
 func accessScrollAndLastTF(tt *ui.Tester) (scr, tfRaw ui.Rect, focused, ok bool) {
-	tree, shown := tt.Access(), tt.AccessAll()
 	var hasScr, hasTF bool
-	for i := range min(len(tree.Nodes), len(shown)) {
-		if shown[i].Role == ui.RoleScroll && !hasScr {
-			scr, hasScr = shown[i].Bounds, true
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleScroll && !hasScr {
+			scr, hasScr = info.Bounds, true
 		}
-		if shown[i].Role == ui.RoleTextField {
-			rb := tree.Nodes[i].Bounds
-			tfRaw = ui.Rect{X: float32(rb.X), Y: float32(rb.Y), W: float32(rb.W), H: float32(rb.H)}
-			focused, hasTF = shown[i].Focused, true
+		if info.Role == ui.RoleTextField {
+			tfRaw = info.UnclippedBounds
+			focused, hasTF = info.Focused, true
 		}
 	}
 	return scr, tfRaw, focused, hasScr && hasTF

@@ -47,5 +47,38 @@ func TestSearchGridLastAlbumAfterResize(t *testing.T) {
 			t.Fatalf("width %.0f mounted %d albums at the bottom", width, n)
 		}
 	}
+	st.ScrollTo(0, 0)
+	a.enterResults(false)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnd)
+	stepFrames(tt, 4, 16*time.Millisecond)
+	if r, ok := tt.Find("Album 300"); !ok || r.Y < 0 || r.Y+r.H > 800 {
+		t.Fatalf("End after resize: last album bounds %v, mounted %t", r, ok)
+	}
+	tt.Key(0, ui.KeyEnter)
+	if a.Screen != ScreenAlbum || q.Album.ID != "300" {
+		t.Fatalf("Enter after resize opened screen %v, album %q", a.Screen, q.Album.ID)
+	}
 	assertZeroDiagnostics(t, tt, "resize-search-grid")
+}
+
+func TestArtistGridFirstFrameClick(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, tt := gridSearchApp(7, 0, 0, 1)
+	defer tt.Close()
+	q := &a.Store.Search
+	q.Artist = store.ArtistPages{
+		ID: "Artist-0", Artist: q.Result.Artists.Items[0],
+		Status: store.SearchReady, Albums: *q.Result.Albums,
+	}
+	a.Sync()
+	tt.Frame()
+	// The second row must have live hit targets before the next layout.
+	if err := tt.Click("Album 6"); err != nil {
+		t.Fatal(err)
+	}
+	if a.Screen != ScreenAlbum || q.Album.ID != "Album-6" {
+		t.Fatalf("first frame click opened screen %v, album %q", a.Screen, q.Album.ID)
+	}
 }

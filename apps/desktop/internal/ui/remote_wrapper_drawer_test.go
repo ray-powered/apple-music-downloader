@@ -411,7 +411,11 @@ func TestRemoteWrapperDrawerSnapshotAndControlsConsistency(t *testing.T) {
 	})
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
-	if !tt.HasText("https://server-b.example.com") || tt.HasText("https://server-a.example.com") {
+	// The editable address can retain a draft. Check the connected server's
+	// status text independently of the text input value.
+	_, current := tt.AccessByRole(ui.RoleText, "https://server-b.example.com")
+	_, stale := tt.AccessByRole(ui.RoleText, "https://server-a.example.com")
+	if !current || stale {
 		t.Fatalf("reconnected snapshot wrong: texts=%q", tt.Texts())
 	}
 	if in, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldWrapperRateLimitLabel()); !ok || in.Disabled {

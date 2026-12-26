@@ -291,25 +291,7 @@ func (a *App) virtualGridList(
 		return rows
 	}, slices.Equal)
 
-	// Keep any keyboard-selected offscreen row mounted at its layout position
-	// so its ScrollIntoView effect scrolls the outer ScrollView into view.
-	selectedRowMemo := ui.NewMemo(func() int {
-		if a.sig.artistActive.Get() != inArtistLayer {
-			return -1
-		}
-		sel := a.sig.searchSel.Get()
-		if sel == "" {
-			return -1
-		}
-		rows := rowsMemo.Get()
-		for i, r := range rows {
-			if searchGridRowMatchesSel(r, sel) {
-				return i
-			}
-		}
-		return -1
-	})
-	renderRow := func(r searchGridRow) {
+	list := ui.List(rowsMemo, func(r searchGridRow) string { return r.key }, func(r searchGridRow, _ ui.ListRow) {
 		rowItemsMemo := ui.NewMemoFunc(func() [maxSearchGridCols]client.SearchHit {
 			idx := idxMemo.Get()
 			var out [maxSearchGridCols]client.SearchHit
@@ -347,31 +329,9 @@ func (a *App) virtualGridList(
 				renderItem(h, liveHit, group+":"+it.key)
 			}
 		})
-	}
-	// MadeWhileShown in the pinned MyGo version reuses heights recorded
-	// before a resize. Keep its fast path for fixed-height song cards. For
-	// responsive tiles, let List lay out the current row heights and mount
-	// only the contents near the viewport.
-	fixedHeight := group == "songs"
-	list := ui.List(rowsMemo, func(r searchGridRow) string { return r.key }, func(r searchGridRow, item ui.ListRow) {
-		if fixedHeight {
-			renderRow(r)
-			return
-		}
-		el := item.Element()
-		margin := tileNearExtraRows * ui.Untrack(rowH.Get)
-		near := el.InView(ui.InViewOptions{Margin: mygostyle.Edges{Top: margin, Bottom: margin}})
-		ui.Show(func() bool {
-			// InView is reported after layout. Search already renders its head
-			// and nearby rows outside this list. Give artist cards the same
-			// first-frame bounds and hit targets before InView can fire.
-			return (inArtistLayer && item.Index() <= tileNearExtraRows) ||
-				near.Get() || item.Index() == selectedRowMemo.Get() || el.FocusWithin()
-		}, func() { renderRow(r) })
-	}).RowHeight(ui.Untrack(rowH.Get)).RowStyle(mygostyle.Attr{})
-	if fixedHeight {
-		list.MadeWhileShown(func(searchGridRow) bool { return true })
-	}
+	}).RowHeight(ui.Untrack(rowH.Get)).
+		MadeWhileShown(func(searchGridRow) bool { return true }).
+		RowStyle(mygostyle.Attr{})
 
 	listAttrs := []mygostyle.Attr{
 		mygostyle.Overflow(mygostyle.Visible),
@@ -394,6 +354,24 @@ func (a *App) virtualGridList(
 		list.RowHeight(h)
 	})
 
+	// Keep any keyboard-selected offscreen row mounted at its layout position
+	// so its ScrollIntoView effect scrolls the outer ScrollView into view.
+	selectedRowMemo := ui.NewMemo(func() int {
+		if a.sig.artistActive.Get() != inArtistLayer {
+			return -1
+		}
+		sel := a.sig.searchSel.Get()
+		if sel == "" {
+			return -1
+		}
+		rows := rowsMemo.Get()
+		for i, r := range rows {
+			if searchGridRowMatchesSel(r, sel) {
+				return i
+			}
+		}
+		return -1
+	})
 	keptRow := ui.Untrack(selectedRowMemo.Get)
 	keepFn := func() []int {
 		if keptRow >= 0 && keptRow < len(curRows) {

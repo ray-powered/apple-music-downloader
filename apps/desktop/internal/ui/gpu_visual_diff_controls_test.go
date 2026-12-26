@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,19 +28,47 @@ type gpuDiffLiveNode struct {
 	Index, Parent int
 	ID            uint64
 	Info          ui.AccessInfo
+	Raw           ui.Rect
 }
 
+// The head probes are overlaid onto base, which may predate MyGo #4236.
+// Both versions expose AccessAll. Only the source of node identity, parent
+// and unclipped geometry differs. Never silently drop these from a comparison.
 func gpuDiffSnapshotAccess(tt *ui.Tester) []gpuDiffLiveNode {
-	tree, all := tt.Access(), tt.AccessAll()
+	all := tt.AccessAll()
 	nodes := make([]gpuDiffLiveNode, len(all))
-	hasTree := tree != nil && len(tree.Nodes) == len(all)
-	for i := range all {
-		var id uint64
-		parent := -1
-		if hasTree {
-			id, parent = tree.Nodes[i].ID, tree.Nodes[i].Parent
+	if access := reflect.ValueOf(tt).MethodByName("Access"); access.IsValid() {
+		legacy := access.Call(nil)[0].Elem().FieldByName("Nodes")
+		if legacy.Len() != len(all) {
+			panic("inconsistent MyGo access snapshots")
 		}
-		nodes[i] = gpuDiffLiveNode{Index: i, Parent: parent, ID: id, Info: all[i]}
+		for i, info := range all {
+			n := legacy.Index(i)
+			b := n.FieldByName("Bounds")
+			nodes[i] = gpuDiffLiveNode{
+				Index: i, Parent: int(n.FieldByName("Parent").Int()), ID: n.FieldByName("ID").Uint(), Info: info,
+				Raw: ui.Rect{X: float32(b.FieldByName("X").Float()), Y: float32(b.FieldByName("Y").Float()),
+					W: float32(b.FieldByName("W").Float()), H: float32(b.FieldByName("H").Float())},
+			}
+		}
+		return nodes
+	}
+
+	byID := make(map[uint64]int, len(all))
+	for i, info := range all {
+		n := reflect.ValueOf(info)
+		id := n.FieldByName("ID").Uint()
+		byID[id] = i
+		nodes[i] = gpuDiffLiveNode{Index: i, Parent: -1, ID: id, Info: info, Raw: n.FieldByName("UnclippedBounds").Interface().(ui.Rect)}
+	}
+	for i := range all {
+		if id := reflect.ValueOf(all[i]).FieldByName("ParentID").Uint(); id != 0 {
+			parent, ok := byID[id]
+			if !ok {
+				panic("missing MyGo access parent")
+			}
+			nodes[i].Parent = parent
+		}
 	}
 	return nodes
 }

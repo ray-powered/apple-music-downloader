@@ -134,8 +134,8 @@ func TestCommit3SidebarCollapseSyncPageWidthAndImmediateTitlePlayer(t *testing.T
 		// immediately while the sidebar starts sliding away (dyn_01).
 		if step == 0 {
 			foundTitlePlayer := false
-			for _, n := range tt.Access().Nodes {
-				if n.Role == ui.RoleButton && n.Label == locales.PlayerNow() && n.Bounds.W > 0 && n.Bounds.H > 0 && n.Bounds.Y < 64 {
+			for _, n := range tt.AccessAll() {
+				if n.Role == ui.RoleButton && n.Name == locales.PlayerNow() && n.Bounds.W > 0 && n.Bounds.H > 0 && n.Bounds.Y < 64 {
 					foundTitlePlayer = true
 					break
 				}
@@ -314,9 +314,9 @@ func TestCommit3RestartBarDockedNoOverlapAndLocalizedSeparator(t *testing.T) {
 
 	// Scroll viewport must end at or above the docked restart bar (strictly non-overlapping).
 	var scrollY, scrollH float32
-	for _, n := range tt.Access().Nodes {
+	for _, n := range tt.AccessAll() {
 		if n.Role == ui.RoleScroll && n.Bounds.W > 300 && n.Bounds.H > 0 {
-			scrollY, scrollH = float32(n.Bounds.Y), float32(n.Bounds.H)
+			scrollY, scrollH = n.Bounds.Y, n.Bounds.H
 			break
 		}
 	}

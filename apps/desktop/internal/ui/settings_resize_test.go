@@ -284,16 +284,12 @@ func assertNoSettingsTextControlOverlap(t *testing.T, tt *ui.Tester, tag string,
 
 func collectHorizontalOverflows(tt *ui.Tester, tag string, maxW float32) []string {
 	var issues []string
-	tree, shown := tt.Access(), tt.AccessAll()
-	if len(tree.Nodes) != len(shown) {
-		return []string{fmt.Sprintf("[%s] inconsistent accessibility snapshot: %d nodes, %d visible entries", tag, len(tree.Nodes), len(shown))}
-	}
-	for i, info := range shown {
+	for _, info := range tt.AccessAll() {
 		if info.Offscreen || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
 			continue
 		}
-		raw := tree.Nodes[i].Bounds
-		if float32(raw.X) < -1.5 || float32(raw.X+raw.W) > maxW+1.5 {
+		raw := info.UnclippedBounds
+		if raw.X < -1.5 || raw.X+raw.W > maxW+1.5 {
 			issues = append(issues, fmt.Sprintf("[%s] %v %q overflows %.0f DIP: raw=%v shown=%v", tag, info.Role, info.Name, maxW, raw, info.Bounds))
 		}
 	}
@@ -326,17 +322,13 @@ func hoverConfirmsTooltipTruncated(tt *ui.Tester, text string, bounds ui.Rect) b
 //     at compact widths) are excluded.
 func collectRenderedTextIssues(tt *ui.Tester, shapeCtx *ui.Context, tag string, winW, winH, ref12H float32, requireSingleLine bool, skipRects []ui.Rect, allowData []string) []string {
 	var issues []string
-	tree, shown := tt.Access(), tt.AccessAll()
-	if len(tree.Nodes) != len(shown) {
-		return []string{fmt.Sprintf("[%s] inconsistent accessibility snapshot: %d nodes, %d visible entries", tag, len(tree.Nodes), len(shown))}
-	}
 	shapeW := func(txt string, attr style.Attr) float32 {
 		if shapeCtx != nil {
 			return shapeCtx.ShapeText(txt, attr, 0).Width
 		}
 		return ui.ShapeText(txt, attr, 0).Width
 	}
-	for i, info := range shown {
+	for _, info := range tt.AccessAll() {
 		if info.Role != ui.RoleText || info.Offscreen || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
 			continue
 		}
@@ -347,8 +339,8 @@ func collectRenderedTextIssues(tt *ui.Tester, shapeCtx *ui.Context, tag string, 
 		}
 		// Compare the same node's raw and clipped rectangles. Several settings
 		// can share a caption while offering it very different widths.
-		raw := tree.Nodes[i].Bounds
-		if b.W < float32(raw.W)-1 || b.H < float32(raw.H)-1 {
+		raw := info.UnclippedBounds
+		if b.W < raw.W-1 || b.H < raw.H-1 {
 			continue
 		}
 		inSkipped := false

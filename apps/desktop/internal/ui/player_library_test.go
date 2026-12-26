@@ -206,10 +206,10 @@ func TestAppleLibrarySongsQueueFilteredAndRestart(t *testing.T) {
 					return
 				}
 				pointAt(t, tt, name)
-				nodes := tt.Access().Nodes
+				nodes := tt.AccessAll()
 				foundIdx := -1
 				for i := range nodes {
-					if nodes[i].Role == ui.RoleButton && nodes[i].Label == wantLabel && nodes[i].Description == name {
+					if nodes[i].Role == ui.RoleButton && nodes[i].Name == wantLabel && nodes[i].Description == name {
 						foundIdx = i
 						break
 					}
@@ -217,8 +217,7 @@ func TestAppleLibrarySongsQueueFilteredAndRestart(t *testing.T) {
 				if foundIdx < 0 {
 					t.Fatalf("missing desktop button label=%q description=%q", wantLabel, name)
 				}
-				b := nodes[foundIdx].Bounds
-				tt.ClickAt(ui.Point{X: float32(b.X + b.W/2), Y: float32(b.Y + b.H/2)})
+				tt.ClickAt(nodes[foundIdx].Bounds.Center())
 				tt.Frame()
 			}
 
@@ -561,9 +560,9 @@ func TestAppleLibraryMusicVideoQuickPlayCarriesAccountAndWorksWithoutURL(t *test
 
 	playBtn := func(name string) (ui.Rect, bool) {
 		pointAt(t, tt, name)
-		for _, n := range tt.Access().Nodes {
-			if n.Role == ui.RoleButton && n.Label == locales.PlayerPlay() && n.Description == name {
-				return ui.Rect{X: float32(n.Bounds.X), Y: float32(n.Bounds.Y), W: float32(n.Bounds.W), H: float32(n.Bounds.H)}, true
+		for _, n := range tt.AccessAll() {
+			if n.Role == ui.RoleButton && n.Name == locales.PlayerPlay() && n.Description == name {
+				return n.Bounds, true
 			}
 		}
 		return ui.Rect{}, false

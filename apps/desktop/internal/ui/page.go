@@ -879,10 +879,7 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 		out.live = j != nil && !j.Status.IsTerminal()
 		return out
 	})
-	statSize := float32(22)
-	if l0.compact {
-		statSize = 18
-	}
+	statSize, statLineH := l0.statMetrics()
 	type statValKey struct {
 		key  string
 		unit string
@@ -1013,9 +1010,6 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 							if vk.key == "" {
 								return
 							}
-							// Lock a uniform line box height across numeric/Latin and CJK/kana
-							// values so columns never drift vertically by 2-2.5px (c02-desk-audio-13).
-							statLineH := statSize * 1.32
 							row := ui.Row().Key(vk.key+"\x00"+vk.unit).Style(style.Align(style.Baseline), style.MinHeight(statLineH))
 							a.restFadeTransition(row)
 							row.Children(func() {
@@ -1038,7 +1032,7 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 									})
 								}
 								if vk.unit != "" {
-									metaText(vk.unit, 14).Style(style.FixedLineHeight(statLineH), style.TextColor(func() style.Color {
+									metaText(vk.unit, statUnitSize).Style(style.FixedLineHeight(statLineH), style.TextColor(func() style.Color {
 										return hcLive.meta.Get().Alpha(0.8)
 									}))
 								}
@@ -1631,10 +1625,8 @@ func (a *App) releaseFigureWith(l heroLayout, raw string, wc *figWidthCache) fig
 	if !hasDetail || suffix == "" {
 		return figure{name: locales.AlbumFigureReleased(), value: year}
 	}
-	size, band := float32(22), min(float32(heroBand), l.width)
-	if l.compact {
-		size = 18
-	}
+	size, _ := l.statMetrics()
+	band := min(float32(heroBand), l.width)
 	colW := (band - 3*heroGap) / 4
 	if a.isPhone() {
 		size = 16
@@ -1667,10 +1659,8 @@ func (a *App) regionFigureWith(l heroLayout, sf string, wc *figWidthCache) figur
 	if sf == "" {
 		return figure{name: locales.AlbumFigureRegion(), value: "—"}
 	}
-	size, band := float32(22), min(float32(heroBand), l.width)
-	if l.compact {
-		size = 18
-	}
+	size, _ := l.statMetrics()
+	band := min(float32(heroBand), l.width)
 	name := region.Name(sf)
 	colW := (band - 3*heroGap) / 4
 	if a.isPhone() {

@@ -99,12 +99,12 @@ func TestAstraB1SideSwitchUploadAndURLErrorIsolation(t *testing.T) {
 	clickStudioSide := func(label, wantSide string) {
 		t.Helper()
 		var best ui.Point
-		var bestY float64
+		var bestY float32
 		found := false
-		for _, n := range tt.Access().Nodes {
-			if n.Label == label && n.Bounds.W > 0 && n.Bounds.H > 0 && (!found || n.Bounds.Y > bestY) {
+		for _, n := range tt.AccessAll() {
+			if n.Name == label && n.Bounds.W > 0 && n.Bounds.H > 0 && (!found || n.Bounds.Y > bestY) {
 				bestY = n.Bounds.Y
-				best = ui.Point{X: float32(n.Bounds.X + n.Bounds.W/2), Y: float32(n.Bounds.Y + n.Bounds.H/2)}
+				best = n.Bounds.Center()
 				found = true
 			}
 		}
@@ -785,12 +785,12 @@ func TestAstraR2Bug1DarkUploadHTTP500DoesNotLeakToLightViaGlobalErr(t *testing.T
 
 	// Switch to Light side BEFORE the HTTP 500 arrives.
 	var lightPt ui.Point
-	var bestY float64
+	var bestY float32
 	found := false
-	for _, n := range tt.Access().Nodes {
-		if n.Label == locales.SettingsThemeEditLight() && n.Bounds.W > 0 && n.Bounds.H > 0 && (!found || n.Bounds.Y > bestY) {
+	for _, n := range tt.AccessAll() {
+		if n.Name == locales.SettingsThemeEditLight() && n.Bounds.W > 0 && n.Bounds.H > 0 && (!found || n.Bounds.Y > bestY) {
 			bestY = n.Bounds.Y
-			lightPt = ui.Point{X: float32(n.Bounds.X + n.Bounds.W/2), Y: float32(n.Bounds.Y + n.Bounds.H/2)}
+			lightPt = n.Bounds.Center()
 			found = true
 		}
 	}

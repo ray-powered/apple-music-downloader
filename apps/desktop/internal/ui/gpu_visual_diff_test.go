@@ -1717,23 +1717,24 @@ type gpuDiffFocusSnapshot struct {
 }
 
 func collectGPUDiffFocusSnapshot(tt *ui.Tester) gpuDiffFocusSnapshot {
-	tree, shown := tt.Access(), tt.AccessAll()
-	n := min(len(tree.Nodes), len(shown))
+	nodes := gpuDiffSnapshotAccess(tt)
+	n := len(nodes)
 	snap := gpuDiffFocusSnapshot{
-		focusID: tree.Focus,
-		nodes:   make([]gpuDiffFocusNode, n),
-		byID:    make(map[uint64]int, n),
+		nodes: make([]gpuDiffFocusNode, n),
+		byID:  make(map[uint64]int, n),
 	}
-	for i := range n {
-		tn, si := &tree.Nodes[i], shown[i]
-		raw := ui.Rect{X: float32(tn.Bounds.X), Y: float32(tn.Bounds.Y), W: float32(tn.Bounds.W), H: float32(tn.Bounds.H)}
+	for i, tn := range nodes {
+		si := tn.Info
+		if si.Focused {
+			snap.focusID = tn.ID
+		}
 		snap.nodes[i] = gpuDiffFocusNode{
 			id:        tn.ID,
 			idx:       i,
 			parent:    tn.Parent,
 			role:      si.Role,
 			name:      si.Name,
-			raw:       raw,
+			raw:       tn.Raw,
 			shown:     si.Bounds,
 			offscreen: si.Offscreen,
 			disabled:  si.Disabled,
