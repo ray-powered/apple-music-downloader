@@ -45,11 +45,13 @@ export const rules = {
   windows_os: {
     any: [
       /(^|\/).*_windows(_\w+)?\.go$/,
-      ...Object.keys(windowsTests).map((pkg) => new RegExp(`^${pkg}/`)),
+      // A package owns its files and fixtures, not nested Go packages.
+      ...Object.keys(windowsTests).map((pkg) => new RegExp(`^${pkg}/(?:[^/]+$|testdata/)`)),
+      /^tools\/repocheck\/windows.*\.go$/,
       /^go\.(mod|sum)$/,
       /^\.github\/workflows\/(ci|main)\.yml$/,
       /^\.github\/scripts\/changed-paths\./,
-      /^\.github\/scripts\/windows-tests\./,
+      /^\.github\/scripts\/(windows-tests|go-test-results)\./,
     ],
   },
   console: {

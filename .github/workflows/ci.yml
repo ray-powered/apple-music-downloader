@@ -402,7 +402,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.windows_os == 'true' || (github.event_name != 'pull_request' && needs.changes.outputs.go == 'true')
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -414,6 +414,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
 
       - name: Run Windows OS-boundary unit tests
         run: node .github/scripts/windows-tests.mjs

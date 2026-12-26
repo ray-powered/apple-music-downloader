@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { classify } from './changed-paths.mjs';
+import { checkGoTests } from './go-test-results.mjs';
+import { optionalWindowsSkip, windowsBatches, windowsTests } from './windows-tests.mjs';
+
+test('every registered package selects the native job and occurs in exactly one test command', () => {
+  assert.throws(() => windowsBatches({}), /Empty Windows test plan/);
+  const seen = new Set();
+  for (const { args, expected } of windowsBatches()) {
+    assert.ok(args.includes('-count=1') && args.includes('-json') && args.includes('-short'));
+    for (const spec of args.filter((arg) => arg.startsWith('./'))) {
+      const pkg = spec.slice(2);
+      assert.ok(!seen.has(pkg), pkg);
+      seen.add(pkg);
+      assert.deepEqual(expected[`amdl/${pkg}`], windowsTests[pkg].required ?? []);
+      assert.equal(classify([`${pkg}/shared.go`]).windows_os, true, pkg);
+      assert.equal(classify([`${pkg}/testdata/sub/file`]).windows_os, true, pkg);
+      for (const name of expected[`amdl/${pkg}`]) {
+        if (args.includes('-run')) assert.match(name.split('/')[0], new RegExp(args[args.indexOf('-run') + 1]), pkg);
+      }
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(windowsTests)));
+  for (const pkg of ['internal/media', 'internal/credstore', 'internal/local', 'internal/jobs', 'internal/upgrade', 'internal/cloudupload']) {
+    const batch = windowsBatches().find(({ args }) => args.includes(`./${pkg}`));
+    assert.ok(batch && !batch.args.includes('-run'), `new tests must run automatically in ${pkg}`);
+  }
+});
+
+test('a successful go exit still fails for no matches, unplanned skips or a missing required child', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'amdl-win-gate-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'go.mod'), 'module amdl\n');
+  const dir = join(root, 'internal', 'media');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'fixture_test.go'), `package media
+import "testing"
+func TestPublish(t *testing.T) {
+  t.Run("copy", func(t *testing.T) {})
+  t.Run("native", func(t *testing.T) { t.Skip("ffmpeg not installed") })
+}
+func TestUnplanned(t *testing.T) { t.Skip("disabled") }
+`);
+  const pkg = 'amdl/internal/media';
+  const run = (pattern) => {
+    const [{ args }] = windowsBatches({ 'internal/media': { run: pattern } });
+    return execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, GOWORK: 'off', GOFLAGS: '' } });
+  };
+  const check = (output, required = []) => checkGoTests(output, { [pkg]: required }, optionalWindowsSkip);
+  const green = run('^TestPublish$');
+  const { problems, results } = check(green, ['TestPublish/copy']);
+  assert.deepEqual(problems, []);
+  assert.match(results.get(pkg).skipped.get('TestPublish/native'), /ffmpeg/);
+  assert.match(check(run('^NoMatch$')).problems.join(), /no passing tests/);
+  assert.match(check(run('^Test')).problems.join(), /skipped .*TestUnplanned/);
+  assert.match(check(green, ['TestPublish/native']).problems.join(), /skipped .*TestPublish\/native/);
+  assert.match(check(green, ['TestPublish/renamed']).problems.join(), /missing pass .*renamed/);
+  assert.match(check(green.trim().split('\n').slice(0, -1).join('\n')).problems.join(), /missing package pass/);
+  const wrong = checkGoTests(green, { 'amdl/internal/local': [] });
+  assert.match(wrong.problems.join(), /no passing tests/);
+});

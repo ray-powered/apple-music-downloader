@@ -1,0 +1,91 @@
+{
+  "apps/amdl/internal/service": {},
+  "apps/desktop": {},
+  "apps/desktop/cmd/amdl-stub": {},
+  "apps/desktop/internal/app": {
+    "run": "^Test(CredentialExportFilenameAndPrivatePermissions|PlayerStatePersistsAcrossRestartAndResumesAtSavedPosition)$"
+  },
+  "apps/desktop/internal/artwork": {},
+  "apps/desktop/internal/cliinstall": {},
+  "apps/desktop/internal/mode": {},
+  "apps/desktop/internal/motion": {},
+  "apps/desktop/internal/store": {
+    "run": "^Test(BatchNotifyHandlesMixedFailuresCancelsAndRetries|StoreSharedSSEBatcherPreservesEpochAndCancelFences)$"
+  },
+  "apps/desktop/internal/updater": { "required": ["TestManualCheckInstallCancelAndRestart"] },
+  "apps/desktop/web/build": { "run": "^TestPublishBundleDir" },
+  "internal/api": {
+    "run": "^Test(EvaluateStorageRelation|StorageProbe|InspectDiskRejectsRegularFileAndReadOnlyDirectory|LibraryRepairALACCoordinatesWithUpgradesAndReconcilesClean|QueuedCancelSSEDeliversHookOutcome)",
+    "required": ["TestQueuedCancelSSEDeliversHookOutcome"]
+  },
+  "internal/buildinfo": {},
+  "internal/client": { "required": ["TestSSEStreamYieldsOnBudgetAndStopsWhenCanceled"] },
+  "internal/cloudupload": {
+    "required": [
+      "TestCloudQueueCancelRunningAndQueued",
+      "TestChaosTransferTempDirCleanupOnFaultsAndCancel/CancelQueuedThenDeleteCleansStagedFiles",
+      "TestDeleteAccountDuringInFlightManagedFormUploadCleansStagedFilesAfterWorkerExits"
+    ]
+  },
+  "internal/config": {
+    "required": ["TestWriteFileAtomicProtectsConfigWithOwnerOnlyDACL", "TestSaveConfigRoundTripUsesOwnerOnlyPermissions"]
+  },
+  "internal/credstore": {
+    "required": ["TestSharedVaultScopeSerializesAcrossDistinctStateDirs"]
+  },
+  "internal/db": {
+    "run": "^Test(InspectRuntimeConfig|ReadOnlySQLiteURI|MigrateFromEveryHistoricalSchemaTo13|Open.*Backup|UpdateItemAndAddEventLeaderAndFallbackCancellation)",
+    "required": ["TestOpenCreatesWALSafeBackupBeforeMigration"]
+  },
+  "internal/drm": { "required": ["TestStoreImportProtectsBlobWithOwnerOnlyDACL"] },
+  "internal/fontpack": {},
+  "internal/hooks": {},
+  "internal/jobs": {
+    "required": [
+      "TestCancelRunningJobWinsOverNilProcessorReturn",
+      "TestCancelQueuedJobIsAllOrNothingWhenTheCallerGoesAway",
+      "TestManagerCleansArtifactsForQueuedCancelAndTerminalDelete"
+    ]
+  },
+  "internal/limits": { "required": ["TestSharedSchedulingContextAndGate"] },
+  "internal/local": { "required": ["TestOneBackendPerDataDirectory"] },
+  "internal/logging": {},
+  "internal/media": {
+    "required": [
+      "TestCommitToOutputExpiredBeforePreparation",
+      "TestCommitToOutputCancelledDuringSync/same_filesystem",
+      "TestCommitToOutputCancelledDuringSync/cross_filesystem",
+      "TestCommitToOutputCancellationDuringRetry/forced_download",
+      "TestCommitToOutputCancellationDuringRetry/cross-volume_copy",
+      "TestCommitToOutputCancellationAfterRenameKeepsSuccess",
+      "TestCommitToOutputRespectsContextCancellationAndPriority",
+      "TestForcedRedownloadCancelledBeforeCommitKeepsTheOldFiles",
+      "TestForcedRedownloadReplacesTheOldFiles",
+      "TestForcedRedownloadCancelledAfterCommitFinishesSidecars",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars",
+      "TestLyricsOnlyCancellationDuringRetry/lrc",
+      "TestLyricsOnlyCancellationDuringRetry/ttml",
+      "TestCancelledMP3TagReplacementPreservesSource",
+      "TestOutputReconciliation/sidecar",
+      "TestOutputReconciliation/rename",
+      "TestLocalStorageFatalErrorStopsRetriesAndCodecFallback",
+      "TestOutputLockWaitHonorsContextCancellation",
+      "TestOutputLockSerializesNormalizedPathsAndReclaimsKey",
+      "TestRenameReplaceRetriesTransientWindowsContention",
+      "TestFinalizeToOutputWindowsNotSameDeviceFallback"
+    ]
+  },
+  "internal/server": { "run": "^Test(Bootstrap|MigrationE2E|SameFilePathOSCaseInsensitivity)" },
+  "internal/sysproc": {},
+  "internal/themes": {},
+  "internal/upgrade": {
+    "required": [
+      "TestChaosFaststartCancelAndWriteErrorsPreserveOriginals/CancelMidBatchPreservesRemainingOriginals",
+      "TestChaosALACRepairCancelAndFaultsPreserveOriginals/CancelMidRemoteRequestPreservesOriginalAndCountsCancelledNotFailed",
+      "TestChaosALACRepairCancelAndFaultsPreserveOriginals/CancelRacingAfterDiskRepairStillSyncsDB"
+    ]
+  },
+  "internal/usertoken": { "required": ["TestSetManualProtectsTokenFileWithOwnerOnlyDACL"] },
+  "internal/wasmconsole": {},
+  "tools/mediareplay": {}
+}

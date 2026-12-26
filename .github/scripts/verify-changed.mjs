@@ -18,8 +18,10 @@ import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { styleText } from 'node:util';
 
 import { classify } from './changed-paths.mjs';
+import { checkGoTests } from './go-test-results.mjs';
 import { coveragePct, evaluateDiffCoverageGate, matchSceneIgnore, validateManifestStructure } from './gpu-visual-diff.mjs';
 import {
   canonicalizeGpuDiffAllowList,
@@ -88,6 +90,7 @@ const FULL_VERIFY_PATTERNS = [
   /^\.github\/workflows\/main\.yml$/,
   /^\.github\/scripts\/auto-release\.mjs$/,
   /^\.github\/scripts\/changed-paths\.mjs$/,
+  /^\.github\/scripts\/windows-tests\.json$/,
   /^\.github\/scripts\/cover-ui\.sh$/,
   /^\.github\/scripts\/gpu-visual-diff\.mjs$/,
   /^\.github\/scripts\/gpu-visual-gate\.mjs$/,
@@ -397,26 +400,27 @@ function isReleaseNotesLintFile(f) {
 // Pure planning function: returns an explicit verification plan for `files`.
 export function planVerification(rawFiles, graph, opts = {}) {
   const files = normalizeFiles(rawFiles);
+  const ciClass = classify(files);
+  const windowsOS = Boolean(opts.forceFull || opts.unknownChanges || (files.length && ciClass.windows_os));
   const resolveGlob = opts.resolveGlob || ((pattern) => globSync(pattern));
 
   if (opts.forceFull) {
-    return { mode: 'full', reason: '--all requested', files };
+    return { mode: 'full', windowsOS, reason: '--all requested', files };
   }
   if (opts.unknownChanges) {
-    return { mode: 'full', reason: 'changed files could not be determined', files };
+    return { mode: 'full', windowsOS, reason: 'changed files could not be determined', files };
   }
   if (files.length === 0) {
-    return { mode: 'noop', reason: 'no changed files relative to base', files };
+    return { mode: 'noop', windowsOS, reason: 'no changed files relative to base', files };
   }
 
   for (const f of files) {
     if (FULL_VERIFY_PATTERNS.some((re) => re.test(f))) {
-      return { mode: 'full', reason: `global build/gate file changed: ${f}`, files };
+      return { mode: 'full', windowsOS, reason: `global build/gate file changed: ${f}`, files };
     }
   }
 
   const nodeSelection = selectNodeSuites(files, resolveGlob);
-  const ciClass = classify(files);
   const lintWorkflows = files.some(isWorkflowLintFile);
   const lintShellFiles = files.filter((f) => f.endsWith('.sh'));
   const lintReleaseNotes = files.some(isReleaseNotesLintFile);
@@ -436,6 +440,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
 
     return {
       mode: 'light',
+      windowsOS,
       reason: 'only light paths touched (docs/site/console/scripts)',
       files,
       fmtFiles: [],
@@ -485,6 +490,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
   if (unmappedGoAffecting.length > 0 || seedPkgs.size === 0) {
     return {
       mode: 'full',
+      windowsOS,
       reason: `unmapped non-light file(s): ${unmappedGoAffecting.join(', ') || 'none'}`,
       files,
     };
@@ -530,6 +536,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
 
   return {
     mode: 'scoped',
+    windowsOS,
     reason: `scoped to ${seedPkgs.size} touched package(s) -> ${affectedList.length} affected (${uiScope})`,
     files,
     touchedPkgs: Array.from(seedPkgs).map(importPathToRelSpec).sort(),
@@ -635,7 +642,19 @@ function runCommand(label, cmd, args, { cwd, env, capture = false } = {}) {
   });
 }
 
-export async function runPlan(plan, {
+export async function runPlan(plan, opts = {}) {
+  try {
+    return await executePlan(plan, opts);
+  } finally {
+    if (plan.windowsOS) {
+      const write = opts.writeErr || ((s) => process.stderr.write(s));
+      write(styleText('red', 'verify-changed did not run native Windows tests. ', { stream: process.stderr }) +
+        'Run node .github/scripts/windows-tests.mjs on Windows before sign-off.\n');
+    }
+  }
+}
+
+async function executePlan(plan, {
   baseRef,
   runCmd = runCommand,
   verifyGpu = verifyGPU,
@@ -752,22 +771,7 @@ export async function runPlan(plan, {
     const r = await runCmd('go test (UI behavior)', GO_BIN, [
       'test', ...GO_BUILD_FLAGS, '-count=1', '-json', '-run', `^(${plan.uiBehaviorTests.join('|')})$`, DESKTOP_UI_PKG,
     ], { capture: true });
-    // Go exits successfully for zero matches, and a skipped subtest can still
-    // leave its parent green. Require each exact top-level pass and no skips.
-    const missing = new Set(plan.uiBehaviorTests);
-    const problems = [];
-    for (const line of r.output.split('\n')) {
-      if (!line.startsWith('{')) continue;
-      let event;
-      try { event = JSON.parse(line); } catch {
-        problems.push('invalid test JSON');
-        continue;
-      }
-      if (event.Package !== DESKTOP_UI_IMPORT) continue;
-      if (event.Action === 'pass') missing.delete(event.Test);
-      if (event.Action === 'skip' || event.Action === 'fail') problems.push(`${event.Action} ${event.Test || event.Package}`);
-    }
-    if (missing.size) problems.push(`missing passes for ${[...missing].join(', ')}`);
+    const { problems } = checkGoTests(r.output, { [DESKTOP_UI_IMPORT]: plan.uiBehaviorTests });
     if (r.code !== 0 || problems.length) {
       writeErr(`FAIL go test (UI behavior, exit ${r.code}) ${problems.join(', ')}\n${r.output}\n`);
       return r.code || 1;

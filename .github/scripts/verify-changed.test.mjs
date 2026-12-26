@@ -158,7 +158,7 @@ test('runPlan executes one exact UI selection and requires every test to pass wi
   assert.ok(plan.uiBehaviorTests?.length > 1);
   const [first, ...rest] = plan.uiBehaviorTests;
   const event = (Test, Action = 'pass') => JSON.stringify({ Package: 'amdl/apps/desktop/internal/ui', Test, Action });
-  const passes = plan.uiBehaviorTests.map((name) => event(name));
+  const passes = [...plan.uiBehaviorTests.map((name) => event(name)), event(undefined)];
   const calls = [];
   let errors = '';
   const run = (events, code = 0) => verifyChanged.runPlan({
@@ -793,4 +793,30 @@ test('planGoTestInvocations and runPlan execute 4 UI shards in parallel, replay 
     'ok go test (ui-3)\n',
   ]);
   assert.deepEqual(failErr, ['FAIL go test (ui-4) (exit 1)\n']);
+});
+
+test('scoped and full plans warn when native Windows validation remains outstanding', async () => {
+  for (const [files, opts, expected] of [
+    [['internal/media/enhanced.go'], {}, true],
+    [['internal/jobs/records.go'], {}, true],
+    [['internal/capability/shared.go'], {}, false],
+    [['docs/api.md'], {}, false],
+    [[], {}, false],
+    [[], { unknownChanges: true }, true],
+    [['.github/scripts/windows-tests.json'], {}, true],
+  ]) {
+    const plan = planVerification(files, SAMPLE_GRAPH, { resolveGlob, ...opts });
+    assert.equal(plan.windowsOS, expected, String(files));
+    let errors = '';
+    const code = await verifyChanged.runPlan({
+      ...plan, fmtFiles: [], vetHostPkgs: [], vetCrossOS: false, vetWasm: false, mygoVet: false,
+      i18nCheck: false, lintPkgs: [], nodeTestFiles: [], uiBehaviorTests: [],
+    }, {
+      runCmd: async () => ({ code: 0, output: '', ms: 1 }),
+      writeErr: (line) => { errors += line; },
+    });
+    assert.equal(code, 0);
+    assert.equal(errors.includes('did not run native Windows tests'), expected, String(files));
+    assert.equal(errors.includes('node .github/scripts/windows-tests.mjs'), expected);
+  }
 });
