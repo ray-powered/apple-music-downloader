@@ -343,10 +343,7 @@ func TestFLACCommentGrowthAcrossPicture(t *testing.T) {
 			if err := os.WriteFile(path, src.Bytes(), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			before, err := os.Stat(path)
-			if err != nil {
-				t.Fatal(err)
-			}
+			before := snapshotFileInfo(t, path)
 			if err := rewriteFLACLyrics(t.Context(), path, lyrics, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -425,7 +422,7 @@ func TestFLACPathsAndResetRetarget(t *testing.T) {
 	// Extra quality suffix off a .flac main path must strip .flac cleanly.
 	cfg.Download.LibraryPathFormat = "library/{AlbumArtist}/{AlbumName}/{SongNumber:02d}. {SongName}"
 	extraTarget := trackTarget{collectionType: applemusic.TypeAlbum, extra: true, mainPath: "/music/library/Frank Ocean/Blonde/01. Nikes.flac"}
-	if got := extraTarget.outputPath(cfg, song, "ec3", "768Kbps"); got != "/music/library/Frank Ocean/Blonde/01. Nikes [EC3 768Kbps].m4a" {
+	if got := extraTarget.outputPath(cfg, song, "ec3", "768Kbps"); filepath.ToSlash(got) != "/music/library/Frank Ocean/Blonde/01. Nikes [EC3 768Kbps].m4a" {
 		t.Fatalf("extra ec3 off .flac main = %q", got)
 	}
 

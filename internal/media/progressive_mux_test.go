@@ -1494,10 +1494,7 @@ func TestProgressiveMuxFaststartHeadReserveAndOverflowFallback(t *testing.T) {
 			t.Fatal(err)
 		}
 		tagPaddingSize(t, preRaw, preBoxes)
-		preInfo, err := os.Stat(outPath)
-		if err != nil {
-			t.Fatal(err)
-		}
+		preInfo := snapshotFileInfo(t, outPath)
 
 		// Tagging must reuse the reserved head slot in place (same inode, untouched mdat).
 		if err := proc.writeMetadata(context.Background(), outPath, song, "[00:00.50]Hello", cover); err != nil {

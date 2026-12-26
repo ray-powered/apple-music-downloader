@@ -15,7 +15,7 @@ func TestOutputLockSerializesNormalizedPathsAndReclaimsKey(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "album", "song.m4a")
-		alias := filepath.Join(dir, "album", "unused", "..", "song.m4a")
+		alias := dir + filepath.FromSlash("/album/unused/../song.m4a")
 		table := &outputLockTable{}
 
 		unlockFirst, err := table.acquireContext(context.Background(), path)
@@ -99,19 +99,19 @@ func mustCanonicalOutputPath(t *testing.T, path string) string {
 
 func TestOutputLockSerializesSymlinkAliases(t *testing.T) {
 	t.Parallel()
+	dir := t.TempDir()
+	realDir := filepath.Join(dir, "real")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(dir, "link")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink unsupported on Windows without privilege: %v", err)
+		}
+		t.Fatal(err)
+	}
 	synctest.Test(t, func(t *testing.T) {
-		dir := t.TempDir()
-		realDir := filepath.Join(dir, "real")
-		if err := os.MkdirAll(realDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		linkDir := filepath.Join(dir, "link")
-		if err := os.Symlink(realDir, linkDir); err != nil {
-			if runtime.GOOS == "windows" {
-				t.Skipf("symlink unsupported on Windows without privilege: %v", err)
-			}
-			t.Fatal(err)
-		}
 		table := &outputLockTable{}
 		unlock, err := table.acquireContext(context.Background(), filepath.Join(realDir, "song.m4a"))
 		if err != nil {

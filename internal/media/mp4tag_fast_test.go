@@ -493,10 +493,7 @@ func TestRewriteLyricsSkipsUnchangedTrackAndUpdatesOnChange(t *testing.T) {
 	if err := os.Chtimes(path, oldTime, oldTime); err != nil {
 		t.Fatal(err)
 	}
-	beforeInfo, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	beforeInfo := snapshotFileInfo(t, path)
 	if err := m.rewriteLyrics(context.Background(), path, initialLyrics); err != nil {
 		t.Fatalf("rewriteLyrics no-op: %v", err)
 	}

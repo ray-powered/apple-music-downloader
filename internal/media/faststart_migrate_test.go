@@ -100,32 +100,34 @@ func TestFaststartMigrateUnsupportedGuards(t *testing.T) {
 	dir := t.TempDir()
 
 	// 1. Symlink must be skipped without modifying the link or its target.
-	target := filepath.Join(dir, "target.m4a")
-	if err := os.WriteFile(target, metadataTestMP4(bytes.Repeat([]byte{0x11}, 256), false), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(dir, "link.m4a")
-	if err := os.Symlink(target, link); err != nil {
-		t.Skipf("symlink unsupported: %v", err)
-	}
-	probe, err := ProbeFaststart(link)
-	if err != nil {
-		t.Fatalf("ProbeFaststart(symlink): %v", err)
-	}
-	if probe.Status != FaststartUnsupported || probe.Reason != "symlink" {
-		t.Fatalf("symlink probe = %+v, want unsupported/symlink", probe)
-	}
-	res, err := MigrateFileToFaststart(context.Background(), link, FaststartMigrateOptions{})
-	if err != nil || res.Migrated || res.Status != FaststartUnsupported {
-		t.Fatalf("symlink migrate = (%+v, %v), want skipped", res, err)
-	}
+	t.Run("symlink", func(t *testing.T) {
+		target := filepath.Join(dir, "target.m4a")
+		if err := os.WriteFile(target, metadataTestMP4(bytes.Repeat([]byte{0x11}, 256), false), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(dir, "link.m4a")
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("symlink unsupported: %v", err)
+		}
+		probe, err := ProbeFaststart(link)
+		if err != nil {
+			t.Fatalf("ProbeFaststart(symlink): %v", err)
+		}
+		if probe.Status != FaststartUnsupported || probe.Reason != "symlink" {
+			t.Fatalf("symlink probe = %+v, want unsupported/symlink", probe)
+		}
+		res, err := MigrateFileToFaststart(context.Background(), link, FaststartMigrateOptions{})
+		if err != nil || res.Migrated || res.Status != FaststartUnsupported {
+			t.Fatalf("symlink migrate = (%+v, %v), want skipped", res, err)
+		}
+	})
 
 	// 2. Non-MP4 file.
 	nonMP4 := filepath.Join(dir, "notes.m4a")
 	if err := os.WriteFile(nonMP4, []byte("not an mp4 file at all"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	probe, err = ProbeFaststart(nonMP4)
+	probe, err := ProbeFaststart(nonMP4)
 	if err != nil || probe.Status != FaststartUnsupported || probe.Reason != "not_mp4" {
 		t.Fatalf("non-mp4 probe = (%+v, %v)", probe, err)
 	}

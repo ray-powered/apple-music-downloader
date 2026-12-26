@@ -22,6 +22,24 @@ import (
 	"amdl/internal/jobs"
 )
 
+// On Windows os.Stat may look up the file ID lazily, after the path has
+// been replaced. Snapshot the ID now and release the handle before writing.
+func snapshotFileInfo(t *testing.T, path string) os.FileInfo {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.Stat()
+	if closeErr := f.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
 func TestHandleExistingOutputAdoptsOrReplaces(t *testing.T) {
 	t.Parallel()
 	newExisting := func(t *testing.T) string {
