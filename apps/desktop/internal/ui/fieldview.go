@@ -584,7 +584,7 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 		if f.kind == fieldNumber {
 			return a.isPhone()
 		}
-		return settingsRowStacked()
+		return uikit.SettingsRowStacked()
 	}
 	row := ui.Column().Key(f.key).Style(
 		style.Gap(10), style.Padding(10, 0), style.MinHeight(settingsRowHeight), style.Justify(style.Center),
@@ -608,7 +608,7 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 			line.Style(a.settingsInputColumns())
 		}
 		line.Children(func() {
-			ui.Column().Style(style.MinWidth(0), style.Gap(2), settingsLabelOpacity(off), style.Dynamic(func() style.Attr {
+			ui.Column().Style(style.MinWidth(0), style.Gap(2), uikit.SettingsLabelOpacity(off), style.Dynamic(func() style.Attr {
 				if stacked() {
 					return style.Of(style.Grow(0), style.Shrink(0), style.Width(style.Fill))
 				}
@@ -670,7 +670,7 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 						return style.Of(style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 					}))
 					if child {
-						label.Style(childLabel())
+						label.Style(uikit.ChildLabel())
 					}
 					ui.DynamicOn(lockedBy, func(src string) {
 						if src != "" {
@@ -697,16 +697,16 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 					a.folderState(f.key)
 				} else if f.helpValFn != nil {
 					helpFn := func() string { return f.helpValFn(a.configVal(f.key)) }
-					settingsHelp(helpFn)
+					uikit.SettingsHelp(helpFn)
 				} else if f.key == "download.radio_duration_seconds" {
-					settingsHelp(func() string {
+					uikit.SettingsHelp(func() string {
 						if a.localAccountMissing() {
 							return locales.SettingsRequiresLocalAccount()
 						}
 						return f.Help()
 					})
 				} else if f.key == "wrapper.max_requests_per_second" {
-					settingsHelp(func() string {
+					uikit.SettingsHelp(func() string {
 						_ = a.sig.revServer.Get()
 						if a.remoteServerMaxRPS() > 0 {
 							return locales.FieldWrapperRateLimitServerManaged()
@@ -714,7 +714,7 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 						return f.Help()
 					})
 				} else if help != "" {
-					settingsHelp(func() string { return help })
+					uikit.SettingsHelp(func() string { return help })
 				}
 			})
 			if !wide {
@@ -782,7 +782,7 @@ func (a *App) flacSelected() bool {
 func (a *App) losslessFormatNotes(f *configField) {
 	ui.Show(a.flacSelected, func() {
 		ui.Row().Style(style.Justify(style.End), a.settingsReveal()).Children(func() {
-			settingsHelp(locales.FieldLosslessFormatHelp)
+			uikit.SettingsHelp(locales.FieldLosslessFormatHelp)
 		})
 	})
 	a.flacPNGWarningBanner(f.key)
@@ -1136,7 +1136,7 @@ func (a *App) bindFieldFocus(f *configField, in *ui.TextInputElement, savedFn fu
 func (a *App) textField(f *configField, savedFn func() string, width float32, off func() bool, commit func(string)) *ui.TextInputElement {
 	e, cf := &a.set.edit, &a.Store.Config
 	sig := a.bindFieldSignal(f, savedFn)
-	box, in := fieldBoxUnitLabeled(f.key, f.Label(), sig, f.placeholder, true, f.Unit())
+	box, in := uikit.FieldBoxUnitLabeled(f.key, f.Label(), sig, f.placeholder, true, f.Unit())
 	if width > 0 {
 		box.Style(style.Grow(0), style.Width(width))
 	}
@@ -1217,7 +1217,7 @@ func (a *App) selectField(f *configField, off func() bool) {
 	}
 	choices := make([]settingsChoice, 0, len(f.options))
 	for _, o := range f.options {
-		choices = append(choices, settingsChoice{value: uikit.ValueText(o.value), label: o.Label()})
+		choices = append(choices, settingsChoice{Value: uikit.ValueText(o.value), Label: o.Label()})
 	}
 	computeCur := func() string {
 		v := a.configVal(f.key)
@@ -1239,13 +1239,13 @@ func (a *App) selectField(f *configField, off func() bool) {
 	}
 	width := float32(settingsChoiceWidth)
 	for _, ch := range choices {
-		labelW := ui.ShapeText(ch.label, style.FontSize(12.5), 0).Width
+		labelW := ui.ShapeText(ch.Label, style.FontSize(12.5), 0).Width
 		width = max(width, float32(math.Ceil(float64(labelW)))+2*fieldPadX+8+12+2)
 	}
 	curSig := ui.NewSignal(ui.Untrack(computeCur))
 	ui.Watch(computeCur, func(v, _ string) { curSig.Set(v) })
 	ui.Column().Style(style.Dynamic(func() style.Attr {
-		if settingsRowStacked() {
+		if uikit.SettingsRowStacked() {
 			return style.Of(style.Width(style.Fill), style.Align(style.Stretch))
 		}
 		return style.Of(style.Align(style.End))
@@ -1253,23 +1253,23 @@ func (a *App) selectField(f *configField, off func() bool) {
 		var trigger ui.Element
 		if f.key == "download.music_video_quality" {
 			sel := ui.SelectBase(curSig)
-			trigger = settingsSelectRichOptions(f.key, f.Label(), width, curSig, sel, func() []settingsRichChoice {
+			trigger = uikit.SettingsSelectRichOptions(f.key, f.Label(), width, curSig, sel, func() []settingsRichChoice {
 				_ = a.sig.revDRM.Get()
 				_, can4K := a.effectiveDRMCaps()
 				out := make([]settingsRichChoice, 0, len(f.options))
 				for _, o := range f.options {
 					v := uikit.ValueText(o.value)
-					ch := settingsRichChoice{value: v, label: o.Label()}
+					ch := settingsRichChoice{Value: v, Label: o.Label()}
 					if v == "2160p" && !can4K {
-						ch.disabled = true
-						ch.badge = locales.FieldMVNeeds4KKey()
+						ch.Disabled = true
+						ch.Badge = locales.FieldMVNeeds4KKey()
 					}
 					out = append(out, ch)
 				}
 				return out
 			}).Disabled(off)
 		} else {
-			trigger = settingsSelect(f.key, f.Label(), width, curSig, choices).Disabled(off)
+			trigger = uikit.SettingsSelect(f.key, f.Label(), width, curSig, choices).Disabled(off)
 		}
 		trigger.OnChange(func() {
 			chosen := curSig.Peek()
@@ -1539,7 +1539,7 @@ func (a *App) tokenField(f *configField, off func() bool) {
 		}
 	}
 	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center)).Children(func() {
-		_, in := fieldBoxLabeled(f.key, f.Label(), sig, locales.FieldPasteKey(), true)
+		_, in := uikit.FieldBoxLabeled(f.key, f.Label(), sig, locales.FieldPasteKey(), true)
 		in.Password(func() bool { return !shown.Get() })
 		in.OnChange(func() {
 			e.text[f.key] = sig.Peek()

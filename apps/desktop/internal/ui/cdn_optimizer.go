@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -17,8 +18,8 @@ func (a *App) mediaCDNAutoRow(f *configField) {
 				}
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(settingsRowHeight))
 			})).Children(func() {
-				ui.Text(locales.FieldMediaCDNStatus()).Style(childLabel(), style.NoShrink(true))
-				settingsHelp(a.mediaCDNAutoStatus).Style(style.Dynamic(func() style.Attr {
+				ui.Text(locales.FieldMediaCDNStatus()).Style(uikit.ChildLabel(), style.NoShrink(true))
+				uikit.SettingsHelp(a.mediaCDNAutoStatus).Style(style.Dynamic(func() style.Attr {
 					if a.isPhone() {
 						return style.Of(style.Width(style.Fill), style.TextAlign(style.Start))
 					}

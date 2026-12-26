@@ -20,10 +20,6 @@ import (
 // list, its heading's included.
 const accountSwitchWidth = 104
 
-// accountLabel names an account: its Apple ID and region, either alone, or
-// its id when the backend knows neither yet.
-func accountLabel(a client.Account) string { return region.Label(a.Name, a.Region, a.ID) }
-
 type accountIssue uint8
 
 const (
@@ -736,7 +732,7 @@ func (a *App) syncAccounts() {
 		if len(shown) == 0 {
 			return
 		}
-		settingsGroup("sync-accounts", func() {
+		uikit.SettingsGroup("sync-accounts", func() {
 			for _, entry := range shown {
 				e := entry
 				canReset := a.syncAccountCanReset(e.AccountID)

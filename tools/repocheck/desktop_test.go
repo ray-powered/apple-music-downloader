@@ -415,13 +415,13 @@ func repocheckOnlyFiles() map[string]bool {
 // allowed to assemble base card/banner/well/input surfaces from raw ui.Row /
 // ui.Column / ui.Box elements.
 var desktopPrimitiveFiles = map[string]bool{
-	"uikit/primitives.go":  true,
-	"uikit/parts.go":       true,
-	"uikit/styles.go":      true,
-	"theme/theme.go":       true,
-	"settings_controls.go": true,
-	"states.go":            true,
-	"scroll.go":            true,
+	"uikit/primitives.go": true,
+	"uikit/parts.go":      true,
+	"uikit/styles.go":     true,
+	"theme/theme.go":      true,
+	"uikit/controls.go":   true,
+	"states.go":           true,
+	"scroll.go":           true,
 }
 
 // bareSurfaceRatchet caps remaining bespoke raw styled containers (ui.Row /
@@ -532,9 +532,9 @@ func TestDesktopUIRadiusTokenGate(t *testing.T) {
 	files := walkDesktopUIGoFiles(t, uiDir)
 
 	skip := map[string]bool{
-		"theme/theme.go":       true,
-		"uikit/primitives.go":  true,
-		"settings_controls.go": true,
+		"theme/theme.go":      true,
+		"uikit/primitives.go": true,
+		"uikit/controls.go":   true,
 	}
 
 	fset := token.NewFileSet()

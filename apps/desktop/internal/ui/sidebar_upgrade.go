@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -30,7 +31,7 @@ func (a *App) upgradeProgressSlot() {
 				style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Start),
 				style.Cursor(style.CursorPointer),
 			)
-			paintSideFill(btn, adaptiveInk.AccentSoft, adaptiveInk.Track)
+			uikit.PaintSideFill(btn, adaptiveInk.AccentSoft, adaptiveInk.Track)
 			a.bindReturnFocus("sidebar-upgrade-slot", btn)
 			btn.OnClick(func() {
 				a.rememberSetupReturn("sidebar-upgrade-slot", btn.FocusVisible())

@@ -218,7 +218,7 @@ func (a *App) sectionFields(id string) {
 				}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Bad))
 				return
 			}
-			skeletonCard().Style(style.Radius(radiusTile), style.Gap(12)).Children(func() {
+			uikit.SkeletonCard().Style(style.Radius(radiusTile), style.Gap(12)).Children(func() {
 				pulse := a.settingsSkeletonPulse(id)
 				for i := range min(len(fields), 6) {
 					ui.Box().Key(i).Style(
@@ -248,7 +248,7 @@ func (a *App) sectionFields(id string) {
 					return
 				}
 				if g != "" && g != "Lyrics" {
-					settingsHeading(fieldGroupLabel(g))
+					uikit.SettingsHeading(fieldGroupLabel(g))
 				}
 				switch g {
 				case "Lyrics":
@@ -262,15 +262,15 @@ func (a *App) sectionFields(id string) {
 				case "AutoDownload":
 					a.dependentFields(g, in, "library_sync.interval_minutes")
 				case "Remote wrapper":
-					settingsGroupCard("fields-" + g).Children(func() {
+					uikit.SettingsGroupCard("fields-" + g).Children(func() {
 						a.remoteWrapperStatusRow()
 						a.remoteWrapperFields(in)
 					})
 				default:
 					if g == "Library" {
-						settingsHelp(locales.FieldGroupSyncHint)
+						uikit.SettingsHelp(locales.FieldGroupSyncHint)
 					}
-					settingsGroup("fields-"+g, func() {
+					uikit.SettingsGroup("fields-"+g, func() {
 						if id == "quality" && g == "" {
 							a.codecSettings(in)
 							return
@@ -333,8 +333,8 @@ func (a *App) remoteWrapperFields(fields []*configField) {
 		ui.Column().Style(a.settingsReveal(), style.PaddingLeft(func() float32 {
 			return uikit.Pick(configured(), float32(settingsChildInset), float32(0))
 		})).Children(func() {
-			ui.Show(configured, settingsChildGuide)
-			settingsRows(func() {
+			ui.Show(configured, uikit.SettingsChildGuide)
+			uikit.SettingsRows(func() {
 				for _, f := range fields {
 					switch f.key {
 					case "wrapper.enabled":
@@ -635,7 +635,7 @@ func (a *App) facts(id string) {
 		if fk.n == 0 {
 			return
 		}
-		settingsGroup("facts", func() {
+		uikit.SettingsGroup("facts", func() {
 			for _, f := range fk.items[:fk.n] {
 				ui.Row().Key(f.label).Style(style.Height(40), style.Gap(12), style.Align(style.Center)).Children(func() {
 					// The value takes the room the label leaves, so a long path
@@ -928,12 +928,12 @@ func (a *App) logExportRow() {
 	}, func(ek exportKey) {
 		uikit.SettingsCard().Key("log-export").Children(func() {
 			ui.Row().Style(style.Gap(12), style.Dynamic(func() style.Attr {
-				if settingsRowStacked() {
+				if uikit.SettingsRowStacked() {
 					return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(8))
 				}
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 			})).Children(func() {
-				ui.Column().Style(style.MinWidth(0), style.Gap(3), settingsRowLabelColStyle()).Children(func() {
+				ui.Column().Style(style.MinWidth(0), style.Gap(3), uikit.SettingsRowLabelColStyle()).Children(func() {
 					ui.Text(locales.SettingsExportLogsTitle()).Style(style.FontSize(13), style.FontWeight(600))
 					ui.Text(locales.SettingsExportLogsHelp()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Faint), style.LineHeight(1.45))
 				})
@@ -1061,22 +1061,22 @@ func (a *App) configFile() {
 			return
 		}
 		ui.Column().Style(style.Gap(8)).Children(func() {
-			settingsHeading(locales.SettingsConfigFile())
-			settingsGroup("config-file", func() {
+			uikit.SettingsHeading(locales.SettingsConfigFile())
+			uikit.SettingsGroup("config-file", func() {
 				a.portableConfigRow()
 				if ck.showReload {
 					ui.Column().Key("config-reload-row").Children(func() {
 						ui.Row().Style(style.Gap(12), style.MinHeight(settingsHelpHeight), style.Dynamic(func() style.Attr {
-							if settingsRowStacked() {
+							if uikit.SettingsRowStacked() {
 								return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.Gap(8))
 							}
-							if settingsHelpWraps() {
+							if uikit.SettingsHelpWraps() {
 								return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Padding(8, 0))
 							}
 							return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 						})).Children(func() {
-							ui.Column().Style(style.MinWidth(0), style.Gap(3), settingsRowLabelColStyle()).Children(func() {
-								ui.Text(locales.SettingsReloadFromFile()).TooltipTruncated().Style(settingsRowTitleStyle())
+							ui.Column().Style(style.MinWidth(0), style.Gap(3), uikit.SettingsRowLabelColStyle()).Children(func() {
+								ui.Text(locales.SettingsReloadFromFile()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
 								var sub string
 								switch {
 								case !ck.persisted:
@@ -1086,7 +1086,7 @@ func (a *App) configFile() {
 								default:
 									sub = locales.SettingsSavedInDB()
 								}
-								ui.Text(sub).Tooltip(sub).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), settingsHelpTextStyle())
+								ui.Text(sub).Tooltip(sub).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), uikit.SettingsHelpTextStyle())
 							})
 							text := locales.ActionReload()
 							if ck.wait {
@@ -1152,20 +1152,20 @@ func (a *App) portableConfigRow() {
 			}
 		}
 		ui.Row().Key("portable-config-row").Style(style.Gap(12), style.MinHeight(settingsHelpHeight), style.Dynamic(func() style.Attr {
-			if settingsRowStacked() {
+			if uikit.SettingsRowStacked() {
 				return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.Gap(8))
 			}
-			if settingsHelpWraps() {
+			if uikit.SettingsHelpWraps() {
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Padding(8, 0))
 			}
 			return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 		})).Children(func() {
-			ui.Column().Style(style.MinWidth(0), style.Gap(3), settingsRowLabelColStyle()).Children(func() {
-				ui.Text(locales.SettingsPortableConfigTitle()).TooltipTruncated().Style(settingsRowTitleStyle())
-				ui.Text(sub).Tooltip(sub).Style(style.FontSize(12), style.TextColor(subColor), settingsHelpTextStyle())
+			ui.Column().Style(style.MinWidth(0), style.Gap(3), uikit.SettingsRowLabelColStyle()).Children(func() {
+				ui.Text(locales.SettingsPortableConfigTitle()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
+				ui.Text(sub).Tooltip(sub).Style(style.FontSize(12), style.TextColor(subColor), uikit.SettingsHelpTextStyle())
 			})
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Dynamic(func() style.Attr {
-				if settingsRowStacked() {
+				if uikit.SettingsRowStacked() {
 					return style.Of(style.Width(style.Fill))
 				}
 				return style.Of(style.NoShrink(true))

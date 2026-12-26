@@ -95,7 +95,7 @@ func (a *App) updatesSettings() {
 			})
 			ui.Column().Key("update-progress").Style(
 				style.Dynamic(func() style.Attr {
-					if settingsRowStacked() {
+					if uikit.SettingsRowStacked() {
 						return style.Padding(0, 16, 16, 16)
 					}
 					return style.Padding(0, 16, 16, 48)
@@ -149,7 +149,7 @@ func (a *App) updatesSettings() {
 		}, a.revealMotion())
 	})
 
-	settingsGroup("update-preferences", a.updatePreferences)
+	uikit.SettingsGroup("update-preferences", a.updatePreferences)
 }
 
 func (a *App) updatePreferences() {
@@ -162,7 +162,7 @@ func (a *App) updatePreferences() {
 		autoCheckSig.Set(v)
 	})
 	ui.Column().Children(func() {
-		settingsSwitch("auto-check-updates", autoCheckSig,
+		uikit.SettingsSwitch("auto-check-updates", autoCheckSig,
 			locales.UpdatesAutoCheckTitle(),
 			locales.UpdatesAutoCheckHelp()).OnChange(func() {
 			on := autoCheckSig.Peek()
@@ -202,8 +202,8 @@ func (a *App) updatePreferences() {
 		tr := uikit.InlineTransition(func(t float32) float32 {
 			return uikit.SnapAnimatedHeight(c, height*uikit.SettingsRevealTransition.Animation.Ease(t), 0) / height
 		})
-		settingsChildRows(autoCheckSig.Get, a.presenceMotion(uikit.RevealPhases, &tr), func() {
-			settingsSwitchDisabled("auto-download-updates", autoDownloadSig,
+		uikit.SettingsChildRows(autoCheckSig.Get, a.presenceMotion(uikit.RevealPhases, &tr), func() {
+			uikit.SettingsSwitchDisabled("auto-download-updates", autoDownloadSig,
 				locales.UpdatesAutoDownloadTitle(), downloadHelp, downloadOff).OnChange(func() {
 				on := autoDownloadSig.Peek()
 				next := a.Settings
@@ -221,7 +221,7 @@ func (a *App) updatePreferences() {
 	}, func(v, _ bool) {
 		preSig.Set(v)
 	})
-	settingsSwitch("include-prereleases", preSig,
+	uikit.SettingsSwitch("include-prereleases", preSig,
 		locales.UpdatesPrereleasesTitle(),
 		locales.UpdatesPrereleasesHelp()).OnChange(func() {
 		on := preSig.Peek()
@@ -499,14 +499,14 @@ func updateRowFnBadge(kind updateGlyphKind, title string, badge func(), statusFn
 					if stacked {
 						attrs = append(attrs, style.SingleLine(false))
 					} else {
-						attrs = append(attrs, settingsHelpTextStyle())
+						attrs = append(attrs, uikit.SettingsHelpTextStyle())
 					}
 				}
 				ui.Text(statusFn).TooltipTruncated().Style(attrs...)
 			}
 		})
 	}
-	ui.DynamicOn(settingsRowStacked, func(stacked bool) {
+	ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 		if stacked {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(12, 16), style.Gap(10)).Children(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Align(style.Center)).Children(func() {

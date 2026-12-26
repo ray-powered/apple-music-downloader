@@ -743,7 +743,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 			Total:      1,
 			Duplicates: []domain.CloudUploadDuplicate{{Key: "dup", CloudID: 101, Title: "Fiend"}},
 		}
-		a.cloud.upload.metaExpanded.Set(true)
+		a.cloud.Upload.MetaExpanded.Set(true)
 		a.SyncStore()
 		a.sig.revCloud.Set(a.sig.revCloud.Peek() + 1)
 		gpuDiffSettle(tt, 6)
@@ -798,7 +798,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		})
 
 		// 3. Cross-region transfer modal: mixed (3 catalog + 2 restricted) with ALAC warning.
-		a.cloud.transfer.quality.Set(1)
+		a.cloud.Transfer.Quality.Set(1)
 		a.Store.Cloud.Preview = &domain.CloudTransferPreview{
 			AccountID: "a-jp", SourceAccountID: "a-cn", SourceStorefront: "cn", TargetStorefront: "jp",
 			Title: "Burning - EP", Summary: domain.CloudTransferPreviewSummary{Total: 5, CatalogAdd: 3, Upload: 2},

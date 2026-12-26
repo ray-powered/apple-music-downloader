@@ -1028,7 +1028,7 @@ func (a *App) searchGroups(width func() float32, stageExiting *ui.Signal[bool]) 
 							style.Position(style.Absolute), style.Left(0), style.Top(8),
 							a.skeletonBlockMotion(),
 						).Children(func() {
-							skeleton(sw, 14)
+							uikit.Skeleton(sw, 14)
 						})
 					})
 					ui.Show(hasResult, func() {

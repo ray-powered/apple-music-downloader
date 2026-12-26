@@ -1,4 +1,4 @@
-package ui
+package cloud
 
 import (
 	"bytes"
@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -26,7 +27,7 @@ import (
 	"amdl/internal/format"
 )
 
-type cloudTransferSource struct {
+type CloudTransferSource struct {
 	URL             string
 	Title           string
 	Artist          string
@@ -38,12 +39,12 @@ type cloudTransferSource struct {
 }
 
 type cloudMetaFields struct {
-	title, artist, album, albumArtist *ui.Signal[string]
-	genre, composer, comment, year    *ui.Signal[string]
+	Title, artist, album, albumArtist *ui.Signal[string]
+	Genre, Composer, Comment, year    *ui.Signal[string]
 	trackNum, trackCnt                *ui.Signal[string]
-	discNum, discCnt                  *ui.Signal[string]
-	compilation                       *ui.Signal[int] // 0=No, 1=Yes
-	rating                            *ui.Signal[int] // 0..5 stars (0..100 step 20)
+	DiscNum, discCnt                  *ui.Signal[string]
+	Compilation                       *ui.Signal[int] // 0=No, 1=Yes
+	Rating                            *ui.Signal[int] // 0..5 stars (0..100 step 20)
 }
 
 func newCloudMetaFromUpload(m cloudlibrary.UploadMetadata) *cloudMetaFields {
@@ -54,14 +55,14 @@ func newCloudMetaFromUpload(m cloudlibrary.UploadMetadata) *cloudMetaFields {
 		return strconv.Itoa(n)
 	}
 	return &cloudMetaFields{
-		title: ui.NewSignal(m.Title), artist: ui.NewSignal(m.Artist),
+		Title: ui.NewSignal(m.Title), artist: ui.NewSignal(m.Artist),
 		album: ui.NewSignal(m.Album), albumArtist: ui.NewSignal(m.AlbumArtist),
-		genre: ui.NewSignal(m.Genre), composer: ui.NewSignal(m.Composer),
-		comment: ui.NewSignal(m.Comment), year: ui.NewSignal(num(m.Year)),
+		Genre: ui.NewSignal(m.Genre), Composer: ui.NewSignal(m.Composer),
+		Comment: ui.NewSignal(m.Comment), year: ui.NewSignal(num(m.Year)),
 		trackNum: ui.NewSignal(num(m.TrackNumber)), trackCnt: ui.NewSignal(num(m.TrackCount)),
-		discNum: ui.NewSignal(num(m.DiscNumber)), discCnt: ui.NewSignal(num(m.DiscCount)),
-		compilation: ui.NewSignal(uikit.Pick(m.Compilation, 1, 0)),
-		rating:      ui.NewSignal(0),
+		DiscNum: ui.NewSignal(num(m.DiscNumber)), discCnt: ui.NewSignal(num(m.DiscCount)),
+		Compilation: ui.NewSignal(uikit.Pick(m.Compilation, 1, 0)),
+		Rating:      ui.NewSignal(0),
 	}
 }
 
@@ -77,14 +78,14 @@ func newCloudMetaFromTrack(t domain.CloudTrack) *cloudMetaFields {
 		stars = 5
 	}
 	return &cloudMetaFields{
-		title: ui.NewSignal(t.Title), artist: ui.NewSignal(t.Artist),
+		Title: ui.NewSignal(t.Title), artist: ui.NewSignal(t.Artist),
 		album: ui.NewSignal(t.Album), albumArtist: ui.NewSignal(t.AlbumArtist),
-		genre: ui.NewSignal(t.Genre), composer: ui.NewSignal(t.Composer),
-		comment: ui.NewSignal(t.Comment), year: ui.NewSignal(num(t.Year)),
+		Genre: ui.NewSignal(t.Genre), Composer: ui.NewSignal(t.Composer),
+		Comment: ui.NewSignal(t.Comment), year: ui.NewSignal(num(t.Year)),
 		trackNum: ui.NewSignal(num(t.TrackNumber)), trackCnt: ui.NewSignal(num(t.TrackCount)),
-		discNum: ui.NewSignal(num(t.DiscNumber)), discCnt: ui.NewSignal(num(t.DiscCount)),
-		compilation: ui.NewSignal(uikit.Pick(t.Compilation, 1, 0)),
-		rating:      ui.NewSignal(stars),
+		DiscNum: ui.NewSignal(num(t.DiscNumber)), discCnt: ui.NewSignal(num(t.DiscCount)),
+		Compilation: ui.NewSignal(uikit.Pick(t.Compilation, 1, 0)),
+		Rating:      ui.NewSignal(stars),
 	}
 }
 
@@ -125,19 +126,19 @@ func (m *cloudMetaFields) uploadOverride(orig cloudlibrary.UploadMetadata) *doma
 			changed = true
 		}
 	}
-	setStr(&o.Title, m.title, orig.Title)
+	setStr(&o.Title, m.Title, orig.Title)
 	setStr(&o.Artist, m.artist, orig.Artist)
 	setStr(&o.Album, m.album, orig.Album)
 	setStr(&o.AlbumArtist, m.albumArtist, orig.AlbumArtist)
-	setStr(&o.Genre, m.genre, orig.Genre)
-	setStr(&o.Composer, m.composer, orig.Composer)
-	setStr(&o.Comment, m.comment, orig.Comment)
+	setStr(&o.Genre, m.Genre, orig.Genre)
+	setStr(&o.Composer, m.Composer, orig.Composer)
+	setStr(&o.Comment, m.Comment, orig.Comment)
 	setInt(&o.Year, m.year, orig.Year)
 	setInt(&o.TrackNumber, m.trackNum, orig.TrackNumber)
 	setInt(&o.TrackCount, m.trackCnt, orig.TrackCount)
-	setInt(&o.DiscNumber, m.discNum, orig.DiscNumber)
+	setInt(&o.DiscNumber, m.DiscNum, orig.DiscNumber)
 	setInt(&o.DiscCount, m.discCnt, orig.DiscCount)
-	comp := m.compilation.Peek() == 1
+	comp := m.Compilation.Peek() == 1
 	if comp != orig.Compilation {
 		o.Compilation = &comp
 		changed = true
@@ -164,24 +165,24 @@ func (m *cloudMetaFields) trackEdit(orig domain.CloudTrack) (domain.CloudTrackEd
 			changed = true
 		}
 	}
-	setStr(&e.Title, m.title, orig.Title)
+	setStr(&e.Title, m.Title, orig.Title)
 	setStr(&e.Artist, m.artist, orig.Artist)
 	setStr(&e.Album, m.album, orig.Album)
 	setStr(&e.AlbumArtist, m.albumArtist, orig.AlbumArtist)
-	setStr(&e.Genre, m.genre, orig.Genre)
-	setStr(&e.Composer, m.composer, orig.Composer)
-	setStr(&e.Comment, m.comment, orig.Comment)
+	setStr(&e.Genre, m.Genre, orig.Genre)
+	setStr(&e.Composer, m.Composer, orig.Composer)
+	setStr(&e.Comment, m.Comment, orig.Comment)
 	setU16(&e.Year, m.year, orig.Year)
 	setU16(&e.TrackNumber, m.trackNum, orig.TrackNumber)
 	setU16(&e.TrackCount, m.trackCnt, orig.TrackCount)
-	setU16(&e.DiscNumber, m.discNum, orig.DiscNumber)
+	setU16(&e.DiscNumber, m.DiscNum, orig.DiscNumber)
 	setU16(&e.DiscCount, m.discCnt, orig.DiscCount)
-	comp := m.compilation.Get() == 1
+	comp := m.Compilation.Get() == 1
 	if comp != orig.Compilation {
 		e.Compilation = &comp
 		changed = true
 	}
-	rating := uint8(m.rating.Get() * 20)
+	rating := uint8(m.Rating.Get() * 20)
 	if rating != orig.Rating {
 		e.Rating = &rating
 		changed = true
@@ -191,8 +192,8 @@ func (m *cloudMetaFields) trackEdit(orig domain.CloudTrack) (domain.CloudTrackEd
 
 func (m *cloudMetaFields) strSignals() []*ui.Signal[string] {
 	return []*ui.Signal[string]{
-		m.title, m.artist, m.album, m.albumArtist, m.genre, m.composer, m.comment,
-		m.year, m.trackNum, m.trackCnt, m.discNum, m.discCnt,
+		m.Title, m.artist, m.album, m.albumArtist, m.Genre, m.Composer, m.Comment,
+		m.year, m.trackNum, m.trackCnt, m.DiscNum, m.discCnt,
 	}
 }
 
@@ -201,13 +202,13 @@ func (m *cloudMetaFields) clone() *cloudMetaFields {
 		return nil
 	}
 	return &cloudMetaFields{
-		title: ui.NewSignal(m.title.Peek()), artist: ui.NewSignal(m.artist.Peek()),
+		Title: ui.NewSignal(m.Title.Peek()), artist: ui.NewSignal(m.artist.Peek()),
 		album: ui.NewSignal(m.album.Peek()), albumArtist: ui.NewSignal(m.albumArtist.Peek()),
-		genre: ui.NewSignal(m.genre.Peek()), composer: ui.NewSignal(m.composer.Peek()),
-		comment: ui.NewSignal(m.comment.Peek()), year: ui.NewSignal(m.year.Peek()),
+		Genre: ui.NewSignal(m.Genre.Peek()), Composer: ui.NewSignal(m.Composer.Peek()),
+		Comment: ui.NewSignal(m.Comment.Peek()), year: ui.NewSignal(m.year.Peek()),
 		trackNum: ui.NewSignal(m.trackNum.Peek()), trackCnt: ui.NewSignal(m.trackCnt.Peek()),
-		discNum: ui.NewSignal(m.discNum.Peek()), discCnt: ui.NewSignal(m.discCnt.Peek()),
-		compilation: ui.NewSignal(m.compilation.Peek()), rating: ui.NewSignal(m.rating.Peek()),
+		DiscNum: ui.NewSignal(m.DiscNum.Peek()), discCnt: ui.NewSignal(m.discCnt.Peek()),
+		Compilation: ui.NewSignal(m.Compilation.Peek()), Rating: ui.NewSignal(m.Rating.Peek()),
 	}
 }
 
@@ -219,8 +220,8 @@ func (m *cloudMetaFields) copyFrom(src *cloudMetaFields) {
 	for i := range dsts {
 		dsts[i].Set(srcs[i].Peek())
 	}
-	m.compilation.Set(src.compilation.Peek())
-	m.rating.Set(src.rating.Peek())
+	m.Compilation.Set(src.Compilation.Peek())
+	m.Rating.Set(src.Rating.Peek())
 }
 
 func (m *cloudMetaFields) numbersValid() bool {
@@ -228,7 +229,7 @@ func (m *cloudMetaFields) numbersValid() bool {
 		return true
 	}
 	ok := true
-	for _, sig := range []*ui.Signal[string]{m.year, m.trackNum, m.trackCnt, m.discNum, m.discCnt} {
+	for _, sig := range []*ui.Signal[string]{m.year, m.trackNum, m.trackCnt, m.DiscNum, m.discCnt} {
 		if _, valid := parseOptUint16(sig.Get()); !valid {
 			ok = false
 		}
@@ -240,69 +241,69 @@ func (m *cloudAlbumMetaFields) valid() bool {
 	if m == nil {
 		return true
 	}
-	_, ok := parseOptUint16(m.year.Get())
+	_, ok := parseOptUint16(m.Year.Get())
 	return ok
 }
 
 func cloudFieldBorder(valid func() bool) style.Attr {
 	return style.BorderColor(func() style.Color {
 		if !valid() {
-			return adaptiveInk.Bad
+			return uitheme.AdaptiveInk.Bad
 		}
-		return adaptiveInk.Line2
+		return uitheme.AdaptiveInk.Line2
 	})
 }
 
 const cloudCoverMaxBytes int64 = 32 << 20
 
-type cloudUploadDraft struct {
+type CloudUploadDraft struct {
 	// Local file/folder mode (items) or local library record mode (record != nil).
-	items           []*cloudUploadItem
+	Items           []*cloudUploadItem
 	itemsRev        *ui.Signal[uint64]
-	folderName      *ui.Signal[string]
-	albumMeta       *ui.Signal[*cloudAlbumMetaFields]
-	artworkData     []byte
+	FolderName      *ui.Signal[string]
+	AlbumMeta       *ui.Signal[*cloudAlbumMetaFields]
+	ArtworkData     []byte
 	artworkFallback bool // true when artworkData came from folder cover.jpg; false when explicitly replaced
 	artworkPreview  *ui.Signal[*ui.Bitmap]
 	record          *store.Record
 	editingID       *ui.Signal[string]
-	metaExpanded    *ui.Signal[bool]
-	scanning        *ui.Signal[bool]
+	MetaExpanded    *ui.Signal[bool]
+	Scanning        *ui.Signal[bool]
 	dragOver        *ui.Signal[bool]
-	scanErr         *ui.Signal[string]
-	scanNote        *ui.Signal[string]
+	ScanErr         *ui.Signal[string]
+	ScanNote        *ui.Signal[string]
 	coverErr        *ui.Signal[string]
 	nextSeq         int
 	scanInFlight    int
 	coverSeq        uint64
 }
 
-func (d *cloudUploadDraft) setItems(next []*cloudUploadItem) {
-	d.items = next
+func (d *CloudUploadDraft) setItems(next []*cloudUploadItem) {
+	d.Items = next
 	d.itemsRev.Set(d.itemsRev.Peek() + 1)
 }
 
 type cloudTransferDraft struct {
-	source   cloudTransferSource
-	quality  *ui.Signal[int]
+	source   CloudTransferSource
+	Quality  *ui.Signal[int]
 	local    *ui.Signal[int]
-	playlist *ui.Signal[string]
+	Playlist *ui.Signal[string]
 }
 
 type cloudTracksDraft struct {
-	editing        *ui.Signal[*domain.CloudTrack]
+	Editing        *ui.Signal[*domain.CloudTrack]
 	deleting       *ui.Signal[uint32]
 	scroll         *ui.ScrollState
-	listEl         *ui.ListElement[uint32, uint32]
-	meta           *cloudMetaFields
+	ListEl         *ui.ListElement[uint32, uint32]
+	Meta           *cloudMetaFields
 	returnToUpload bool
 }
 
-type cloudForm struct {
+type Form struct {
 	mode     *ui.Signal[store.CloudDialogMode]
-	upload   *cloudUploadDraft
-	transfer *cloudTransferDraft
-	tracks   *cloudTracksDraft
+	Upload   *CloudUploadDraft
+	Transfer *cloudTransferDraft
+	Tracks   *cloudTracksDraft
 }
 
 func decodeCloudBitmap(raw []byte) *ui.Bitmap {
@@ -316,21 +317,21 @@ func decodeCloudBitmap(raw []byte) *ui.Bitmap {
 	return ui.NewBitmap(img)
 }
 
-func cloudAccountLabel(acc client.Account) string {
-	return accountLabel(acc)
+func CloudAccountLabel(acc client.Account) string {
+	return uikit.AccountLabel(acc)
 }
 
-func (a *App) canOpenCloud() bool {
-	return !a.Demo && a.BrowserDemo == nil && len(a.Store.CloudAccounts()) > 0
+func (a View) CanOpenCloud() bool {
+	return !a.Demo() && !a.HasBrowserDemo() && len(a.Store().CloudAccounts()) > 0
 }
 
-func (a *App) cloudAvailable() bool {
-	_ = a.sig.revServer.Get()
-	return a.canOpenCloud()
+func (a View) CloudAvailable() bool {
+	_ = a.RevServer().Get()
+	return a.CanOpenCloud()
 }
 
-func (a *App) cloudAccountRegion(id string) string {
-	for _, acc := range a.Store.CloudAccounts() {
+func (a View) cloudAccountRegion(id string) string {
+	for _, acc := range a.Store().CloudAccounts() {
 		if acc.ID == id {
 			return strings.ToUpper(strings.TrimSpace(acc.Region))
 		}
@@ -338,8 +339,8 @@ func (a *App) cloudAccountRegion(id string) string {
 	return ""
 }
 
-func (a *App) cloudTransferTargets(src cloudTransferSource) []client.Account {
-	targets := a.Store.CloudTargetAccounts(src.SourceAccountID)
+func (a View) cloudTransferTargets(src CloudTransferSource) []client.Account {
+	targets := a.Store().CloudTargetAccounts(src.SourceAccountID)
 	if src.SourceAccountID == "" && src.Storefront != "" {
 		var other []client.Account
 		for _, acc := range targets {
@@ -352,26 +353,26 @@ func (a *App) cloudTransferTargets(src cloudTransferSource) []client.Account {
 	return targets
 }
 
-func (a *App) cloudTransferSourceFor(p *store.AlbumPage, j *store.Job) (cloudTransferSource, bool) {
+func (a View) CloudTransferSourceFor(p *store.AlbumPage, j *store.Job) (CloudTransferSource, bool) {
 	// Cross-region catalog transfer requires a public catalog album/playlist/song;
 	// private library-only items (l.*/p.*/i.*) cannot be queried via catalog APIs.
 	if p != nil && (p.From.LibraryAlbum != "" ||
 		ampapi.IsLibraryAlbumID(p.ID) || ampapi.IsLibraryPlaylistID(p.ID) || ampapi.IsLibrarySongID(p.ID)) {
-		return cloudTransferSource{}, false
+		return CloudTransferSource{}, false
 	}
-	link := a.pageURL(p, j)
+	link := a.PageURL(p, j)
 	if link == "" {
-		return cloudTransferSource{}, false
+		return CloudTransferSource{}, false
 	}
 	parsed, err := applemusic.ParseURL(link, applemusic.AlbumTrackModeSong)
 	if err != nil || (parsed.Type != applemusic.TypeAlbum && parsed.Type != applemusic.TypePlaylist && parsed.Type != applemusic.TypeSong) {
-		return cloudTransferSource{}, false
+		return CloudTransferSource{}, false
 	}
 	if ampapi.IsLibraryAlbumID(parsed.ID) || ampapi.IsLibraryPlaylistID(parsed.ID) || ampapi.IsLibrarySongID(parsed.ID) ||
 		ampapi.IsLibrarySongID(parsed.TrackID) {
-		return cloudTransferSource{}, false
+		return CloudTransferSource{}, false
 	}
-	src := cloudTransferSource{
+	src := CloudTransferSource{
 		URL:        link,
 		Storefront: parsed.Storefront,
 		IsPlaylist: parsed.Type == applemusic.TypePlaylist,
@@ -414,21 +415,21 @@ func (a *App) cloudTransferSourceFor(p *store.AlbumPage, j *store.Job) (cloudTra
 	return src, true
 }
 
-func (a *App) cloudTransferAvailable(p *store.AlbumPage, j *store.Job) bool {
-	_ = a.sig.revServer.Get()
-	if !a.canOpenCloud() {
+func (a View) CloudTransferAvailable(p *store.AlbumPage, j *store.Job) bool {
+	_ = a.RevServer().Get()
+	if !a.CanOpenCloud() {
 		return false
 	}
-	src, ok := a.cloudTransferSourceFor(p, j)
+	src, ok := a.CloudTransferSourceFor(p, j)
 	if !ok {
 		return false
 	}
 	return len(a.cloudTransferTargets(src)) > 0
 }
 
-func (a *App) defaultCloudAccount() string {
-	s := a.Store
-	id := a.appleLibraryAccount()
+func (a View) defaultCloudAccount() string {
+	s := a.Store()
+	id := a.AppleLibraryAccount()
 	if s.CloudAccountEligible(id) {
 		return id
 	}
@@ -439,42 +440,42 @@ func (a *App) defaultCloudAccount() string {
 	return accounts[0].ID
 }
 
-func newEmptyUploadDraft(record *store.Record) *cloudUploadDraft {
-	return &cloudUploadDraft{
+func NewEmptyUploadDraft(record *store.Record) *CloudUploadDraft {
+	return &CloudUploadDraft{
 		itemsRev:       ui.NewSignal(uint64(0)),
-		folderName:     ui.NewSignal(""),
-		albumMeta:      ui.NewSignal[*cloudAlbumMetaFields](nil),
+		FolderName:     ui.NewSignal(""),
+		AlbumMeta:      ui.NewSignal[*cloudAlbumMetaFields](nil),
 		artworkPreview: ui.NewSignal[*ui.Bitmap](nil),
 		record:         record,
 		editingID:      ui.NewSignal(""),
-		metaExpanded:   ui.NewSignal(false),
-		scanning:       ui.NewSignal(false),
+		MetaExpanded:   ui.NewSignal(false),
+		Scanning:       ui.NewSignal(false),
 		dragOver:       ui.NewSignal(false),
-		scanErr:        ui.NewSignal(""),
-		scanNote:       ui.NewSignal(""),
+		ScanErr:        ui.NewSignal(""),
+		ScanNote:       ui.NewSignal(""),
 		coverErr:       ui.NewSignal(""),
 	}
 }
 
-// openCloudUpload directly opens the upload dialog ready for dropping audio
+// OpenCloudUpload directly opens the upload dialog ready for dropping audio
 // files/folders or picking them with zero intermediate menu.
-func (a *App) openCloudUpload() {
-	if !a.canOpenCloud() {
+func (a View) OpenCloudUpload() {
+	if !a.CanOpenCloud() {
 		return
 	}
 	id := a.defaultCloudAccount()
 	if id == "" {
 		return
 	}
-	a.Store.OpenCloudDialog(store.CloudModeUpload, id, "")
-	a.cloud = &cloudForm{mode: ui.NewSignal(store.CloudModeUpload), upload: newEmptyUploadDraft(nil)}
+	a.Store().OpenCloudDialog(store.CloudModeUpload, id, "")
+	a.SetCloudForm(&Form{mode: ui.NewSignal(store.CloudModeUpload), Upload: NewEmptyUploadDraft(nil)})
 	a.SyncStore()
-	a.sig.cloudOpen.Set(true)
+	a.CloudOpen().Set(true)
 }
 
-// openCloudUploadFile opens the upload modal pre-populated with a single
+// OpenCloudUploadFile opens the upload modal pre-populated with a single
 // in-memory audio file (used by tests and single-file shortcuts).
-func (a *App) openCloudUploadFile(name string, data []byte) {
+func (a View) OpenCloudUploadFile(name string, data []byte) {
 	a.openCloudUploadSelection(AudioSelection{
 		Files: []PickedAudioFile{{Name: name, Data: data, Size: int64(len(data))}},
 	})
@@ -482,44 +483,44 @@ func (a *App) openCloudUploadFile(name string, data []byte) {
 
 // openCloudUploadSelection opens the upload modal pre-populated with one or
 // more audio files (or an album folder selection).
-func (a *App) openCloudUploadSelection(sel AudioSelection) {
-	if !a.canOpenCloud() {
+func (a View) openCloudUploadSelection(sel AudioSelection) {
+	if !a.CanOpenCloud() {
 		return
 	}
 	id := a.defaultCloudAccount()
 	if id == "" {
 		return
 	}
-	draft := newEmptyUploadDraft(nil)
-	a.Store.OpenCloudDialog(store.CloudModeUpload, id, "")
-	a.cloud = &cloudForm{mode: ui.NewSignal(store.CloudModeUpload), upload: draft}
-	a.applyUploadSelection(draft, sel, true)
+	draft := NewEmptyUploadDraft(nil)
+	a.Store().OpenCloudDialog(store.CloudModeUpload, id, "")
+	a.SetCloudForm(&Form{mode: ui.NewSignal(store.CloudModeUpload), Upload: draft})
+	a.ApplyUploadSelection(draft, sel, true)
 	a.SyncStore()
-	a.sig.cloudOpen.Set(true)
+	a.CloudOpen().Set(true)
 }
 
-// openCloudUploadDroppedPaths opens the upload modal and scans dropped OS
+// OpenCloudUploadDroppedPaths opens the upload modal and scans dropped OS
 // files/folders off the UI thread.
-func (a *App) openCloudUploadDroppedPaths(paths []string) {
-	if !a.canOpenCloud() || len(paths) == 0 {
+func (a View) OpenCloudUploadDroppedPaths(paths []string) {
+	if !a.CanOpenCloud() || len(paths) == 0 {
 		return
 	}
-	a.openCloudUpload()
-	if a.cloud == nil || a.cloud.upload == nil {
+	a.OpenCloudUpload()
+	if a.CloudForm() == nil || a.CloudForm().Upload == nil {
 		return
 	}
-	a.ingestUploadPaths(a.cloud.upload, paths, false)
+	a.ingestUploadPaths(a.CloudForm().Upload, paths, false)
 }
 
-func (a *App) ingestUploadPaths(d *cloudUploadDraft, paths []string, replace bool) {
-	if d == nil || a.ScanAudioPaths == nil || len(paths) == 0 {
+func (a View) ingestUploadPaths(d *CloudUploadDraft, paths []string, replace bool) {
+	if d == nil || a.ScanAudioPaths() == nil || len(paths) == 0 {
 		return
 	}
 	d.scanInFlight++
-	d.scanning.Set(true)
-	d.scanErr.Set("")
+	d.Scanning.Set(true)
+	d.ScanErr.Set("")
 	finished := false
-	a.ScanAudioPaths(paths, func(sel AudioSelection) {
+	a.ScanAudioPaths()(paths, func(sel AudioSelection) {
 		if finished {
 			return
 		}
@@ -527,57 +528,57 @@ func (a *App) ingestUploadPaths(d *cloudUploadDraft, paths []string, replace boo
 		if d.scanInFlight > 0 {
 			d.scanInFlight--
 		}
-		if a.cloud == nil || a.cloud.upload != d {
+		if a.CloudForm() == nil || a.CloudForm().Upload != d {
 			return
 		}
-		d.scanning.Set(d.scanInFlight > 0)
-		a.applyUploadSelection(d, sel, replace)
+		d.Scanning.Set(d.scanInFlight > 0)
+		a.ApplyUploadSelection(d, sel, replace)
 		a.SyncStore()
 	})
 }
 
-func (a *App) triggerPickUploadFiles(d *cloudUploadDraft, replace bool) {
-	if d == nil || a.PickAudioFiles == nil {
+func (a View) triggerPickUploadFiles(d *CloudUploadDraft, replace bool) {
+	if d == nil || a.PickAudioFiles() == nil {
 		return
 	}
-	a.PickAudioFiles(func(sel AudioSelection) {
-		if a.cloud == nil || a.cloud.upload != d || a.cloud.mode.Peek() != store.CloudModeUpload {
+	a.PickAudioFiles()(func(sel AudioSelection) {
+		if a.CloudForm() == nil || a.CloudForm().Upload != d || a.CloudForm().mode.Peek() != store.CloudModeUpload {
 			return
 		}
-		a.applyUploadSelection(d, sel, replace)
+		a.ApplyUploadSelection(d, sel, replace)
 		a.SyncStore()
 	})
 }
 
-func (a *App) triggerPickUploadFolder(d *cloudUploadDraft, replace bool) {
-	if d == nil || a.PickAudioFolder == nil {
+func (a View) triggerPickUploadFolder(d *CloudUploadDraft, replace bool) {
+	if d == nil || a.PickAudioFolder() == nil {
 		return
 	}
-	a.PickAudioFolder(func(sel AudioSelection) {
-		if a.cloud == nil || a.cloud.upload != d || a.cloud.mode.Peek() != store.CloudModeUpload {
+	a.PickAudioFolder()(func(sel AudioSelection) {
+		if a.CloudForm() == nil || a.CloudForm().Upload != d || a.CloudForm().mode.Peek() != store.CloudModeUpload {
 			return
 		}
-		a.applyUploadSelection(d, sel, replace)
+		a.ApplyUploadSelection(d, sel, replace)
 		a.SyncStore()
 	})
 }
 
-func (a *App) cloudCoverPicker() func(done func(name, contentType string, data []byte, err string)) {
-	if a.PickCoverImageFile != nil {
-		return a.PickCoverImageFile
+func (a View) cloudCoverPicker() func(done func(name, contentType string, data []byte, err string)) {
+	if a.PickCoverImageFile() != nil {
+		return a.PickCoverImageFile()
 	}
-	return a.PickImageFile
+	return a.PickImageFile()
 }
 
-func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, replace bool) {
+func (a View) ApplyUploadSelection(d *CloudUploadDraft, sel AudioSelection, replace bool) {
 	if d == nil {
 		return
 	}
 	if sel.Err != "" && len(sel.Files) == 0 {
-		d.scanErr.Set(sel.Err)
+		d.ScanErr.Set(sel.Err)
 		return
 	}
-	existing := d.items
+	existing := d.Items
 	if replace {
 		existing = nil
 
@@ -587,7 +588,7 @@ func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, repl
 		if it.path != "" {
 			seenKey["p:"+it.path] = true
 		} else if it.sha256Hex != "" {
-			seenKey["h:"+it.sha256Hex+":"+it.name] = true
+			seenKey["h:"+it.sha256Hex+":"+it.Name] = true
 		}
 	}
 	next := append([]*cloudUploadItem(nil), existing...)
@@ -622,17 +623,17 @@ func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, repl
 		}
 	}
 	if len(next) == 0 {
-		d.scanErr.Set(locales.CloudNoAudioFound())
+		d.ScanErr.Set(locales.CloudNoAudioFound())
 		return
 	}
-	d.scanErr.Set("")
+	d.ScanErr.Set("")
 	if replace {
 		// Do not invalidate a usable draft until at least one replacement
 		// has passed file validation.
-		d.folderName.Set("")
+		d.FolderName.Set("")
 		d.editingID.Set("")
-		d.metaExpanded.Set(false)
-		d.artworkData = nil
+		d.MetaExpanded.Set(false)
+		d.ArtworkData = nil
 		d.artworkFallback = false
 		d.artworkPreview.Set(nil)
 		d.coverErr.Set("")
@@ -645,21 +646,21 @@ func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, repl
 	if truncated {
 		notes = append(notes, locales.CloudBatchTruncated(strconv.Itoa(domain.MaxCloudUploadBatchFiles)))
 	}
-	d.scanNote.Set(uikit.JoinParts(notes))
+	d.ScanNote.Set(uikit.JoinParts(notes))
 	if !replace && added == 0 {
 		return
 	}
 
 	sortCloudUploadItems(next)
 	d.setItems(next)
-	if sel.FolderName != "" && (replace || d.folderName.Peek() == "") {
-		d.folderName.Set(sel.FolderName)
+	if sel.FolderName != "" && (replace || d.FolderName.Peek() == "") {
+		d.FolderName.Set(sel.FolderName)
 	}
 	syncCloudAlbumMeta(d, next, replace)
 	// Set cover preview without clobbering an explicit user cover replacement.
-	if len(d.artworkData) == 0 || d.artworkFallback {
+	if len(d.ArtworkData) == 0 || d.artworkFallback {
 		if len(sel.FolderCover) > 0 {
-			d.artworkData = sel.FolderCover
+			d.ArtworkData = sel.FolderCover
 			d.artworkFallback = true
 		}
 		if len(previewBytes) > 0 {
@@ -671,23 +672,23 @@ func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, repl
 	a.recheckUploadDraft(d)
 }
 
-func (a *App) recheckUploadDraft(d *cloudUploadDraft) {
-	if d == nil || a.Store.Cloud == nil || a.Store.Cloud.Mode != store.CloudModeUpload {
+func (a View) recheckUploadDraft(d *CloudUploadDraft) {
+	if d == nil || a.Store().Cloud == nil || a.Store().Cloud.Mode != store.CloudModeUpload {
 		return
 	}
-	a.Store.ClearCloudActionErr()
-	id := a.Store.Cloud.AccountID
+	a.Store().ClearCloudActionErr()
+	id := a.Store().Cloud.AccountID
 	if d.record != nil {
-		a.Store.CheckCloudUpload(domain.CloudUploadCheckRequest{
+		a.Store().CheckCloudUpload(domain.CloudUploadCheckRequest{
 			AccountID: id,
 			Library:   &domain.CloudLibraryUploadSource{Kind: d.record.Ref.Kind.Plural(), ID: d.record.Ref.ID},
 		})
 		return
 	}
-	items := d.items
+	items := d.Items
 	if len(items) == 0 {
 		d.coverErr.Set("")
-		a.Store.ClearCloudUploadCheck()
+		a.Store().ClearCloudUploadCheck()
 		return
 	}
 	digests := make([]string, 0, len(items))
@@ -697,12 +698,12 @@ func (a *App) recheckUploadDraft(d *cloudUploadDraft) {
 		}
 	}
 	if len(digests) > 0 {
-		a.Store.CheckCloudUpload(domain.CloudUploadCheckRequest{AccountID: id, FileSHA256: digests})
+		a.Store().CheckCloudUpload(domain.CloudUploadCheckRequest{AccountID: id, FileSHA256: digests})
 	}
 }
 
-func (a *App) openCloudUploadRecord(r store.Record) {
-	if !a.canOpenCloud() || !r.Ref.Valid() || r.Ref.Kind == domain.ResourceMusicVideo {
+func (a View) OpenCloudUploadRecord(r store.Record) {
+	if !a.CanOpenCloud() || !r.Ref.Valid() || r.Ref.Kind == domain.ResourceMusicVideo {
 		return
 	}
 	id := a.defaultCloudAccount()
@@ -710,16 +711,16 @@ func (a *App) openCloudUploadRecord(r store.Record) {
 		return
 	}
 	copyRec := r
-	draft := newEmptyUploadDraft(&copyRec)
-	a.Store.OpenCloudDialog(store.CloudModeUpload, id, "")
-	a.cloud = &cloudForm{mode: ui.NewSignal(store.CloudModeUpload), upload: draft}
+	draft := NewEmptyUploadDraft(&copyRec)
+	a.Store().OpenCloudDialog(store.CloudModeUpload, id, "")
+	a.SetCloudForm(&Form{mode: ui.NewSignal(store.CloudModeUpload), Upload: draft})
 	a.recheckUploadDraft(draft)
 	a.SyncStore()
-	a.sig.cloudOpen.Set(true)
+	a.CloudOpen().Set(true)
 }
 
-func (a *App) openCloudTransfer(src cloudTransferSource) {
-	if !a.canOpenCloud() {
+func (a View) OpenCloudTransfer(src CloudTransferSource) {
+	if !a.CanOpenCloud() {
 		return
 	}
 	targets := a.cloudTransferTargets(src)
@@ -727,120 +728,120 @@ func (a *App) openCloudTransfer(src cloudTransferSource) {
 		return
 	}
 	targetID := targets[0].ID
-	a.Store.OpenCloudDialog(store.CloudModeTransfer, targetID, src.SourceAccountID)
+	a.Store().OpenCloudDialog(store.CloudModeTransfer, targetID, src.SourceAccountID)
 	d := &cloudTransferDraft{
 		source:   src,
-		quality:  ui.NewSignal(0),
+		Quality:  ui.NewSignal(0),
 		local:    ui.NewSignal(0),
-		playlist: ui.NewSignal(""),
+		Playlist: ui.NewSignal(""),
 	}
-	a.cloud = &cloudForm{mode: ui.NewSignal(store.CloudModeTransfer), transfer: d}
-	a.Store.PreviewCloudTransfer(d.request(targetID))
+	a.SetCloudForm(&Form{mode: ui.NewSignal(store.CloudModeTransfer), Transfer: d})
+	a.Store().PreviewCloudTransfer(d.request(targetID))
 	a.SyncStore()
-	a.sig.cloudOpen.Set(true)
+	a.CloudOpen().Set(true)
 }
 
-func (a *App) openCloudTracks() {
-	if !a.canOpenCloud() {
+func (a View) OpenCloudTracks() {
+	if !a.CanOpenCloud() {
 		return
 	}
 	id := a.defaultCloudAccount()
 	if id == "" {
 		return
 	}
-	a.Store.OpenCloudDialog(store.CloudModeTracks, id, "")
-	a.cloud = &cloudForm{
+	a.Store().OpenCloudDialog(store.CloudModeTracks, id, "")
+	a.SetCloudForm(&Form{
 		mode: ui.NewSignal(store.CloudModeTracks),
-		tracks: &cloudTracksDraft{
-			editing:  ui.NewSignal[*domain.CloudTrack](nil),
+		Tracks: &cloudTracksDraft{
+			Editing:  ui.NewSignal[*domain.CloudTrack](nil),
 			deleting: ui.NewSignal[uint32](0),
 			scroll:   ui.NewScrollState(),
 		},
-	}
+	})
 	a.SyncStore()
-	a.sig.cloudOpen.Set(true)
+	a.CloudOpen().Set(true)
 }
 
-func (a *App) openCloudTracksFromUpload() {
-	f := a.cloud
-	if f == nil || f.upload == nil {
-		a.openCloudTracks()
+func (a View) openCloudTracksFromUpload() {
+	f := a.CloudForm()
+	if f == nil || f.Upload == nil {
+		a.OpenCloudTracks()
 		return
 	}
 	id := a.defaultCloudAccount()
-	if a.Store.Cloud != nil && a.Store.CloudAccountEligible(a.Store.Cloud.AccountID) {
-		id = a.Store.Cloud.AccountID
+	if a.Store().Cloud != nil && a.Store().CloudAccountEligible(a.Store().Cloud.AccountID) {
+		id = a.Store().Cloud.AccountID
 	}
 	if id == "" {
 		return
 	}
-	f.tracks = &cloudTracksDraft{
-		editing:        ui.NewSignal[*domain.CloudTrack](nil),
+	f.Tracks = &cloudTracksDraft{
+		Editing:        ui.NewSignal[*domain.CloudTrack](nil),
 		deleting:       ui.NewSignal[uint32](0),
 		scroll:         ui.NewScrollState(),
 		returnToUpload: true,
 	}
-	a.Store.OpenCloudDialog(store.CloudModeTracks, id, "")
+	a.Store().OpenCloudDialog(store.CloudModeTracks, id, "")
 	f.mode.Set(store.CloudModeTracks)
 	a.SyncStore()
 }
 
-func (a *App) returnToCloudUploadFromTracks() {
-	f := a.cloud
-	if f == nil || f.upload == nil {
+func (a View) returnToCloudUploadFromTracks() {
+	f := a.CloudForm()
+	if f == nil || f.Upload == nil {
 		return
 	}
 	id := a.defaultCloudAccount()
-	if a.Store.Cloud != nil && a.Store.CloudAccountEligible(a.Store.Cloud.AccountID) {
-		id = a.Store.Cloud.AccountID
+	if a.Store().Cloud != nil && a.Store().CloudAccountEligible(a.Store().Cloud.AccountID) {
+		id = a.Store().Cloud.AccountID
 	}
 	if id == "" {
 		return
 	}
-	f.upload.coverErr.Set("")
-	a.Store.OpenCloudDialog(store.CloudModeUpload, id, "")
-	a.recheckUploadDraft(f.upload)
+	f.Upload.coverErr.Set("")
+	a.Store().OpenCloudDialog(store.CloudModeUpload, id, "")
+	a.recheckUploadDraft(f.Upload)
 	f.mode.Set(store.CloudModeUpload)
 	a.SyncStore()
 }
 
-func (a *App) exitCloudTrackEdit(d *cloudTracksDraft) {
+func (a View) exitCloudTrackEdit(d *cloudTracksDraft) {
 	if d == nil {
 		return
 	}
-	a.Store.ClearCloudActionErr()
-	d.editing.Set(nil)
-	d.meta = nil
+	a.Store().ClearCloudActionErr()
+	d.Editing.Set(nil)
+	d.Meta = nil
 	a.SyncStore()
 }
 
-func (a *App) handleCloudEscape(open *ui.Signal[bool]) {
-	f := a.cloud
+func (a View) handleCloudEscape(open *ui.Signal[bool]) {
+	f := a.CloudForm()
 	if f == nil {
 		open.Set(false)
 		return
 	}
 	switch f.mode.Peek() {
 	case store.CloudModeUpload:
-		if f.upload != nil && f.upload.editingID.Peek() != "" {
-			f.upload.editingID.Set("")
+		if f.Upload != nil && f.Upload.editingID.Peek() != "" {
+			f.Upload.editingID.Set("")
 			return
 		}
 	case store.CloudModeTracks:
-		if f.tracks != nil {
-			if f.tracks.editing.Peek() != nil {
-				a.exitCloudTrackEdit(f.tracks)
+		if f.Tracks != nil {
+			if f.Tracks.Editing.Peek() != nil {
+				a.exitCloudTrackEdit(f.Tracks)
 				return
 			}
-			if f.tracks.deleting.Peek() != 0 {
-				if a.Store.Cloud == nil || !a.Store.Cloud.Pending["track"] {
-					a.Store.ClearCloudActionErr()
-					f.tracks.deleting.Set(0)
+			if f.Tracks.deleting.Peek() != 0 {
+				if a.Store().Cloud == nil || !a.Store().Cloud.Pending["track"] {
+					a.Store().ClearCloudActionErr()
+					f.Tracks.deleting.Set(0)
 					a.SyncStore()
 				}
 				return
 			}
-			if f.tracks.returnToUpload && f.upload != nil {
+			if f.Tracks.returnToUpload && f.Upload != nil {
 				a.returnToCloudUploadFromTracks()
 				return
 			}
@@ -853,21 +854,21 @@ func (d *cloudTransferDraft) request(targetID string) domain.CloudTransferReques
 	req := domain.CloudTransferRequest{
 		AccountID: targetID,
 		URL:       strings.TrimSpace(d.source.URL),
-		Quality:   uikit.Pick(d.quality.Peek() == 1, domain.CloudQualityLosslessALAC, domain.CloudQualityStrictAAC),
+		Quality:   uikit.Pick(d.Quality.Peek() == 1, domain.CloudQualityLosslessALAC, domain.CloudQualityStrictAAC),
 		LocalCopy: uikit.Pick(d.local.Peek() == 1, domain.CloudLocalCopyKeepLocal, domain.CloudLocalCopyTempOnly),
 	}
 	if d.source.IsPlaylist {
-		req.CreatePlaylistName = strings.TrimSpace(d.playlist.Peek())
+		req.CreatePlaylistName = strings.TrimSpace(d.Playlist.Peek())
 	}
 	return req
 }
 
-func (a *App) cloudDialog() {
-	s, open := a.Store, a.sig.cloudOpen
+func (a View) CloudDialog() {
+	s, open := a.Store(), a.CloudOpen()
 	// Watch completion events from background cloud jobs to show a single crisp Toast.
 	var lastCompleted uint64
 	ui.Watch(func() uint64 {
-		_ = a.sig.revCloud.Get()
+		_ = a.RevCloud().Get()
 		return s.CloudActivity.CompletedSeq
 	}, func(seq, _ uint64) {
 		if seq == 0 || seq == lastCompleted {
@@ -891,7 +892,7 @@ func (a *App) cloudDialog() {
 	ui.Watch(open.Get, func(next, prev bool) {
 		if prev && !next {
 			s.CloseCloudDialog()
-			a.cloud = nil
+			a.SetCloudForm(nil)
 			a.SyncStore()
 		}
 	})
@@ -899,8 +900,8 @@ func (a *App) cloudDialog() {
 		if !open.Get() {
 			return false
 		}
-		_ = a.sig.revServer.Get()
-		_ = a.sig.revCloud.Get()
+		_ = a.RevServer().Get()
+		_ = a.RevCloud().Get()
 		return s.Cloud == nil || !s.CloudAccountEligible(s.Cloud.AccountID)
 	}, func(invalid, _ bool) {
 		if invalid {
@@ -908,8 +909,8 @@ func (a *App) cloudDialog() {
 		}
 	})
 
-	a.dialogBase(open, func(_, panel ui.Element) {
-		f := a.cloud
+	a.DialogBase(open, func(_, panel ui.Element) {
+		f := a.CloudForm()
 		if f == nil || s.Cloud == nil {
 			return
 		}
@@ -926,7 +927,7 @@ func (a *App) cloudDialog() {
 			}
 		}).Style(
 			style.Dynamic(func() style.Attr {
-				if a.isPhone() {
+				if a.IsPhone() {
 					return style.Width(style.Fill)
 				}
 				switch f.mode.Get() {
@@ -939,14 +940,14 @@ func (a *App) cloudDialog() {
 				}
 			}),
 			style.BorderColor(func() style.Color {
-				if f.mode.Get() == store.CloudModeUpload && f.upload != nil && f.upload.dragOver.Get() {
-					return adaptiveInk.Accent
+				if f.mode.Get() == store.CloudModeUpload && f.Upload != nil && f.Upload.dragOver.Get() {
+					return uitheme.AdaptiveInk.Accent
 				}
-				return adaptiveInk.Line2
+				return uitheme.AdaptiveInk.Line2
 			}),
 		)
-		if f.upload != nil && f.upload.record == nil {
-			d := f.upload
+		if f.Upload != nil && f.Upload.record == nil {
+			d := f.Upload
 			panel.OnFileDragOver(func(over bool) {
 				if f.mode.Peek() != store.CloudModeUpload {
 					d.dragOver.Set(false)
@@ -962,44 +963,44 @@ func (a *App) cloudDialog() {
 			})
 		}
 		ui.Show(func() bool { return f.mode.Get() == store.CloudModeTransfer }, func() {
-			a.cloudTransferDialog(f.transfer, open)
+			a.cloudTransferDialog(f.Transfer, open)
 		})
 		ui.Show(func() bool { return f.mode.Get() == store.CloudModeUpload }, func() {
-			a.cloudUploadDialog(f.upload, open)
+			a.cloudUploadDialog(f.Upload, open)
 		})
 		ui.Show(func() bool { return f.mode.Get() == store.CloudModeTracks }, func() {
-			a.cloudTracksDialog(f.tracks, open)
+			a.cloudTracksDialog(f.Tracks, open)
 		})
 	})
 }
 
-func (a *App) cloudTargetRow(rowLabel string, accounts []client.Account, onSwitch func(id string)) {
-	s := a.Store
+func (a View) cloudTargetRow(rowLabel string, accounts []client.Account, onSwitch func(id string)) {
+	s := a.Store()
 	if len(accounts) == 0 || s.Cloud == nil {
 		return
 	}
-	choices := make([]settingsChoice, len(accounts))
+	choices := make([]uikit.SettingsChoice, len(accounts))
 	selected := 0
 	for i, acc := range accounts {
-		choices[i] = settingsChoice{acc.ID, cloudAccountLabel(acc)}
+		choices[i] = uikit.SettingsChoice{acc.ID, CloudAccountLabel(acc)}
 		if acc.ID == s.Cloud.AccountID {
 			selected = i
 		}
 	}
 	ui.Row().Style(style.Dynamic(func() style.Attr {
-		if a.isPhone() {
+		if a.IsPhone() {
 			return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Gap(6))
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(10))
 	})).Children(func() {
 		uikit.Label(rowLabel).Style(style.SingleLine(true), style.NoShrink(true))
 		if len(accounts) == 1 {
-			cloudTitle(choices[0].label)
+			cloudTitle(choices[0].Label)
 			return
 		}
 		sel := ui.NewSignal(accounts[selected].ID)
 		ui.Watch(func() string {
-			_ = a.sig.revCloud.Get()
+			_ = a.RevCloud().Get()
 			if s.Cloud != nil {
 				return s.Cloud.AccountID
 			}
@@ -1025,7 +1026,7 @@ func (a *App) cloudTargetRow(rowLabel string, accounts []client.Account, onSwitc
 			}
 			a.SyncStore()
 		})
-		settingsSelect("cloud-account", rowLabel, 272, sel, choices)
+		uikit.SettingsSelect("cloud-account", rowLabel, 272, sel, choices)
 	})
 }
 
@@ -1033,11 +1034,11 @@ func (a *App) cloudTargetRow(rowLabel string, accounts []client.Account, onSwitc
 // 1. Cross-region transfer modal (progressive disclosure by check result)
 // ---------------------------------------------------------------------------
 
-func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) {
+func (a View) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) {
 	if d == nil {
 		return
 	}
-	s := a.Store
+	s := a.Store()
 	repreview := func() {
 		if s.Cloud == nil || s.Cloud.Pending["submit"] {
 			return
@@ -1045,14 +1046,14 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		s.PreviewCloudTransfer(d.request(s.Cloud.AccountID))
 		a.SyncStore()
 	}
-	ui.Watch(d.quality.Get, func(next, prev int) {
+	ui.Watch(d.Quality.Get, func(next, prev int) {
 		if next == prev {
 			return
 		}
 		if s.Cloud != nil && s.Cloud.Pending["submit"] {
 			want := uikit.Pick(s.Cloud.PreviewQuality == domain.CloudQualityLosslessALAC, 1, 0)
 			if next != want {
-				d.quality.Set(want)
+				d.Quality.Set(want)
 			}
 			return
 		}
@@ -1074,7 +1075,7 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 	ui.Row().Style(style.Align(style.Center)).Children(func() {
 		ui.Text(locales.CloudTransferTitle()).Style(style.FontSize(16), style.FontWeight(650))
 		ui.Spacer()
-		button(buttonGhost, "", icCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
+		uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
 	})
 
 	// Context strip: album/playlist cover + title + artist + source region.
@@ -1082,13 +1083,13 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		if d.source.ArtworkURL != "" {
 			widgets.ShowCover(func() widgets.Cover {
 				return widgets.Cover{
-					ArtTemplate: d.source.ArtworkURL, ArtPx: 80, HoldArt: a.holdArt, ArtKey: artKey,
-					Placeholder: adaptiveInk.Track, Size: 40, Radius: radiusInner, Color: 1,
+					ArtTemplate: d.source.ArtworkURL, ArtPx: 80, HoldArt: a.HoldArt, ArtKey: a.ArtKey,
+					Placeholder: uitheme.AdaptiveInk.Track, Size: 40, Radius: uitheme.RadiusInner, Color: 1,
 				}
 			})
 		} else {
-			uikit.IconWell(40, adaptiveInk.Track).Children(func() {
-				ui.Icon(icNote).Style(style.FontSize(16), style.TextColor(adaptiveInk.Muted))
+			uikit.IconWell(40, uitheme.AdaptiveInk.Track).Children(func() {
+				ui.Icon(uitheme.IcNote).Style(style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.Muted))
 			})
 		}
 		var subParts []string
@@ -1100,11 +1101,11 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		}
 		cloudDetail(d.source.Title, uikit.JoinParts(subParts), "")
 		if sf := strings.ToUpper(d.source.Storefront); sf != "" {
-			uikit.Pill(pillWait, nil, locales.CloudSourceRegion(sf))
+			uikit.Pill(uikit.PillWait, nil, locales.CloudSourceRegion(sf))
 		}
 	})
 
-	ui.DynamicOn(a.sig.revServer.Get, func(_ uint64) {
+	ui.DynamicOn(a.RevServer().Get, func(_ uint64) {
 		targets := a.cloudTransferTargets(d.source)
 		a.cloudTargetRow(locales.CloudTarget(), targets, func(nextID string) {
 			s.PreviewCloudTransfer(d.request(nextID))
@@ -1118,10 +1119,10 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		previewErr string
 		accountID  string
 	}
-	dialogScroll("cloud-transfer-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
+	uikit.DialogScroll("cloud-transfer-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(12)).Children(func() {
 			ui.DynamicOn(func() previewSnap {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				b := s.Cloud
 				if b == nil {
 					return previewSnap{}
@@ -1137,18 +1138,18 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 				if st.checking {
 					region := a.cloudAccountRegion(st.accountID)
 					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 0),
-						style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line)).Children(func() {
-						ui.Spinner().Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted))
+						style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(func() {
+						ui.Spinner().Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Muted))
 						cloudNote(locales.CloudCheckingRegion(region))
 					})
 					return
 				}
 				if st.previewErr != "" {
 					ui.Column().Style(style.Gap(10), style.Padding(10, 0),
-						style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line)).Children(func() {
+						style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(func() {
 						cloudError(st.previewErr)
 						ui.Row().Children(func() {
-							button(buttonPlain, locales.ActionRetry(), nil).OnClick(func() {
+							uikit.Button(uikit.ButtonPlain, locales.ActionRetry(), nil).OnClick(func() {
 								if s.Cloud == nil || s.Cloud.Pending["submit"] {
 									return
 								}
@@ -1169,7 +1170,7 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 				missingSource := (sum.CatalogAdd+sum.Upload) > 0 && p.SourceAccountID == ""
 
 				// Hairline-delimited verdict + ONLY non-zero breakdown when mixed.
-				ui.Column().Style(style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line), style.Padding(11, 0), style.Gap(6)).Children(func() {
+				ui.Column().Style(style.BorderWidth(1, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line), style.Padding(11, 0), style.Gap(6)).Children(func() {
 					var verdict string
 					switch {
 					case missingSource:
@@ -1187,7 +1188,7 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 					}
 					vTxt := ui.Text(verdict).Style(style.FontSize(13), style.FontWeight(550), style.LineHeight(1.4))
 					if missingSource {
-						vTxt.Style(style.TextColor(adaptiveInk.Warn))
+						vTxt.Style(style.TextColor(uitheme.AdaptiveInk.Warn))
 					}
 
 					// Only render breakdown rows when there are multiple distinct non-zero buckets.
@@ -1199,23 +1200,23 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 					}
 					var rows []statRow
 					if sum.CatalogAdd > 0 {
-						rows = append(rows, statRow{locales.CloudCatalog(), sum.CatalogAdd, adaptiveInk.OK, true})
+						rows = append(rows, statRow{locales.CloudCatalog(), sum.CatalogAdd, uitheme.AdaptiveInk.OK, true})
 					}
 					if sum.Upload > 0 {
-						rows = append(rows, statRow{locales.CloudMissing(), sum.Upload, adaptiveInk.Accent, true})
+						rows = append(rows, statRow{locales.CloudMissing(), sum.Upload, uitheme.AdaptiveInk.Accent, true})
 					}
 					if sum.ReuseExisting > 0 {
-						rows = append(rows, statRow{locales.CloudReuse(), sum.ReuseExisting, adaptiveInk.Muted, false})
+						rows = append(rows, statRow{locales.CloudReuse(), sum.ReuseExisting, uitheme.AdaptiveInk.Muted, false})
 					}
 					if sum.Unavailable > 0 {
-						rows = append(rows, statRow{locales.CloudUnavailable(), sum.Unavailable, adaptiveInk.Warn, false})
+						rows = append(rows, statRow{locales.CloudUnavailable(), sum.Unavailable, uitheme.AdaptiveInk.Warn, false})
 					}
 					if len(rows) > 1 {
 						for _, row := range rows {
 							ui.Row().Style(style.Align(style.Center)).Children(func() {
 								lbl := cloudNote(row.name)
 								if row.actionable {
-									lbl.Style(style.FontWeight(550), style.TextColor(adaptiveInk.Fg))
+									lbl.Style(style.FontWeight(550), style.TextColor(uitheme.AdaptiveInk.Fg))
 								}
 								ui.Spacer()
 								uikit.Mono(strconv.Itoa(row.count), 12.5).Style(style.FontWeight(600), style.TextColor(row.color))
@@ -1227,19 +1228,19 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 
 			// Quality + local copy controls stay stably mounted when upload/reuse tracks exist so users can switch back.
 			ui.Show(func() bool {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				b := s.Cloud
 				return b != nil && b.ShowUploadOptions(strings.TrimSpace(d.source.URL))
 			}, func() {
-				ui.Column().Style(style.Gap(10), a.revealMotion()).Children(func() {
+				ui.Column().Style(style.Gap(10), a.RevealMotion()).Children(func() {
 					ui.Row().Style(style.Align(style.Center), style.AlignContent(style.Center), style.Gap(8), style.Wrap(true)).Children(func() {
 						uikit.Label(locales.CloudQuality())
 						ui.Spacer()
-						uikit.Segmented("cloud-quality", d.quality, []string{"AAC 256", "ALAC"}, nil)
+						uikit.Segmented("cloud-quality", d.Quality, []string{"AAC 256", "ALAC"}, nil)
 					})
-					ui.Show(func() bool { return d.quality.Get() == 1 }, func() {
-						uikit.InlineBanner("cloud-alac", bannerWarn, a.revealMotion()).Children(func() {
-							cloudNote(locales.CloudAlacWarning()).Style(style.TextColor(adaptiveInk.Warn))
+					ui.Show(func() bool { return d.Quality.Get() == 1 }, func() {
+						uikit.InlineBanner("cloud-alac", uikit.BannerWarn, a.RevealMotion()).Children(func() {
+							cloudNote(locales.CloudAlacWarning()).Style(style.TextColor(uitheme.AdaptiveInk.Warn))
 						})
 					})
 					ui.Row().Style(style.Align(style.Center), style.AlignContent(style.Center), style.Gap(8), style.Wrap(true)).Children(func() {
@@ -1253,8 +1254,8 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 			// Optional playlist name appears ONLY when transferring a playlist with actionable tracks.
 			if d.source.IsPlaylist {
 				ui.Show(func() bool {
-					_ = a.sig.revCloud.Get()
-					_ = d.quality.Get()
+					_ = a.RevCloud().Get()
+					_ = d.Quality.Get()
 					_ = d.local.Get()
 					b := s.Cloud
 					if b == nil {
@@ -1267,13 +1268,13 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 					return b.PreviewErr == "" && b.Preview != nil && b.CanTransfer(url)
 				}, func() {
 					ui.Row().Children(func() {
-						fieldBox("cloud-playlist", d.playlist, locales.CloudPlaylist(), false)
+						uikit.FieldBox("cloud-playlist", d.Playlist, locales.CloudPlaylist(), false)
 					})
 				})
 			}
 
 			ui.DynamicOn(func() string {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				b := s.Cloud
 				if b == nil || b.PreviewErr != "" {
 					return ""
@@ -1291,10 +1292,10 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		b           *store.CloudLibrary
 	}
 	ui.Row().Style(style.Justify(style.End), style.Gap(8)).Children(func() {
-		button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() { open.Set(false) })
+		uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).OnClick(func() { open.Set(false) })
 		ui.DynamicOn(func() footState {
-			_ = a.sig.revCloud.Get()
-			_ = d.quality.Get()
+			_ = a.RevCloud().Get()
+			_ = d.Quality.Get()
 			_ = d.local.Get()
 			b := s.Cloud
 			if b == nil {
@@ -1319,7 +1320,7 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 			}
 		}, func(st footState) {
 			busyLbl := locales.CloudStarting()
-			uikit.ButtonRooms(buttonPrimary, uikit.Pick(st.busy, busyLbl, st.idle), nil, !st.ready || st.busy, st.idle, busyLbl).OnClick(func() {
+			uikit.ButtonRooms(uikit.ButtonPrimary, uikit.Pick(st.busy, busyLbl, st.idle), nil, !st.ready || st.busy, st.idle, busyLbl).OnClick(func() {
 				if s.Cloud != st.b {
 					return
 				}
@@ -1336,11 +1337,11 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 // 2. Local upload modal (files/folder drop + multi-track album batch + record)
 // ---------------------------------------------------------------------------
 
-func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
+func (a View) cloudUploadDialog(d *CloudUploadDraft, open *ui.Signal[bool]) {
 	if d == nil {
 		return
 	}
-	s := a.Store
+	s := a.Store()
 
 	// Sub-view: edit one individual track's 13 metadata fields inside a multi-track batch.
 	editingTrack := func() *cloudUploadItem {
@@ -1349,7 +1350,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 		if id == "" {
 			return nil
 		}
-		for _, it := range d.items {
+		for _, it := range d.Items {
 			if it.id == id {
 				return it
 			}
@@ -1360,10 +1361,10 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Text(locales.CloudUploadTitle()).Style(style.FontSize(16), style.FontWeight(650))
 			ui.Spacer()
-			button(buttonGhost, "", icCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
+			uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
 		})
 
-		ui.DynamicOn(a.sig.revServer.Get, func(_ uint64) {
+		ui.DynamicOn(a.RevServer().Get, func(_ uint64) {
 			a.cloudTargetRow(locales.CloudTarget(), s.CloudAccounts(), func(_ string) {
 				a.recheckUploadDraft(d)
 			})
@@ -1377,7 +1378,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 			d.coverSeq++
 			seq := d.coverSeq
 			picker(func(name, _ string, raw []byte, err string) {
-				if a.cloud == nil || a.cloud.upload != d || a.cloud.mode.Peek() != store.CloudModeUpload || d.record != nil || len(d.items) == 0 || d.coverSeq != seq {
+				if a.CloudForm() == nil || a.CloudForm().Upload != d || a.CloudForm().mode.Peek() != store.CloudModeUpload || d.record != nil || len(d.Items) == 0 || d.coverSeq != seq {
 					return
 				}
 				if err != "" {
@@ -1400,7 +1401,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 					return
 				}
 				d.coverErr.Set("")
-				d.artworkData = norm
+				d.ArtworkData = norm
 				d.artworkFallback = false
 				d.artworkPreview.Set(decodeCloudBitmap(norm))
 				a.SyncStore()
@@ -1408,7 +1409,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 		}
 
 		removeTrack := func(id string) {
-			cur := d.items
+			cur := d.Items
 			next := make([]*cloudUploadItem, 0, len(cur))
 			for _, it := range cur {
 				if it.id != id {
@@ -1422,11 +1423,11 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 			syncCloudAlbumMeta(d, next, false)
 			if len(next) == 0 {
 				d.coverSeq++
-				d.folderName.Set("")
-				d.scanNote.Set("")
-				d.metaExpanded.Set(false)
+				d.FolderName.Set("")
+				d.ScanNote.Set("")
+				d.MetaExpanded.Set(false)
 				if d.artworkFallback {
-					d.artworkData = nil
+					d.ArtworkData = nil
 					d.artworkFallback = false
 					d.artworkPreview.Set(nil)
 				}
@@ -1438,13 +1439,13 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 		clearTracks := func() {
 			d.coverSeq++
 			d.setItems(nil)
-			d.folderName.Set("")
-			d.albumMeta.Set(nil)
-			d.scanErr.Set("")
-			d.scanNote.Set("")
+			d.FolderName.Set("")
+			d.AlbumMeta.Set(nil)
+			d.ScanErr.Set("")
+			d.ScanNote.Set("")
 			d.coverErr.Set("")
-			d.metaExpanded.Set(false)
-			d.artworkData = nil
+			d.MetaExpanded.Set(false)
+			d.ArtworkData = nil
 			d.artworkFallback = false
 			d.artworkPreview.Set(nil)
 			a.recheckUploadDraft(d)
@@ -1481,25 +1482,25 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 			check    *domain.CloudUploadCheckResponse
 		}
 
-		dialogScroll("cloud-upload-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
+		uikit.DialogScroll("cloud-upload-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
 				ui.DynamicOn(func() sourceSnap {
 					return sourceSnap{
-						scanning: d.scanning.Get(),
+						scanning: d.Scanning.Get(),
 						itemsRev: d.itemsRev.Get(),
 					}
 				}, func(st sourceSnap) {
-					items := d.items
+					items := d.Items
 					if d.record != nil {
 						uikit.InsetRow("cloud-source", style.Padding(8, 11)).Children(func() {
-							uikit.IconWell(40, adaptiveInk.Track).Children(func() {
-								ui.Icon(icShelf).Style(style.FontSize(16), style.TextColor(adaptiveInk.Muted))
+							uikit.IconWell(40, uitheme.AdaptiveInk.Track).Children(func() {
+								ui.Icon(uitheme.IcShelf).Style(style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.Muted))
 							})
-							cloudDetail(recordName(*d.record), locales.CountSongs(d.record.TracksDone), "")
+							cloudDetail(uikit.RecordName(*d.record), locales.CountSongs(d.record.TracksDone), "")
 						})
 					} else if st.scanning {
 						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Justify(style.Center), style.Padding(28, 12)).Children(func() {
-							ui.Spinner().Style(style.FontSize(15), style.TextColor(adaptiveInk.Muted))
+							ui.Spinner().Style(style.FontSize(15), style.TextColor(uitheme.AdaptiveInk.Muted))
 							cloudNote(locales.CloudScanningFiles())
 						})
 					} else if len(items) == 0 {
@@ -1510,30 +1511,30 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 							style.BorderWidth(1.5), style.BorderStyle(style.Dashed),
 							style.BorderColor(func() style.Color {
 								if d.dragOver.Get() {
-									return adaptiveInk.Accent
+									return uitheme.AdaptiveInk.Accent
 								}
-								return adaptiveInk.Line2
+								return uitheme.AdaptiveInk.Line2
 							}),
 							style.Background(func() style.Color {
 								if d.dragOver.Get() {
-									return adaptiveInk.AccentSoft
+									return uitheme.AdaptiveInk.AccentSoft
 								}
-								return adaptiveInk.Wash
+								return uitheme.AdaptiveInk.Wash
 							}),
 						).Children(func() {
-							ui.Box().Style(style.Width(42), style.Height(42), style.Radius(radiusFull), style.Background(adaptiveInk.AccentSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-								ui.Icon(icUpload).Style(style.FontSize(19), style.TextColor(adaptiveInk.Accent))
+							ui.Box().Style(style.Width(42), style.Height(42), style.Radius(uitheme.RadiusFull), style.Background(uitheme.AdaptiveInk.AccentSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+								ui.Icon(uitheme.IcUpload).Style(style.FontSize(19), style.TextColor(uitheme.AdaptiveInk.Accent))
 							})
 							ui.Text(locales.CloudDropTitle()).Style(style.FontSize(14), style.FontWeight(600))
 							cloudNote(locales.CloudDropHint())
 							ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Wrap(true), style.Align(style.Center), style.AlignContent(style.Center), style.Justify(style.Center)).Children(func() {
-								if a.PickAudioFiles != nil {
-									button(buttonPlain, locales.CloudChooseFiles(), icUpload).Key("cloud-pick-files").OnClick(func() {
+								if a.PickAudioFiles() != nil {
+									uikit.Button(uikit.ButtonPlain, locales.CloudChooseFiles(), uitheme.IcUpload).Key("cloud-pick-files").OnClick(func() {
 										a.triggerPickUploadFiles(d, false)
 									})
 								}
-								if a.PickAudioFolder != nil {
-									button(buttonPlain, locales.CloudChooseFolder(), icFolder).Key("cloud-pick-folder").OnClick(func() {
+								if a.PickAudioFolder() != nil {
+									uikit.Button(uikit.ButtonPlain, locales.CloudChooseFolder(), uitheme.IcFolder).Key("cloud-pick-folder").OnClick(func() {
 										a.triggerPickUploadFolder(d, false)
 									})
 								}
@@ -1544,13 +1545,13 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 						uikit.InsetRow("cloud-source", style.Padding(8, 11)).Children(func() {
 							a.cloudUploadCoverThumb(d)
 							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-								ui.DynamicOn(it.meta.title.Get, func(t string) {
+								ui.DynamicOn(it.Meta.Title.Get, func(t string) {
 									if strings.TrimSpace(t) == "" {
-										t = it.name
+										t = it.Name
 									}
 									cloudTitle(t)
 								})
-								ui.DynamicOn(it.meta.artist.Get, func(artist string) {
+								ui.DynamicOn(it.Meta.artist.Get, func(artist string) {
 									var parts []string
 									if artist = strings.TrimSpace(artist); artist != "" {
 										parts = append(parts, artist)
@@ -1559,14 +1560,14 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 										parts = append(parts, f)
 									}
 									if it.probed.DurationMS > 0 {
-										parts = append(parts, a.songLength(it.probed.DurationMS))
+										parts = append(parts, a.SongLength(it.probed.DurationMS))
 									}
 									parts = append(parts, format.Bytes(it.size))
 									cloudNote(uikit.JoinParts(parts)).Style(style.SingleLine(true), style.Ellipsis("…"))
 								})
 							})
-							if a.PickAudioFiles != nil {
-								button(buttonGhost, locales.CloudChangeFile(), nil).OnClick(func() {
+							if a.PickAudioFiles() != nil {
+								uikit.Button(uikit.ButtonGhost, locales.CloudChangeFile(), nil).OnClick(func() {
 									a.triggerPickUploadFiles(d, true)
 								})
 							}
@@ -1581,16 +1582,16 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 							a.cloudUploadCoverThumb(d)
 							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 								ui.DynamicOn(func() string {
-									am := d.albumMeta.Get()
+									am := d.AlbumMeta.Get()
 									if am != nil {
-										_ = am.album.Get()
+										_ = am.Album.Get()
 									}
-									return inferBatchTitle(items, d.folderName.Get(), am)
+									return inferBatchTitle(items, d.FolderName.Get(), am)
 								}, cloudTitle)
 								summary := locales.CloudBatchSummary(strconv.Itoa(len(items)), format.Bytes(totalSize))
 								cloudNote(summary).Style(style.SingleLine(true), style.Ellipsis("…"))
 							})
-							button(buttonGhost, locales.CloudClearFiles(), nil).OnClick(clearTracks)
+							uikit.Button(uikit.ButtonGhost, locales.CloudClearFiles(), nil).OnClick(clearTracks)
 						})
 					}
 				})
@@ -1598,9 +1599,9 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 				// Automatic duplicate status right below source strip so it stays visible
 				// even when metadata controls or track list are expanded.
 				ui.DynamicOn(func() dupSnap {
-					_ = a.sig.revCloud.Get()
+					_ = a.RevCloud().Get()
 					_ = d.itemsRev.Get()
-					if d.record == nil && (d.scanning.Get() || len(d.items) == 0) {
+					if d.record == nil && (d.Scanning.Get() || len(d.Items) == 0) {
 						return dupSnap{}
 					}
 					b := s.Cloud
@@ -1612,7 +1613,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 					}
 					if b.Check != nil && len(b.Check.Duplicates) > 0 {
 						msg := locales.CloudDuplicateSingle()
-						if d.record != nil || len(d.items) > 1 {
+						if d.record != nil || len(d.Items) > 1 {
 							if len(b.Check.Duplicates) >= b.Check.Total {
 								msg = locales.CloudDuplicateAll()
 							} else {
@@ -1625,24 +1626,24 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 				}, func(st dupSnap) {
 					if st.checking {
 						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-							ui.Spinner().Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted))
+							ui.Spinner().Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted))
 							cloudNote(locales.CloudCheckingDuplicate())
 						})
 					} else if st.msg != "" {
-						uikit.InlineBanner("cloud-duplicate-banner", bannerWarn, a.revealMotion()).Children(func() {
-							cloudNote(st.msg).Style(style.TextColor(adaptiveInk.Warn))
+						uikit.InlineBanner("cloud-duplicate-banner", uikit.BannerWarn, a.RevealMotion()).Children(func() {
+							cloudNote(st.msg).Style(style.TextColor(uitheme.AdaptiveInk.Warn))
 						})
 					}
 				})
 
 				ui.DynamicOn(func() errSnap {
-					_ = a.sig.revCloud.Get()
+					_ = a.RevCloud().Get()
 					_ = d.itemsRev.Get()
 					st := errSnap{
-						scanning: d.scanning.Get(),
-						hasItems: len(d.items) > 0,
-						scanNote: d.scanNote.Get(),
-						scanErr:  d.scanErr.Get(),
+						scanning: d.Scanning.Get(),
+						hasItems: len(d.Items) > 0,
+						scanNote: d.ScanNote.Get(),
+						scanErr:  d.ScanErr.Get(),
 					}
 					if b := s.Cloud; b != nil {
 						st.checkErr = b.CheckErr
@@ -1670,34 +1671,34 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 				if d.record == nil {
 					ui.DynamicOn(func() actionsSnap {
 						_ = d.itemsRev.Get()
-						if d.scanning.Get() || len(d.items) == 0 {
+						if d.Scanning.Get() || len(d.Items) == 0 {
 							return actionsSnap{}
 						}
-						return actionsSnap{show: true, multi: len(d.items) > 1}
+						return actionsSnap{show: true, multi: len(d.Items) > 1}
 					}, func(st actionsSnap) {
 						if !st.show {
 							return
 						}
 						ui.Row().Style(style.Align(style.Center), style.AlignContent(style.Center), style.Gap(8), style.Wrap(true)).Children(func() {
 							if a.cloudCoverPicker() != nil {
-								button(buttonPlain, locales.CloudChangeCover(), icImage).OnClick(pickCover)
+								uikit.Button(uikit.ButtonPlain, locales.CloudChangeCover(), uitheme.IcImage).OnClick(pickCover)
 							}
-							if a.PickAudioFiles != nil {
-								button(buttonPlain, locales.CloudAddMore(), icPlus).OnClick(func() {
+							if a.PickAudioFiles() != nil {
+								uikit.Button(uikit.ButtonPlain, locales.CloudAddMore(), uitheme.IcPlus).OnClick(func() {
 									a.triggerPickUploadFiles(d, false)
 								})
 							}
-							ui.DynamicOn(d.metaExpanded.Get, func(expanded bool) {
-								ic := icChevron
+							ui.DynamicOn(d.MetaExpanded.Get, func(expanded bool) {
+								ic := uitheme.IcChevron
 								if expanded {
-									ic = icChevronUp
+									ic = uitheme.IcChevronUp
 								}
 								lbl := locales.CloudEditMetadata()
 								if st.multi {
 									lbl = locales.CloudEditAlbumMeta()
 								}
-								button(buttonPlain, lbl, ic).OnClick(func() {
-									d.metaExpanded.Set(!expanded)
+								uikit.Button(uikit.ButtonPlain, lbl, ic).OnClick(func() {
+									d.MetaExpanded.Set(!expanded)
 								})
 							})
 						})
@@ -1706,17 +1707,17 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 
 					ui.Show(func() bool {
 						_ = d.itemsRev.Get()
-						return !d.scanning.Get() && len(d.items) > 0 && d.metaExpanded.Get()
+						return !d.Scanning.Get() && len(d.Items) > 0 && d.MetaExpanded.Get()
 					}, func() {
 						ui.Column().Style(style.Gap(8), style.Padding(8, 0, 2, 0),
-							style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line), a.revealMotion()).Children(func() {
+							style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line), a.RevealMotion()).Children(func() {
 							ui.DynamicOn(func() metaFormSnap {
 								_ = d.itemsRev.Get()
-								if len(d.items) == 1 {
-									return metaFormSnap{single: d.items[0].meta}
+								if len(d.Items) == 1 {
+									return metaFormSnap{single: d.Items[0].Meta}
 								}
-								if len(d.items) > 1 {
-									return metaFormSnap{album: d.albumMeta.Get()}
+								if len(d.Items) > 1 {
+									return metaFormSnap{album: d.AlbumMeta.Get()}
 								}
 								return metaFormSnap{}
 							}, func(st metaFormSnap) {
@@ -1730,9 +1731,9 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 					})
 
 					ui.DynamicOn(func() trackListSnap {
-						_ = a.sig.revCloud.Get()
+						_ = a.RevCloud().Get()
 						st := trackListSnap{
-							scanning: d.scanning.Get(),
+							scanning: d.Scanning.Get(),
 							itemsRev: d.itemsRev.Get(),
 						}
 						if b := s.Cloud; b != nil {
@@ -1740,7 +1741,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 						}
 						return st
 					}, func(st trackListSnap) {
-						items := d.items
+						items := d.Items
 						if st.scanning || len(items) <= 1 {
 							return
 						}
@@ -1751,30 +1752,30 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 							}
 						}
 						// Compact ordered track list for multi-track / album folder upload.
-						ui.Column().Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line)).Children(func() {
+						ui.Column().Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(func() {
 							for idx, item := range items {
 								i, it := idx, item
 								isDup := dupSet[strings.ToLower(it.sha256Hex)]
 								cloudListRow(it.id, func() {
-									uikit.Mono(trackIndexLabel(items, i), 11.5).Style(style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+									uikit.Mono(trackIndexLabel(items, i), 11.5).Style(style.TextColor(uitheme.AdaptiveInk.Muted), style.NoShrink(true))
 									var sub []string
-									if artist := strings.TrimSpace(it.meta.artist.Peek()); artist != "" {
+									if artist := strings.TrimSpace(it.Meta.artist.Peek()); artist != "" {
 										sub = append(sub, artist)
 									}
 									if f := strings.ToUpper(string(it.probed.Format)); f != "" {
 										sub = append(sub, f)
 									}
 									if it.probed.DurationMS > 0 {
-										sub = append(sub, a.songLength(it.probed.DurationMS))
+										sub = append(sub, a.SongLength(it.probed.DurationMS))
 									}
 									cloudDetail(it.displayTitle(), uikit.JoinParts(sub), "")
 									if isDup {
-										uikit.Pill(pillWarn, nil, locales.CloudTrackExists())
+										uikit.Pill(uikit.PillWarn, nil, locales.CloudTrackExists())
 									}
-									button(buttonGhost, locales.CloudEdit(), nil).OnClick(func() {
+									uikit.Button(uikit.ButtonGhost, locales.CloudEdit(), nil).OnClick(func() {
 										d.editingID.Set(it.id)
 									})
-									button(buttonGhost, "", icCross).Label(locales.ActionRemove()).Tooltip(locales.ActionRemove()).OnClick(func() {
+									uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionRemove()).Tooltip(locales.ActionRemove()).OnClick(func() {
 										removeTrack(it.id)
 									})
 								})
@@ -1798,28 +1799,28 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 			accountID string
 		}
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.AlignContent(style.Center), style.Justify(style.SpaceBetween), style.Gap(8), style.Wrap(true)).Children(func() {
-			button(buttonPlain, locales.CloudUploadedButton(), icNote).Key("cloud-uploaded-open").OnClick(func() {
+			uikit.Button(uikit.ButtonPlain, locales.CloudUploadedButton(), uitheme.IcNote).Key("cloud-uploaded-open").OnClick(func() {
 				a.openCloudTracksFromUpload()
 			})
 			ui.Row().Style(style.Align(style.Center), style.AlignContent(style.Center), style.Justify(style.End), style.Gap(8), style.Wrap(true)).Children(func() {
-				button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() { open.Set(false) })
+				uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).OnClick(func() { open.Set(false) })
 				ui.DynamicOn(func() submitSnap {
-					_ = a.sig.revCloud.Get()
+					_ = a.RevCloud().Get()
 					_ = d.itemsRev.Get()
 					b := s.Cloud
-					items := d.items
-					scanning := d.scanning.Get()
+					items := d.Items
+					scanning := d.Scanning.Get()
 					ready := d.record != nil
 					if d.record == nil && len(items) > 0 {
 						ready = true
 						for _, it := range items {
-							titleOK := strings.TrimSpace(it.meta.title.Get()) != ""
-							numsOK := it.meta.numbersValid()
+							titleOK := strings.TrimSpace(it.Meta.Title.Get()) != ""
+							numsOK := it.Meta.numbersValid()
 							if !titleOK || !numsOK {
 								ready = false
 							}
 						}
-						if !d.albumMeta.Get().valid() {
+						if !d.AlbumMeta.Get().valid() {
 							ready = false
 						}
 					}
@@ -1846,7 +1847,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 							a.SyncStore()
 							return
 						}
-						items := d.items
+						items := d.Items
 						if len(items) == 0 {
 							return
 						}
@@ -1871,15 +1872,15 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 							it := toSend[0]
 							opts := client.CloudLibraryFileOptions{
 								AllowDuplicate: allowDup,
-								Metadata:       mergeUploadOverrides(d.albumMeta.Peek().override(), it.meta.uploadOverride(it.probed)),
+								Metadata:       mergeUploadOverrides(d.AlbumMeta.Peek().Override(), it.Meta.uploadOverride(it.probed)),
 							}
-							if len(d.artworkData) > 0 && (!d.artworkFallback || !it.hasArtwork) {
-								opts.Artwork = bytes.NewReader(d.artworkData)
+							if len(d.ArtworkData) > 0 && (!d.artworkFallback || !it.hasArtwork) {
+								opts.Artwork = bytes.NewReader(d.ArtworkData)
 							}
 							if it.path != "" {
-								s.UploadCloudFileReader(it.name, it.openReader, opts, done)
+								s.UploadCloudFileReader(it.Name, it.openReader, opts, done)
 							} else {
-								s.UploadCloudFile(it.name, it.data, opts, done)
+								s.UploadCloudFile(it.Name, it.data, opts, done)
 							}
 							a.SyncStore()
 							return
@@ -1889,23 +1890,23 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 						anyItemMeta := false
 						for i, it := range toSend {
 							item := it
-							files[i] = client.CloudLibraryBatchFile{Filename: item.name, Open: item.openReader}
-							if ov := item.meta.uploadOverride(item.probed); ov != nil {
+							files[i] = client.CloudLibraryBatchFile{Filename: item.Name, Open: item.openReader}
+							if ov := item.Meta.uploadOverride(item.probed); ov != nil {
 								itemMeta[i] = ov
 								anyItemMeta = true
 							}
 						}
 						opts := client.CloudLibraryBatchOptions{
 							AllowDuplicate:  allowDup,
-							JobTitle:        inferBatchTitle(toSend, d.folderName.Peek(), d.albumMeta.Peek()),
-							Metadata:        d.albumMeta.Peek().override(),
+							JobTitle:        inferBatchTitle(toSend, d.FolderName.Peek(), d.AlbumMeta.Peek()),
+							Metadata:        d.AlbumMeta.Peek().Override(),
 							ArtworkFallback: d.artworkFallback,
 						}
 						if anyItemMeta {
 							opts.ItemMetadata = itemMeta
 						}
-						if len(d.artworkData) > 0 {
-							opts.Artwork = bytes.NewReader(d.artworkData)
+						if len(d.ArtworkData) > 0 {
+							opts.Artwork = bytes.NewReader(d.ArtworkData)
 						}
 						s.UploadCloudBatch(files, opts, done)
 						a.SyncStore()
@@ -1917,22 +1918,22 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 					multi := d.record != nil || st.itemCount > 1
 					if multi && st.dups > 0 && st.dups < st.total {
 						remaining := st.total - st.dups
-						uikit.ButtonOff(buttonPlain, locales.CloudUploadAllAgain(), nil, disabled).OnClick(func() { submit(true) })
+						uikit.ButtonOff(uikit.ButtonPlain, locales.CloudUploadAllAgain(), nil, disabled).OnClick(func() { submit(true) })
 						idle := locales.CloudUploadSkipExisting(strconv.Itoa(remaining))
-						uikit.ButtonRooms(buttonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(false) })
+						uikit.ButtonRooms(uikit.ButtonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(false) })
 						return
 					}
 					// Single file or all tracks already exist -> prompt Upload anyway.
 					if st.dups > 0 {
 						idle := locales.CloudUploadAnyway()
-						uikit.ButtonRooms(buttonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(true) })
+						uikit.ButtonRooms(uikit.ButtonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(true) })
 						return
 					}
 					idle := locales.CloudStartUpload()
 					if d.record == nil && st.itemCount > 1 {
 						idle = locales.CloudStartUploadCount(strconv.Itoa(st.itemCount))
 					}
-					uikit.ButtonRooms(buttonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(false) })
+					uikit.ButtonRooms(uikit.ButtonPrimary, uikit.Pick(st.busy, busyLbl, idle), nil, disabled, idle, busyLbl).OnClick(func() { submit(false) })
 				})
 			})
 		})
@@ -1944,88 +1945,88 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 	})
 }
 
-func (a *App) cloudUploadCoverThumb(d *cloudUploadDraft) {
+func (a View) cloudUploadCoverThumb(d *CloudUploadDraft) {
 	ui.DynamicOn(d.artworkPreview.Get, func(bmp *ui.Bitmap) {
 		if bmp != nil {
 			ui.Image(bmp).Fit(ui.Cover).Style(
-				style.Width(40), style.Height(40), style.Radius(radiusInner), style.NoShrink(true),
+				style.Width(40), style.Height(40), style.Radius(uitheme.RadiusInner), style.NoShrink(true),
 			)
 		} else {
-			uikit.IconWell(40, adaptiveInk.Track).Children(func() {
-				ui.Icon(icNote).Style(style.FontSize(16), style.TextColor(adaptiveInk.Muted))
+			uikit.IconWell(40, uitheme.AdaptiveInk.Track).Children(func() {
+				ui.Icon(uitheme.IcNote).Style(style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.Muted))
 			})
 		}
 	})
 }
 
-func (a *App) cloudUploadTrackEditView(d *cloudUploadDraft, it *cloudUploadItem, open *ui.Signal[bool]) {
-	draft := it.meta.clone()
+func (a View) cloudUploadTrackEditView(d *CloudUploadDraft, it *cloudUploadItem, open *ui.Signal[bool]) {
+	draft := it.Meta.clone()
 	cancel := func() { d.editingID.Set("") }
 	commit := func() {
-		if strings.TrimSpace(draft.title.Peek()) == "" {
+		if strings.TrimSpace(draft.Title.Peek()) == "" {
 			return
 		}
-		for _, sig := range []*ui.Signal[string]{draft.year, draft.trackNum, draft.trackCnt, draft.discNum, draft.discCnt} {
+		for _, sig := range []*ui.Signal[string]{draft.year, draft.trackNum, draft.trackCnt, draft.DiscNum, draft.discCnt} {
 			if _, ok := parseOptUint16(sig.Peek()); !ok {
 				return
 			}
 		}
-		it.meta.copyFrom(draft)
+		it.Meta.copyFrom(draft)
 		d.editingID.Set("")
 		d.itemsRev.Set(d.itemsRev.Peek() + 1)
 	}
 	ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-		button(buttonGhost, "", icBack).Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(cancel)
+		uikit.Button(uikit.ButtonGhost, "", uitheme.IcBack).Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(cancel)
 		ui.Text(locales.CloudEditTitle()).Style(style.FontSize(16), style.FontWeight(650))
 		ui.Spacer()
-		button(buttonGhost, "", icCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
+		uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
 	})
-	dialogScroll("cloud-upload-edit-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
+	uikit.DialogScroll("cloud-upload-edit-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
 			a.cloudMetadataForm(draft, false)
 		})
 	})
 	ui.Row().Style(style.Justify(style.End), style.Gap(8)).Children(func() {
-		button(buttonPlain, locales.ActionCancel(), nil).OnClick(cancel)
+		uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).OnClick(cancel)
 		ui.DynamicOn(func() bool {
-			titleOK := strings.TrimSpace(draft.title.Get()) != ""
+			titleOK := strings.TrimSpace(draft.Title.Get()) != ""
 			numsOK := draft.numbersValid()
 			return titleOK && numsOK
 		}, func(valid bool) {
-			uikit.ButtonOff(buttonPrimary, locales.CloudDone(), nil, !valid).OnClick(commit)
+			uikit.ButtonOff(uikit.ButtonPrimary, locales.CloudDone(), nil, !valid).OnClick(commit)
 		})
 	})
 }
 
-func (a *App) cloudAlbumMetadataForm(m *cloudAlbumMetaFields) {
+func (a View) cloudAlbumMetadataForm(m *cloudAlbumMetaFields) {
 	if m == nil {
 		return
 	}
 	fieldCol := func(key, title string, sig *ui.Signal[string]) ui.Element {
 		var box ui.Element
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(4)).Children(func() {
-			ui.Text(title).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-			box, _ = fieldBoxLabeled(key, title, sig, "", false)
+			ui.Text(title).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
+			box, _ = uikit.FieldBoxLabeled(key, title, sig, "", false)
 			box.Style(style.Width(style.Fill), style.MinWidth(0))
 		})
 		return box
 	}
 	ui.Row().Style(style.Gap(10)).Children(func() {
-		fieldCol("cloud-album-album", locales.CloudFieldAlbum(), m.album)
-		fieldCol("cloud-album-genre", locales.CloudFieldGenre(), m.genre)
+		fieldCol("cloud-album-album", locales.CloudFieldAlbum(), m.Album)
+		fieldCol("cloud-album-genre", locales.CloudFieldGenre(), m.Genre)
 	})
 	ui.Row().Style(style.Gap(10)).Children(func() {
-		fieldCol("cloud-album-artist", locales.CloudFieldArtist(), m.artist)
+		fieldCol("cloud-album-artist", locales.CloudFieldArtist(), m.Artist)
 		fieldCol("cloud-album-album-artist", locales.CloudFieldAlbumArtist(), m.albumArtist)
 	})
 	ui.Row().Style(style.Gap(10)).Children(func() {
-		fieldCol("cloud-album-year", locales.CloudFieldYear(), m.year).Style(cloudFieldBorder(func() bool { _, ok := parseOptUint16(m.year.Get()); return ok }))
+		fieldCol("cloud-album-year", locales.CloudFieldYear(), m.Year).Style(cloudFieldBorder(func() bool { _, ok := parseOptUint16(m.Year.Get()); return ok }))
 		fieldCol("cloud-album-composer", locales.CloudFieldComposer(), m.composer)
 	})
 	ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
 		fieldCol("cloud-album-comment", locales.CloudFieldComment(), m.comment)
 		ui.Column().Style(style.Align(style.Start), style.Gap(4), style.NoShrink(true)).Children(func() {
-			ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+			ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
 			uikit.Segmented("cloud-album-compilation", m.compilation, []string{"—", locales.CloudNo(), locales.CloudYes()}, nil)
 		})
 	})
@@ -2087,30 +2088,30 @@ func mergeUploadOverrides(shared, item *domain.CloudMetadataOverride) *domain.Cl
 
 const cloudTrackRowHeight = 60
 
-func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
+func (a View) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 	if d == nil {
 		return
 	}
 	if d.scroll == nil {
 		d.scroll = ui.NewScrollState()
 	}
-	s := a.Store
-	ui.DynamicOn(d.editing.Get, func(ed *domain.CloudTrack) {
+	s := a.Store()
+	ui.DynamicOn(d.Editing.Get, func(ed *domain.CloudTrack) {
 		if ed != nil {
 			a.cloudTrackEditView(d, *ed, open)
 			return
 		}
 		ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-			if d.returnToUpload && a.cloud != nil && a.cloud.upload != nil {
-				button(buttonGhost, "", icBack).Key("cloud-tracks-back").Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(func() {
+			if d.returnToUpload && a.CloudForm() != nil && a.CloudForm().Upload != nil {
+				uikit.Button(uikit.ButtonGhost, "", uitheme.IcBack).Key("cloud-tracks-back").Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(func() {
 					a.returnToCloudUploadFromTracks()
 				})
 			}
 			ui.Text(locales.CloudUploadedTitle()).Style(style.FontSize(16), style.FontWeight(650))
 			ui.Spacer()
-			button(buttonGhost, "", icCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
+			uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
 		})
-		ui.DynamicOn(a.sig.revServer.Get, func(_ uint64) {
+		ui.DynamicOn(a.RevServer().Get, func(_ uint64) {
 			accounts := s.CloudAccounts()
 			if len(accounts) > 1 {
 				a.cloudTargetRow(locales.SettingsNavAccount(), accounts, func(_ string) {
@@ -2120,7 +2121,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 			}
 		})
 		ui.DynamicOn(func() string {
-			_ = a.sig.revCloud.Get()
+			_ = a.RevCloud().Get()
 			if s.Cloud == nil {
 				return ""
 			}
@@ -2134,7 +2135,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 			err       string
 		}
 		viewSnap := ui.NewMemo(func() tracksViewSnap {
-			_ = a.sig.revCloud.Get()
+			_ = a.RevCloud().Get()
 			b := s.Cloud
 			if b == nil {
 				return tracksViewSnap{}
@@ -2150,7 +2151,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 
 		ui.DynamicOn(func() bool { return viewSnap.Get().hasTracks }, func(hasTracks bool) {
 			if !hasTracks {
-				dialogScroll("cloud-tracks-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
+				uikit.DialogScroll("cloud-tracks-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
 					ui.DynamicOn(viewSnap.Get, func(st tracksViewSnap) {
 						if st.b == nil {
 							return
@@ -2175,7 +2176,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 				ui.Column().Style(style.Gap(10), style.Padding(6, 0, 10, 0)).Children(func() {
 					cloudError(errMsg)
 					ui.Row().Children(func() {
-						button(buttonPlain, locales.ActionRetry(), nil).OnClick(func() {
+						uikit.Button(uikit.ButtonPlain, locales.ActionRetry(), nil).OnClick(func() {
 							if s.Cloud == b {
 								s.LoadCloudTracks()
 								a.SyncStore()
@@ -2187,7 +2188,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 
 			deletingSel := ui.NewSelector(d.deleting)
 			busyMemo := ui.NewMemo(func() bool {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				return s.Cloud != nil && s.Cloud.Pending["track"]
 			})
 			type indexedCloudTracks struct {
@@ -2196,7 +2197,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 				order  []uint32
 			}
 			tracksIdx := ui.NewMemoFunc(func() indexedCloudTracks {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				b := s.Cloud
 				if b == nil || b.Tracks == nil {
 					return indexedCloudTracks{}
@@ -2232,7 +2233,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 				detailFn := func() string {
 					t := trackMemo.Get()
 					var detail []string
-					for _, part := range []string{t.Artist, t.Album, strings.ToUpper(t.Format), a.songLength(int(t.DurationMS))} {
+					for _, part := range []string{t.Artist, t.Album, strings.ToUpper(t.Format), a.SongLength(int(t.DurationMS))} {
 						if part != "" {
 							detail = append(detail, part)
 						}
@@ -2243,13 +2244,13 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 					ui.DynamicOn(func() bool { return deletingSel.Is(cloudID) }, func(isDeleting bool) {
 						if isDeleting {
 							cloudDetailFn(titleFn, func() string { return locales.CloudDeleteWarning() })
-							button(buttonPlain, locales.CloudConfirmDelete(), nil).Disabled(busyMemo.Get).OnClick(func() {
+							uikit.Button(uikit.ButtonPlain, locales.CloudConfirmDelete(), nil).Disabled(busyMemo.Get).OnClick(func() {
 								if s.Cloud != nil {
 									s.DeleteCloudTracks([]uint32{cloudID}, func() { d.deleting.Set(0) })
 									a.SyncStore()
 								}
 							})
-							button(buttonGhost, locales.ActionCancel(), nil).Disabled(busyMemo.Get).OnClick(func() {
+							uikit.Button(uikit.ButtonGhost, locales.ActionCancel(), nil).Disabled(busyMemo.Get).OnClick(func() {
 								s.ClearCloudActionErr()
 								d.deleting.Set(0)
 								a.SyncStore()
@@ -2257,16 +2258,16 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 							return
 						}
 						cloudDetailFn(titleFn, detailFn)
-						button(buttonGhost, locales.CloudEdit(), nil).Disabled(busyMemo.Get).OnClick(func() {
+						uikit.Button(uikit.ButtonGhost, locales.CloudEdit(), nil).Disabled(busyMemo.Get).OnClick(func() {
 							t := trackMemo.Peek()
 							s.ClearCloudActionErr()
 							d.deleting.Set(0)
-							d.meta = newCloudMetaFromTrack(t)
+							d.Meta = newCloudMetaFromTrack(t)
 							copyTrack := t
-							d.editing.Set(&copyTrack)
+							d.Editing.Set(&copyTrack)
 							a.SyncStore()
 						})
-						button(buttonGhost, locales.ActionDelete(), nil).Disabled(busyMemo.Get).OnClick(func() {
+						uikit.Button(uikit.ButtonGhost, locales.ActionDelete(), nil).Disabled(busyMemo.Get).OnClick(func() {
 							s.ClearCloudActionErr()
 							d.deleting.Set(cloudID)
 							a.SyncStore()
@@ -2276,35 +2277,35 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 			}).EstimatedRowHeight(cloudTrackRowHeight).RowStyle(style.Attr{})
 
 			list.Key("cloud-tracks-body").TrackScroll(d.scroll).Style(
-				style.Margin(-dialogFocusRingBleed),
-				style.Padding(dialogFocusRingBleed),
+				style.Margin(-uikit.DialogFocusRingBleed),
+				style.Padding(uikit.DialogFocusRingBleed),
 				style.Shrink(1),
 				style.MinHeight(0),
 			)
-			d.listEl = list
+			d.ListEl = list
 			ui.OnCleanup(func() {
-				if d.listEl == list {
-					d.listEl = nil
+				if d.ListEl == list {
+					d.ListEl = nil
 				}
 			})
 		})
 	})
 }
 
-func (a *App) cloudTrackEditView(d *cloudTracksDraft, orig domain.CloudTrack, open *ui.Signal[bool]) {
-	s := a.Store
+func (a View) cloudTrackEditView(d *cloudTracksDraft, orig domain.CloudTrack, open *ui.Signal[bool]) {
+	s := a.Store()
 	back := func() { a.exitCloudTrackEdit(d) }
 	ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-		button(buttonGhost, "", icBack).Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(back)
+		uikit.Button(uikit.ButtonGhost, "", uitheme.IcBack).Label(locales.ActionBack()).Tooltip(locales.ActionBack()).OnClick(back)
 		ui.Text(locales.CloudEditTitle()).Style(style.FontSize(16), style.FontWeight(650))
 		ui.Spacer()
-		button(buttonGhost, "", icCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
+		uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() { open.Set(false) })
 	})
-	dialogScroll("cloud-edit-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
+	uikit.DialogScroll("cloud-edit-body", style.Shrink(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
-			a.cloudMetadataForm(d.meta, true)
+			a.cloudMetadataForm(d.Meta, true)
 			ui.DynamicOn(func() string {
-				_ = a.sig.revCloud.Get()
+				_ = a.RevCloud().Get()
 				if s.Cloud != nil {
 					return s.Cloud.ActionErr
 				}
@@ -2320,18 +2321,18 @@ func (a *App) cloudTrackEditView(d *cloudTracksDraft, orig domain.CloudTrack, op
 		b       *store.CloudLibrary
 	}
 	ui.Row().Style(style.Justify(style.End), style.Gap(8)).Children(func() {
-		button(buttonPlain, locales.ActionCancel(), nil).OnClick(back)
+		uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).OnClick(back)
 		ui.DynamicOn(func() saveSnap {
-			_ = a.sig.revCloud.Get()
-			edit, changed := d.meta.trackEdit(orig)
-			titleOK := strings.TrimSpace(d.meta.title.Get()) != ""
-			numsOK := d.meta.numbersValid()
+			_ = a.RevCloud().Get()
+			edit, changed := d.Meta.trackEdit(orig)
+			titleOK := strings.TrimSpace(d.Meta.Title.Get()) != ""
+			numsOK := d.Meta.numbersValid()
 			valid := titleOK && numsOK
 			b := s.Cloud
 			busy := b != nil && b.Pending["track"]
 			return saveSnap{edit: edit, changed: changed, valid: valid, busy: busy, b: b}
 		}, func(st saveSnap) {
-			uikit.ButtonOff(buttonPrimary, locales.ActionSave(), nil, !st.valid || !st.changed || st.busy).OnClick(func() {
+			uikit.ButtonOff(uikit.ButtonPrimary, locales.ActionSave(), nil, !st.valid || !st.changed || st.busy).OnClick(func() {
 				if s.Cloud != st.b {
 					return
 				}
@@ -2342,15 +2343,15 @@ func (a *App) cloudTrackEditView(d *cloudTracksDraft, orig domain.CloudTrack, op
 	})
 }
 
-func (a *App) cloudMetadataForm(m *cloudMetaFields, includeRating bool) {
+func (a View) cloudMetadataForm(m *cloudMetaFields, includeRating bool) {
 	if m == nil {
 		return
 	}
 	fieldCol := func(key, title string, sig *ui.Signal[string]) ui.Element {
 		var box ui.Element
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(title).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-			box, _ = fieldBoxLabeled(key, title, sig, "", false)
+			ui.Text(title).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
+			box, _ = uikit.FieldBoxLabeled(key, title, sig, "", false)
 			box.Style(style.Width(style.Fill), style.MinWidth(0))
 		})
 		return box
@@ -2360,51 +2361,51 @@ func (a *App) cloudMetadataForm(m *cloudMetaFields, includeRating bool) {
 	}
 	pairCol := func(key, title, countLabel string, numSig, cntSig *ui.Signal[string]) {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(title).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+			ui.Text(title).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
 			ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-				b1, _ := fieldBoxLabeled(key+"-num", title, numSig, "#", false)
+				b1, _ := uikit.FieldBoxLabeled(key+"-num", title, numSig, "#", false)
 				b1.Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), numBorder(numSig))
-				ui.Text("/").Style(style.FontSize(12), style.TextColor(adaptiveInk.Faint))
-				b2, _ := fieldBoxLabeled(key+"-cnt", countLabel, cntSig, "", false)
+				ui.Text("/").Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Faint))
+				b2, _ := uikit.FieldBoxLabeled(key+"-cnt", countLabel, cntSig, "", false)
 				b2.Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), numBorder(cntSig))
 			})
 		})
 	}
-	fieldCol("cloud-meta-title", locales.CloudFieldTitle(), m.title).Style(cloudFieldBorder(func() bool { return strings.TrimSpace(m.title.Get()) != "" }))
+	fieldCol("cloud-meta-title", locales.CloudFieldTitle(), m.Title).Style(cloudFieldBorder(func() bool { return strings.TrimSpace(m.Title.Get()) != "" }))
 	ui.Row().Style(style.Gap(10)).Children(func() {
 		fieldCol("cloud-meta-artist", locales.CloudFieldArtist(), m.artist)
 		fieldCol("cloud-meta-album-artist", locales.CloudFieldAlbumArtist(), m.albumArtist)
 	})
 	ui.Row().Style(style.Gap(10)).Children(func() {
 		fieldCol("cloud-meta-album", locales.CloudFieldAlbum(), m.album)
-		fieldCol("cloud-meta-genre", locales.CloudFieldGenre(), m.genre)
+		fieldCol("cloud-meta-genre", locales.CloudFieldGenre(), m.Genre)
 	})
 	ui.Row().Style(style.Gap(10)).Children(func() {
 		fieldCol("cloud-meta-year", locales.CloudFieldYear(), m.year).Style(numBorder(m.year))
 		pairCol("cloud-meta-track", locales.CloudFieldTrack(), locales.RuleTrackCount(), m.trackNum, m.trackCnt)
 	})
 	ui.Row().Style(style.Gap(10)).Children(func() {
-		pairCol("cloud-meta-disc", locales.CloudFieldDisc(), locales.RuleDiscCount(), m.discNum, m.discCnt)
-		fieldCol("cloud-meta-composer", locales.CloudFieldComposer(), m.composer)
+		pairCol("cloud-meta-disc", locales.CloudFieldDisc(), locales.RuleDiscCount(), m.DiscNum, m.discCnt)
+		fieldCol("cloud-meta-composer", locales.CloudFieldComposer(), m.Composer)
 	})
 	if includeRating {
 		ui.Row().Style(style.GapX(16), style.GapY(10), style.Align(style.Start), style.Justify(style.SpaceBetween), style.Wrap(true)).Children(func() {
 			ui.Column().Style(style.Align(style.Start), style.Gap(4), style.NoShrink(true)).Children(func() {
-				ui.Text(locales.CloudFieldRating()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-				uikit.Segmented("cloud-meta-rating", m.rating, []string{"—", "1★", "2★", "3★", "4★", "5★"}, nil)
+				ui.Text(locales.CloudFieldRating()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
+				uikit.Segmented("cloud-meta-rating", m.Rating, []string{"—", "1★", "2★", "3★", "4★", "5★"}, nil)
 			})
 			ui.Column().Style(style.Align(style.Start), style.Gap(4), style.NoShrink(true)).Children(func() {
-				ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-				uikit.Segmented("cloud-meta-compilation", m.compilation, []string{locales.CloudNo(), locales.CloudYes()}, nil)
+				ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
+				uikit.Segmented("cloud-meta-compilation", m.Compilation, []string{locales.CloudNo(), locales.CloudYes()}, nil)
 			})
 		})
-		fieldCol("cloud-meta-comment", locales.CloudFieldComment(), m.comment)
+		fieldCol("cloud-meta-comment", locales.CloudFieldComment(), m.Comment)
 	} else {
 		ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
-			fieldCol("cloud-meta-comment", locales.CloudFieldComment(), m.comment)
+			fieldCol("cloud-meta-comment", locales.CloudFieldComment(), m.Comment)
 			ui.Column().Style(style.Align(style.Start), style.Gap(4), style.NoShrink(true)).Children(func() {
-				ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-				uikit.Segmented("cloud-meta-compilation", m.compilation, []string{locales.CloudNo(), locales.CloudYes()}, nil)
+				ui.Text(locales.CloudFieldCompilation()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
+				uikit.Segmented("cloud-meta-compilation", m.Compilation, []string{locales.CloudNo(), locales.CloudYes()}, nil)
 			})
 		})
 	}
@@ -2414,8 +2415,8 @@ func (a *App) cloudMetadataForm(m *cloudMetaFields, includeRating bool) {
 // 4. Left-bottom sidebar activity slot (active uploads/transfers only; no Queue tab)
 // ---------------------------------------------------------------------------
 
-func (a *App) cloudNowSlot() {
-	s := a.Store
+func (a View) CloudNowSlot() {
+	s := a.Store()
 	type cardSnap struct {
 		active, failed, pending           bool
 		id, title, targetSF, art, errText string
@@ -2424,7 +2425,7 @@ func (a *App) cloudNowSlot() {
 		completed, total                  int
 	}
 	readSnap := ui.NewMemo(func() cardSnap {
-		_ = a.sig.revCloud.Get()
+		_ = a.RevCloud().Get()
 		act := &s.CloudActivity
 		var j domain.CloudJobSummary
 		var failed bool
@@ -2449,7 +2450,7 @@ func (a *App) cloudNowSlot() {
 			return 1
 		}
 		return 0
-	}, ui.Animation{Duration: sidebarSlide, Ease: ui.EaseOut})
+	}, ui.Animation{Duration: uitheme.SidebarSlide, Ease: ui.EaseOut})
 
 	ui.Watch(readSnap.Get, func(next, _ cardSnap) {
 		if next.active {
@@ -2474,7 +2475,7 @@ func (a *App) cloudNowSlot() {
 			if !reading.Get().active {
 				return style.Px(0)
 			}
-			return style.Px((nowHeight + nowGap) * shown.Get())
+			return style.Px((uikit.NowHeight + uikit.NowGap) * shown.Get())
 		}),
 		ui.LiveOpacity(shown),
 	).Children(func() {
@@ -2486,22 +2487,22 @@ func (a *App) cloudNowSlot() {
 				return
 			}
 			card := ui.Row().Key("cloud-now").Style(
-				style.Height(nowHeight), style.Padding(8), style.Gap(10),
-				style.Radius(radiusControl), style.Align(style.Center),
+				style.Height(uikit.NowHeight), style.Padding(8), style.Gap(10),
+				style.Radius(uitheme.RadiusControl), style.Align(style.Center),
 			)
-			paintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
+			uikit.PaintSideFill(card, uitheme.AdaptiveInk.Wash, uitheme.AdaptiveInk.Track)
 			card.Children(func() {
 				if k.hasArt {
 					widgets.ShowCover(func() widgets.Cover {
 						return widgets.Cover{
-							ArtTemplate: reading.Get().art, ArtPx: 80, HoldArt: a.holdArt, ArtKey: artKey,
-							Placeholder: adaptiveInk.Track, Size: 40, Radius: radiusInner, Color: 1,
+							ArtTemplate: reading.Get().art, ArtPx: 80, HoldArt: a.HoldArt, ArtKey: a.ArtKey,
+							Placeholder: uitheme.AdaptiveInk.Track, Size: 40, Radius: uitheme.RadiusInner, Color: 1,
 						}
 					})
 				} else {
-					bg, fg, ic := adaptiveInk.AccentSoft, adaptiveInk.Accent, icUpload
+					bg, fg, ic := uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent, uitheme.IcUpload
 					if k.failed {
-						bg, fg, ic = adaptiveInk.BadSoft, adaptiveInk.Bad, icWarn
+						bg, fg, ic = uitheme.AdaptiveInk.BadSoft, uitheme.AdaptiveInk.Bad, uitheme.IcWarn
 					}
 					uikit.IconWell(40, bg).Children(func() {
 						ui.Icon(ic).Style(style.FontSize(16), style.TextColor(fg))
@@ -2514,9 +2515,9 @@ func (a *App) cloudNowSlot() {
 						}
 						return locales.CloudUploadTitle()
 					}).Style(style.FontSize(12), style.FontWeight(600), style.Ellipsis("…"), style.SingleLine(true))
-					subColor := adaptiveInk.Muted
+					subColor := uitheme.AdaptiveInk.Muted
 					if k.failed {
-						subColor = adaptiveInk.Bad
+						subColor = uitheme.AdaptiveInk.Bad
 					}
 					ui.Text(func() string {
 						st := reading.Get()
@@ -2546,26 +2547,26 @@ func (a *App) cloudNowSlot() {
 							}
 							return frac
 						}, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut})
-						ui.Box().Style(style.Height(3), style.Margin(2, 0, 0, 0), style.Radius(radiusFull), style.Background(adaptiveInk.Track)).Children(func() {
+						ui.Box().Style(style.Height(3), style.Margin(2, 0, 0, 0), style.Radius(uitheme.RadiusFull), style.Background(uitheme.AdaptiveInk.Track)).Children(func() {
 							ui.Box().Style(
 								style.Width(func() style.Length { return style.Percent(fill.Get() * 100) }),
-								style.Height(3), style.Radius(radiusFull), style.Background(adaptiveInk.Accent),
+								style.Height(3), style.Radius(uitheme.RadiusFull), style.Background(uitheme.AdaptiveInk.Accent),
 							)
 						})
 					}
 				})
 				isPending := func() bool { return reading.Get().pending }
 				if k.failed {
-					button(buttonGhost, "", icSync).Disabled(isPending).Label(locales.ActionRetry()).Tooltip(locales.ActionRetry()).OnClick(func() {
+					uikit.Button(uikit.ButtonGhost, "", uitheme.IcSync).Disabled(isPending).Label(locales.ActionRetry()).Tooltip(locales.ActionRetry()).OnClick(func() {
 						s.RetryCloudJob(k.id)
 						a.SyncStore()
 					})
-					button(buttonGhost, "", icCross).Disabled(isPending).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() {
+					uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Disabled(isPending).Label(locales.ActionClose()).Tooltip(locales.ActionClose()).OnClick(func() {
 						s.DismissFailedCloudJob(k.id)
 						a.SyncStore()
 					})
 				} else {
-					button(buttonGhost, "", icCross).Disabled(isPending).Label(locales.ActionCancel()).Tooltip(locales.ActionCancel()).OnClick(func() {
+					uikit.Button(uikit.ButtonGhost, "", uitheme.IcCross).Disabled(isPending).Label(locales.ActionCancel()).Tooltip(locales.ActionCancel()).OnClick(func() {
 						s.CancelCloudJob(k.id)
 						a.SyncStore()
 					})
@@ -2584,12 +2585,12 @@ func cloudTitle(text string) {
 }
 
 func cloudNote(text string) ui.Element {
-	return ui.Text(text).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4), style.MinWidth(0), style.Shrink(1))
+	return ui.Text(text).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.4), style.MinWidth(0), style.Shrink(1))
 }
 
 func cloudError(msg string) {
 	if msg != "" {
-		cloudNote(msg).Style(style.TextColor(adaptiveInk.Bad))
+		cloudNote(msg).Style(style.TextColor(uitheme.AdaptiveInk.Bad))
 	}
 }
 
@@ -2599,12 +2600,12 @@ func cloudListState(loading bool, err, empty string, onRetry func()) {
 		ui.Column().Style(style.Gap(10), style.Padding(10, 0)).Children(func() {
 			cloudError(err)
 			if onRetry != nil {
-				ui.Row().Children(func() { button(buttonPlain, locales.ActionRetry(), nil).OnClick(onRetry) })
+				ui.Row().Children(func() { uikit.Button(uikit.ButtonPlain, locales.ActionRetry(), nil).OnClick(onRetry) })
 			}
 		})
 	case loading:
 		for range 3 {
-			ui.Column().Style(style.Gap(6), style.Padding(6, 0)).Children(func() { skeleton(160, 13); skeleton(220, 11) })
+			ui.Column().Style(style.Gap(6), style.Padding(6, 0)).Children(func() { uikit.Skeleton(160, 13); uikit.Skeleton(220, 11) })
 		}
 	default:
 		cloudNote(empty)
@@ -2613,7 +2614,7 @@ func cloudListState(loading bool, err, empty string, onRetry func()) {
 
 func cloudListRow(key any, fn func()) {
 	ui.Row().Key(key).Style(style.Align(style.Center), style.Padding(10, 0), style.Gap(8),
-		style.BorderWidth(0, 0, 1, 0), style.BorderColor(adaptiveInk.Line)).Children(fn)
+		style.BorderWidth(0, 0, 1, 0), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(fn)
 }
 
 func cloudDetail(title, detail, err string) {
@@ -2623,7 +2624,7 @@ func cloudDetail(title, detail, err string) {
 			cloudNote(detail).Tooltip(detail).Style(style.SingleLine(true), style.Ellipsis("…"))
 		}
 		if err != "" {
-			cloudNote(err).Tooltip(err).Style(style.SingleLine(true), style.Ellipsis("…"), style.TextColor(adaptiveInk.Bad))
+			cloudNote(err).Tooltip(err).Style(style.SingleLine(true), style.Ellipsis("…"), style.TextColor(uitheme.AdaptiveInk.Bad))
 		}
 	})
 }
@@ -2632,7 +2633,7 @@ func cloudDetailFn(title, detail func() string) {
 	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 		ui.Text(title).Tooltip(title).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		ui.Show(func() bool { return detail() != "" }, func() {
-			ui.Text(detail).Tooltip(detail).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4), style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(detail).Tooltip(detail).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.4), style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	})
 }

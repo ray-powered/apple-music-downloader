@@ -62,7 +62,7 @@ func (a *App) demoSettings(d *BrowserDemo) {
 		dbChoices = append(dbChoices, settingsChoice{db.ID, db.Label})
 	}
 	edited := func() { f.demoSaveError.Set(false) }
-	settingsGroup("browser-demo-settings", func() {
+	uikit.SettingsGroup("browser-demo-settings", func() {
 		if d.AvailableUpdate != nil {
 			ui.Show(func() bool {
 				_ = a.sig.revUpdater.Get()
@@ -84,7 +84,7 @@ func (a *App) demoSettings(d *BrowserDemo) {
 						if help == "" {
 							help = upd.Version
 						}
-						settingsRow(locales.SidebarUpdateAvailable(), func() string { return help }, func() {
+						uikit.SettingsRow(locales.SidebarUpdateAvailable(), func() string { return help }, func() {
 							button(buttonPrimary, locales.UpdatesInstall(), nil).OnClick(func() {
 								if d.InstallUpdate != nil {
 									f.demoSaveError.Set(!d.InstallUpdate())
@@ -95,15 +95,15 @@ func (a *App) demoSettings(d *BrowserDemo) {
 				})
 			})
 		}
-		settingsRow(locales.DemoVersion(), nil, func() {
-			settingsSelect("demo-version", locales.DemoVersion(), 250, f.demoVersion, choices).OnChange(edited)
+		uikit.SettingsRow(locales.DemoVersion(), nil, func() {
+			uikit.SettingsSelect("demo-version", locales.DemoVersion(), 250, f.demoVersion, choices).OnChange(edited)
 		})
 		if len(dbChoices) > 0 {
-			settingsRow(locales.DemoDatabase(), nil, func() {
-				settingsSelect("demo-database", locales.DemoDatabase(), 250, f.demoDatabase, dbChoices).OnChange(edited)
+			uikit.SettingsRow(locales.DemoDatabase(), nil, func() {
+				uikit.SettingsSelect("demo-database", locales.DemoDatabase(), 250, f.demoDatabase, dbChoices).OnChange(edited)
 			})
 		}
-		settingsRow(locales.DemoWisp(), nil, func() {
+		uikit.SettingsRow(locales.DemoWisp(), nil, func() {
 			ui.Row().Style(style.Dynamic(func() style.Attr {
 				if a.isPhone() {
 					return style.Of(style.Width(style.Fill))
@@ -114,7 +114,7 @@ func (a *App) demoSettings(d *BrowserDemo) {
 				if d.SelfHosted {
 					placeholder = "wss://example.com/wisp/"
 				}
-				in := fieldLabeled("demo-wisp", locales.DemoWisp(), f.demoWisp, placeholder, true)
+				in := uikit.FieldLabeled("demo-wisp", locales.DemoWisp(), f.demoWisp, placeholder, true)
 				in.OnChange(edited)
 			})
 		})
@@ -180,13 +180,13 @@ func (a *App) connectionSettings() {
 		return
 	}
 	if a.BrowserConsole {
-		settingsGroup("browser-connection", func() {
-			settingsRow(locales.SettingsModeRemote(), nil, func() {
+		uikit.SettingsGroup("browser-connection", func() {
+			uikit.SettingsRow(locales.SettingsModeRemote(), nil, func() {
 				host := hostOf(a.Settings.RemoteURL)
 				uikit.MetaText(host, 12).TooltipTruncated().Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			})
 			if a.SwitchToClassicConsole != nil {
-				settingsRow(locales.SettingsWebConsoleTitle(), locales.SettingsWebConsoleBetaHelp, func() {
+				uikit.SettingsRow(locales.SettingsWebConsoleTitle(), locales.SettingsWebConsoleBetaHelp, func() {
 					button(buttonPlain, locales.ActionSwitchClassicConsole(), nil).OnClick(a.SwitchToClassicConsole)
 				})
 			}
@@ -349,7 +349,7 @@ func (a *App) connectionSettings() {
 					}
 					return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 				})).Children(func() {
-					in := fieldLabeled("addr-remote", locales.SettingsServerAddress(), f.remoteURLSig, "https://amdl.example.com", true)
+					in := uikit.FieldLabeled("addr-remote", locales.SettingsServerAddress(), f.remoteURLSig, "https://amdl.example.com", true)
 					in.OnChange(func() {
 						d.RemoteURL = f.remoteURLSig.Peek()
 						norm := mode.NormalizeServerURL(d.RemoteURL)
@@ -582,10 +582,10 @@ func (a *App) appearanceSettings() {
 		f.theme = idx
 		f.themeSig.Set(idx)
 	})
-	settingsGroup("themes", func() {
+	uikit.SettingsGroup("themes", func() {
 		ui.Column().Children(func() {
-			settingsRow(locales.SettingsThemeLabel(), nil, func() {
-				track := settingsSegments("theme", f.themeSig, []string{locales.SettingsThemeSystem(), locales.SettingsThemeLight(), locales.SettingsThemeDark()})
+			uikit.SettingsRow(locales.SettingsThemeLabel(), nil, func() {
+				track := uikit.SettingsSegments("theme", f.themeSig, []string{locales.SettingsThemeSystem(), locales.SettingsThemeLight(), locales.SettingsThemeDark()})
 				track.OnChange(func() {
 					idx := f.themeSig.Peek()
 					f.theme = idx
@@ -605,7 +605,7 @@ func (a *App) appearanceSettings() {
 }
 
 func (a *App) appearancePreferences() {
-	settingsGroup("preferences", func() {
+	uikit.SettingsGroup("preferences", func() {
 		a.languageSettingRow()
 		a.fontSettingRow()
 		a.notifySettingRow()
@@ -622,7 +622,7 @@ func (a *App) appearancePreferences() {
 			}, func(v, _ bool) {
 				awakeSig.Set(v)
 			})
-			settingsSwitch("awake", awakeSig, locales.SettingsKeepAwakeTitle(), locales.SettingsKeepAwakeHelp()).OnChange(func() {
+			uikit.SettingsSwitch("awake", awakeSig, locales.SettingsKeepAwakeTitle(), locales.SettingsKeepAwakeHelp()).OnChange(func() {
 				next := a.Settings
 				next.KeepAwake = awakeSig.Peek()
 				a.Act.ApplySettings(next)
@@ -720,18 +720,18 @@ func (a *App) fontSettingRow() {
 		})
 
 		ui.Column().Key("ui-font-row").Children(func() {
-			settingsRow(locales.SettingsFontLabel(), func() string {
+			uikit.SettingsRow(locales.SettingsFontLabel(), func() string {
 				return fontPackHelpCopy(readStatus())
 			}, func() {
 				ui.Row().Style(style.Gap(8), style.MinHeight(32), style.Align(style.Center), style.AlignContent(style.Center), style.Wrap(true), style.Dynamic(func() style.Attr {
-					if settingsRowStacked() {
+					if uikit.SettingsRowStacked() {
 						return style.Of(style.Width(style.Fill))
 					}
 					return style.Of(style.NoShrink(true))
 				})).Children(func() {
 					ui.DynamicOn(readKey, func(k fontRowKey) {
 						if k.state == fontpack.StateReady {
-							track := settingsSegments("ui-font", fontSig, []string{locales.SettingsFontSystem(), locales.SettingsFontPlex()})
+							track := uikit.SettingsSegments("ui-font", fontSig, []string{locales.SettingsFontSystem(), locales.SettingsFontPlex()})
 							track.OnChange(func() {
 								idx := fontSig.Peek()
 								next := a.Settings
@@ -805,7 +805,7 @@ func (a *App) notifySettingRow() {
 		})
 		disabledFn := func() bool { return !readPerm().Available() }
 		helpFn := func() string { return webNotifyHelp(readPerm()) }
-		settingsSwitchDynamic("notify", notifySig, locales.SettingsNotifyTitle(), helpFn, disabledFn).OnChange(func() {
+		uikit.SettingsSwitchDynamic("notify", notifySig, locales.SettingsNotifyTitle(), helpFn, disabledFn).OnChange(func() {
 			on := notifySig.Peek()
 			if !on {
 				next := a.Settings
@@ -858,7 +858,7 @@ func (a *App) notifySettingRow() {
 	if runtime.GOOS == "darwin" {
 		notifyHelp = locales.SettingsNotifyMacHelp()
 	}
-	settingsSwitch("notify", notifySig, locales.SettingsNotifyTitle(), notifyHelp).OnChange(func() {
+	uikit.SettingsSwitch("notify", notifySig, locales.SettingsNotifyTitle(), notifyHelp).OnChange(func() {
 		on := notifySig.Peek()
 		next := a.Settings
 		next.Notify = on
@@ -906,8 +906,8 @@ func (a *App) languageSettingRow() {
 	cur := ui.NewSignal(ui.Untrack(current))
 	ui.Watch(current, func(v, _ string) { cur.Set(v) })
 	title := locales.SettingsLanguageLabel()
-	settingsRow(title, nil, func() {
-		settingsSelect("app-language", title, settingsChoiceWidth, cur, choices).OnChange(func() {
+	uikit.SettingsRow(title, nil, func() {
+		uikit.SettingsSelect("app-language", title, settingsChoiceWidth, cur, choices).OnChange(func() {
 			if a.Act != nil {
 				a.Act.SetLocale(cur.Peek())
 				if a.Store != nil {
@@ -958,24 +958,24 @@ func (a *App) cliSettingRow() {
 		ui.DynamicOn(readKey, func(k cliRowKey) {
 			helpText, warnTone := cliStatusCopy(k.state, k.reason, k.target, k.active, k.pathDir)
 			ui.Row().Style(style.Gap(12), style.MinHeight(settingsHelpHeight), style.Dynamic(func() style.Attr {
-				if settingsRowStacked() {
+				if uikit.SettingsRowStacked() {
 					return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.Gap(8))
 				}
-				if settingsHelpWraps() {
+				if uikit.SettingsHelpWraps() {
 					return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Padding(8, 0))
 				}
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 			})).Children(func() {
-				ui.Column().Style(style.MinWidth(0), style.Gap(3), settingsRowLabelColStyle()).Children(func() {
-					ui.Text(locales.SettingsCLITitle()).TooltipTruncated().Style(settingsRowTitleStyle())
+				ui.Column().Style(style.MinWidth(0), style.Gap(3), uikit.SettingsRowLabelColStyle()).Children(func() {
+					ui.Text(locales.SettingsCLITitle()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
 					helpColor := adaptiveInk.Muted
 					if warnTone {
 						helpColor = adaptiveInk.Warn
 					}
-					ui.Text(helpText).Tooltip(helpText).Style(style.FontSize(12), style.TextColor(helpColor), settingsHelpTextStyle())
+					ui.Text(helpText).Tooltip(helpText).Style(style.FontSize(12), style.TextColor(helpColor), uikit.SettingsHelpTextStyle())
 				})
 				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Dynamic(func() style.Attr {
-					if settingsRowStacked() {
+					if uikit.SettingsRowStacked() {
 						return style.Of(style.Width(style.Fill))
 					}
 					return style.Of(style.NoShrink(true))

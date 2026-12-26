@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/SyngUp/amcore-hiro-go/cloudlibrary"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -203,31 +202,6 @@ type AccountImportResult struct {
 	Warnings       []string
 	Err            string
 	RetryOverwrite func(done func(AccountImportResult))
-}
-
-// PickedAudioFile represents one local audio file picked or dropped for Apple
-// Music Cloud Library upload. Native desktop builds supply Path (streamed
-// lazily from disk); browser/Wasm builds and tests supply Data in memory.
-type PickedAudioFile struct {
-	Name       string
-	Path       string
-	Data       []byte
-	Size       int64
-	SHA256Hex  string
-	Probed     cloudlibrary.UploadMetadata
-	HasArtwork bool
-	Artwork    []byte
-}
-
-// AudioSelection is the normalized result of selecting files, choosing an
-// album folder, or dropping files/folders from the OS.
-type AudioSelection struct {
-	Files       []PickedAudioFile
-	FolderName  string
-	FolderCover []byte
-	Skipped     int
-	Truncated   bool
-	Err         string
 }
 
 // App is the main window's view and the state of its screens. Use it on the

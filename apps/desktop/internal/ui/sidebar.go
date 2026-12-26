@@ -478,7 +478,7 @@ func (a *App) updateSlot() {
 					softBg, badgeBg, iconFg, subFg, ic = adaptiveInk.BadSoft, adaptiveInk.Bad, adaptiveInk.Raise, adaptiveInk.Bad, icWarn
 				}
 				card := ui.ButtonBase().Key("update-prompt").Style(a.sidebarCardPadding(), style.Gap(10), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Label(uk.title)
-				paintSideFill(card, softBg, adaptiveInk.Track)
+				uikit.PaintSideFill(card, softBg, adaptiveInk.Track)
 				card.OnClick(func() {
 					if uk.demo {
 						a.GoSettings("connection")
@@ -517,7 +517,7 @@ func (a *App) browserDemoCard() {
 		style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer),
 	)
 	a.registerSidebarFooterFocus(card)
-	paintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
+	uikit.PaintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
 	card.OnClick(func() { a.GoSettings("connection") })
 	card.OnHover(func(in bool) {
 		if in {
@@ -558,7 +558,7 @@ func (a *App) classicConsoleSlot() {
 			style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Start),
 			style.Cursor(style.CursorPointer),
 		)
-	paintSideFill(btn, adaptiveInk.Wash, adaptiveInk.Track)
+	uikit.PaintSideFill(btn, adaptiveInk.Wash, adaptiveInk.Track)
 	btn.OnClick(func() {
 		a.SwitchToClassicConsole()
 	})
@@ -589,7 +589,7 @@ func (a *App) serverCard() {
 			return st.host + " · " + st.word
 		})
 	a.registerSidebarFooterFocus(card)
-	paintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
+	uikit.PaintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
 	card.OnClick(func() {
 		sv := &a.Store.Server
 		if activeAccountIssue(sv.Accounts) != accountIssueNone ||
@@ -657,12 +657,6 @@ func (a *App) sidebarCardPadding() style.Attr {
 		return style.Padding(9, 10)
 	})
 }
-
-// nowHeight is the height of the card of the job downloading now, and
-// nowGap the room between it and the connection card under it: its slot
-// opens and closes over both, upward into the empty room under the
-// sections, so neither the sections nor the connection card move.
-const nowHeight, nowGap = 56, 8
 
 // Keep the last reading mounted through the closing slide. Within a batch
 // a change of lead album only updates bindings, not the card or its height.
@@ -739,7 +733,7 @@ func (a *App) nowSlot() {
 
 func nowButton() ui.Element {
 	card := ui.ButtonBase().Key("now").Style(style.Height(nowHeight), style.Padding(8), style.Gap(10), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Label(locales.SidebarDownloadingNow())
-	paintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
+	uikit.PaintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
 	return card
 }
 
@@ -808,11 +802,4 @@ func (a *App) nowCard(j *store.Job) {
 			})
 		})
 	})
-}
-
-// paintSideFill paints a sidebar row or card's resting, hover, and pressed
-// fills in a Draw callback so pointer movement across sidebar items takes
-// MyGo's paint-only fast path without rebuilding the whole view.
-func paintSideFill(b ui.Element, rest, hover style.Color) {
-	uikit.PaintHoverBg(b, rest, hover, adaptiveInk.TrackPressed, radiusControl)
 }

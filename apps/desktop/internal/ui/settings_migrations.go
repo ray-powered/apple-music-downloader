@@ -43,7 +43,7 @@ func (a *App) migrationsSettings() {
 			return locales.SettingsMigrationsRemoteSub()
 		}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
 
-		settingsGroup("settings-migrations-card", func() {
+		uikit.SettingsGroup("settings-migrations-card", func() {
 			a.migrationSettingsRow(client.UpgradeToolFaststartM4A)
 			a.migrationSettingsRow(client.UpgradeToolALACToFLAC)
 			ui.Show(func() bool {
@@ -210,7 +210,7 @@ func (a *App) migrationWrapperRow() {
 				style.FontSize(13.5), style.FontWeight(600),
 				style.SingleLine(!stacked), style.Ellipsis("…"),
 			)
-			subStyle := settingsHelpTextStyle()
+			subStyle := uikit.SettingsHelpTextStyle()
 			if stacked {
 				subStyle = style.Of(style.SingleLine(false), style.LineHeight(1.4))
 			}
@@ -249,7 +249,7 @@ func (a *App) migrationWrapperRow() {
 		})
 	}
 
-	ui.DynamicOn(settingsRowStacked, func(stacked bool) {
+	ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 		if stacked {
 			ui.Column().Key("settings-migration-wrapper-import").Style(
 				style.Width(style.Fill), style.Padding(12, 0), style.Gap(10),
@@ -330,7 +330,7 @@ func (a *App) migrationSettingsRow(toolID string) {
 				}
 				return title
 			}).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(!stacked), style.Ellipsis("…"))
-			subStyle := settingsHelpTextStyle()
+			subStyle := uikit.SettingsHelpTextStyle()
 			if stacked {
 				subStyle = style.Of(style.SingleLine(false), style.LineHeight(1.4))
 			}
@@ -381,7 +381,7 @@ func (a *App) migrationSettingsRow(toolID string) {
 		})
 	}
 
-	ui.DynamicOn(settingsRowStacked, func(stacked bool) {
+	ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 		if stacked {
 			ui.Column().Key("settings-migration-"+toolID).Style(
 				style.Width(style.Fill), style.Padding(12, 0), style.Gap(10),

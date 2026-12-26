@@ -208,7 +208,7 @@ func (a *App) ruleForm(d *ruleSheet) {
 			return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 		})).Children(func() {
 			ruleFieldTitle(locales.RuleName())
-			in := fieldLabeled("rule-name", locales.RuleName(), d.nameSig, locales.RuleName(), false)
+			in := uikit.FieldLabeled("rule-name", locales.RuleName(), d.nameSig, locales.RuleName(), false)
 			if d.focusFirst {
 				d.focusFirst = false
 				in.AutoFocus(ui.FocusOptions{PreventScroll: true})
@@ -330,7 +330,7 @@ func (a *App) ruleConditions(d *ruleSheet) {
 			case isListConditionOp(c.Op):
 				lossy := !d.condListDirty[i] && hasLossyConditionValues(c.Values)
 				val := ui.NewSignal(d.condListText[i])
-				box, in := fieldBoxLabeled(key+"-value", locales.RuleFieldValue(), val, "Pop; J-Pop", true)
+				box, in := uikit.FieldBoxLabeled(key+"-value", locales.RuleFieldValue(), val, "Pop; J-Pop", true)
 				errKey := fmt.Sprintf("cond:%d:value", i)
 				box.Style(style.Shrink(1), style.MinWidth(0), style.When(func() bool {
 					_ = a.sig.revRuleForm.Get()
@@ -685,7 +685,7 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 			v := ui.NewSignal(params[f.Key])
 			errKey := fmt.Sprintf("action:%d:%s", index, f.Key)
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Grow(1), style.MinWidth(0)).Children(func() {
-				box, in := fieldBoxLabeled(key, title, v, f.Placeholder, true)
+				box, in := uikit.FieldBoxLabeled(key, title, v, f.Placeholder, true)
 				box.Style(style.MinWidth(120), style.Shrink(1), style.When(func() bool {
 					_ = a.sig.revRuleForm.Get()
 					return d.lastFieldErrs[errKey] != ""
@@ -754,7 +754,7 @@ func ruleSelect(key, title, value string, options []string, name func(string) st
 			return adaptiveInk.Line2
 		}),
 		style.Align(style.Center), style.Justify(style.SpaceBetween), style.Cursor(style.CursorPointer))
-	bindSelectA11y(trigger, title, sel.Open, currentLabel)
+	uikit.BindSelectA11y(trigger, title, sel.Open, currentLabel)
 	trigger.Children(func() {
 		ui.Text(currentLabel).Style(style.FontSize(12.5), style.SingleLine(true), style.Shrink(1), style.Ellipsis("…"))
 		ui.Icon(icChevron).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))

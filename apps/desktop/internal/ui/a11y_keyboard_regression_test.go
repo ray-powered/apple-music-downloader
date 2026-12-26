@@ -1260,16 +1260,16 @@ func TestA11yStaleTabDoesNotReFocusOffscreenInputOnEsc(t *testing.T) {
 		root.Children(func() {
 			ui.ScrollView().TrackScroll(st).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
-					_, _ = fieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
+					_, _ = uikit.FieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
 					ui.ButtonBase().Label("Next focus stop").Style(style.Height(32)).Children(func() {
 						ui.Text("Next focus stop")
 					})
 					ui.Box().Style(style.Height(1750))
 					sel := ui.SelectBaseOpen(langSig, langOpen)
-					settingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
+					uikit.SettingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
 						return []settingsChoice{
-							{value: "en", label: "English"},
-							{value: "ja", label: "日本語"},
+							{Value: "en", Label: "English"},
+							{Value: "ja", Label: "日本語"},
 						}
 					})
 				})
@@ -1515,16 +1515,16 @@ func TestA11yProgrammaticSelectEscSameFrameTypingDoesNotEditOffscreenInput(t *te
 		root.Children(func() {
 			ui.ScrollView().TrackScroll(st).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
-					_, jobsInput = fieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
+					_, jobsInput = uikit.FieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
 					ui.ButtonBase().Label("Next focus stop").Style(style.Height(32)).Children(func() {
 						ui.Text("Next focus stop")
 					})
 					ui.Box().Style(style.Height(1750))
 					sel := ui.SelectBaseOpen(langSig, langOpen)
-					langTrigger = settingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
+					langTrigger = uikit.SettingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
 						return []settingsChoice{
-							{value: "en", label: "English"},
-							{value: "ja", label: "日本語"},
+							{Value: "en", Label: "English"},
+							{Value: "ja", Label: "日本語"},
 						}
 					})
 					// Runs synchronously immediately after SelectBase's popLayer
@@ -1608,7 +1608,7 @@ func TestA11yProgrammaticSelectTabAdvancesFromTriggerWithoutScrollJump(t *testin
 		root.Children(func() {
 			ui.ScrollView().TrackScroll(st).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
-					_, _ = fieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
+					_, _ = uikit.FieldBoxLabeled("active-jobs", locales.FieldMaxJobsLabel(), jobsSig, "3", false)
 					ui.ButtonBase().Label("Next focus stop").Style(style.Height(32)).Children(func() {
 						ui.Text("Next focus stop")
 					})
@@ -1617,10 +1617,10 @@ func TestA11yProgrammaticSelectTabAdvancesFromTriggerWithoutScrollJump(t *testin
 						ui.Text("Before language")
 					})
 					sel := ui.SelectBaseOpen(langSig, langOpen)
-					settingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
+					uikit.SettingsSelectOptions("app-language", locales.SettingsLanguageLabel(), settingsChoiceWidth, langSig, sel, func() []settingsChoice {
 						return []settingsChoice{
-							{value: "en", label: "English"},
-							{value: "ja", label: "日本語"},
+							{Value: "en", Label: "English"},
+							{Value: "ja", Label: "日本語"},
 						}
 					})
 					ui.ButtonBase().Label("After language").Style(style.Height(32)).Children(func() {

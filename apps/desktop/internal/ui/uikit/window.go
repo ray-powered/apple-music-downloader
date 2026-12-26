@@ -18,9 +18,9 @@ func BindWindowApp(c *ui.Context, a Window) {
 	})
 }
 
-// WindowApp resolves the main window for shared controls. Standalone
+// windowApp resolves the main window for shared controls. Standalone
 // widgets and secondary panels need not have an App.
-func WindowApp(c *ui.Context) Window {
+func windowApp(c *ui.Context) Window {
 	v, _ := appsByContext.Load(c)
 	a, _ := v.(Window)
 	return a
@@ -28,5 +28,11 @@ func WindowApp(c *ui.Context) Window {
 
 // Window supplies window-specific behavior to shared controls.
 type Window interface {
+	SettingsContentWidth() float32
+	ObserveUserInput(ev ui.InputEvent)
+	InputSeq() uint64
+	TabSeq() uint64
+	LastInputKey() ui.Key
+	LastInputMods() ui.Modifiers
 	ControlMotion(label string, anim ui.Animation) ui.Animation
 }

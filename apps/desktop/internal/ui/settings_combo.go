@@ -64,7 +64,7 @@ func (a *App) editableCombo(spec editableComboSpec) {
 		off = func() bool { return false }
 	}
 	presetIndex := func(v string) int {
-		return slices.IndexFunc(spec.choices, func(ch settingsChoice) bool { return ch.value == v })
+		return slices.IndexFunc(spec.choices, func(ch settingsChoice) bool { return ch.Value == v })
 	}
 	choice := func() int { return presetIndex(spec.saved()) }
 	selected := ui.NewSignal(ui.Untrack(choice))
@@ -79,7 +79,7 @@ func (a *App) editableCombo(spec editableComboSpec) {
 	text := ui.NewSignal(ui.Untrack(shown))
 	box := ui.Row().Style(
 		style.Dynamic(func() style.Attr {
-			if settingsRowStacked() {
+			if uikit.SettingsRowStacked() {
 				return style.Of(style.Width(style.Fill), style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Shrink(1))
 			}
 			return style.Of(style.Width(settingsChoiceWidth), style.NoShrink(true))
@@ -107,13 +107,13 @@ func (a *App) editableCombo(spec editableComboSpec) {
 			ui.Show(func() bool {
 				return showUnit(in.Focused(), text.Get(), spec.saved())
 			}, func() {
-				fieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, fieldUnitGap, 0, 0), func() {
+				uikit.FieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, fieldUnitGap, 0, 0), func() {
 					ui.Text(spec.unit).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 				}).Disabled(off)
 			})
 		}
 		sel = ui.SelectBaseOpen(selected, open)
-		bindSelectA11yWith(sel.Trigger, spec.title, open.Get, shown, in)
+		uikit.BindSelectA11yWith(sel.Trigger, spec.title, open.Get, shown, in)
 		sel.Trigger.Key(spec.key+"-presets").Label(spec.title).KeepFocus().Disabled(off).FocusRing(false).Style(
 			style.Width(32), style.Height(style.Fill), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center),
 			uikit.StPointerCursor, style.Radius(0, radiusControl, radiusControl, 0),
@@ -188,15 +188,15 @@ func (a *App) editableCombo(spec editableComboSpec) {
 		if bw := box.LayoutBounds().W; bw > 0 {
 			panelW = bw
 		}
-		settingsSelectPanel(panel, panelW)
+		uikit.SettingsSelectPanel(panel, panelW)
 		// The menu anchors to the arrow inside the one-pixel field border.
 		panel.Style(style.Translate(settingsMenuInset+1, 0))
 		for i, ch := range spec.choices {
 			item := sel.Item(i).OnClick(func() {
-				spec.apply(ch.value)
+				spec.apply(ch.Value)
 				leave()
 			})
-			settingsSelectItem(item, ch.label, func() bool { return selected.Get() == i })
+			uikit.SettingsSelectItem(item, ch.Label, func() bool { return selected.Get() == i })
 		}
 		// OnClick also fires when the existing value is already custom.
 		item := sel.Item(-1).OnClick(func() {
@@ -206,7 +206,7 @@ func (a *App) editableCombo(spec editableComboSpec) {
 				in.SetTextSelection(0, math.MaxInt)
 			})
 		})
-		settingsSelectItem(item, locales.FieldCustom(), func() bool { return selected.Get() < 0 })
+		uikit.SettingsSelectItem(item, locales.FieldCustom(), func() bool { return selected.Get() < 0 })
 	}, ui.Placement{Align: style.End, Offset: 5, EdgeMargin: settingsMenuInset + 1 + 4})
 }
 
@@ -217,7 +217,7 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 	saved := func() string { return uikit.ValueText(a.configVal(key)) }
 	choices := make([]settingsChoice, len(f.options))
 	for i, o := range f.options {
-		choices[i] = settingsChoice{value: uikit.ValueText(o.value), label: o.Label()}
+		choices[i] = settingsChoice{Value: uikit.ValueText(o.value), Label: o.Label()}
 	}
 	clearDraft := func() {
 		delete(e.text, key)

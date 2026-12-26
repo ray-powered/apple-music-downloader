@@ -610,14 +610,14 @@ func videoSkeleton(slot int, size func() float32) {
 	ui.Column().Key(slot).Style(
 		mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(size()) }), mygostyle.Gap(videoCaptionGap),
 	).Children(func() {
-		skeleton(1, 1).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(videoRadius),
+		uikit.Skeleton(1, 1).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Radius(videoRadius),
 			mygostyle.Height(func() mygostyle.Length { return mygostyle.Px(size() * 9 / 16) }))
 		ui.Row().Style(mygostyle.Height(videoCaptionHeight), mygostyle.Align(mygostyle.Center)).Children(func() {
 			ui.Column().Style(mygostyle.Grow(1), mygostyle.Gap(8)).Children(func() {
-				skeleton(1, 11).Style(mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(size() * .58) }))
-				skeleton(1, 9).Style(mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(size() * .38) }))
+				uikit.Skeleton(1, 11).Style(mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(size() * .58) }))
+				uikit.Skeleton(1, 9).Style(mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(size() * .38) }))
 			})
-			skeleton(tileControlSize, tileControlSize).Style(mygostyle.Radius(radiusFull))
+			uikit.Skeleton(tileControlSize, tileControlSize).Style(mygostyle.Radius(radiusFull))
 		})
 	})
 }
@@ -1829,7 +1829,7 @@ func (a *App) skeletonTileCard(slot int, round bool, sizeFn func() float32) {
 		textAttrs = append(textAttrs, mygostyle.Align(mygostyle.Center))
 	}
 	ui.Column().Key(slot).Style(tileAttrs...).Children(func() {
-		skeleton(1, 1).Style(
+		uikit.Skeleton(1, 1).Style(
 			mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(sizeFn()) }),
 			mygostyle.Height(func() mygostyle.Length { return mygostyle.Px(sizeFn()) }),
 			mygostyle.Radius(radius),
@@ -1839,7 +1839,7 @@ func (a *App) skeletonTileCard(slot int, round bool, sizeFn func() float32) {
 				mygostyle.Height(tileTitleLineH),
 				mygostyle.Align(mygostyle.Center),
 			).Children(func() {
-				skeleton(1, 10).Style(
+				uikit.Skeleton(1, 10).Style(
 					mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(sizeFn() * titleFrac) }),
 				)
 			})
@@ -1848,7 +1848,7 @@ func (a *App) skeletonTileCard(slot int, round bool, sizeFn func() float32) {
 					mygostyle.Height(tileSubLineH),
 					mygostyle.Align(mygostyle.Center),
 				).Children(func() {
-					skeleton(1, 8).Style(
+					uikit.Skeleton(1, 8).Style(
 						mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(sizeFn() * subFrac) }),
 					)
 				})
@@ -1865,10 +1865,10 @@ func (a *App) skeletonSongCard(slot int, cwFn func() float32) {
 		mygostyle.Background(adaptiveInk.Wash),
 	}
 	ui.Row().Key(slot).Style(cardAttrs...).Children(func() {
-		skeleton(songHeight-2*padTile, songHeight-2*padTile).Style(mygostyle.Radius(radiusControl))
+		uikit.Skeleton(songHeight-2*padTile, songHeight-2*padTile).Style(mygostyle.Radius(radiusControl))
 		ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(8)).Children(func() {
-			skeleton(float32(110+(slot*37)%60), 10).Style(mygostyle.MaxWidth(mygostyle.Percent(100)))
-			skeleton(float32(150+(slot*53)%70), 8).Style(mygostyle.MaxWidth(mygostyle.Percent(100)))
+			uikit.Skeleton(float32(110+(slot*37)%60), 10).Style(mygostyle.MaxWidth(mygostyle.Percent(100)))
+			uikit.Skeleton(float32(150+(slot*53)%70), 8).Style(mygostyle.MaxWidth(mygostyle.Percent(100)))
 		})
 	})
 }

@@ -480,7 +480,7 @@ func TestCloudUploadedTracksDialogVirtualizationAndFineGrainedDelete(t *testing.
 	}
 
 	// Scrolling deep into the 199-track list mounts deep tracks and unmounts top tracks.
-	a.cloud.tracks.listEl.ScrollTo(150, 0)
+	a.cloud.Tracks.ListEl.ScrollTo(150, 0)
 	tt.Frame()
 	tt.Frame()
 	deepMounted := countUniqueMountedPrefix(tt, "CloudTrack ")

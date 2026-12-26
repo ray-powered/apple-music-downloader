@@ -260,7 +260,7 @@ func TestSettingsAndSearchSegmentFirstPaint(t *testing.T) {
 		ui.OnCleanup(func() { a.forgetTheme(c) })
 		ui.Show(shown.Get, func() {
 			ui.Column().Children(func() {
-				choices = settingsSegments("theme", ui.NewSignal(0), []string{locales.SettingsThemeSystem(), locales.SettingsThemeLight(), locales.SettingsThemeDark()})
+				choices = uikit.SettingsSegments("theme", ui.NewSignal(0), []string{locales.SettingsThemeSystem(), locales.SettingsThemeLight(), locales.SettingsThemeDark()})
 				a.groupPills(&a.Store.Search)
 			})
 		})

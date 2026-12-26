@@ -537,10 +537,10 @@ func TestNowPlayingLyricChoiceFollowsSongWithoutSeeking(t *testing.T) {
 		tt.MoveTo(btn.Center())
 		click(locales.PlayerLyricDetail())
 		tt.Advance(4 * time.Second)
-		click(ch.label)
+		click(ch.Label)
 		r, ok := tt.Find("空")
-		if !ok || r.Y != base.Y || (r.H > base.H) != (ch.value != "") || a.Settings.LyricDetail != ch.value {
-			t.Fatalf("detail=%q, settings=%q earlier=%v now=%v", ch.value, a.Settings.LyricDetail, base, r)
+		if !ok || r.Y != base.Y || (r.H > base.H) != (ch.Value != "") || a.Settings.LyricDetail != ch.Value {
+			t.Fatalf("detail=%q, settings=%q earlier=%v now=%v", ch.Value, a.Settings.LyricDetail, base, r)
 		}
 	}
 	// A missing or identical subtitle has no visible effect. A later

@@ -68,7 +68,7 @@ func (a *App) musicVideoSettings() {
 				}).Style(s.FontSize(12.5), s.TextColor(adaptiveInk.Bad))
 				return
 			}
-			skeletonCard().Style(s.Radius(radiusTile), s.Gap(12)).Children(func() {
+			uikit.SkeletonCard().Style(s.Radius(radiusTile), s.Gap(12)).Children(func() {
 				pulse := a.settingsSkeletonPulse("music_video")
 				for i := range 4 {
 					ui.Box().Key(i).Style(
@@ -101,8 +101,8 @@ func (a *App) mvQualityGroup() {
 
 	ui.Column().Key("group-VideoQuality").Style(s.Gap(8)).Children(func() {
 		a.groupHeading(fieldGroupLabel("VideoQuality"), qualityFields)
-		settingsGroupCard("fields-VideoQuality").Children(func() {
-			settingsRows(func() {
+		uikit.SettingsGroupCard("fields-VideoQuality").Children(func() {
+			uikit.SettingsRows(func() {
 				a.mvFieldRow(qField, false, a.mvQualityHelp)
 				a.mvFieldRow(cField, false, a.mvCodecHelp)
 			})
@@ -129,8 +129,8 @@ func (a *App) mvSubtitlesGroup() {
 	subFields := []*configField{embedField, filesField}
 	ui.Column().Key("group-MVSubtitles").Style(s.Gap(8)).Children(func() {
 		a.groupHeading(fieldGroupLabel("MVSubtitles"), subFields)
-		settingsGroupCard("fields-MVSubtitles").Children(func() {
-			settingsRows(func() {
+		uikit.SettingsGroupCard("fields-MVSubtitles").Children(func() {
+			uikit.SettingsRows(func() {
 				a.fieldRow(embedField)
 				a.fieldRow(filesField)
 			})
@@ -146,7 +146,7 @@ func (a *App) mvFilePathGroup() {
 	}
 	ui.Column().Key("group-MVFileNames").Style(s.Gap(8)).Children(func() {
 		a.groupHeading(fieldGroupLabel("File names"), []*configField{pField})
-		settingsGroupCard("fields-MVFileNames").Children(func() {
+		uikit.SettingsGroupCard("fields-MVFileNames").Children(func() {
 			a.fieldRow(pField)
 		})
 	})
@@ -243,16 +243,16 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 		s.Gap(6), s.Padding(8, 0), s.MinHeight(settingsHelpHeight), s.Justify(s.Center),
 	).Children(func() {
 		ui.Row().Style(s.Dynamic(func() s.Attr {
-			if settingsRowStacked() {
+			if uikit.SettingsRowStacked() {
 				return s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Gap(8))
 			}
 			return s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12))
 		})).Children(func() {
-			ui.Column().Style(s.MinWidth(0), s.Gap(2), settingsLabelOpacity(off), settingsRowLabelColStyle()).Children(func() {
+			ui.Column().Style(s.MinWidth(0), s.Gap(2), uikit.SettingsLabelOpacity(off), uikit.SettingsRowLabelColStyle()).Children(func() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-					lbl := ui.Text(f.Label()).TooltipTruncated().Style(settingsRowTitleStyle())
+					lbl := ui.Text(f.Label()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
 					if child {
-						lbl.Style(childLabel())
+						lbl.Style(uikit.ChildLabel())
 					}
 					ui.DynamicOn(lockedBy, func(src string) {
 						if src != "" {
@@ -278,7 +278,7 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 						txt, _ := helpFn()
 						return txt
 					}).TooltipTruncated().Style(
-						s.FontSize(12), settingsHelpTextStyle(),
+						s.FontSize(12), uikit.SettingsHelpTextStyle(),
 						s.TextColor(func() s.Color {
 							_, warn := helpFn()
 							if warn {
@@ -304,13 +304,13 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 func (a *App) drmKeyPoolGroup() {
 	ui.Column().Key("group-DRMKeys").Style(s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Dynamic(func() s.Attr {
-			if settingsRowStacked() {
+			if uikit.SettingsRowStacked() {
 				return s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Gap(4))
 			}
 			return s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10))
 		})).Children(func() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				settingsHeading(locales.FieldGroupDRMKeys()).Style(s.NoShrink(true))
+				uikit.SettingsHeading(locales.FieldGroupDRMKeys()).Style(s.NoShrink(true))
 				ui.Text(func() string {
 					_ = a.sig.revDRM.Get()
 					capMax := a.Store.DRM.MaxCredentials
@@ -320,14 +320,14 @@ func (a *App) drmKeyPoolGroup() {
 					return fmt.Sprintf("%d/%d", len(a.Store.DRM.Credentials), capMax)
 				}).Style(s.Font(MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(adaptiveInk.Faint), s.NoShrink(true))
 			})
-			ui.Show(func() bool { return !settingsRowStacked() }, func() {
+			ui.Show(func() bool { return !uikit.SettingsRowStacked() }, func() {
 				ui.Box().Style(s.Grow(1))
 			})
 			ui.Text(locales.DrmPoolPrivacyHint()).TooltipTruncated().Style(
 				s.FontSize(11.5), s.TextColor(adaptiveInk.Faint),
 				s.Shrink(1), s.MinWidth(0),
 				s.Dynamic(func() s.Attr {
-					if settingsRowStacked() {
+					if uikit.SettingsRowStacked() {
 						return s.Of(s.SingleLine(false), s.LineHeight(1.35))
 					}
 					return s.Of(s.SingleLine(true), s.Ellipsis("…"))
@@ -335,12 +335,12 @@ func (a *App) drmKeyPoolGroup() {
 			)
 		})
 
-		settingsGroupCard("fields-drm-pool").Style(s.Padding(12, padCard, 14, padCard), s.Gap(10)).Children(func() {
+		uikit.SettingsGroupCard("fields-drm-pool").Style(s.Padding(12, padCard, 14, padCard), s.Gap(10)).Children(func() {
 			ui.Show(func() bool { return a.mvSupported() && !a.drmPoolSupported() }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.DrmPoolNeedsLicenseBackend()).TooltipTruncated().Style(
 						s.FontSize(11.5), s.TextColor(adaptiveInk.Muted),
-						s.MinWidth(0), settingsHelpTextStyle(),
+						s.MinWidth(0), uikit.SettingsHelpTextStyle(),
 					)
 					ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(adaptiveInk.Line))
 				})
@@ -401,7 +401,7 @@ func (a *App) drmPoolHeaderRow() {
 			verifying: a.Store.DRM.VerifyingAll,
 			canPick:   a.PickDRMFile != nil,
 			locked:    !a.drmPoolSupported(),
-			stacked:   settingsRowStacked(),
+			stacked:   uikit.SettingsRowStacked(),
 		}
 	}, func(hk headKey) {
 		importLbl := locales.DrmPoolImport()
@@ -448,7 +448,7 @@ func (a *App) drmPoolHeaderRow() {
 					ui.Text(locales.DrmPoolOrderHint()).TooltipTruncated().Style(
 						s.FontSize(12), s.TextColor(adaptiveInk.Muted),
 						s.SingleLine(false), s.LineHeight(1.4),
-						settingsLabelOpacity(a.drmPoolMissing),
+						uikit.SettingsLabelOpacity(a.drmPoolMissing),
 					)
 				}
 			})
@@ -459,8 +459,8 @@ func (a *App) drmPoolHeaderRow() {
 			if hk.count > 0 {
 				ui.Text(locales.DrmPoolOrderHint()).TooltipTruncated().Style(
 					s.FontSize(12), s.TextColor(adaptiveInk.Muted),
-					s.Grow(1), s.Shrink(1), s.MinWidth(0), settingsHelpTextStyle(),
-					settingsLabelOpacity(a.drmPoolMissing),
+					s.Grow(1), s.Shrink(1), s.MinWidth(0), uikit.SettingsHelpTextStyle(),
+					uikit.SettingsLabelOpacity(a.drmPoolMissing),
 				)
 				renderVerify()
 			}
@@ -475,15 +475,15 @@ func (a *App) drmPoolEmptyRow() {
 		locked    bool
 	}
 	ui.Row().Key("drm-pool-empty").Style(s.Padding(2, 0), s.Dynamic(func() s.Attr {
-		if settingsRowStacked() {
+		if uikit.SettingsRowStacked() {
 			return s.Of(s.Direction(s.Vertical), s.Align(s.Start), s.Gap(8))
 		}
 		return s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12))
 	})).Children(func() {
-		ui.Column().Style(s.MinWidth(0), s.Gap(2), settingsLabelOpacity(a.drmPoolMissing), settingsRowLabelColStyle()).Children(func() {
-			ui.Text(locales.DrmPoolEmptyTitle()).TooltipTruncated().Style(settingsRowTitleStyle())
+		ui.Column().Style(s.MinWidth(0), s.Gap(2), uikit.SettingsLabelOpacity(a.drmPoolMissing), uikit.SettingsRowLabelColStyle()).Children(func() {
+			ui.Text(locales.DrmPoolEmptyTitle()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
 			ui.Text(locales.DrmPoolEmptyHelp()).TooltipTruncated().Style(
-				s.FontSize(12), s.TextColor(adaptiveInk.Muted), settingsHelpTextStyle(),
+				s.FontSize(12), s.TextColor(adaptiveInk.Muted), uikit.SettingsHelpTextStyle(),
 			)
 		})
 		ui.DynamicOn(func() emptyKey {
@@ -602,7 +602,7 @@ func (a *App) drmOrderField() {
 						}),
 						s.Shrink(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"),
 					)
-					ui.Show(func() bool { return !settingsRowStacked() }, func() {
+					ui.Show(func() bool { return !uikit.SettingsRowStacked() }, func() {
 						ui.Text(func() string {
 							return drmKindTag(credOf(id))
 						}).Style(
@@ -613,7 +613,7 @@ func (a *App) drmOrderField() {
 				})
 				ui.Text(func() string {
 					sub := drmSubtitle(credOf(id), a.isDRMVerifying(id))
-					if settingsRowStacked() {
+					if uikit.SettingsRowStacked() {
 						return drmKindTag(credOf(id)) + " · " + sub
 					}
 					return sub

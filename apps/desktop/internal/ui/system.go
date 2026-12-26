@@ -186,7 +186,7 @@ func statusCard(key string, span int, ic *ui.SVG, title string, chips, body func
 	el.Children(func() {
 		ui.Row().Style(style.Height(22), style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Icon(ic).Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted))
-			settingsHeading(title).Style(style.NoShrink(true))
+			uikit.SettingsHeading(title).Style(style.NoShrink(true))
 			ui.Spacer()
 			chips()
 		})

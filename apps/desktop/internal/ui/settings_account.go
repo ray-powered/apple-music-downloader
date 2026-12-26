@@ -387,7 +387,7 @@ func (a *App) credentials(another bool) {
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 	})).Children(func() {
-		user := field("apple-id", f.userSig, locales.AccountAppleID(), false)
+		user := uikit.Field("apple-id", f.userSig, locales.AccountAppleID(), false)
 		user.OnChange(func() {
 			f.user = f.userSig.Peek()
 			a.Sync()
@@ -542,7 +542,7 @@ func (a *App) logoutDialog() {
 			a.Sync()
 		}
 		if !named {
-			in := field("logout-id", f.logoutSig, locales.AccountAppleID(), false)
+			in := uikit.Field("logout-id", f.logoutSig, locales.AccountAppleID(), false)
 			in.OnChange(func() {
 				f.logout = f.logoutSig.Peek()
 				a.Sync()

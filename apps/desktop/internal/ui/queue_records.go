@@ -427,7 +427,7 @@ func (a *App) recordDisplayName(r *store.Record) string {
 			}
 		}
 	}
-	return recordName(*r)
+	return uikit.RecordName(*r)
 }
 
 // recordSub is a record's second line: its artist or curator and its kind,
@@ -444,7 +444,7 @@ func (a *App) recordSub(r *store.Record) string {
 		if last := a.Store.LastRun(r.Ref); last != nil {
 			_ = a.jobRev(last.ID)
 			if track := a.singleTrackTitle(last, r); track != "" {
-				alb := recordName(*r)
+				alb := uikit.RecordName(*r)
 				if alb != "" && !strings.EqualFold(alb, track) {
 					if r.By != "" {
 						return r.By + " · " + alb
@@ -527,18 +527,6 @@ func (a *App) region(sf string) string {
 }
 
 func (a *App) recordRegion(r *store.Record) string { return a.region(r.Storefront) }
-
-// recordName is a record's name, or its id while it was never read.
-func recordName(r store.Record) string {
-	if r.Name != "" {
-		if r.Ref.Kind == domain.ResourceAlbum {
-			_, name := store.AlbumKind(r.Name)
-			return name
-		}
-		return r.Name
-	}
-	return locales.RecordNotReadYetID(r.Ref.ID)
-}
 
 // recordPill is a record's state: in the queue wins, then paused, then
 // gone from Apple, then failed tracks, then how much is downloaded.
@@ -685,7 +673,7 @@ func (a *App) rowMenu(m *ui.Menu, r *store.Record, j *store.Job) {
 	}
 	name := ""
 	if r != nil {
-		name = recordName(*r)
+		name = uikit.RecordName(*r)
 	}
 	paused := r != nil && r.Paused && r.State != domain.RecordComplete
 	switch {
@@ -804,7 +792,7 @@ func (a *App) removeDialog() {
 		if r == nil {
 			return
 		}
-		title := locales.RecordRemoveTitle(clip(recordName(*r), 48))
+		title := locales.RecordRemoveTitle(clip(uikit.RecordName(*r), 48))
 		panel.Key("remove").Role(ui.RoleAlertDialog).Label(title).Style(a.dialogWidth(440))
 		ui.Text(title).Style(style.FontSize(15), style.FontWeight(650), style.MaxLines(2), style.Ellipsis("…"))
 		bodyEl := ui.Text(locales.RecordRemoveBody()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
@@ -816,7 +804,7 @@ func (a *App) removeDialog() {
 				a.Sync()
 			})
 			button(buttonPrimary, locales.ActionRemove(), nil).Style(style.Background(adaptiveInk.Bad)).OnClick(func() {
-				a.Store.RemoveRecord(r.Ref, recordName(*r))
+				a.Store.RemoveRecord(r.Ref, uikit.RecordName(*r))
 				a.removeOpen = false
 				a.removing = nil
 				a.Sync()

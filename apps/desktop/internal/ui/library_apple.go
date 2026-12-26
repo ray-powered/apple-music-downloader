@@ -816,10 +816,10 @@ func (a *App) appleReadingSkeleton(kind string) {
 							style.Padding(8, 0), style.Gap(12), style.Align(style.Center),
 							style.BorderColor(adaptiveInk.Line), style.BorderWidth(0, 0, 1, 0),
 						).Children(func() {
-							skeleton(40, 40)
+							uikit.Skeleton(40, 40)
 							ui.Column().Style(style.Grow(1), style.Gap(6)).Children(func() {
-								skeleton(float32(140+(i*47)%140), 12)
-								skeleton(float32(90+(i*31)%100), 10)
+								uikit.Skeleton(float32(140+(i*47)%140), 12)
+								uikit.Skeleton(float32(90+(i*31)%100), 10)
 							})
 						})
 					}
@@ -836,10 +836,10 @@ func (a *App) appleReadingSkeleton(kind string) {
 					ui.Row().Key(r).Style(style.Gap(tileGap)).Children(func() {
 						for c := range cols {
 							ui.Column().Key(c).Style(style.Width(size), style.Gap(10)).Children(func() {
-								skeleton(size, size).Style(style.Radius(radiusCover))
+								uikit.Skeleton(size, size).Style(style.Radius(radiusCover))
 								ui.Column().Style(style.Gap(5)).Children(func() {
-									skeleton(size*0.78, 12)
-									skeleton(size*0.52, 10)
+									uikit.Skeleton(size*0.78, 12)
+									uikit.Skeleton(size*0.52, 10)
 								})
 							})
 						}
@@ -1077,7 +1077,7 @@ func (a *App) appleFilterField() {
 				_ = a.sig.revLibraryUI.Get()
 				return f.currentFilter(true) != ""
 			}
-			fieldBoxAdornment(func() { uikit.FocusInputFrame(c, wrap, in) }, style.Pad(0, 0, 0, 10), func() {
+			uikit.FieldBoxAdornment(func() { uikit.FocusInputFrame(c, wrap, in) }, style.Pad(0, 0, 0, 10), func() {
 				ui.Icon(icSearch).Style(style.FontSize(13), style.TextColor(adaptiveInk.Faint))
 			})
 			in = ui.TextInputBase(f.filterSig).Placeholder(phFn)

@@ -192,7 +192,7 @@ func (a *App) hookList() {
 		})
 		// The master switch is the card's first row, as a section's own switch
 		// is among its fields (fieldRow).
-		settingsGroup("hook-list", func() {
+		uikit.SettingsGroup("hook-list", func() {
 			// Built from the right, so the switch, not its title, is what
 			// "Run hooks" names first.
 			ui.Row().Key("hooks-on-row").Style(style.Reverse(true), style.Gap(12), style.Padding(12, 0, 12, 0), style.MinHeight(54), style.Align(style.Center)).Children(func() {
@@ -1312,7 +1312,7 @@ func (a *App) hookForm(d *hookSheet) {
 		if d.editing == "" || d.preset == execPresetID {
 			ui.Column().Style(style.Gap(6)).Children(func() {
 				formLabel(locales.HookName())
-				in := fieldLabeled("hook-name", locales.HookName(), d.nameSig, "", true)
+				in := uikit.FieldLabeled("hook-name", locales.HookName(), d.nameSig, "", true)
 				maybeAutoFocus(in.Element)
 				in.OnChange(func() {
 					d.name = d.nameSig.Peek()
@@ -1353,7 +1353,7 @@ func (a *App) hookForm(d *hookSheet) {
 					case len(f.Choices) > 0:
 						chSig := d.choiceSigs[f.Key]
 						ui.Row().Children(func() {
-							track := settingsSegments(key, chSig, f.Choices)
+							track := uikit.SettingsSegments(key, chSig, f.Choices)
 							track.OnChange(func() {
 								*d.choice[f.Key] = chSig.Peek()
 								clearErr()
@@ -1377,9 +1377,9 @@ func (a *App) hookForm(d *hookSheet) {
 						fSig := d.fieldSigs[f.Key]
 						var in *ui.TextInputElement
 						if f.Secret {
-							_, in = fieldBoxSecretLabeled(key, fieldLabel, fSig, d.secretShown[f.Key], placeholder, true)
+							_, in = uikit.FieldBoxSecretLabeled(key, fieldLabel, fSig, d.secretShown[f.Key], placeholder, true)
 						} else {
-							in = fieldLabeled(key, fieldLabel, fSig, placeholder, true)
+							in = uikit.FieldLabeled(key, fieldLabel, fSig, placeholder, true)
 						}
 						maybeAutoFocus(in.Element)
 						in.OnChange(func() {
@@ -1486,7 +1486,7 @@ func (a *App) hookForm(d *hookSheet) {
 		if a.hookSheetIsLibrary(d) {
 			ui.Column().Style(style.Gap(6)).Children(func() {
 				formLabel(locales.HookDebounceSeconds())
-				in := fieldLabeled("hook-debounce", locales.HookDebounceSeconds(), d.debounceSig, locales.HookDebouncePlaceholder(), true)
+				in := uikit.FieldLabeled("hook-debounce", locales.HookDebounceSeconds(), d.debounceSig, locales.HookDebouncePlaceholder(), true)
 				maybeAutoFocus(in.Element)
 				in.OnChange(func() {
 					d.debounce = d.debounceSig.Peek()

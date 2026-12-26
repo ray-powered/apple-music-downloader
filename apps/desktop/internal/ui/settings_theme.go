@@ -693,18 +693,18 @@ func (a *App) themePairingRow() {
 			cur := ui.NewSignal(ui.Untrack(read))
 			ui.Watch(read, func(v, _ string) { cur.Set(v) })
 			ui.Row().Style(style.Gap(8), style.Dynamic(func() style.Attr {
-				if settingsRowStacked() {
+				if uikit.SettingsRowStacked() {
 					return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.MinHeight(settingsRowHeight))
 				}
 				return style.Of(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(settingsRowHeight))
 			})).Children(func() {
-				ui.Text(title).Style(childLabel(), style.Dynamic(func() style.Attr {
-					if settingsRowStacked() {
+				ui.Text(title).Style(uikit.ChildLabel(), style.Dynamic(func() style.Attr {
+					if uikit.SettingsRowStacked() {
 						return style.Of()
 					}
 					return style.Of(style.Grow(1))
 				}))
-				settingsSelect(key, title, settingsChoiceWidth, cur, opts).OnChange(func() {
+				uikit.SettingsSelect(key, title, settingsChoiceWidth, cur, opts).OnChange(func() {
 					if a.Store == nil {
 						return
 					}
@@ -733,13 +733,13 @@ func (a *App) themeStudio(c *ui.Context) {
 	uikit.SettingsCard().Style(style.Gap(14)).Children(func() {
 		// Studio Header: Name input + Dark/Light editing switch + live WCAG contrast + Save/Cancel.
 		ui.Row().Style(style.Gap(10), style.Wrap(true), style.Align(style.Center)).Children(func() {
-			nameIn := field("theme-studio-name", ed.nameSig, locales.SettingsThemeNamePlaceholder(), false)
+			nameIn := uikit.Field("theme-studio-name", ed.nameSig, locales.SettingsThemeNamePlaceholder(), false)
 			nameIn.Style(style.MinWidth(160), style.Grow(1))
 			nameIn.OnChange(func() {
 				ed.draft.Name = ed.nameSig.Peek()
 			})
 
-			sideTrack := settingsSegments("theme-studio-side", ed.sideSig, []string{
+			sideTrack := uikit.SettingsSegments("theme-studio-side", ed.sideSig, []string{
 				locales.SettingsThemeEditDark(),
 				locales.SettingsThemeEditLight(),
 			})
@@ -807,7 +807,7 @@ func (a *App) themeStudio(c *ui.Context) {
 		}
 		ui.Column().Style(style.Gap(10)).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				settingsHeading(locales.SettingsThemeCoreColors()).Style(style.Grow(1))
+				uikit.SettingsHeading(locales.SettingsThemeCoreColors()).Style(style.Grow(1))
 				title := locales.SettingsThemeFollowOSAccent()
 				ui.Text(title).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
 				uikit.Toggle("theme-system-accent", ed.osAccentSig, title).OnChange(func() {
@@ -840,7 +840,7 @@ func (a *App) themeStudio(c *ui.Context) {
 		ui.Column().Style(style.Gap(10)).Children(func() {
 			ui.Row().Style(style.Gap(12), style.Wrap(true), style.Align(style.Center)).Children(func() {
 				ui.Text(locales.SettingsThemeBackground()).Style(style.FontSize(13), style.FontWeight(600), style.Grow(1))
-				bgTrack := settingsSegments("theme-bg-mode", ed.bgModeSig, []string{
+				bgTrack := uikit.SettingsSegments("theme-bg-mode", ed.bgModeSig, []string{
 					locales.SettingsThemeBgNone(),
 					locales.SettingsThemeBgImage(),
 					locales.SettingsThemeBgAlbum(),
@@ -877,7 +877,7 @@ func (a *App) themeStudio(c *ui.Context) {
 				ui.Show(func() bool { return ed.bgModeSig.Get() == 1 }, func() {
 					ui.Box().Style(a.settingsInputColumns(), style.Align(style.Center), style.Gap(8), style.Padding(8, 0), a.settingsReveal()).Children(func() {
 						ui.Row().Style(style.Gap(8), style.Height(32), style.Align(style.Center)).Children(func() {
-							ui.Text(locales.SettingsThemeImageSource()).Style(childLabel(), style.NoShrink(true))
+							ui.Text(locales.SettingsThemeImageSource()).Style(uikit.ChildLabel(), style.NoShrink(true))
 							ui.Show(func() bool {
 								_ = a.sig.revThemeDraft.Get()
 								bg := ed.draft.BackgroundFor(ed.previewSide != "light")
@@ -915,7 +915,7 @@ func (a *App) themeStudio(c *ui.Context) {
 							}).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 						})
 						ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
-							urlIn := field("theme-bg-url", ed.bgURLSig, locales.SettingsThemeImageURLPlaceholder(), true)
+							urlIn := uikit.Field("theme-bg-url", ed.bgURLSig, locales.SettingsThemeImageURLPlaceholder(), true)
 							urlIn.Style(style.MinWidth(120))
 							urlIn.OnChange(func() {
 								ed.uploadGen++
@@ -990,7 +990,7 @@ func (a *App) themeStudio(c *ui.Context) {
 						if phone {
 							ui.Column().Key(key).Style(style.Width(style.Fill), style.Padding(10, 0), style.Gap(6)).Children(func() {
 								ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
-									ui.Text(titleFn).Style(childLabel(), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+									ui.Text(titleFn).Style(uikit.ChildLabel(), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 									readout()
 								})
 								ui.Slider(sig, lo, hi).Label(titleFn).Style(style.Width(style.Fill)).OnChange(func() {
@@ -1001,7 +1001,7 @@ func (a *App) themeStudio(c *ui.Context) {
 							return
 						}
 						ui.Row().Key(key).Style(style.Height(settingsRowHeight), style.Gap(12), style.Align(style.Center)).Children(func() {
-							ui.Text(titleFn).Style(childLabel(), style.Grow(1), style.SingleLine(true))
+							ui.Text(titleFn).Style(uikit.ChildLabel(), style.Grow(1), style.SingleLine(true))
 							ui.Slider(sig, lo, hi).Label(titleFn).Style(style.Width(260), style.Shrink(1)).OnChange(func() {
 								apply(sig.Peek())
 								notifyDraft()
@@ -1032,7 +1032,7 @@ func (a *App) themeStudio(c *ui.Context) {
 			// Album ambient glow mode.
 			ui.Row().Style(style.Gap(12), style.Wrap(true), style.Align(style.Center)).Children(func() {
 				ui.Text(locales.SettingsThemeGlow()).Style(style.FontSize(13), style.FontWeight(600), style.Grow(1))
-				glowTrack := settingsSegments("theme-glow-mode", ed.glowSig, []string{
+				glowTrack := uikit.SettingsSegments("theme-glow-mode", ed.glowSig, []string{
 					locales.SettingsThemeGlowAdaptive(),
 					locales.SettingsThemeGlowSubtle(),
 					locales.SettingsThemeGlowOff(),
@@ -1088,7 +1088,7 @@ func (a *App) themeStudio(c *ui.Context) {
 					colorRow("c-bad", locales.SettingsThemeColorBad(), ed.colBad, func(h string) { ed.activeColors().Bad = h })
 					colorRow("c-skip", locales.SettingsThemeColorSkip(), ed.colSkip, func(h string) { ed.activeColors().Skip = h })
 				})
-				settingsSwitch("theme-unified-tiles", ed.unifiedTilesSig, locales.SettingsThemeUnifiedTiles(), "").OnChange(func() {
+				uikit.SettingsSwitch("theme-unified-tiles", ed.unifiedTilesSig, locales.SettingsThemeUnifiedTiles(), "").OnChange(func() {
 					ed.activeColors().UnifiedTiles = ed.unifiedTilesSig.Peek()
 					notifyDraft()
 				})

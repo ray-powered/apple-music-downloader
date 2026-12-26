@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,7 +15,7 @@ var (
 	popupCloseDepth = map[*ui.Context]int{}
 )
 
-func MarkPopupClosing(c *ui.Context) {
+func markPopupClosing(c *ui.Context) {
 	if c == nil {
 		return
 	}
@@ -23,7 +24,7 @@ func MarkPopupClosing(c *ui.Context) {
 	popupCloseMu.Unlock()
 }
 
-func UnmarkPopupClosing(c *ui.Context) {
+func unmarkPopupClosing(c *ui.Context) {
 	if c == nil {
 		return
 	}
@@ -447,4 +448,38 @@ func IconWellFn(size float32, bg func() style.Color, extra ...style.Attr) ui.Ele
 	)
 	attrs = append(attrs, extra...)
 	return ui.Box().Style(attrs...)
+}
+
+// SkeletonPulse returns a shared breathing opacity attribute for skeleton
+// placeholders, falling back to a steady opacity under ReduceMotion or when
+// the window is hidden.
+func SkeletonPulse() style.Attr {
+	if c := ui.Current(); c != nil && ui.Untrack(func() bool { return c.Preferences().ReduceMotion || c.WindowHidden().Get() }) {
+		return style.Opacity(0.75)
+	}
+	pulse := ui.Loop(1400*time.Millisecond, ui.Bounce(ui.EaseInOut))
+	return ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() })
+}
+
+// Skeleton is a translucent, shimmering placeholder bar. All skeleton shapes
+// derive from foreground-alpha ink (Wash / Track) rather than opaque surface
+// tokens (Raise) so they blend uniformly over both solid and wallpaper themes.
+func Skeleton(w, h float32) ui.Element {
+	widthAttr := style.Width(style.Fill)
+	if w > 0 {
+		widthAttr = style.Width(w)
+	}
+	return ui.Box().Style(
+		widthAttr, style.Height(h), style.Radius(uitheme.RadiusInner), style.Background(uitheme.AdaptiveInk.Track),
+		SkeletonPulse(),
+	)
+}
+
+// SkeletonCard is a translucent card-shaped skeleton container matching card()'s
+// padding and radius without using opaque adaptiveInk.Raise.
+func SkeletonCard() ui.Element {
+	return ui.Column().Style(
+		style.Padding(uitheme.PadCard), style.Gap(10), style.Radius(uitheme.RadiusCard),
+		style.Background(uitheme.AdaptiveInk.Wash),
+	)
 }

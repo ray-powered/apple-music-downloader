@@ -18,6 +18,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	cloudui "amdl/apps/desktop/internal/ui/cloud"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -194,7 +195,7 @@ func TestCloudLibraryMenuUploadDuplicatePromptAndSidebarCard(t *testing.T) {
 		t.Fatalf("expand metadata: %v", err)
 	}
 	tt.Frame()
-	a.cloud.upload.items[0].meta.title.Set("Sweet Edited")
+	a.cloud.Upload.Items[0].Meta.Title.Set("Sweet Edited")
 	tt.Frame()
 
 	// Submit duplicate override -> closes dialog and shows left-bottom sidebar card.
@@ -312,13 +313,13 @@ func TestCloudFolderDropMultiTrackBatchAndPartialDuplicateSkip(t *testing.T) {
 		t.Fatalf("expected album batch summary + In cloud pill + Re-upload all, got: %q", tt.Texts())
 	}
 	// Verify natural sort order (01, 02, 03).
-	items := a.cloud.upload.items
-	if len(items) != 3 || items[0].name != "01-one.mp3" || items[1].name != "02-two.mp3" || items[2].name != "03-three.mp3" {
+	items := a.cloud.Upload.Items
+	if len(items) != 3 || items[0].Name != "01-one.mp3" || items[1].Name != "02-two.mp3" || items[2].Name != "03-three.mp3" {
 		t.Fatalf("unexpected natural sort order: %+v", items)
 	}
 	// Edit shared album info + individual track 2 title.
-	a.cloud.upload.albumMeta.Peek().album.Set("Edited Album")
-	items[1].meta.title.Set("Track Two Edited")
+	a.cloud.Upload.AlbumMeta.Peek().Album.Set("Edited Album")
+	items[1].Meta.Title.Set("Track Two Edited")
 	tt.Frame()
 
 	// Click "Upload remaining (2)" -> skips duplicate track 1 on the wire and uploads only tracks 2 & 3!
@@ -459,21 +460,21 @@ func TestCloudUploadedTracksFullMetadataEditPatch(t *testing.T) {
 	}
 	tt.Frame()
 	// Verify readback pre-populated the 6 newly parsed fields.
-	m := a.cloud.tracks.meta
-	if m.composer.Peek() != "Old Composer" || m.comment.Peek() != "Old note" || m.discNum.Peek() != "1" || m.rating.Peek() != 3 {
-		t.Fatalf("missing pre-populated fields: composer=%q comment=%q disc=%q rating=%d", m.composer.Peek(), m.comment.Peek(), m.discNum.Peek(), m.rating.Peek())
+	m := a.cloud.Tracks.Meta
+	if m.Composer.Peek() != "Old Composer" || m.Comment.Peek() != "Old note" || m.DiscNum.Peek() != "1" || m.Rating.Peek() != 3 {
+		t.Fatalf("missing pre-populated fields: composer=%q comment=%q disc=%q rating=%d", m.Composer.Peek(), m.Comment.Peek(), m.DiscNum.Peek(), m.Rating.Peek())
 	}
 	// Mutate Composer, Comment, DiscNumber, Compilation, Rating — leave Title/Artist untouched.
-	m.composer.Set("Deguchi Ryo")
-	m.comment.Set("Updated note")
-	m.discNum.Set("2")
-	m.compilation.Set(1)
-	m.rating.Set(5)
+	m.Composer.Set("Deguchi Ryo")
+	m.Comment.Set("Updated note")
+	m.DiscNum.Set("2")
+	m.Compilation.Set(1)
+	m.Rating.Set(5)
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatalf("click Save: %v", err)
 	}
-	run(func() bool { tt.Frame(); return a.cloud.tracks.editing.Peek() == nil })
+	run(func() bool { tt.Frame(); return a.cloud.Tracks.Editing.Peek() == nil })
 	req := <-edits
 	if len(req.Edits) != 1 {
 		t.Fatalf("edits = %+v", req)
@@ -843,19 +844,19 @@ func TestCloudUploadDraftMutationsEditValidationAndEscape(t *testing.T) {
 	// D-01: album edits survive remove (3->2), duplicate no-op (no extra check), and shrink (2->1).
 	nextPick = AudioSelection{Files: []PickedAudioFile{{Name: "01.mp3", Data: mp1, Size: int64(len(mp1))}, {Name: "02.mp3", Data: mp2, Size: int64(len(mp2))}, {Name: "03.mp3", Data: mp3, Size: int64(len(mp3))}}}
 	_ = tt.Click(locales.CloudChooseFiles())
-	run(func() bool { tt.Frame(); return len(a.cloud.upload.items) == 3 && !a.Store.Cloud.CheckingDuplicate })
-	a.cloud.upload.albumMeta.Peek().album.Set("Custom Album")
-	a.cloud.upload.albumMeta.Peek().year.Set("2026")
+	run(func() bool { tt.Frame(); return len(a.cloud.Upload.Items) == 3 && !a.Store.Cloud.CheckingDuplicate })
+	a.cloud.Upload.AlbumMeta.Peek().Album.Set("Custom Album")
+	a.cloud.Upload.AlbumMeta.Peek().Year.Set("2026")
 	_ = tt.Click(locales.ActionRemove())
-	run(func() bool { tt.Frame(); return len(a.cloud.upload.items) == 2 && !a.Store.Cloud.CheckingDuplicate })
-	if am := a.cloud.upload.albumMeta.Peek(); am.album.Peek() != "Custom Album" || am.year.Peek() != "2026" || am.artist.Peek() != "Orig Artist" {
-		t.Fatalf("remove 3->2 broke album meta: album=%q year=%q artist=%q", am.album.Peek(), am.year.Peek(), am.artist.Peek())
+	run(func() bool { tt.Frame(); return len(a.cloud.Upload.Items) == 2 && !a.Store.Cloud.CheckingDuplicate })
+	if am := a.cloud.Upload.AlbumMeta.Peek(); am.Album.Peek() != "Custom Album" || am.Year.Peek() != "2026" || am.Artist.Peek() != "Orig Artist" {
+		t.Fatalf("remove 3->2 broke album meta: album=%q year=%q artist=%q", am.Album.Peek(), am.Year.Peek(), am.Artist.Peek())
 	}
 	nextPick = AudioSelection{Files: []PickedAudioFile{{Name: "02.mp3", Data: mp2, Size: int64(len(mp2))}}}
 	beforeChecks := checks.Load()
 	_ = tt.Click(locales.CloudAddMore())
 	tt.Frame()
-	if checks.Load() != beforeChecks || a.cloud.upload.albumMeta.Peek().album.Peek() != "Custom Album" {
+	if checks.Load() != beforeChecks || a.cloud.Upload.AlbumMeta.Peek().Album.Peek() != "Custom Album" {
 		t.Fatalf("duplicate no-op add fired check or wiped album meta: checks=%d->%d", beforeChecks, checks.Load())
 	}
 
@@ -866,7 +867,7 @@ func TestCloudUploadDraftMutationsEditValidationAndEscape(t *testing.T) {
 	typeCloudField(t, tt, 0, "Track Three Draft")
 	panel, _ := tt.AccessByRole(ui.RoleDialog, locales.CloudUploadTitle())
 	tt.DropFiles(panel.Bounds.Center(), "/tmp/00.mp3")
-	run(func() bool { tt.Frame(); return len(a.cloud.upload.items) == 3 && !a.Store.Cloud.CheckingDuplicate })
+	run(func() bool { tt.Frame(); return len(a.cloud.Upload.Items) == 3 && !a.Store.Cloud.CheckingDuplicate })
 	if fields := cloudAccessList(tt, ui.RoleTextField, ""); len(fields) == 0 || fields[0].Value != "Track Three Draft" {
 		t.Fatalf("drop shifted track edit target: %+v", fields)
 	}
@@ -1014,7 +1015,7 @@ func TestCloudTransferContractErrorsBusyAndSidebarSlot(t *testing.T) {
 	}
 	_ = tt.Click(locales.CloudStartUpload())
 	run(func() bool { tt.Frame(); return a.Store.Cloud.ActionErr != "" })
-	a.applyUploadSelection(a.cloud.upload, AudioSelection{Files: []PickedAudioFile{{Name: "01.mp3", Data: mp1, Size: int64(len(mp1))}}}, false)
+	a.applyUploadSelection(a.cloud.Upload, AudioSelection{Files: []PickedAudioFile{{Name: "01.mp3", Data: mp1, Size: int64(len(mp1))}}}, false)
 	run(func() bool { tt.Frame(); return !a.Store.Cloud.CheckingDuplicate })
 	_ = tt.Click(locales.CloudClearFiles())
 	tt.Frame()
@@ -1027,11 +1028,11 @@ func TestCloudTransferContractErrorsBusyAndSidebarSlot(t *testing.T) {
 	tt.Frame()
 	pendingScans[0](AudioSelection{Files: []PickedAudioFile{{Name: "01.mp3", Data: mp1, Size: int64(len(mp1))}}})
 	tt.Frame()
-	if btn, ok := tt.AccessByRole(ui.RoleButton, locales.CloudStartUpload()); !a.cloud.upload.scanning.Peek() || !ok || !btn.Disabled {
-		t.Fatalf("Upload unlocked before 2nd concurrent scan finished: scanning=%v btn=%+v", a.cloud.upload.scanning.Peek(), btn)
+	if btn, ok := tt.AccessByRole(ui.RoleButton, locales.CloudStartUpload()); !a.cloud.Upload.Scanning.Peek() || !ok || !btn.Disabled {
+		t.Fatalf("Upload unlocked before 2nd concurrent scan finished: scanning=%v btn=%+v", a.cloud.Upload.Scanning.Peek(), btn)
 	}
 	pendingScans[1](AudioSelection{Files: []PickedAudioFile{{Name: "02.mp3", Data: mp2, Size: int64(len(mp2))}}})
-	run(func() bool { tt.Frame(); return !a.cloud.upload.scanning.Peek() && !a.Store.Cloud.CheckingDuplicate })
+	run(func() bool { tt.Frame(); return !a.cloud.Upload.Scanning.Peek() && !a.Store.Cloud.CheckingDuplicate })
 
 	a.sig.cloudOpen.Set(false)
 	tt.Frame()
@@ -1141,14 +1142,14 @@ func TestCloudNarrowLayoutsAndLibraryHeaderAllLocales(t *testing.T) {
 		_ = tt.Click(locales.CloudEdit())
 		tt.Frame()
 		for _, w := range []float32{390, 360} {
-			a.cloud.tracks.meta.compilation.Set(0)
+			a.cloud.Tracks.Meta.Compilation.Set(0)
 			tt.Resize(w, 780)
 			tt.Frame()
 			edPanel, _ := tt.AccessByRole(ui.RoleDialog, locales.CloudUploadedTitle())
 			tt.Scroll(edPanel.Bounds.Center(), 0, 500)
 			tt.Frame()
-			if err := tt.Click(locales.CloudYes()); err != nil || a.cloud.tracks.meta.compilation.Peek() != 1 {
-				t.Errorf("[%s w=%.0f] Compilation %q not clickable: err=%v val=%d", lang, w, locales.CloudYes(), err, a.cloud.tracks.meta.compilation.Peek())
+			if err := tt.Click(locales.CloudYes()); err != nil || a.cloud.Tracks.Meta.Compilation.Peek() != 1 {
+				t.Errorf("[%s w=%.0f] Compilation %q not clickable: err=%v val=%d", lang, w, locales.CloudYes(), err, a.cloud.Tracks.Meta.Compilation.Peek())
 			}
 		}
 		if len(tt.Untracked()) > 0 || len(tt.OwnedWrites()) > 0 || len(tt.StaticEffects()) > 0 {
@@ -1162,7 +1163,7 @@ func TestCloudSelectionRetainsEditsAcrossInvalidOrMixedSelections(t *testing.T) 
 	t.Parallel()
 	ui.TakeTurn(t)
 	a, _ := newTestApp(remoteSettings())
-	d := newEmptyUploadDraft(nil)
+	d := cloudui.NewEmptyUploadDraft(nil)
 	file := func(name, genre string) PickedAudioFile {
 		f := PickedAudioFile{Name: name, Size: 1, SHA256Hex: name}
 		f.Probed.Title = name
@@ -1170,24 +1171,24 @@ func TestCloudSelectionRetainsEditsAcrossInvalidOrMixedSelections(t *testing.T) 
 		return f
 	}
 	a.applyUploadSelection(d, AudioSelection{FolderName: "Original", Files: []PickedAudioFile{file("1", "Jazz"), file("2", "Jazz")}}, true)
-	d.artworkData = []byte{1, 2, 3}
-	d.metaExpanded.Set(true)
-	d.albumMeta.Peek().genre.Set("")
-	d.albumMeta.Peek().artist.Set("Album artist")
+	d.ArtworkData = []byte{1, 2, 3}
+	d.MetaExpanded.Set(true)
+	d.AlbumMeta.Peek().Genre.Set("")
+	d.AlbumMeta.Peek().Artist.Set("Album artist")
 	a.applyUploadSelection(d, AudioSelection{Files: []PickedAudioFile{{Name: "bad"}}}, true)
-	if len(d.items) != 2 || d.folderName.Peek() != "Original" || len(d.artworkData) != 3 || !d.metaExpanded.Peek() || d.scanErr.Peek() == "" {
+	if len(d.Items) != 2 || d.FolderName.Peek() != "Original" || len(d.ArtworkData) != 3 || !d.MetaExpanded.Peek() || d.ScanErr.Peek() == "" {
 		t.Error("unusable replacement changed the existing selection")
 	}
 	// Mixed input also displays an empty genre. An intentional clear must
 	// still reach the request, even if a later batch has no common genre.
 	a.applyUploadSelection(d, AudioSelection{Files: []PickedAudioFile{file("3", "Pop")}}, false)
-	meta := d.albumMeta.Peek().override()
+	meta := d.AlbumMeta.Peek().Override()
 	if meta == nil || meta.Genre == nil || *meta.Genre != "" || meta.Artist == nil || *meta.Artist != "Album artist" {
 		t.Fatalf("batch override after appending: %+v", meta)
 	}
 	// Replacing the selection with a valid file retires all earlier edits.
 	a.applyUploadSelection(d, AudioSelection{Files: []PickedAudioFile{file("4", "Pop")}}, true)
-	if len(d.items) != 1 || d.albumMeta.Peek() != nil || len(d.artworkData) != 0 || d.items[0].meta.genre.Peek() != "Pop" {
+	if len(d.Items) != 1 || d.AlbumMeta.Peek() != nil || len(d.ArtworkData) != 0 || d.Items[0].Meta.Genre.Peek() != "Pop" {
 		t.Error("successful replacement retained previous batch metadata")
 	}
 }
@@ -1233,7 +1234,7 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	// 1. Stale async cover pick must not mutate a closed/reopened draft.
 	a.openCloudUploadFile("01.mp3", mp1)
 	run(func() bool { tt.Frame(); return !a.Store.Cloud.CheckingDuplicate })
-	firstDraft := a.cloud.upload
+	firstDraft := a.cloud.Upload
 	_ = tt.Click(locales.CloudChangeCover())
 	a.sig.cloudOpen.Set(false)
 	tt.Frame()
@@ -1241,8 +1242,8 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	run(func() bool { tt.Frame(); return !a.Store.Cloud.CheckingDuplicate })
 	imgCbs[0]("late.png", "image/png", pngA, "")
 	tt.Frame()
-	if len(firstDraft.artworkData) != 0 || len(a.cloud.upload.artworkData) != 0 {
-		t.Errorf("stale cover pick after reopen mutated draft: old=%d new=%d", len(firstDraft.artworkData), len(a.cloud.upload.artworkData))
+	if len(firstDraft.ArtworkData) != 0 || len(a.cloud.Upload.ArtworkData) != 0 {
+		t.Errorf("stale cover pick after reopen mutated draft: old=%d new=%d", len(firstDraft.ArtworkData), len(a.cloud.Upload.ArtworkData))
 	}
 
 	// 2. Overlapping cover picks: slower 1st pick must not overwrite newer 2nd pick.
@@ -1250,10 +1251,10 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	_ = tt.Click(locales.CloudChangeCover())
 	imgCbs[2]("second.png", "image/png", pngB, "")
 	tt.Frame()
-	wantArt := append([]byte(nil), a.cloud.upload.artworkData...)
+	wantArt := append([]byte(nil), a.cloud.Upload.ArtworkData...)
 	imgCbs[1]("first.png", "image/png", pngA, "")
 	tt.Frame()
-	if !bytes.Equal(a.cloud.upload.artworkData, wantArt) {
+	if !bytes.Equal(a.cloud.Upload.ArtworkData, wantArt) {
 		t.Error("slower earlier cover pick overwrote newer cover")
 	}
 
@@ -1264,7 +1265,7 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	run(func() bool { tt.Frame(); return !a.Store.Cloud.CheckingDuplicate })
 	imgCbs[3]("stale-after-change.png", "image/png", pngA, "")
 	tt.Frame()
-	if len(a.cloud.upload.artworkData) != 0 {
+	if len(a.cloud.Upload.ArtworkData) != 0 {
 		t.Error("stale cover pick before Change polluted replacement file")
 	}
 
@@ -1283,9 +1284,9 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	imgCbs[5]("while-tracks.png", "image/png", pngA, "")
 	audioCbs[1](AudioSelection{Files: []PickedAudioFile{{Name: "02.mp3", Data: mp2, Size: int64(len(mp2))}}})
 	tt.Frame()
-	if len(a.cloud.upload.artworkData) != 0 || len(a.cloud.upload.items) != 1 || checkCalls.Load() != checksInTracks {
+	if len(a.cloud.Upload.ArtworkData) != 0 || len(a.cloud.Upload.Items) != 1 || checkCalls.Load() != checksInTracks {
 		t.Errorf("async picker callbacks mutated upload draft while in Uploaded mode: art=%d items=%d checks=%d->%d",
-			len(a.cloud.upload.artworkData), len(a.cloud.upload.items), checksInTracks, checkCalls.Load())
+			len(a.cloud.Upload.ArtworkData), len(a.cloud.Upload.Items), checksInTracks, checkCalls.Load())
 	}
 	_ = tt.Click(locales.ActionBack())
 	run(func() bool {
@@ -1312,7 +1313,7 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	_ = tt.Click(locales.CloudChangeCover())
 	coverCb("ok.png", "image/png", pngA, "")
 	tt.Frame()
-	if tt.HasText(locales.CloudInvalidCover()) || len(a.cloud.upload.artworkData) == 0 {
+	if tt.HasText(locales.CloudInvalidCover()) || len(a.cloud.Upload.ArtworkData) == 0 {
 		t.Fatalf("valid PickCoverImageFile did not clear coverErr and apply artwork")
 	}
 
@@ -1421,7 +1422,7 @@ func TestCloudTransferRechecksOptionsAndLocksDuringSubmit(t *testing.T) {
 		tt.Frame()
 		return a.Store.Cloud != nil && a.Store.Cloud.Preview != nil && tt.HasText("ALAC")
 	})
-	a.cloud.transfer.playlist.Set("My JP Mix")
+	a.cloud.Transfer.Playlist.Set("My JP Mix")
 	tt.Frame()
 
 	// Click ALAC (blocked preview) then immediately Keep (returns ReuseExisting:2).
@@ -1479,7 +1480,7 @@ func TestCloudTransferRechecksOptionsAndLocksDuringSubmit(t *testing.T) {
 	if lastPreview.Quality != domain.CloudQualityStrictAAC || lastPreview.LocalCopy != domain.CloudLocalCopyKeepLocal {
 		t.Fatalf("Retry sent stale options: %+v", lastPreview)
 	}
-	if got := a.cloud.transfer.playlist.Peek(); got != "My JP Mix" {
+	if got := a.cloud.Transfer.Playlist.Peek(); got != "My JP Mix" {
 		t.Fatalf("playlist draft lost across option transitions: %q", got)
 	}
 
@@ -1494,8 +1495,8 @@ func TestCloudTransferRechecksOptionsAndLocksDuringSubmit(t *testing.T) {
 	}
 	_ = tt.Click("ALAC")
 	tt.Frame()
-	if a.cloud.transfer.quality.Peek() != 0 {
-		t.Fatalf("quality mutated during in-flight submit: %d", a.cloud.transfer.quality.Peek())
+	if a.cloud.Transfer.Quality.Peek() != 0 {
+		t.Fatalf("quality mutated during in-flight submit: %d", a.cloud.Transfer.Quality.Peek())
 	}
 	mu.Lock()
 	preCountDuringSubmit := len(previews)

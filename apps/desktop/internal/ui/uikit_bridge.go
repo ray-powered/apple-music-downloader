@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/uikit"
+	"amdl/internal/client"
 )
 
 func (a *App) ControlMotion(label string, anim ui.Animation) ui.Animation {
@@ -13,10 +14,23 @@ func (a *App) ControlMotion(label string, anim ui.Animation) ui.Animation {
 	}
 	return a.tune.slowed(anim)
 }
-func windowApp(c *ui.Context) *App {
-	a, _ := uikit.WindowApp(c).(*App)
-	return a
+
+func (a *App) SettingsContentWidth() float32 {
+	if a.sig.screen.Get() != ScreenSettings {
+		return 0
+	}
+	return a.settingsWidth()
 }
+
+func (a *App) ObserveUserInput(ev ui.InputEvent) { a.observeUserInput(ev) }
+
+func (a *App) InputSeq() uint64 { return a.inputSeq }
+
+func (a *App) TabSeq() uint64 { return a.tabSeq }
+
+func (a *App) LastInputKey() ui.Key { return a.lastInputKey }
+
+func (a *App) LastInputMods() ui.Modifiers { return a.lastInputMods }
 
 type artistByline = uikit.ArtistByline
 
@@ -51,6 +65,9 @@ const LayoutTablet = uikit.LayoutTablet
 const LayoutPhone = uikit.LayoutPhone
 const groupRow = uikit.GroupRow
 const loadAhead = uikit.LoadAhead
+
+func accountLabel(a client.Account) string { return uikit.AccountLabel(a) }
+
 const tileGap = uikit.TileGap
 const tileMin = uikit.TileMin
 const songMin = uikit.SongMin
@@ -102,11 +119,17 @@ const buttonOnArt = uikit.ButtonOnArt
 func button(kind buttonKind, text string, ic *ui.SVG) ui.Element { return uikit.Button(kind, text, ic) }
 
 const switchWidth = uikit.SwitchWidth
+const nowHeight = uikit.NowHeight
+const nowGap = uikit.NowGap
+const settingsChildInset = uikit.SettingsChildInset
 const settingsRowHeight = uikit.SettingsRowHeight
 const settingsHelpHeight = uikit.SettingsHelpHeight
 const settingsChoiceWidth = uikit.SettingsChoiceWidth
-const settingsStackWidth = uikit.SettingsStackWidth
-const settingsWrapHelpWidth = uikit.SettingsWrapHelpWidth
+
+type settingsChoice = uikit.SettingsChoice
+type settingsRichChoice = uikit.SettingsRichChoice
+
+const settingsMenuInset = uikit.SettingsMenuInset
 const switchSlideDuration = uikit.SwitchSlideDuration
 const switchSlideCaptureWindow = uikit.SwitchSlideCaptureWindow
 const stageSwitchCaptureWindow = uikit.StageSwitchCaptureWindow
@@ -121,6 +144,14 @@ const stageEnterLeft = uikit.StageEnterLeft
 
 type switchSlide = uikit.SwitchSlide
 
+const mobileSettingsPadX = uikit.MobileSettingsPadX
+
+func fieldBox(key string, value *ui.Signal[string], placeholder string, monoFace bool) (box ui.Element, in *ui.TextInputElement) {
+	return uikit.FieldBox(key, value, placeholder, monoFace)
+}
+
+const fieldPadX = uikit.FieldPadX
+const fieldUnitGap = uikit.FieldUnitGap
 const dialogFocusRingBleed = uikit.DialogFocusRingBleed
 
 func dialogScroll(key any, extra ...style.Attr) ui.Element { return uikit.DialogScroll(key, extra...) }

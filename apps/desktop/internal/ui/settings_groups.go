@@ -30,7 +30,7 @@ func (a *App) controlOff(f *configField) func() bool {
 func (a *App) groupHeading(title string, fields []*configField) {
 	c := ui.Current()
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-		settingsHeading(title).Style(style.Grow(1))
+		uikit.SettingsHeading(title).Style(style.Grow(1))
 		ui.Show(func() bool {
 			_ = a.sig.revConfig.Get()
 			for _, field := range fields {
@@ -49,8 +49,8 @@ func (a *App) groupHeading(title string, fields []*configField) {
 // Keep its controls mounted while any applicable output remains selected.
 func (a *App) dependentFields(group string, fields []*configField, firstChild string) {
 	split := slices.IndexFunc(fields, func(f *configField) bool { return f.key == firstChild })
-	settingsGroupCard("fields-" + group).Children(func() {
-		settingsRows(func() {
+	uikit.SettingsGroupCard("fields-" + group).Children(func() {
+		uikit.SettingsRows(func() {
 			for _, f := range fields[:split] {
 				a.fieldRow(f)
 			}
@@ -76,14 +76,14 @@ func (a *App) lyricsSettings(fields []*configField) {
 	files := byKey["download.lyrics_files"]
 	timing := byKey["download.lyrics_file_timing"]
 	a.groupHeading(fieldGroupLabel("Lyrics"), []*configField{files})
-	settingsGroupCard("fields-Lyrics").Children(func() {
-		settingsRows(func() {
+	uikit.SettingsGroupCard("fields-Lyrics").Children(func() {
+		uikit.SettingsRows(func() {
 			a.fieldRow(byKey["download.lyrics_timing"])
 			a.fieldRow(byKey["download.lyrics_extras"])
 			a.fieldRow(byKey["download.embed_lyrics"])
 			// Show LRC last so its overrides follow it without changing the saved format order.
-			settingsRowInline(locales.FieldLyricsTTML(), nil, func() { a.lyricsSwitch(files, "ttml", locales.FieldLyricsTTML()) })
-			settingsRowInline(locales.FieldLyricsLRC(), nil, func() { a.lyricsSwitch(files, "lrc", locales.FieldLyricsLRC()) })
+			uikit.SettingsRowInline(locales.FieldLyricsTTML(), nil, func() { a.lyricsSwitch(files, "ttml", locales.FieldLyricsTTML()) })
+			uikit.SettingsRowInline(locales.FieldLyricsLRC(), nil, func() { a.lyricsSwitch(files, "lrc", locales.FieldLyricsLRC()) })
 		})
 		a.settingsChildren(func() bool { return !a.fieldOff(timing) }, func() {
 			a.childFieldRow(timing)
@@ -172,8 +172,8 @@ func (a *App) integritySettings(fields []*configField) {
 	markField := byKey["download.alac_repair_remote_mark"]
 	brokenField := byKey[disabledTagsConfigKey]
 
-	settingsGroupCard("fields-Integrity").Children(func() {
-		settingsRows(func() {
+	uikit.SettingsGroupCard("fields-Integrity").Children(func() {
+		uikit.SettingsRows(func() {
 			if checkField != nil {
 				a.fieldRow(checkField)
 			}
@@ -213,14 +213,14 @@ func (a *App) integritySettings(fields []*configField) {
 
 func (a *App) alacRepairModeRow(escapeField *configField) {
 	choices := []settingsChoice{
-		{value: "none", label: locales.FieldOptALACEscapeNone()},
-		{value: "end_only", label: locales.FieldOptALACEscapeEndOnly()},
-		{value: "conceal", label: locales.FieldOptALACEscapeConceal()},
-		{value: "remote", label: locales.FieldOptALACEscapeRemote()},
+		{Value: "none", Label: locales.FieldOptALACEscapeNone()},
+		{Value: "end_only", Label: locales.FieldOptALACEscapeEndOnly()},
+		{Value: "conceal", Label: locales.FieldOptALACEscapeConceal()},
+		{Value: "remote", Label: locales.FieldOptALACEscapeRemote()},
 	}
 	width := float32(settingsChoiceWidth)
 	for _, ch := range choices {
-		labelW := ui.ShapeText(ch.label, style.FontSize(12.5), 0).Width
+		labelW := ui.ShapeText(ch.Label, style.FontSize(12.5), 0).Width
 		width = max(width, float32(math.Ceil(float64(labelW)))+2*fieldPadX+8+12+2)
 	}
 	computeCur := func() string {
@@ -261,11 +261,11 @@ func (a *App) alacRepairModeRow(escapeField *configField) {
 	ui.Row().Key("row-alac-repair-mode").Style(
 		style.Padding(8, 0), style.MinHeight(settingsRowHeight), style.Gap(12), style.Align(style.Center),
 	).Children(func() {
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), settingsLabelOpacity(off)).Children(func() {
-			ui.Text(escapeField.Label()).Style(childLabel())
-			settingsHelp(helpFn)
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), uikit.SettingsLabelOpacity(off)).Children(func() {
+			ui.Text(escapeField.Label()).Style(uikit.ChildLabel())
+			uikit.SettingsHelp(helpFn)
 		})
-		trigger := settingsSelect("alac-repair-mode", escapeField.Label(), width, curSig, choices).Disabled(off)
+		trigger := uikit.SettingsSelect("alac-repair-mode", escapeField.Label(), width, curSig, choices).Disabled(off)
 		trigger.OnChange(func() {
 			chosen := curSig.Peek()
 			if chosen == "remote" {
@@ -281,13 +281,13 @@ func (a *App) alacRepairModeRow(escapeField *configField) {
 
 func (a *App) alacFallbackRow(escapeField *configField) {
 	choices := []settingsChoice{
-		{value: "end_only", label: locales.FieldOptALACEscapeEndOnly()},
-		{value: "conceal", label: locales.FieldOptALACEscapeConceal()},
-		{value: "none", label: locales.FieldOptALACEscapeNone()},
+		{Value: "end_only", Label: locales.FieldOptALACEscapeEndOnly()},
+		{Value: "conceal", Label: locales.FieldOptALACEscapeConceal()},
+		{Value: "none", Label: locales.FieldOptALACEscapeNone()},
 	}
 	width := float32(settingsChoiceWidth)
 	for _, ch := range choices {
-		labelW := ui.ShapeText(ch.label, style.FontSize(12.5), 0).Width
+		labelW := ui.ShapeText(ch.Label, style.FontSize(12.5), 0).Width
 		width = max(width, float32(math.Ceil(float64(labelW)))+2*fieldPadX+8+12+2)
 	}
 	computeCur := func() string {
@@ -305,11 +305,11 @@ func (a *App) alacFallbackRow(escapeField *configField) {
 	ui.Row().Key("row-alac-repair-fallback").Style(
 		style.Padding(8, 0), style.MinHeight(settingsRowHeight), style.Gap(12), style.Align(style.Center),
 	).Children(func() {
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), settingsLabelOpacity(off)).Children(func() {
-			ui.Text(locales.FieldALACRepairFallbackLabel()).Style(childLabel())
-			settingsHelp(locales.FieldALACRepairFallbackHelp)
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), uikit.SettingsLabelOpacity(off)).Children(func() {
+			ui.Text(locales.FieldALACRepairFallbackLabel()).Style(uikit.ChildLabel())
+			uikit.SettingsHelp(locales.FieldALACRepairFallbackHelp)
 		})
-		trigger := settingsSelect("alac-repair-fallback", locales.FieldALACRepairFallbackLabel(), width, curSig, choices).Disabled(off)
+		trigger := uikit.SettingsSelect("alac-repair-fallback", locales.FieldALACRepairFallbackLabel(), width, curSig, choices).Disabled(off)
 		trigger.OnChange(func() {
 			a.Store.SetConfig(escapeField.key, curSig.Peek())
 			a.Sync()

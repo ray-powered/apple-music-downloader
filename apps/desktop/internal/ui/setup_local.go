@@ -561,7 +561,7 @@ func (a *App) setupRemoteWrapper() {
 
 	ui.Column().Style(style.Gap(10)).Children(func() {
 		renderURLAndTest := func(stacked bool) {
-			urlBox, urlIn := fieldBoxLabeled("setup-rw-addr", locales.FieldWrapperAddressLabel(), f.rwAddrSig, "https://wrapper.example.com", true)
+			urlBox, urlIn := uikit.FieldBoxLabeled("setup-rw-addr", locales.FieldWrapperAddressLabel(), f.rwAddrSig, "https://wrapper.example.com", true)
 			if stacked {
 				urlBox.Style(style.Height(38), style.Width(style.Fill))
 			} else {
@@ -672,7 +672,7 @@ func (a *App) setupRemoteWrapper() {
 		})
 
 		tokShown := ui.NewSignal(false)
-		tokBox, tokIn := fieldBoxSecretLabeled("setup-rw-token", locales.FieldRemoteWrapperTokenLabel(), f.rwTokenSig, tokShown, locales.SetupRemoteWrapperTokenPlaceholder(), true)
+		tokBox, tokIn := uikit.FieldBoxSecretLabeled("setup-rw-token", locales.FieldRemoteWrapperTokenLabel(), f.rwTokenSig, tokShown, locales.SetupRemoteWrapperTokenPlaceholder(), true)
 		tokBox.Style(style.Height(38), style.Width(style.Fill))
 		tokIn.OnChange(func() {
 			f.rwToken = f.rwTokenSig.Peek()

@@ -81,7 +81,7 @@ func regionMenu(sel *ui.Signal[int], regions, labels []string) {
 		}
 	})
 	m := ui.SelectBase(cur)
-	bindSelectA11y(m.Trigger, locales.HomeRegionLabel(), m.Open, cur.Get)
+	uikit.BindSelectA11y(m.Trigger, locales.HomeRegionLabel(), m.Open, cur.Get)
 	m.Trigger.Key("search-region").Label(locales.HomeRegionLabel()).Style(
 		style.Height(groupRow), style.PaddingX(14), style.Gap(6),
 		style.Radius(radiusFull), style.Align(style.Center), style.NoShrink(true),

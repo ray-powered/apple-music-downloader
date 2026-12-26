@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
@@ -34,20 +35,20 @@ func (a *App) playerSettings() {
 	})
 	ui.Column().Style(s.Gap(14), a.revealMotion()).Children(func() {
 		ui.Column().Style(s.Gap(8)).Children(func() {
-			settingsHeading(locales.SettingsPlaybackStream())
+			uikit.SettingsHeading(locales.SettingsPlaybackStream())
 			a.streamSettings()
 		})
 		ui.Column().Style(s.Gap(8)).Children(func() {
-			settingsHeading(locales.SettingsPlaybackOutput())
+			uikit.SettingsHeading(locales.SettingsPlaybackOutput())
 			a.playerOutputSettings()
 		})
 		ui.Column().Style(s.Gap(8)).Children(func() {
-			settingsHeading(locales.PlayerLyrics())
+			uikit.SettingsHeading(locales.PlayerLyrics())
 			a.playerLyricsSettings()
 		})
 		if p.NotchAvailable {
 			ui.Column().Style(s.Gap(8)).Children(func() {
-				settingsHeading(locales.PlayerNotchTitle())
+				uikit.SettingsHeading(locales.PlayerNotchTitle())
 				a.playerNotchSettings()
 			})
 		}
@@ -94,7 +95,7 @@ func (a *App) changePlayback(edit func(*mode.Settings)) {
 
 func (a *App) playbackChoice(key, title, current string, choices []settingsChoice, edit func(*mode.Settings, string)) {
 	value := ui.NewSignal(current)
-	settingsSelect("player-"+key, title, settingsChoiceWidth, value, choices).OnChange(func() {
+	uikit.SettingsSelect("player-"+key, title, settingsChoiceWidth, value, choices).OnChange(func() {
 		a.changePlayback(func(next *mode.Settings) { edit(next, value.Peek()) })
 	})
 }
@@ -105,16 +106,16 @@ func (a *App) playbackSwitch(key, title string, help func() string, initial bool
 
 func (a *App) playbackSwitchDisabled(key, title string, help func() string, initial bool, disabled func() bool, edit func(*mode.Settings, bool)) {
 	on := ui.NewSignal(initial)
-	settingsSwitchDynamic("player-"+key, on, title, help, disabled).OnChange(func() {
+	uikit.SettingsSwitchDynamic("player-"+key, on, title, help, disabled).OnChange(func() {
 		a.changePlayback(func(next *mode.Settings) { edit(next, on.Peek()) })
 	})
 }
 
 func (a *App) streamSettings() {
 	prefs := a.Settings.Stream.Normalized()
-	settingsGroup("playback-stream", func() {
+	uikit.SettingsGroup("playback-stream", func() {
 		level := ui.NewSignal(prefs.Level)
-		settingsRow(locales.PlayerStreamQuality(), func() string {
+		uikit.SettingsRow(locales.PlayerStreamQuality(), func() string {
 			desc := "ALAC ≤ 24-bit/48 kHz"
 			switch level.Get() {
 			case "efficient":
@@ -136,7 +137,7 @@ func (a *App) streamSettings() {
 			}, func(s *mode.Settings, v string) { s.Stream.Level = v; level.Set(v) })
 		})
 		policy := ui.NewSignal(prefs.Policy)
-		settingsRow(locales.PlayerPolicy(), func() string {
+		uikit.SettingsRow(locales.PlayerPolicy(), func() string {
 			switch policy.Get() {
 			case "stable":
 				return locales.PlayerStableHelp()
@@ -151,7 +152,7 @@ func (a *App) streamSettings() {
 			}, func(s *mode.Settings, v string) { s.Stream.Policy = v; policy.Set(v) })
 		})
 		atmos := ui.NewSignal(prefs.Atmos)
-		settingsRow("Dolby Atmos", locales.PlayerAtmosHelp, func() {
+		uikit.SettingsRow("Dolby Atmos", locales.PlayerAtmosHelp, func() {
 			a.playbackChoice("atmos", "Dolby Atmos", prefs.Atmos, []settingsChoice{
 				{"", locales.PlayerOff()}, {"ec3", locales.PlayerSpatialMode()}, {"headphones", locales.PlayerHeadphones()}, {"speakers", locales.PlayerSpeakers()},
 			}, func(s *mode.Settings, v string) { s.Stream.Atmos = v; atmos.Set(v) })
@@ -159,7 +160,7 @@ func (a *App) streamSettings() {
 		if runtime.GOOS != "js" {
 			ui.Show(func() bool { return atmos.Get() == "ec3" }, func() {
 				spatialPrefs := a.Settings.Spatial.Normalized()
-				settingsRow(locales.PlayerSpatialOutput(), locales.PlayerSpatialOutputHelp, func() {
+				uikit.SettingsRow(locales.PlayerSpatialOutput(), locales.PlayerSpatialOutputHelp, func() {
 					a.playbackChoice("spatial-output", locales.PlayerSpatialOutput(), spatialPrefs.Output, []settingsChoice{
 						{"binaural", locales.PlayerBinaural()},
 						{"5.1", "5.1"},
@@ -182,11 +183,11 @@ func (a *App) streamSettings() {
 
 func (a *App) playerOutputSettings() {
 	prefs := a.Settings.AudioPreferences.Normalized()
-	settingsGroup("playback-output", func() {
+	uikit.SettingsGroup("playback-output", func() {
 		if !a.Player.HideOutputDevice {
 			a.outputDevice()
 		}
-		settingsRow(locales.PlayerTransition(), locales.PlayerTransitionHelp, func() {
+		uikit.SettingsRow(locales.PlayerTransition(), locales.PlayerTransitionHelp, func() {
 			options := []settingsChoice{{"0", locales.PlayerGapless()}}
 			for _, n := range []string{"3", "6", "9"} {
 				options = append(options, settingsChoice{n, locales.PlayerCrossfadeOption(n)})
@@ -208,7 +209,7 @@ func (a *App) playerLyricsSettings() {
 	draft := a.set.lyricSizeDraft
 	dirty := a.set.lyricSizeDirty
 	invalid := a.set.lyricSizeInvalid
-	settingsGroup("playback-lyrics", func() {
+	uikit.SettingsGroup("playback-lyrics", func() {
 		saved := func() string {
 			if a.Player != nil && a.Player.lyricSizeRev != nil {
 				_ = a.Player.lyricSizeRev.Get()
@@ -217,7 +218,7 @@ func (a *App) playerLyricsSettings() {
 			return mode.NormalizeLyricSize(a.Settings.LyricSize)
 		}
 		ui.Column().Children(func() {
-			settingsRow(locales.PlayerLyricSize(), locales.PlayerLyricSizeHelp, func() {
+			uikit.SettingsRow(locales.PlayerLyricSize(), locales.PlayerLyricSizeHelp, func() {
 				a.editableCombo(editableComboSpec{
 					key:         "player-lyric-size",
 					title:       locales.PlayerLyricSize(),
@@ -284,9 +285,9 @@ func (a *App) playerNotchSettings() {
 		activityOn.Set(v[1])
 		virtualOn.Set(v[2])
 	}, nil)
-	settingsGroup("playback-notch", func() {
+	uikit.SettingsGroup("playback-notch", func() {
 		ui.Column().Children(func() {
-			settingsSwitch("player-notch", notchOn, locales.PlayerNotchShow(), locales.PlayerNotchShowHelp()).OnChange(func() {
+			uikit.SettingsSwitch("player-notch", notchOn, locales.PlayerNotchShow(), locales.PlayerNotchShowHelp()).OnChange(func() {
 				on := notchOn.Peek()
 				a.changePlayback(func(next *mode.Settings) {
 					next.NotchPlayer = on
@@ -296,11 +297,11 @@ func (a *App) playerNotchSettings() {
 				})
 			})
 			a.settingsChildren(notchOn.Get, func() {
-				settingsSwitch("player-notch-activity", activityOn, locales.PlayerNotchActivity(), locales.PlayerNotchActivityHelp()).OnChange(func() {
+				uikit.SettingsSwitch("player-notch-activity", activityOn, locales.PlayerNotchActivity(), locales.PlayerNotchActivityHelp()).OnChange(func() {
 					on := activityOn.Peek()
 					a.changePlayback(func(next *mode.Settings) { next.NotchActivity = on })
 				})
-				settingsSwitch("player-notch-virtual", virtualOn, locales.PlayerNotchVirtual(), locales.PlayerNotchVirtualHelp()).OnChange(func() {
+				uikit.SettingsSwitch("player-notch-virtual", virtualOn, locales.PlayerNotchVirtual(), locales.PlayerNotchVirtualHelp()).OnChange(func() {
 					on := virtualOn.Peek()
 					a.changePlayback(func(next *mode.Settings) { next.NotchVirtual = on })
 				})
@@ -311,7 +312,7 @@ func (a *App) playerNotchSettings() {
 
 func (a *App) outputDevice() {
 	p := a.Player
-	settingsRow(locales.PlayerOutput(), func() string {
+	uikit.SettingsRow(locales.PlayerOutput(), func() string {
 		st := p.status.Get()
 		if st.DeviceUnavailable {
 			return locales.PlayerOutputError()
@@ -345,7 +346,7 @@ func (a *App) outputDevice() {
 			}
 			return options
 		}
-		settingsSelectOptions("player-output", locales.PlayerOutput(), settingsChoiceWidth, chosen, sel, choices).OnChange(func() {
+		uikit.SettingsSelectOptions("player-output", locales.PlayerOutput(), settingsChoiceWidth, chosen, sel, choices).OnChange(func() {
 			a.changePlayback(func(next *mode.Settings) { next.DeviceID = chosen.Peek() })
 		})
 	})
@@ -392,8 +393,8 @@ func signalLabel(st listening.Status) string {
 
 func (a *App) playbackCache() {
 	p := a.Player
-	settingsGroup("playback-cache", func() {
-		settingsRow(locales.PlayerCache(), func() string {
+	uikit.SettingsGroup("playback-cache", func() {
+		uikit.SettingsRow(locales.PlayerCache(), func() string {
 			d := p.Details.Get()
 			switch {
 			case d == nil:
@@ -418,7 +419,7 @@ func (a *App) playbackCache() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 						clearBtn()
 						value := ui.NewSignal(strconv.Itoa(limit))
-						settingsSelect("player-cache", locales.PlayerCache(), -2, value, choices).OnChange(func() {
+						uikit.SettingsSelect("player-cache", locales.PlayerCache(), -2, value, choices).OnChange(func() {
 							a.changePlayback(func(next *mode.Settings) { next.CacheMiB, _ = strconv.Atoi(value.Peek()) })
 						})
 					})

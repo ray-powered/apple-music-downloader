@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	cloudui "amdl/apps/desktop/internal/ui/cloud"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -186,7 +187,7 @@ func TestCommit1CrossSurfaceFormattingAndLocaleFixes(t *testing.T) {
 	if got := locales.LibrarySyncedAgo("たった今"); got != "たった今に同期" {
 		t.Errorf("ja LibrarySyncedAgo = %q, want たった今に同期", got)
 	}
-	if got := cloudAccountLabel(client.Account{ID: "a1", Name: "user@example.com", Region: "jp"}); !strings.Contains(got, "日本") {
+	if got := cloudui.CloudAccountLabel(client.Account{ID: "a1", Name: "user@example.com", Region: "jp"}); !strings.Contains(got, "日本") {
 		t.Errorf("ja cloudAccountLabel = %q, want localized 日本", got)
 	}
 

@@ -1342,7 +1342,7 @@ func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal
 			s.When(func() bool { return !open.Get() }, s.Hover(s.Background(deckWhite.Alpha(.10)))),
 			ui.Animate(deckTouch),
 		)
-		bindSelectA11y(trig, locales.PlayerSpatialHeadModel(), open.Get, headLabel)
+		uikit.BindSelectA11y(trig, locales.PlayerSpatialHeadModel(), open.Get, headLabel)
 		trig.OnChange(func() {
 			onPick(headSig.Peek())
 		})

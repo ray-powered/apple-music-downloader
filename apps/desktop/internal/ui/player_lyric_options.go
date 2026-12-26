@@ -80,7 +80,7 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 		}
 		on := func() bool { return open.Get() || effective.Get() != "" }
 		trigger = styleDeckTool(sel.Trigger.Key("player-lyric-detail").Label(locales.PlayerLyricDetail()), icLyricDetail, on)
-		bindSelectA11y(trigger, locales.PlayerLyricDetail(), sel.Open, currentLabel)
+		uikit.BindSelectA11y(trigger, locales.PlayerLyricDetail(), sel.Open, currentLabel)
 		trigger.OnChange(func() {
 			chosen := effective.Peek()
 			detail.Set(chosen)
@@ -93,7 +93,7 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 			panel.Style(s.MinWidth(148), deckGlassPopoverFrame)
 			a.deckPopoverSurface(panel)
 			for _, choice := range []settingsChoice{{"", locales.PlayerOff()}, {"pronunciation", locales.PlayerPronunciation()}, {"translation", locales.PlayerTranslation()}} {
-				item := sel.Item(choice.value).Label(choice.label).Disabled(func() bool { return !available(choice.value) })
+				item := sel.Item(choice.Value).Label(choice.Label).Disabled(func() bool { return !available(choice.Value) })
 				item.Style(
 					s.Height(func() s.Length {
 						if a.isTouch() {
@@ -104,8 +104,8 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 					s.Padding(0, 10), s.Align(s.Center), s.Gap(10), s.Radius(10),
 					uikit.StPointerCursor, s.Focused(s.Background(deckWash)), s.Hover(s.Background(deckWash)), s.Disabled(s.Opacity(.42)))
 				item.Children(func() {
-					ui.Text(choice.label).Style(s.TextColor(deckWhite), s.FontSize(13), s.FontWeight(550), s.Grow(1))
-					ui.Icon(icCheck).Style(s.FontSize(13), s.TextColor(deckWhite), s.When(func() bool { return effective.Get() != choice.value }, s.Opacity(0)))
+					ui.Text(choice.Label).Style(s.TextColor(deckWhite), s.FontSize(13), s.FontWeight(550), s.Grow(1))
+					ui.Icon(icCheck).Style(s.FontSize(13), s.TextColor(deckWhite), s.When(func() bool { return effective.Get() != choice.Value }, s.Opacity(0)))
 				})
 			}
 		}, ui.Placement{Side: ui.SideTop, Offset: 9, EdgeMargin: 20})

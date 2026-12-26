@@ -241,7 +241,7 @@ func (a *App) browserFilesPromptBanner() {
 
 func (a *App) browserFilesRow(files *BrowserFiles) {
 	if files.Watch == nil {
-		settingsRow(locales.BrowserFilesTitle(), locales.BrowserFilesUnavailable, func() {})
+		uikit.SettingsRow(locales.BrowserFilesTitle(), locales.BrowserFilesUnavailable, func() {})
 		return
 	}
 	c := ui.Current()
@@ -294,7 +294,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 					return msg
 				}
 				return help()
-			}).Style(style.FontSize(12), settingsHelpTextStyle(), style.TextColor(func() style.Color {
+			}).Style(style.FontSize(12), uikit.SettingsHelpTextStyle(), style.TextColor(func() style.Color {
 				s := status.Get()
 				if op.Get().failure != "" || s.MirrorError != "" || s.ZipError != "" {
 					return adaptiveInk.Bad

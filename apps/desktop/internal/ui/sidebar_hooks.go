@@ -30,7 +30,7 @@ func (a *App) hookProgressSlot() {
 	ui.Show(func() bool { return len(runs()) > 0 }, func() {
 		ui.Box().Key("hook-slot-wrap").Style(style.Padding(0, 0, 8, 0), a.revealMotion()).Children(func() {
 			btn := ui.ButtonBase().Key("sidebar-hook-slot").Label(locales.SettingsNavHooks()).Style(style.Width(style.Fill), style.Padding(9, 10), style.Gap(10), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer))
-			paintSideFill(btn, adaptiveInk.AccentSoft, adaptiveInk.Track)
+			uikit.PaintSideFill(btn, adaptiveInk.AccentSoft, adaptiveInk.Track)
 			btn.OnClick(func() {
 				if r := runs(); len(r) > 0 && r[0].JobID != "" {
 					a.OpenJob(r[0].JobID)

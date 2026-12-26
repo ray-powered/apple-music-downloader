@@ -50,7 +50,6 @@ var icInfo = uitheme.IcInfo
 var icBolt = uitheme.IcBolt
 var icTrash = uitheme.IcTrash
 var icEye = uitheme.IcEye
-var icEyeOff = uitheme.IcEyeOff
 var icSliders = uitheme.IcSliders
 var icPalette = uitheme.IcPalette
 var icImage = uitheme.IcImage

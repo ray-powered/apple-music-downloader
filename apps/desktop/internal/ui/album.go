@@ -236,13 +236,13 @@ func (a *App) trackSkeletonRow(i int) {
 		).Children(func() {
 			ui.Row().Style(uikit.StTrackRow).Children(func() {
 				ui.Row().Style(style.Width(trackNumber), style.Justify(style.Center)).Children(func() {
-					skeleton(18, 10)
+					uikit.Skeleton(18, 10)
 				})
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(trackNamesHeight), style.Justify(style.Center)).Children(func() {
-					skeleton(float32(140+(i*53)%160), 11)
+					uikit.Skeleton(float32(140+(i*53)%160), 11)
 				})
 				ui.Row().Style(style.Width(trackLength), style.Justify(style.End)).Children(func() {
-					skeleton(32, 10)
+					uikit.Skeleton(32, 10)
 				})
 				ui.Box().Style(style.Width(trackStateWidth), style.Height(trackControl))
 			})
@@ -1320,12 +1320,12 @@ func (a *App) pageTracksMobile(accent func() style.Color) {
 							style.BorderColor(adaptiveInk.Line), style.BorderWidth(0, 0, 1, 0),
 						).Children(func() {
 							ui.Row().Style(style.Width(trackNumberMobile), style.Justify(style.Center)).Children(func() {
-								skeleton(16, 10)
+								uikit.Skeleton(16, 10)
 							})
 							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
-								skeleton(float32(120+(i*37)%110), 11)
+								uikit.Skeleton(float32(120+(i*37)%110), 11)
 							})
-							skeleton(30, 10)
+							uikit.Skeleton(30, 10)
 						})
 					}
 				})

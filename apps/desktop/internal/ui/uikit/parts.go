@@ -494,9 +494,9 @@ func Pick[T any](cond bool, t, f T) T {
 	return f
 }
 
-// PaintHoverBg styles an element's resting, hover, and pressed fills using
+// paintHoverBg styles an element's resting, hover, and pressed fills using
 // MyGo 1.0 state attributes.
-func PaintHoverBg(el ui.Element, rest, hover, down style.Color, radius float32) {
+func paintHoverBg(el ui.Element, rest, hover, down style.Color, radius float32) {
 	attrs := []style.Attr{style.Radius(radius)}
 	if rest.A > 0 {
 		attrs = append(attrs, style.Background(rest))

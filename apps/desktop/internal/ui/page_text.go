@@ -574,7 +574,7 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 		var name, sub string
 		switch {
 		case r.Record != nil:
-			name, sub = recordName(*r.Record), a.recordSub(r.Record)
+			name, sub = uikit.RecordName(*r.Record), a.recordSub(r.Record)
 			if r.Record.TracksWanted > 0 {
 				count := strconv.Itoa(r.Record.TracksDone) + "/" + strconv.Itoa(r.Record.TracksWanted)
 				labels = append(labels, pageLabel{count, uikit.MonoStyle(11), muted})

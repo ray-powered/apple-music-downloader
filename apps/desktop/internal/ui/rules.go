@@ -481,7 +481,7 @@ func (a *App) rulesList() {
 	}, func() {
 		ui.Column().Key("rule-section").Style(style.Gap(10)).Children(func() {
 
-			settingsGroup("rule-list", func() {
+			uikit.SettingsGroup("rule-list", func() {
 				renderRuleActions := func() {
 					ui.Show(func() bool {
 						_ = a.sig.revRules.Get()
@@ -510,7 +510,7 @@ func (a *App) rulesList() {
 					})
 					addBtn.OnClick(func() { a.OpenRuleSheet("") })
 				}
-				ui.DynamicOn(settingsRowStacked, func(stacked bool) {
+				ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 					if stacked {
 						ui.Column().Key("rule-head-row").Style(style.Width(style.Fill), style.Padding(10, 0), style.Gap(10)).Children(func() {
 							ui.Text(locales.RuleSectionIntro()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4), style.Width(style.Fill))
@@ -539,20 +539,20 @@ func (a *App) rulesList() {
 				return slices.ContainsFunc(rs.Rules, ruleAffectsAlbumFolder)
 			}, func() {
 				ui.Row().Key("rule-collision-hint").Style(style.Gap(6), style.Dynamic(func() style.Attr {
-					if settingsHelpWraps() {
+					if uikit.SettingsHelpWraps() {
 						return style.Align(style.Start)
 					}
 					return style.Align(style.Center)
 				}), a.revealMotion()).Children(func() {
 					ui.Icon(icInfo).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.NoShrink(true), style.Dynamic(func() style.Attr {
-						if settingsHelpWraps() {
+						if uikit.SettingsHelpWraps() {
 							return style.Margin(2, 0, 0, 0)
 						}
 						return style.Of()
 					}))
 					ui.Text(locales.RuleCollisionNote()).TooltipTruncated().Style(
 						style.FontSize(12), style.TextColor(adaptiveInk.Muted),
-						style.Grow(1), style.Shrink(1), style.MinWidth(0), settingsHelpTextStyle(),
+						style.Grow(1), style.Shrink(1), style.MinWidth(0), uikit.SettingsHelpTextStyle(),
 					)
 				})
 			})
@@ -680,7 +680,7 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 			})
 		})
 	}
-	ui.DynamicOn(settingsRowStacked, func(stacked bool) {
+	ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 		if stacked {
 			ui.Column().Key("rule-"+ruleID).Style(style.Width(style.Fill), style.Padding(12, 0), style.Gap(8)).Children(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.Center)).Children(func() {
@@ -1481,7 +1481,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 			ui.Box().Style(style.Grow(1))
 			ui.Show(func() bool { return validate().result.Kind != "bundle" }, func() {
 				scope := ui.NewSignal(uikit.Pick(d.allRules, 1, 0))
-				toggle := settingsSegments("rule-preview-scope", scope, []string{locales.RuleCurrent(), locales.RuleCombined()})
+				toggle := uikit.SettingsSegments("rule-preview-scope", scope, []string{locales.RuleCurrent(), locales.RuleCombined()})
 				toggle.OnChange(func() { d.allRules = scope.Peek() == 1; a.Sync() })
 			})
 		})
