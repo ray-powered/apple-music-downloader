@@ -84,14 +84,14 @@ type mediaBackend interface {
 	repairALAC(ctx context.Context, staged stagedFile, damaged func(*domain.ALACDamage)) error
 	mkdirAll(dir string) error
 	// writeFile writes a standalone cover atomically.
-	writeFile(path string, data []byte) error
+	writeFile(ctx context.Context, path string, data []byte) error
 	// downloadMotionCover fetches one animated-cover HLS master playlist's
 	// selected rendition and commits the resulting MP4 atomically to path.
 	downloadMotionCover(ctx context.Context, masterURL, path, quality string) error
 	// stageFile writes a sidecar to a temp file beside path. install renames it
 	// onto path, replacing a file there; discard removes it unrenamed. path is
 	// untouched until install.
-	stageFile(path string, data []byte) (install func() error, discard func(), err error)
+	stageFile(path string, data []byte) (install func(context.Context) error, discard func(), err error)
 	// tag writes metadata, lyrics and cover art into the staged file.
 	tag(ctx context.Context, staged stagedFile, song applemusic.Song, lyrics string, cover []byte) error
 	// tagFLAC writes Vorbis Comment and optional PICTURE metadata into a staged
@@ -798,7 +798,7 @@ func (m realMedia) normalizeRemainingALACTerminators(ctx context.Context, staged
 	if !dmg.HasDamage() {
 		return nil
 	}
-	if err := writeFileAtomic(staged.path, repaired); err != nil {
+	if err := writeFileAtomic(ctx, staged.path, repaired); err != nil {
 		return err
 	}
 	if err := ammp4.VerifyMP4FileLayout(ctx, staged.path); err != nil {
@@ -825,7 +825,7 @@ func (m realMedia) applyDeferredLocalConceal(ctx context.Context, staged stagedF
 	if !dmg.HasDamage() {
 		return false, nil
 	}
-	if err := writeFileAtomic(staged.path, repaired); err != nil {
+	if err := writeFileAtomic(ctx, staged.path, repaired); err != nil {
 		return false, err
 	}
 	if err := ammp4.VerifyMP4FileLayout(ctx, staged.path); err != nil {
@@ -850,15 +850,15 @@ type outputDirChecker interface {
 
 func (m realMedia) checkOutputDir(dir string) error { return checkOutputDir(dir) }
 
-func (m realMedia) writeFile(path string, data []byte) error {
-	return wrapLocalStorageError(writeFileAtomic(path, data))
+func (m realMedia) writeFile(ctx context.Context, path string, data []byte) error {
+	return wrapLocalStorageError(writeFileAtomic(ctx, path, data))
 }
 
 func (m realMedia) downloadMotionCover(ctx context.Context, masterURL, path, quality string) error {
 	return m.d.downloadMotionCoverFile(ctx, masterURL, path, quality)
 }
 
-func (m realMedia) stageFile(path string, data []byte) (func() error, func(), error) {
+func (m realMedia) stageFile(path string, data []byte) (func(context.Context) error, func(), error) {
 	return stageFileAtomic(path, data)
 }
 

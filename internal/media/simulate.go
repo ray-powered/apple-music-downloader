@@ -149,12 +149,12 @@ func (simulatedMedia) repairALAC(context.Context, stagedFile, func(*domain.ALACD
 
 func (simulatedMedia) mkdirAll(string) error { return nil }
 
-func (simulatedMedia) writeFile(string, []byte) error { return nil }
+func (simulatedMedia) writeFile(ctx context.Context, _ string, _ []byte) error { return ctx.Err() }
 
 func (simulatedMedia) downloadMotionCover(context.Context, string, string, string) error { return nil }
 
-func (simulatedMedia) stageFile(string, []byte) (func() error, func(), error) {
-	return func() error { return nil }, func() {}, nil
+func (simulatedMedia) stageFile(string, []byte) (func(context.Context) error, func(), error) {
+	return context.Context.Err, func() {}, nil
 }
 
 func (simulatedMedia) tag(ctx context.Context, _ stagedFile, _ applemusic.Song, _ string, _ []byte) error {

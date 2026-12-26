@@ -112,7 +112,7 @@ func TestWriteFileAtomicLeavesOnlyTheFinishedFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomic(path, []byte("new cover")); err != nil {
+	if err := writeFileAtomic(t.Context(), path, []byte("new cover")); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(path)
@@ -134,7 +134,7 @@ func TestWriteFileAtomicLeavesOnlyTheFinishedFile(t *testing.T) {
 	if err := os.Mkdir(blocked, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomic(blocked, []byte("x")); err == nil {
+	if err := writeFileAtomic(t.Context(), blocked, []byte("x")); err == nil {
 		t.Fatal("writing over a directory succeeded")
 	}
 	entries, _ = os.ReadDir(dir)
@@ -664,6 +664,7 @@ func assertMode0644(t *testing.T, path string) {
 type replaceMedia struct {
 	realMedia
 	tagErr, commitErr error
+	afterCommit       func()
 }
 
 func (m replaceMedia) tag(context.Context, stagedFile, applemusic.Song, string, []byte) error {
@@ -674,7 +675,11 @@ func (m replaceMedia) commit(ctx context.Context, staged stagedFile, outPath str
 	if m.commitErr != nil {
 		return 0, m.commitErr
 	}
-	return m.realMedia.commit(ctx, staged, outPath)
+	size, err := m.realMedia.commit(ctx, staged, outPath)
+	if err == nil && m.afterCommit != nil {
+		m.afterCommit()
+	}
+	return size, err
 }
 
 // replaceFixture is a library folder holding one finished track with both

@@ -78,3 +78,34 @@ func TestCommitToOutputCancellationAfterRenameKeepsSuccess(t *testing.T) {
 		t.Fatalf("committed output = %q, %v", got, err)
 	}
 }
+
+func TestLyricsOnlyCancellationDuringStagingPreservesSidecars(t *testing.T) {
+	t.Parallel()
+	f := newReplaceFixture(t)
+	f.d.cfg.Download.EmbedLyrics = false
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	r := newOutputRun(f.d, &recordingReporter{}, false)
+	r.lyrics = trackLyrics{lrc: "new lrc", ttml: "new ttml"}
+	r.media = &tagSpyMedia{mediaBackend: f.media, onStageFile: func(string, []byte) { cancel() }}
+	if err := r.writeLyrics(ctx, f.outPath); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled lyrics refresh returned %v, want context.Canceled", err)
+	}
+	f.assertFolder(t, f.old)
+}
+
+func TestForcedRedownloadCancelledAfterCommitFinishesSidecars(t *testing.T) {
+	t.Parallel()
+	f := newReplaceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.media.afterCommit = cancel
+	if err := f.forcedDownload(t, ctx, noopStage); err != nil || ctx.Err() == nil {
+		t.Fatalf("cancel after audio commit: err=%v, ctx.Err()=%v", err, ctx.Err())
+	}
+	f.assertFolder(t, map[string]string{
+		f.outPath:                            "new audio",
+		lyricsSidecarPath(f.outPath, "lrc"):  "[00:01.00]new",
+		lyricsSidecarPath(f.outPath, "ttml"): "<tt>new</tt>",
+	})
+}

@@ -98,7 +98,7 @@ func (r *trackRun) reconcileSidecars(ctx context.Context, path string) error {
 	if err := sidecars.stageLyrics(r.media, path, missing, result.lyrics); err != nil {
 		return err
 	}
-	return sidecars.install()
+	return sidecars.install(ctx)
 }
 
 // adoptExisting finishes the item as skipped_existing: the track is already
@@ -570,7 +570,9 @@ func (d *Downloader) finalizeTrackOutput(ctx context.Context, backend mediaBacke
 	logging.FromContext(ctx, d.logger).Debug("track output committed",
 		"item_id", out.item.ID, "adam_id", out.item.AdamID, "codec", outCodec,
 		"bytes", size, "alac_repaired", out.item.ALACDamage != nil)
-	if err := sidecars.install(); err != nil {
+	// Audio is already visible. Finish its associated files even if the
+	// job is cancelled immediately after the successful rename.
+	if err := sidecars.install(context.WithoutCancel(ctx)); err != nil {
 		if isVideo {
 			logging.FromContext(ctx, d.logger).Warn("install MV subtitle sidecars failed", "error", err)
 		} else {
@@ -812,12 +814,15 @@ func (d *Downloader) verifyStaged(ctx context.Context, backend mediaBackend, out
 // directory and a rename, so a crash, kill or full disk never leaves a
 // truncated file at path. Standalone covers depend on this: an existing cover
 // is never fetched again. The file ends up 0644 like every other output.
-func writeFileAtomic(path string, data []byte) error {
+func writeFileAtomic(ctx context.Context, path string, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	install, discard, err := stageFileAtomic(path, data)
 	if err != nil {
 		return err
 	}
-	if err := install(); err != nil {
+	if err := install(ctx); err != nil {
 		discard()
 		return err
 	}
@@ -828,7 +833,7 @@ func writeFileAtomic(path string, data []byte) error {
 // 0644, and returns the rename that puts it at path and the removal of the temp
 // file. Until install runs, path is untouched, so a file already there is
 // replaced in one step or not at all.
-func stageFileAtomic(path string, data []byte) (install func() error, discard func(), err error) {
+func stageFileAtomic(path string, data []byte) (install func(context.Context) error, discard func(), err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), stagingPattern(path))
 	if err != nil {
 		return nil, nil, err
@@ -848,14 +853,13 @@ func stageFileAtomic(path string, data []byte) (install func() error, discard fu
 		_ = os.Remove(tmpPath)
 		return nil, nil, writeErr
 	}
-	// The sidecar set must finish installing after the audio is visible.
-	return func() error { return replaceFile(context.Background(), tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
+	return func(ctx context.Context) error { return replaceFile(ctx, tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
 }
 
 // stagedSidecars are the lyrics sidecars of one track, written to temp files
 // next to their final names until the track itself is committed.
 type stagedSidecars struct {
-	installs []func() error
+	installs []func(context.Context) error
 	discards []func()
 }
 
@@ -890,11 +894,15 @@ func (s *stagedSidecars) stage(backend mediaBackend, path string, data []byte) e
 	return nil
 }
 
-// install renames every staged file onto its final name.
-func (s *stagedSidecars) install() error {
-	for _, install := range s.installs {
-		if err := install(); err != nil {
+// After the first sidecar becomes visible, finish the set. A late
+// cancellation must not leave new LRC and old TTML for the same track.
+func (s *stagedSidecars) install(ctx context.Context) error {
+	for i, install := range s.installs {
+		if err := install(ctx); err != nil {
 			return err
+		}
+		if i == 0 {
+			ctx = context.WithoutCancel(ctx)
 		}
 	}
 	return nil

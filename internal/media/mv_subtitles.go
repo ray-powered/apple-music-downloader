@@ -251,7 +251,7 @@ func writeMVSubtitleSidecars(outPath string, tracks []subtitles.Track, formats [
 		sidecars.installs = append(sidecars.installs, install)
 		sidecars.discards = append(sidecars.discards, discard)
 	}
-	if err := sidecars.install(); err != nil {
+	if err := sidecars.install(context.Background()); err != nil {
 		return fmt.Errorf("install subtitle sidecar: %w", err)
 	}
 	return nil

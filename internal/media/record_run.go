@@ -886,8 +886,10 @@ func (r *trackRun) writeLyrics(ctx context.Context, path string) error {
 		if err := r.media.rewriteLyrics(ctx, path, r.lyrics.embedded); err != nil {
 			return err
 		}
+		// Match the embedded lyrics that were just committed.
+		ctx = context.WithoutCancel(ctx)
 	}
-	return sidecars.install()
+	return sidecars.install(ctx)
 }
 
 // writeSlot writes a slot outcome, retrying once detached from ctx as

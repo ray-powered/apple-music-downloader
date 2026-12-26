@@ -241,7 +241,7 @@ func (d *Downloader) ensureStandaloneCover(ctx context.Context, path string, res
 	}
 	// Atomic: the existence check above treats any file at path as done, so a
 	// truncated cover must never be visible there.
-	return backend.writeFile(path, data)
+	return backend.writeFile(ctx, path, data)
 }
 
 func standaloneCoverExt(format string) (string, error) {

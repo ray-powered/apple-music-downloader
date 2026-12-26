@@ -13,53 +13,92 @@ import (
 	"time"
 )
 
+// A Windows read handle without FILE_SHARE_DELETE prevents replacement.
+// Release it only after the caller cancels during the retry timer.
+func cancelDuringWindowsRetry(t *testing.T, path string, publish func(context.Context) error) error {
+	t.Helper()
+	held, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	var result error
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- publish(ctx) }()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("expected a retry with the destination open, got %v", err)
+		default:
+		}
+		atCancel := time.Now()
+		cancel()
+		if err := held.Close(); err != nil {
+			t.Fatal(err)
+		}
+		result = <-done
+		if waited := time.Since(atCancel); errors.Is(result, context.Canceled) && waited != 0 {
+			t.Errorf("cancellation waited for the retry timer (%v)", waited)
+		}
+	})
+	return result
+}
+
 func TestCommitToOutputCancellationDuringRetry(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"forced download", "cross-volume copy"} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
 			f := newReplaceFixture(t)
-			// A Windows read handle without FILE_SHARE_DELETE prevents the
-			// first replacement. Release it only after cancelling the retry.
-			held, err := os.Open(f.outPath)
+			err := cancelDuringWindowsRetry(t, f.outPath, func(ctx context.Context) error {
+				if path == "forced download" {
+					return f.forcedDownload(t, ctx, noopStage)
+				}
+				// Only the initial cross-volume error is simulated.
+				_, err := commitToOutput(ctx, f.staged, f.outPath, nil, func(string, string) error {
+					return errNotSameDevice
+				}, nil)
+				return err
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("cancel during replacement retry: got %v, want context.Canceled", err)
+			}
+			f.assertFolder(t, f.old)
+		})
+	}
+}
+
+func TestLyricsOnlyCancellationDuringRetry(t *testing.T) {
+	t.Parallel()
+	for _, blocked := range []string{"lrc", "ttml"} {
+		t.Run(blocked, func(t *testing.T) {
+			t.Parallel()
+			f := newReplaceFixture(t)
+			f.d.cfg.Download.EmbedLyrics = false
+			r := newOutputRun(f.d, &recordingReporter{}, false)
+			r.lyrics = trackLyrics{lrc: "new lrc", ttml: "new ttml"}
+			err := cancelDuringWindowsRetry(t, lyricsSidecarPath(f.outPath, blocked), func(ctx context.Context) error {
+				return r.writeLyrics(ctx, f.outPath)
+			})
+			if blocked == "lrc" {
+				if !errors.Is(err, context.Canceled) {
+					t.Errorf("cancel before first sidecar: got %v, want context.Canceled", err)
+				}
+				f.assertFolder(t, f.old)
+				return
+			}
+			// LRC is already visible when TTML blocks. Finish both.
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer held.Close()
-			synctest.Test(t, func(t *testing.T) {
-				ctx, cancel := context.WithCancel(t.Context())
-				defer cancel()
-				done := make(chan error, 1)
-				go func() {
-					if path == "forced download" {
-						done <- f.forcedDownload(t, ctx, noopStage)
-						return
-					}
-					// Only the first, cross-volume rename is simulated.
-					_, err := commitToOutput(ctx, f.staged, f.outPath, nil, func(string, string) error {
-						return errNotSameDevice
-					}, nil)
-					done <- err
-				}()
-				synctest.Wait()
-				select {
-				case err := <-done:
-					t.Fatalf("expected a retry with the destination open, got %v", err)
-				default:
-				}
-				atCancel := time.Now()
-				cancel()
-				if err := held.Close(); err != nil {
-					t.Fatal(err)
-				}
-				if err := <-done; !errors.Is(err, context.Canceled) {
-					t.Errorf("cancel during replacement retry: got %v, want context.Canceled", err)
-				}
-				if waited := time.Since(atCancel); waited != 0 {
-					t.Errorf("cancellation waited for the retry timer (%v)", waited)
-				}
+			f.assertFolder(t, map[string]string{
+				f.outPath:                            "old audio",
+				lyricsSidecarPath(f.outPath, "lrc"):  "new lrc",
+				lyricsSidecarPath(f.outPath, "ttml"): "new ttml",
 			})
-			f.assertFolder(t, f.old)
 		})
 	}
 }
