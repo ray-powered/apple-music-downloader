@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -23,7 +24,12 @@ import (
 func TestMyGoMigrationNoDiagnosticsOrIdleFrameLoops(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
+	// Page text warmup also checks time.Since. Keep its per-frame work
+	// independent of host load while the tester advances the UI clock.
+	synctest.Test(t, testMyGoMigrationNoDiagnosticsOrIdleFrameLoops)
+}
 
+func testMyGoMigrationNoDiagnosticsOrIdleFrameLoops(t *testing.T) {
 	a, run := demoApp(t)
 	a.PageMotion = true
 	run(func() bool { return a.Store.Loaded })
@@ -138,7 +144,11 @@ func TestMyGoMigrationNoDiagnosticsOrIdleFrameLoops(t *testing.T) {
 func TestMyGoMigrationHomeOmniboxHeightEmptyAndMultiline(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
+	// Use the same deterministic text warmup as the screen idle checks.
+	synctest.Test(t, testMyGoMigrationHomeOmniboxHeightEmptyAndMultiline)
+}
 
+func testMyGoMigrationHomeOmniboxHeightEmptyAndMultiline(t *testing.T) {
 	a, run := demoApp(t)
 	a.PageMotion = true
 	run(func() bool { return a.Store.Loaded })
