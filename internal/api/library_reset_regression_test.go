@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -13,6 +15,71 @@ import (
 	"amdl/internal/db"
 	"amdl/internal/domain"
 )
+
+func TestResetHonorsExplicitReplacementScope(t *testing.T) {
+	t.Parallel()
+	const path = "/api/v1/library/albums/album/reset"
+	for _, tc := range []struct {
+		name, route, body string
+		status            int
+		code              ErrorCode
+	}{
+		{"wrong song", path, `{"what":"audio","replace_slots":["101:main"]}`, http.StatusConflict, CodeOverwriteChanged},
+		{"wrong slot", path, `{"what":"audio","replace_slots":["102:aac"]}`, http.StatusConflict, CodeOverwriteChanged},
+		{"null", path, `{"what":"audio","replace_slots":null}`, http.StatusBadRequest, CodeInvalidRequest},
+		{"bulk null", "/api/v1/library/reset", `{"what":"audio","replace_slots":null,"filter":{"source":"manual"}}`, http.StatusBadRequest, CodeInvalidRequest},
+		{"client empty selection", "", "", http.StatusConflict, CodeOverwriteChanged},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, now := t.Context(), time.Now().UTC()
+			s := newServer(t, Deps{})
+			h := s.Routes()
+			key := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "album", SongID: "102", Slot: domain.SlotMain}
+			if _, err := s.store.AddAlbum(ctx, db.AlbumAdd{ID: key.OwnerID, SongIDs: []string{"101", "102"}, Source: domain.SourceManual, Now: now}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.store.MarkFileDone(ctx, key, db.FileOutcome{Path: "102.m4a", Codec: "alac", Now: now}); err != nil {
+				t.Fatal(err)
+			}
+			files := func() []domain.File {
+				t.Helper()
+				rows, err := s.store.ListFiles(ctx, key.OwnerKind, key.OwnerID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return rows
+			}
+			before := files()
+			if len(before) != 2 || before[0].AudioState != domain.AudioPending || before[1].FileKey != key || before[1].AudioState != domain.AudioDone {
+				t.Fatalf("expected only 102:main to hold a completed file, got %+v", before)
+			}
+			if tc.route != "" {
+				rec := requestJSON(t, h, http.MethodPost, tc.route, tc.body)
+				assertErrorCode(t, rec, tc.status, tc.code)
+			} else {
+				c, err := client.New(newHTTPServer(t, h).URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// A supplied, zero-value slice is an empty selection. Only
+				// omitting the pointer opts into legacy replacement.
+				var selected []string
+				_, err = c.ResetRecord(ctx, key.OwnerKind, key.OwnerID, client.RecordReset{What: "audio", ReplaceSlots: &selected})
+				var apiErr *client.APIError
+				if !errors.As(err, &apiErr) || apiErr.Status != tc.status || apiErr.Code != string(tc.code) {
+					t.Fatalf("reset with no replacements authorized: got %v, want %d %s", err, tc.status, tc.code)
+				}
+			}
+			if after := files(); !reflect.DeepEqual(before, after) {
+				t.Errorf("rejected reset changed file slots: before %+v, after %+v", before, after)
+			}
+			if _, total, err := s.store.ListJobs(ctx, db.JobListFilter{}); err != nil || total != 0 {
+				t.Fatalf("jobs after rejected reset = %d (%v), want none", total, err)
+			}
+		})
+	}
+}
 
 // TestResetReplaceSlotsAndImplicitConflictContract verifies the HTTP/OpenAPI
 // contract and client.RecordFiles round-trip for post-v2.8.0 reset guards:

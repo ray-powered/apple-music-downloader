@@ -450,6 +450,7 @@ For a single record, a client that previews an `audio` or `all` reset can send
 `"replace_slots":["101:main","102:alac"]` to limit replacement to the confirmed
 song IDs and quality slots. Keep the reset filters in the request. An empty array
 authorizes no replacements. Omitting the field retains the legacy reset behavior.
+Both reset endpoints reject `"replace_slots":null` with `400 invalid_request`.
 If the selection now includes an existing file outside that list, the server returns
 `409 overwrite_changed` before changing the record. Refresh the preview and ask for
 confirmation again. If an older server rejects the field, do not retry without it.
