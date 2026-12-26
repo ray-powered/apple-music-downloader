@@ -52,7 +52,7 @@ func (uiResetNopProcessor) ProcessJob(context.Context, domain.Job, jobs.Reporter
 
 // TestPost28RedownloadPreviewAndExecutionParity compares the desktop sheet
 // with the run planned through the production HTTP API and SQLite. A stale
-// confirmation must protect the exact files previewed, even at equal counts.
+// confirmation must bound replacements by song and slot, even at equal counts.
 func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -61,6 +61,7 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 
 	type harness struct {
 		dbStore *db.Store
+		config  *config.Store
 		mgr     *jobs.Manager
 		posts   atomic.Int32
 		status  atomic.Int32
@@ -91,7 +92,7 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		}
 		t.Cleanup(server.EndStreams)
 		routes := server.Routes()
-		h := &harness{dbStore: dbStore, mgr: mgr}
+		h := &harness{dbStore: dbStore, config: cfgStore, mgr: mgr}
 		rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			if r.Body != nil {
 				defer r.Body.Close()
@@ -404,6 +405,52 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("explicit_quality_survives_a_smaller_replacement_set_and_new_defaults", func(t *testing.T) {
+		cfg := config.Default()
+		cfg.Download.QualityPriority = []string{"alac", "ec3", "aac"}
+		h := newHarness(t, cfg)
+		hit := client.SearchHit{Type: "album", ID: "alb-choice", Name: "Moonlight", AudioTraits: []string{"lossless", "atmos"}}
+		seedAlbum(t, h.dbStore, hit.ID, []string{"s1", "s2"}, nil)
+		first := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: hit.ID, SongID: "s1", Slot: domain.SlotMain}
+		second := first
+		second.SongID = "s2"
+		for _, key := range []domain.FileKey{first, second} {
+			if err := h.dbStore.MarkFileDone(ctx, key, db.FileOutcome{Path: "/music/" + key.SongID + ".m4a", Codec: "alac", Now: now}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tt := stillTester(h.a.View, 1280, 800)
+		defer tt.Close()
+		preview(t, h, tt, hit)
+		if err := tt.Click(locales.QualityDolbyAtmos()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !tt.HasText(locales.DownloadSheetOverwriteMany(2)) {
+			t.Fatalf("want two files in the confirmation, got %q", tt.Texts())
+		}
+
+		// The dialog still holds the original choice when another client
+		// changes defaults and reports that the second file went missing.
+		cfg.Download.QualityPriority = []string{"aac", "alac"}
+		h.config.Set(cfg)
+		if changed, err := h.dbStore.MarkFileMissing(ctx, second, now.Add(time.Second)); err != nil || !changed {
+			t.Fatalf("mark s2 missing: changed=%v, err=%v", changed, err)
+		}
+		if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
+			t.Fatal(err)
+		}
+		slots := queuedPlan(t, h, http.StatusOK)
+		if len(slots) != 2 || slots[0].FileKey != first || !slots[0].Replace || slots[1].FileKey != second || slots[1].Replace {
+			t.Fatalf("planned %+v, want only s1 replaced and s2 restored", slots)
+		}
+		for _, slot := range slots {
+			if !slices.Equal(slot.QualityPriority, []string{"ec3", "alac", "aac"}) {
+				t.Fatalf("slot %s lost the selected Atmos priority: %v", slot.SongID, slot.QualityPriority)
+			}
+		}
+	})
 
 	t.Run("redl_growth_plain_control", func(t *testing.T) {
 		h, k1, k2 := newPair(t, "alb-plain")

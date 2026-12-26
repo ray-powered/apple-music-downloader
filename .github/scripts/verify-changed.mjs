@@ -112,6 +112,8 @@ const UI_BEHAVIOR_TESTS = Object.freeze([
   'TestSearchSongOpenButtonActivation',
   'TestTheKeyboardAndMenuMoveAQueuedJob',
   'TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccount',
+  'TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly',
+  'TestNavigationMVPreviewEdgeCasesLinksArtistAsyncCancelAndDBReset',
 ]);
 
 function isUiBehaviorInput(file) {
