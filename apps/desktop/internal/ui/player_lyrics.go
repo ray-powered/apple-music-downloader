@@ -15,6 +15,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -150,7 +151,7 @@ func (a *App) lyricWait(c *ui.Context) func() float32 {
 	})
 	ui.Show(func() bool { return wait.Get() > 0 }, func() {
 		var skelVals *shader.Values
-		prebaked := usePrebakedLyricBlur()
+		prebaked := spatialui.UsePrebakedLyricBlur()
 		skeleton := ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			ui.LiveOpacity(wait.Get)).Draw(func(paint *ui.Painter, r ui.Rect) {
 			if r.W < 50 || r.H < 50 {
@@ -168,7 +169,7 @@ func (a *App) lyricWait(c *ui.Context) func() float32 {
 				bar := ui.Rect{X: r.X + padX, Y: r.Y + y, W: (r.W - 2*padX) * fraction, H: h}
 				col := deckWhite.Alpha(.20 - .035*float32(i))
 				if prebaked {
-					paintSoftSkeletonBar(paint, &skelVals, bar, sigma, col)
+					spatialui.PaintSoftSkeletonBar(paint, &skelVals, bar, sigma, col)
 				} else {
 					paint.Fill(bar, col, h/2)
 				}
@@ -460,7 +461,7 @@ func (a *App) lyricPage(c *ui.Context, lines []listening.Line, size ui.Size, sca
 							z := zoom.Get()
 							return s.Transform{Scale: z, Y: rowLag.Get() + (1-z)*(padY+face.layout.Height/2)}
 						})).PassThrough(true).Children(func() {
-						if usePrebakedLyricBlur() {
+						if spatialui.UsePrebakedLyricBlur() {
 							rowBlur := &lyricRowBlur{}
 							row := ui.Box().Style(s.Width(width), s.Height(height)).PassThrough(true)
 							row.Children(func() {
@@ -753,7 +754,7 @@ func (f lyricFace) show(p *Playback, clock *lyricClock, on func() bool, alpha, s
 		m := mix.Peek()
 		active := on()
 		if !active && rowBlur != nil {
-			rowBlur.paintDepth(paint, r, f, m, soft.Peek(), op)
+			paintDepth(rowBlur, paint, r, f, m, soft.Peek(), op)
 			return
 		}
 		pos := clock.position(paint.Now())

@@ -17,6 +17,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -345,12 +346,12 @@ func TestCommit2SpatialTagCollisionAvoidance(t *testing.T) {
 	var placed []ui.Rect
 	coords := [][2]float32{{300, 200}, {306, 204}, {303, 210}}
 	for i, pt := range coords {
-		r, ok := placeSpatialTagRect(pt[0], pt[1], coreR, level, tw, th, placed, orbs)
+		r, ok := spatialui.PlaceSpatialTagRect(pt[0], pt[1], coreR, level, tw, th, placed, orbs)
 		if !ok {
 			t.Fatalf("object %d failed to find any non-overlapping tag quadrant", i)
 		}
 		for j, prev := range placed {
-			if rectsOverlapPad(r, prev, 2.9) {
+			if spatialui.RectsOverlapPad(r, prev, 2.9) {
 				t.Fatalf("object %d tag %v overlaps object %d tag %v", i, r, j, prev)
 			}
 		}

@@ -1,4 +1,4 @@
-package ui
+package spatial
 
 import (
 	"math"
@@ -11,33 +11,33 @@ import (
 	"amdl/apps/desktop/internal/widgets"
 )
 
-// playerLightSnap publishes the live albumLight backdrop state from
+// PlayerLightSnap publishes the live albumLight backdrop state from
 // playerBackdrop so Wasm popovers can render zero-FBO Liquid Glass directly
 // from the same 4x4 cover aura without capturing or blurring the framebuffer.
-type playerLightSnap struct {
-	prev, cur *ui.Canvas
-	oldColor  s.Color
-	newColor  s.Color
-	phase     float32
-	blend     float32
-	view      ui.Rect
-	moving    bool
-	ready     bool
+type PlayerLightSnap struct {
+	Prev, Cur *ui.Canvas
+	OldColor  s.Color
+	NewColor  s.Color
+	Phase     float32
+	Blend     float32
+	View      ui.Rect
+	Moving    bool
+	Ready     bool
 }
 
 type deckPopoverGlassMode uint8
 
 const (
-	deckPopoverGlassAuto deckPopoverGlassMode = iota // Material on desktop, album-light glass on js/wasm
-	deckPopoverGlassWasm                             // force 0-FBO album-light glass (tests/comparisons)
-	deckPopoverGlassFlat                             // force legacy flat rgba(16,19,28,.88) (comparisons)
+	DeckPopoverGlassAuto deckPopoverGlassMode = iota // Material on desktop, album-light glass on js/wasm
+	DeckPopoverGlassWasm                             // force 0-FBO album-light glass (tests/comparisons)
+	DeckPopoverGlassFlat                             // force legacy flat rgba(16,19,28,.88) (comparisons)
 )
 
 // Package-internal test switches (zero in production).
 var (
-	deckPopoverGlassModeForTest deckPopoverGlassMode
-	coverShadowForceForTest     bool
-	spatialBlurForceForTest     bool
+	DeckPopoverGlassModeForTest deckPopoverGlassMode
+	CoverShadowForceForTest     bool
+	SpatialBlurForceForTest     bool
 )
 
 // deckAlbumGlassShader reproduces macOS dark-mode Liquid Glass (curved bezel
@@ -180,12 +180,12 @@ var (
 	dagTint     = deckAlbumGlassShader.Uniform("Tint")
 )
 
-type deckWasmGlass struct {
-	p    *Playback
+type DeckWasmGlass struct {
+	P    *GlassState
 	vals *shader.Values
 }
 
-func (g *deckWasmGlass) PaintMaterial(paint *ui.Painter, box ui.Rect, radii [4]float32) {
+func (g *DeckWasmGlass) PaintMaterial(paint *ui.Painter, box ui.Rect, radii [4]float32) {
 	if box.W <= 0 || box.H <= 0 {
 		return
 	}
@@ -194,43 +194,43 @@ func (g *deckWasmGlass) PaintMaterial(paint *ui.Painter, box ui.Rect, radii [4]f
 	// dark charcoal surface (>= 0.96 alpha) with a crisp hairline rim so album
 	// artwork and bright title text never bleed through the menu (w16-web-wasm-deep-09).
 	fallback := s.RGBA(16, 19, 28, 0.97)
-	if paint.Preferences().ReduceTransparency || g.p == nil || !g.p.light.ready ||
-		(!paint.Accelerated() && deckPopoverGlassModeForTest != deckPopoverGlassWasm) {
+	if paint.Preferences().ReduceTransparency || g.P == nil || !g.P.Light.Ready ||
+		(!paint.Accelerated() && DeckPopoverGlassModeForTest != DeckPopoverGlassWasm) {
 		paint.FillRadii(box, radii, fallback)
 		rad := max(max(radii[0], radii[1]), max(radii[2], radii[3]))
 		paint.Border(box, s.RGBA(255, 255, 255, 0.14), 1, rad)
 		return
 	}
-	light := &g.p.light
-	if light.moving && !paint.ReduceMotion() {
+	light := &g.P.Light
+	if light.Moving && !paint.ReduceMotion() {
 		paint.AnimationFrameRate(30)
 	}
 	if g.vals == nil {
 		g.vals = deckAlbumGlassShader.NewValues()
 	}
 	rad := max(max(radii[0], radii[1]), max(radii[2], radii[3]))
-	tint := deckPopoverGlass.Tint
+	tint := DeckPopoverGlass.Tint
 	tintAlpha := float32(tint.A) / 255.0 * 0.88
 	g.vals.
-		Float(dagTime, light.phase).
-		Float(dagBlend, light.blend).
-		Color(dagOld, light.oldColor).
-		Color(dagNew, light.newColor).
-		Vec4(dagViewRect, light.view.X, light.view.Y, light.view.W, light.view.H).
+		Float(dagTime, light.Phase).
+		Float(dagBlend, light.Blend).
+		Color(dagOld, light.OldColor).
+		Color(dagNew, light.NewColor).
+		Vec4(dagViewRect, light.View.X, light.View.Y, light.View.W, light.View.H).
 		Vec2(dagPanelPos, box.X, box.Y).
 		Float(dagRadius, rad).
 		Vec4(dagTint, float32(tint.R)/255.0, float32(tint.G)/255.0, float32(tint.B)/255.0, tintAlpha)
 	deckAlbumGlassShader.Draw(paint, box, shader.Options{
 		Values: g.vals,
-		Images: [4]*ui.Bitmap{light.prev.Bitmap(), light.cur.Bitmap()},
+		Images: [4]*ui.Bitmap{light.Prev.Bitmap(), light.Cur.Bitmap()},
 	})
 }
 
-func useWasmDeckGlass() bool {
-	switch deckPopoverGlassModeForTest {
-	case deckPopoverGlassWasm:
+func UseWasmDeckGlass() bool {
+	switch DeckPopoverGlassModeForTest {
+	case DeckPopoverGlassWasm:
 		return true
-	case deckPopoverGlassFlat:
+	case DeckPopoverGlassFlat:
 		return false
 	default:
 		return runtime.GOOS == "js"
@@ -239,7 +239,7 @@ func useWasmDeckGlass() bool {
 
 // --- Pre-baked Gaussian soft shadow for cover play/pause icon ---
 
-type coverShadowKey struct {
+type CoverShadowKey struct {
 	icon   *ui.SVG
 	size   int
 	scaleQ int
@@ -250,11 +250,11 @@ const (
 	coverIconShadowAlpha = float32(0.85)
 )
 
-func (p *Playback) paintCoverIconShadow(paint *ui.Painter, r ui.Rect, icon *ui.SVG, size float32) {
+func (p *GlassState) PaintCoverIconShadow(paint *ui.Painter, r ui.Rect, icon *ui.SVG, size float32) {
 	if icon == nil || size <= 0 {
 		return
 	}
-	if !paint.Accelerated() && !coverShadowForceForTest {
+	if !paint.Accelerated() && !CoverShadowForceForTest {
 		iconBox := ui.Rect{
 			X: r.X + (r.W-size)/2,
 			Y: r.Y + (r.H-size)/2,
@@ -264,12 +264,12 @@ func (p *Playback) paintCoverIconShadow(paint *ui.Painter, r ui.Rect, icon *ui.S
 		paint.Icon(icon, iconBox, s.RGBA(0, 0, 0, 0.45))
 		return
 	}
-	scaleQ := int(math.Round(float64(clamp32(paint.Scale(), 1, 2) * 4)))
+	scaleQ := int(math.Round(float64(Clamp32(paint.Scale(), 1, 2) * 4)))
 	if scaleQ < 4 {
 		scaleQ = 4
 	}
 	sizeInt := max(1, int(math.Round(float64(size))))
-	key := coverShadowKey{icon: icon, size: sizeInt, scaleQ: scaleQ}
+	key := CoverShadowKey{icon: icon, size: sizeInt, scaleQ: scaleQ}
 	pad := float32(math.Ceil(float64(3.2 * coverIconShadowSigma)))
 	wDIP := float32(sizeInt) + 2*pad
 	hDIP := wDIP
@@ -300,10 +300,10 @@ func (p *Playback) paintCoverIconShadow(paint *ui.Painter, r ui.Rect, icon *ui.S
 			lyricGaussPassShader.Draw(cp, rect, shader.Options{Values: vV, Images: [4]*ui.Bitmap{tmp.Bitmap()}})
 		})
 		if p.iconShadows == nil {
-			p.iconShadows = make(map[coverShadowKey]*ui.Canvas, 4)
+			p.iconShadows = make(map[CoverShadowKey]*ui.Canvas, 4)
 		}
 		p.iconShadows[key] = cv
-		p.iconShadowBakes++
+		p.IconShadowBakes++
 	}
 
 	dst := ui.Rect{
@@ -336,33 +336,33 @@ type spatialPromptBlurCache struct {
 
 const spatialPromptBlurSigma = float32(4.5)
 
-func (st *spatialStageState) paintWithPromptBlur(paint *ui.Painter, r ui.Rect, blurMix float32) {
+func (st *SpatialStageState) PaintWithPromptBlur(paint *ui.Painter, r ui.Rect, blurMix float32) {
 	if r.W < 4 || r.H < 4 {
 		return
 	}
-	if blurMix <= 0.004 || (!paint.Accelerated() && !spatialBlurForceForTest) {
-		st.paint(paint, r)
+	if blurMix <= 0.004 || (!paint.Accelerated() && !SpatialBlurForceForTest) {
+		st.Paint(paint, r)
 		return
 	}
 
 	wDIP := max(1, int(math.Ceil(float64(r.W))))
 	hDIP := max(1, int(math.Ceil(float64(r.H))))
-	fpv := st.firstPerson.Peek()
+	fpv := st.FirstPerson.Peek()
 	key := spatialPromptBlurKey{
 		wDIP:        wDIP,
 		hDIP:        hDIP,
 		firstPerson: fpv,
-		camAz:       st.camAz,
-		camPitch:    st.camPitch,
-		camDist:     st.camDist,
-		fpvZoom:     st.fpvZoom,
-		walkX:       st.walkX,
-		walkY:       st.walkY,
-		focus:       st.focus.Peek(),
-		height:      st.height.Peek(),
+		camAz:       st.CamAz,
+		camPitch:    st.CamPitch,
+		camDist:     st.CamDist,
+		fpvZoom:     st.FpvZoom,
+		walkX:       st.WalkX,
+		walkY:       st.WalkY,
+		focus:       st.Focus.Peek(),
+		height:      st.Height.Peek(),
 	}
 	if fpv {
-		key.yaw, key.pitch, key.roll = st.yaw, st.pitch, st.roll
+		key.yaw, key.pitch, key.roll = st.Yaw, st.Pitch, st.Roll
 	}
 
 	if st.promptBlur.canvas == nil || st.promptBlur.key != key {
@@ -371,7 +371,7 @@ func (st *spatialStageState) paintWithPromptBlur(paint *ui.Painter, r ui.Rect, b
 		// sigma = 4.5 DIP and 16x fewer pixels than 2x Retina).
 		src := ui.NewCanvas(wDIP, hDIP)
 		src.Draw(paint, func(cp *ui.Painter) {
-			st.paint(cp, ui.Rect{W: float32(wDIP), H: float32(hDIP)})
+			st.Paint(cp, ui.Rect{W: float32(wDIP), H: float32(hDIP)})
 		})
 		dstW := max(1, (wDIP+1)/2)
 		dstH := max(1, (hDIP+1)/2)
@@ -400,7 +400,7 @@ func (st *spatialStageState) paintWithPromptBlur(paint *ui.Painter, r ui.Rect, b
 	}
 	// Smooth crossfade while switching Atmos <-> non-Atmos: draw sharp dome
 	// underneath and blend the pre-baked blurred dome on top.
-	st.paint(paint, r)
+	st.Paint(paint, r)
 	if st.promptBlur.blendVals == nil {
 		st.promptBlur.blendVals = lyricBlurBlendShader.NewValues()
 	}
@@ -410,3 +410,12 @@ func (st *spatialStageState) paintWithPromptBlur(paint *ui.Painter, r ui.Rect, b
 		Images: [4]*ui.Bitmap{st.promptBlur.canvas.Bitmap()},
 	})
 }
+
+// GlassState retains the live album light and shadow bakes for one player.
+type GlassState struct {
+	Light           PlayerLightSnap
+	iconShadows     map[CoverShadowKey]*ui.Canvas
+	IconShadowBakes int
+}
+
+var DeckWhite = s.RGB(255, 255, 255)

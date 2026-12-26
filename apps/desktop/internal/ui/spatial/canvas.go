@@ -1,4 +1,4 @@
-package ui
+package spatial
 
 import (
 	"fmt"
@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	spatialMixRadius = float32(2.19327927) // room half-extent in meters
-	spatialFloorZ    = float32(-1.12)      // acoustic floor plane below ear level (meters)
+	SpatialMixRadius = float32(2.19327927) // room half-extent in meters
+	SpatialFloorZ    = float32(-1.12)      // acoustic floor plane below ear level (meters)
 	spatialTrailLen  = 36
 	spatialTrailBand = 8
 
@@ -31,8 +31,8 @@ const (
 // AMDL's own spatial palette: harmonizes with albumLight, frosted deckGlass,
 // qAccent sapphire-periwinkle, and Hi-Res / Atmos champagne gold.
 var (
-	spatialGold   = s.Hex("#efc579")
-	spatialGoldHi = s.Hex("#fff4d1")
+	SpatialGold   = s.Hex("#efc579")
+	SpatialGoldHi = s.Hex("#fff4d1")
 	spatialIce    = s.Hex("#93a8ff")
 	spatialEarL   = s.Hex("#7cc8ff")
 	spatialEarR   = s.Hex("#f4a6b8")
@@ -59,36 +59,36 @@ var spatialPaletteHues = [...]float32{
 	52,  // soft gold
 }
 
-type vec3 struct{ x, y, z float32 }
+type Vec3 struct{ X, Y, Z float32 }
 
-func (v vec3) add(o vec3) vec3 { return vec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v vec3) sub(o vec3) vec3 { return vec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v vec3) mul(k float32) vec3 {
-	return vec3{v.x * k, v.y * k, v.z * k}
+func (v Vec3) Add(o Vec3) Vec3 { return Vec3{v.X + o.X, v.Y + o.Y, v.Z + o.Z} }
+func (v Vec3) Sub(o Vec3) Vec3 { return Vec3{v.X - o.X, v.Y - o.Y, v.Z - o.Z} }
+func (v Vec3) Mul(k float32) Vec3 {
+	return Vec3{v.X * k, v.Y * k, v.Z * k}
 }
-func (v vec3) dot(o vec3) float32 { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v vec3) cross(o vec3) vec3 {
-	return vec3{v.y*o.z - v.z*o.y, v.z*o.x - v.x*o.z, v.x*o.y - v.y*o.x}
+func (v Vec3) Dot(o Vec3) float32 { return v.X*o.X + v.Y*o.Y + v.Z*o.Z }
+func (v Vec3) cross(o Vec3) Vec3 {
+	return Vec3{v.Y*o.Z - v.Z*o.Y, v.Z*o.X - v.X*o.Z, v.X*o.Y - v.Y*o.X}
 }
-func (v vec3) len() float32 {
-	return float32(math.Sqrt(float64(v.x*v.x + v.y*v.y + v.z*v.z)))
+func (v Vec3) len() float32 {
+	return float32(math.Sqrt(float64(v.X*v.X + v.Y*v.Y + v.Z*v.Z)))
 }
-func (v vec3) norm() vec3 {
+func (v Vec3) Norm() Vec3 {
 	l := v.len()
 	if l < 1e-6 {
-		return vec3{}
+		return Vec3{}
 	}
-	return vec3{v.x / l, v.y / l, v.z / l}
+	return Vec3{v.X / l, v.Y / l, v.Z / l}
 }
 
-func spatialHue(index int, isLFE bool) float32 {
+func SpatialHue(index int, isLFE bool) float32 {
 	if isLFE {
 		return 42
 	}
 	return spatialPaletteHues[index%len(spatialPaletteHues)]
 }
 
-func spatialChannelTag(obj spatial.SceneObject) string {
+func SpatialChannelTag(obj spatial.SceneObject) string {
 	if obj.IsLFE {
 		return "LFE"
 	}
@@ -108,7 +108,7 @@ func spatialChannelTitle(obj spatial.SceneObject) string {
 	return locales.PlayerSpatialObjectLabel(obj.Index + 1)
 }
 
-func hslColor(hDeg, sat, light, alpha float32) s.Color {
+func HslColor(hDeg, sat, light, alpha float32) s.Color {
 	h := math.Mod(float64(hDeg), 360)
 	if h < 0 {
 		h += 360
@@ -135,10 +135,10 @@ func hslColor(hDeg, sat, light, alpha float32) s.Color {
 		v = max(0, min(1, v+m))
 		return uint8(math.Round(v * 255))
 	}
-	return s.RGBA(toByte(r), toByte(g), toByte(b), clamp32(alpha, 0, 1))
+	return s.RGBA(toByte(r), toByte(g), toByte(b), Clamp32(alpha, 0, 1))
 }
 
-func clamp32(v, lo, hi float32) float32 {
+func Clamp32(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}
@@ -162,48 +162,48 @@ func rmsToLevel(rms float32) (level float32, db float32) {
 	return (db + 60) / 60, db
 }
 
-// spatialCamera handles 3D-to-2D perspective projection for both Orbit and First-Person views.
-type spatialCamera struct {
+// SpatialCamera handles 3D-to-2D perspective projection for both Orbit and First-Person views.
+type SpatialCamera struct {
 	firstPerson bool
-	eye         vec3
-	right       vec3
-	up          vec3
-	forward     vec3
+	Eye         Vec3
+	right       Vec3
+	up          Vec3
+	forward     Vec3
 	rect        ui.Rect
 	focal       float32
 }
 
-func buildSpatialCamera(r ui.Rect, firstPerson bool, camAz, camPitch, camDist, fpvZoom float32, listener vec3, orient spatial.Orientation) spatialCamera {
-	cam := spatialCamera{firstPerson: firstPerson, rect: r}
+func BuildSpatialCamera(r ui.Rect, firstPerson bool, camAz, camPitch, camDist, fpvZoom float32, listener Vec3, orient spatial.Orientation) SpatialCamera {
+	cam := SpatialCamera{firstPerson: firstPerson, rect: r}
 	minDim := min(r.W, r.H)
 	if firstPerson {
-		cam.eye = vec3{listener.x, listener.y, listener.z + 0.04}
-		cam.right, cam.forward, cam.up = listenerBasis(orient)
-		cam.focal = minDim * 0.80 / clamp32(fpvZoom, 0.55, 1.7)
+		cam.Eye = Vec3{listener.X, listener.Y, listener.Z + 0.04}
+		cam.right, cam.forward, cam.up = ListenerBasis(orient)
+		cam.focal = minDim * 0.80 / Clamp32(fpvZoom, 0.55, 1.7)
 		return cam
 	}
 	// Aim slightly below ear level so the 3D studio dome + overhead height pods
 	// float in the visual center between the top bar and the bottom spectrum ribbon.
-	target := vec3{listener.x * 0.35, listener.y * 0.35, -0.36}
+	target := Vec3{listener.X * 0.35, listener.Y * 0.35, -0.36}
 	cp := float32(math.Cos(float64(camPitch)))
 	sp := float32(math.Sin(float64(camPitch)))
 	sa := float32(math.Sin(float64(camAz)))
 	ca := float32(math.Cos(float64(camAz)))
-	offset := vec3{-sa * cp * camDist, -ca * cp * camDist, sp * camDist}
-	cam.eye = target.add(offset)
-	cam.forward = target.sub(cam.eye).norm()
-	cam.right = cam.forward.cross(vec3{0, 0, 1}).norm()
-	if cam.right == (vec3{}) {
-		cam.right = vec3{1, 0, 0}
+	offset := Vec3{-sa * cp * camDist, -ca * cp * camDist, sp * camDist}
+	cam.Eye = target.Add(offset)
+	cam.forward = target.Sub(cam.Eye).Norm()
+	cam.right = cam.forward.cross(Vec3{0, 0, 1}).Norm()
+	if cam.right == (Vec3{}) {
+		cam.right = Vec3{1, 0, 0}
 	}
-	cam.up = cam.right.cross(cam.forward).norm()
+	cam.up = cam.right.cross(cam.forward).Norm()
 	cam.focal = minDim * 0.96
 	return cam
 }
 
-// listenerBasis computes listener-local right (+X), forward (+Y), and up (+Z)
+// ListenerBasis computes listener-local right (+X), forward (+Y), and up (+Z)
 // matching spatial.Orientation (+yaw turns right, +pitch looks up, +roll tilts right ear down).
-func listenerBasis(o spatial.Orientation) (right, forward, up vec3) {
+func ListenerBasis(o spatial.Orientation) (right, forward, up Vec3) {
 	const deg = math.Pi / 180
 	yaw := o.Yaw * deg
 	pitch := o.Pitch * deg
@@ -212,22 +212,22 @@ func listenerBasis(o spatial.Orientation) (right, forward, up vec3) {
 	sp, cp := float32(math.Sin(pitch)), float32(math.Cos(pitch))
 	sr, cr := float32(math.Sin(roll)), float32(math.Cos(roll))
 
-	forward = vec3{sy * cp, cy * cp, sp}.norm()
-	flatRight := vec3{cy, -sy, 0}.norm()
-	flatUp := flatRight.cross(forward).norm()
-	right = flatRight.mul(cr).sub(flatUp.mul(sr)).norm()
-	up = right.cross(forward).norm()
+	forward = Vec3{sy * cp, cy * cp, sp}.Norm()
+	flatRight := Vec3{cy, -sy, 0}.Norm()
+	flatUp := flatRight.cross(forward).Norm()
+	right = flatRight.Mul(cr).Sub(flatUp.Mul(sr)).Norm()
+	up = right.cross(forward).Norm()
 	return right, forward, up
 }
 
-func (c spatialCamera) project(p vec3) (sx, sy, depth, scale float32, ok bool) {
-	d := p.sub(c.eye)
-	cz := d.dot(c.forward)
+func (c SpatialCamera) Project(p Vec3) (sx, sy, depth, scale float32, ok bool) {
+	d := p.Sub(c.Eye)
+	cz := d.Dot(c.forward)
 	if cz < 0.14 {
 		return 0, 0, cz, 0, false
 	}
-	cx := d.dot(c.right)
-	cy := d.dot(c.up)
+	cx := d.Dot(c.right)
+	cy := d.Dot(c.up)
 	scale = c.focal / cz
 	sx = c.rect.X + c.rect.W*0.5 + cx*scale
 	sy = c.rect.Y + c.rect.H*0.5 - cy*scale
@@ -238,7 +238,7 @@ func (c spatialCamera) project(p vec3) (sx, sy, depth, scale float32, ok bool) {
 // first-person playfield when it is behind the camera or outside the visible
 // safe rectangle. The returned direction points from screen center toward the
 // marker, which lets the painter draw a small inward-facing chevron.
-func spatialFirstPersonEdgeMarker(r ui.Rect, cam spatialCamera, pos vec3) (ui.Point, float32, float32, bool) {
+func spatialFirstPersonEdgeMarker(r ui.Rect, cam SpatialCamera, pos Vec3) (ui.Point, float32, float32, bool) {
 	safe := ui.Rect{
 		X: r.X + spatialFPEdgeInset,
 		Y: r.Y + spatialFPTopClear,
@@ -249,14 +249,14 @@ func spatialFirstPersonEdgeMarker(r ui.Rect, cam spatialCamera, pos vec3) (ui.Po
 		return ui.Point{}, 0, 0, false
 	}
 
-	sx, sy, depth, _, projected := cam.project(pos)
+	sx, sy, depth, _, projected := cam.Project(pos)
 	if projected && sx >= safe.X && sx <= safe.X+safe.W && sy >= safe.Y && sy <= safe.Y+safe.H {
 		return ui.Point{}, 0, 0, false
 	}
 
-	d := pos.sub(cam.eye)
-	dx := d.dot(cam.right)
-	dy := -d.dot(cam.up)
+	d := pos.Sub(cam.Eye)
+	dx := d.Dot(cam.right)
+	dy := -d.Dot(cam.up)
 	if math.Hypot(float64(dx), float64(dy)) < 0.01 {
 		// A source directly behind the listener has no screen-plane component.
 		// Put it at the bottom edge, matching the back half of the compass.
@@ -289,13 +289,13 @@ type spatialHitOrb struct {
 	depth  float32
 }
 
-type spatialOrbAnim struct {
-	initialized bool
-	pos         vec3
-	level       float32
+type SpatialOrbAnim struct {
+	Initialized bool
+	Pos         Vec3
+	Level       float32
 	db          float32
 	silentFor   float32
-	trail       [spatialTrailLen]vec3
+	trail       [spatialTrailLen]Vec3
 	trailHead   int
 	trailCount  int
 }
@@ -321,59 +321,59 @@ type spatialDomeKey struct {
 	roll        float64
 }
 
-type spatialStageState struct {
-	firstPerson     *ui.Signal[bool]
-	tour            *ui.Signal[bool]
-	walk            *ui.Signal[bool]
-	focus           *ui.Signal[float64]
-	height          *ui.Signal[float64]
-	hovered         *ui.Signal[int] // -1 = none
-	mixSig          *ui.Signal[spatial.ObjectMix]
-	poseText        *ui.Signal[string]
-	statusText      *ui.Signal[string]
-	sceneActive     *ui.Signal[bool]
-	objCount        *ui.Signal[int]
-	inPaint         bool
-	pendingPose     string
-	pendingStatus   string
+type SpatialStageState struct {
+	FirstPerson     *ui.Signal[bool]
+	Tour            *ui.Signal[bool]
+	Walk            *ui.Signal[bool]
+	Focus           *ui.Signal[float64]
+	Height          *ui.Signal[float64]
+	Hovered         *ui.Signal[int] // -1 = none
+	MixSig          *ui.Signal[spatial.ObjectMix]
+	PoseText        *ui.Signal[string]
+	StatusText      *ui.Signal[string]
+	SceneActive     *ui.Signal[bool]
+	ObjCount        *ui.Signal[int]
+	InPaint         bool
+	PendingPose     string
+	PendingStatus   string
 	pendingObjCount int
-	pendingObjValid bool
+	PendingObjValid bool
 
 	// Camera & listener state (UI thread only)
-	camAz    float32
-	camPitch float32
-	camDist  float32
-	fpvZoom  float32
+	CamAz    float32
+	CamPitch float32
+	CamDist  float32
+	FpvZoom  float32
 
-	yaw, pitch, roll float64
-	walkX, walkY     float32
+	Yaw, Pitch, Roll float64
+	WalkX, WalkY     float32
 	promptBlur       spatialPromptBlurCache
-	walkKeys         [4]bool // W, A, S, D
+	WalkKeys         [4]bool // W, A, S, D
 
 	// Live smoothed telemetry state
-	lastSnap       spatial.SceneSnapshot
+	LastSnap       spatial.SceneSnapshot
 	lastSnapFrame  int64
-	hasSnap        bool
+	HasSnap        bool
 	lastTick       time.Time
 	lastHUDPush    time.Time
-	lastChipPush   time.Time
+	LastChipPush   time.Time
 	pulseClock     float64
-	orbs           [spatial.MaxObjects]spatialOrbAnim
+	Orbs           [spatial.MaxObjects]SpatialOrbAnim
 	speakerLevels  [12]float32
-	lastChipLevels [spatial.MaxObjects]float32
-	lastChipMix    spatial.ObjectMix
-	lastChipHover  int
-	lfeLevel       float32
+	LastChipLevels [spatial.MaxObjects]float32
+	LastChipMix    spatial.ObjectMix
+	LastChipHover  int
+	LfeLevel       float32
 	hits           []spatialHitOrb
 	drawItems      []spatialDrawItem
 	calloutIdx     []int
 	stops2         [2]ui.GradientStop
 	stops3         [3]ui.GradientStop
-	canvasEl       ui.Element
-	chipEls        [spatial.MaxObjects]ui.Element
+	CanvasEl       ui.Element
+	ChipEls        [spatial.MaxObjects]ui.Element
 	// Cached static offscreen dome & shaped text layouts (optionally shared
 	// across pane toggles via spatialStageCache so re-entry skips FBO rebuilds).
-	cache          *spatialStageCache
+	cache          *SpatialStageCache
 	textCache      map[spatialTextKey]*ui.TextLayout
 	textCacheScale float32
 	domeCanvas     *ui.Canvas
@@ -391,44 +391,44 @@ type spatialStageState struct {
 	segDraw    func()
 
 	// Active pointer drag
-	dragging    bool
-	dragButton  int
-	dragShift   bool
-	dragStartX  float32
-	dragStartY  float32
-	dragLastX   float32
-	dragLastY   float32
-	dragMoved   bool
-	lastHoverAt ui.Point
+	Dragging    bool
+	DragButton  int
+	DragShift   bool
+	DragStartX  float32
+	DragStartY  float32
+	DragLastX   float32
+	DragLastY   float32
+	DragMoved   bool
+	LastHoverAt ui.Point
 }
 
-// spatialStageCache retains the static dome FBO and shaped text layouts across
+// SpatialStageCache retains the static dome FBO and shaped text layouts across
 // Spatial <-> Lyrics switches within a single Now Playing modal session.
-type spatialStageCache struct {
+type SpatialStageCache struct {
 	domeCanvas     *ui.Canvas
 	domeKey        spatialDomeKey
 	textCache      map[spatialTextKey]*ui.TextLayout
 	textCacheScale float32
 }
 
-func newSpatialStageState(cache *spatialStageCache) *spatialStageState {
-	st := &spatialStageState{
-		firstPerson:   ui.NewSignal(false),
-		tour:          ui.NewSignal(false),
-		walk:          ui.NewSignal(false),
-		focus:         ui.NewSignal(0.0),
-		height:        ui.NewSignal(1.0),
-		hovered:       ui.NewSignal(-1),
-		mixSig:        ui.NewSignal(spatial.ObjectMix{}),
-		poseText:      ui.NewSignal("+0° · +0°"),
-		statusText:    ui.NewSignal(""),
-		sceneActive:   ui.NewSignal(false),
-		objCount:      ui.NewSignal(0),
-		camAz:         0.0,
-		camPitch:      0.52,
-		camDist:       9.3,
-		fpvZoom:       1.0,
-		lastChipHover: -1,
+func NewSpatialStageState(cache *SpatialStageCache) *SpatialStageState {
+	st := &SpatialStageState{
+		FirstPerson:   ui.NewSignal(false),
+		Tour:          ui.NewSignal(false),
+		Walk:          ui.NewSignal(false),
+		Focus:         ui.NewSignal(0.0),
+		Height:        ui.NewSignal(1.0),
+		Hovered:       ui.NewSignal(-1),
+		MixSig:        ui.NewSignal(spatial.ObjectMix{}),
+		PoseText:      ui.NewSignal("+0° · +0°"),
+		StatusText:    ui.NewSignal(""),
+		SceneActive:   ui.NewSignal(false),
+		ObjCount:      ui.NewSignal(0),
+		CamAz:         0.0,
+		CamPitch:      0.52,
+		CamDist:       9.3,
+		FpvZoom:       1.0,
+		LastChipHover: -1,
 		hits:          make([]spatialHitOrb, 0, spatial.MaxObjects),
 		drawItems:     make([]spatialDrawItem, 0, spatial.MaxObjects+13),
 		calloutIdx:    make([]int, 0, 4),
@@ -453,15 +453,15 @@ func newSpatialStageState(cache *spatialStageCache) *spatialStageState {
 	return st
 }
 
-// needsAnimation reports whether the 3D stage has live audio, motion, or
+// NeedsAnimation reports whether the 3D stage has live audio, motion, or
 // unfinished decay/trail evaporation requiring another animation frame.
 // Once paused and settled (~0.35 s), the canvas drops to 0 fps / 0% CPU.
-func (st *spatialStageState) needsAnimation(playing bool) bool {
-	if playing || st.dragging || st.tour.Peek() ||
-		st.walkKeys[0] || st.walkKeys[1] || st.walkKeys[2] || st.walkKeys[3] {
+func (st *SpatialStageState) NeedsAnimation(playing bool) bool {
+	if playing || st.Dragging || st.Tour.Peek() ||
+		st.WalkKeys[0] || st.WalkKeys[1] || st.WalkKeys[2] || st.WalkKeys[3] {
 		return true
 	}
-	if st.lfeLevel > 0.004 {
+	if st.LfeLevel > 0.004 {
 		return true
 	}
 	for _, lv := range st.speakerLevels {
@@ -469,8 +469,8 @@ func (st *spatialStageState) needsAnimation(playing bool) bool {
 			return true
 		}
 	}
-	for i := range st.orbs {
-		if st.orbs[i].level > 0.004 || st.orbs[i].trailCount > 0 {
+	for i := range st.Orbs {
+		if st.Orbs[i].Level > 0.004 || st.Orbs[i].trailCount > 0 {
 			return true
 		}
 	}
@@ -486,7 +486,7 @@ type spatialTextKey struct {
 
 // shapeText caches shaped layouts across animation frames so WebAssembly never
 // invokes Canvas2D measureText on every 60fps tick for static stage labels.
-func (st *spatialStageState) shapeText(paint *ui.Painter, text string, size float32, weight int, tnum bool) *ui.TextLayout {
+func (st *SpatialStageState) shapeText(paint *ui.Painter, text string, size float32, weight int, tnum bool) *ui.TextLayout {
 	sc := paint.Scale()
 	if sc != st.textCacheScale {
 		clear(st.textCache)
@@ -518,59 +518,59 @@ func (st *spatialStageState) shapeText(paint *ui.Painter, text string, size floa
 	return tl
 }
 
-func (st *spatialStageState) resetView() {
-	st.camAz = 0.0
-	st.camPitch = 0.52
-	st.camDist = 9.3
-	st.fpvZoom = 1.0
-	st.yaw, st.pitch, st.roll = 0, 0, 0
-	st.walkX, st.walkY = 0, 0
-	st.tour.Set(false)
-	st.updatePoseText()
+func (st *SpatialStageState) ResetView() {
+	st.CamAz = 0.0
+	st.CamPitch = 0.52
+	st.CamDist = 9.3
+	st.FpvZoom = 1.0
+	st.Yaw, st.Pitch, st.Roll = 0, 0, 0
+	st.WalkX, st.WalkY = 0, 0
+	st.Tour.Set(false)
+	st.UpdatePoseText()
 }
 
-func (st *spatialStageState) resetTrails() {
-	for i := range st.orbs {
-		st.orbs[i] = spatialOrbAnim{}
+func (st *SpatialStageState) ResetTrails() {
+	for i := range st.Orbs {
+		st.Orbs[i] = SpatialOrbAnim{}
 	}
 	st.speakerLevels = [12]float32{}
-	st.lfeLevel = 0
+	st.LfeLevel = 0
 }
 
-func (st *spatialStageState) updatePoseText() {
+func (st *SpatialStageState) UpdatePoseText() {
 	var text string
-	if st.walkX != 0 || st.walkY != 0 {
-		text = fmt.Sprintf("%+.0f° · %+.0f° · (%+.1f, %+.1f)", st.yaw, st.pitch, st.walkX*spatialMixRadius, st.walkY*spatialMixRadius)
+	if st.WalkX != 0 || st.WalkY != 0 {
+		text = fmt.Sprintf("%+.0f° · %+.0f° · (%+.1f, %+.1f)", st.Yaw, st.Pitch, st.WalkX*SpatialMixRadius, st.WalkY*SpatialMixRadius)
 	} else {
-		text = fmt.Sprintf("%+.0f° · %+.0f°", st.yaw, st.pitch)
+		text = fmt.Sprintf("%+.0f° · %+.0f°", st.Yaw, st.Pitch)
 	}
-	if st.inPaint {
-		st.pendingPose = text
+	if st.InPaint {
+		st.PendingPose = text
 	} else {
-		st.poseText.Set(text)
+		st.PoseText.Set(text)
 	}
 }
 
-func (st *spatialStageState) publishPending() {
-	if st.pendingPose != "" && st.pendingPose != st.poseText.Peek() {
-		st.poseText.Set(st.pendingPose)
+func (st *SpatialStageState) PublishPending() {
+	if st.PendingPose != "" && st.PendingPose != st.PoseText.Peek() {
+		st.PoseText.Set(st.PendingPose)
 	}
-	if st.pendingStatus != "" && st.pendingStatus != st.statusText.Peek() {
-		st.statusText.Set(st.pendingStatus)
+	if st.PendingStatus != "" && st.PendingStatus != st.StatusText.Peek() {
+		st.StatusText.Set(st.PendingStatus)
 	}
-	if st.pendingObjValid && st.pendingObjCount != st.objCount.Peek() {
-		st.objCount.Set(st.pendingObjCount)
+	if st.PendingObjValid && st.pendingObjCount != st.ObjCount.Peek() {
+		st.ObjCount.Set(st.pendingObjCount)
 	}
-	st.pendingPose, st.pendingStatus = "", ""
-	st.pendingObjValid = false
+	st.PendingPose, st.PendingStatus = "", ""
+	st.PendingObjValid = false
 }
 
-func (st *spatialStageState) step(now time.Time, snap spatial.SceneSnapshot, hasSnap bool, playing bool, tracking bool, pushPose func(spatial.Orientation), pushTuning func()) {
+func (st *SpatialStageState) Step(now time.Time, snap spatial.SceneSnapshot, hasSnap bool, playing bool, tracking bool, pushPose func(spatial.Orientation), pushTuning func()) {
 	dt := float32(1.0 / 60.0)
 	if !st.lastTick.IsZero() {
 		d := float32(now.Sub(st.lastTick).Seconds())
 		if d > 0 {
-			dt = clamp32(d, 1.0/180.0, 0.05)
+			dt = Clamp32(d, 1.0/180.0, 0.05)
 		}
 	}
 	st.lastTick = now
@@ -579,78 +579,78 @@ func (st *spatialStageState) step(now time.Time, snap spatial.SceneSnapshot, has
 	}
 
 	var moveF, moveR float32
-	if st.walkKeys[0] {
+	if st.WalkKeys[0] {
 		moveF += 1
 	}
-	if st.walkKeys[2] {
+	if st.WalkKeys[2] {
 		moveF -= 1
 	}
-	if st.walkKeys[3] {
+	if st.WalkKeys[3] {
 		moveR += 1
 	}
-	if st.walkKeys[1] {
+	if st.WalkKeys[1] {
 		moveR -= 1
 	}
 	if moveF != 0 || moveR != 0 {
 		const walkSpeed = float32(1.05)
-		yawRad := st.yaw * math.Pi / 180
+		yawRad := st.Yaw * math.Pi / 180
 		sy, cy := float32(math.Sin(yawRad)), float32(math.Cos(yawRad))
 		dx := (moveF*sy + moveR*cy) * walkSpeed * dt
 		dy := (moveF*cy - moveR*sy) * walkSpeed * dt
-		st.walkX = clamp32(st.walkX+dx, -2.2, 2.2)
-		st.walkY = clamp32(st.walkY+dy, -2.2, 2.2)
+		st.WalkX = Clamp32(st.WalkX+dx, -2.2, 2.2)
+		st.WalkY = Clamp32(st.WalkY+dy, -2.2, 2.2)
 		pushTuning()
-		st.updatePoseText()
+		st.UpdatePoseText()
 	}
 
-	if st.tour.Peek() && !tracking && !st.dragging {
-		st.yaw += 24.0 * float64(dt)
-		if st.yaw > 180 {
-			st.yaw -= 360
+	if st.Tour.Peek() && !tracking && !st.Dragging {
+		st.Yaw += 24.0 * float64(dt)
+		if st.Yaw > 180 {
+			st.Yaw -= 360
 		}
-		pushPose(spatial.Orientation{Yaw: st.yaw, Pitch: st.pitch, Roll: st.roll})
+		pushPose(spatial.Orientation{Yaw: st.Yaw, Pitch: st.Pitch, Roll: st.Roll})
 	} else if tracking && hasSnap {
-		st.yaw = snap.Orientation.Yaw
-		st.pitch = snap.Orientation.Pitch
-		st.roll = snap.Orientation.Roll
+		st.Yaw = snap.Orientation.Yaw
+		st.Pitch = snap.Orientation.Pitch
+		st.Roll = snap.Orientation.Roll
 	}
 
 	if hasSnap {
-		if st.hasSnap && st.lastSnap.Objects > 0 {
+		if st.HasSnap && st.LastSnap.Objects > 0 {
 			rate := int64(max(snap.SampleRate, 48000))
 			delta := snap.Frame - st.lastSnapFrame
 			if delta < -spatial.Samples*4 || delta > rate*2 {
-				st.resetTrails()
+				st.ResetTrails()
 			}
 		}
-		st.lastSnap = snap
+		st.LastSnap = snap
 		st.lastSnapFrame = snap.Frame
-		st.hasSnap = true
-		if snap.Objects != st.objCount.Peek() {
+		st.HasSnap = true
+		if snap.Objects != st.ObjCount.Peek() {
 			st.pendingObjCount = snap.Objects
-			st.pendingObjValid = true
+			st.PendingObjValid = true
 		}
 	}
-	if !st.hasSnap {
+	if !st.HasSnap {
 		return
 	}
 
-	lfeRaw, _ := rmsToLevel(st.lastSnap.LFERMS)
+	lfeRaw, _ := rmsToLevel(st.LastSnap.LFERMS)
 	if !playing {
 		lfeRaw = 0
 	}
 	lfeRate := float32(4)
-	if lfeRaw > st.lfeLevel {
+	if lfeRaw > st.LfeLevel {
 		lfeRate = 30
 	}
-	st.lfeLevel += (lfeRaw - st.lfeLevel) * (1 - float32(math.Exp(float64(-dt*lfeRate))))
+	st.LfeLevel += (lfeRaw - st.LfeLevel) * (1 - float32(math.Exp(float64(-dt*lfeRate))))
 
 	posAlpha := 1 - float32(math.Exp(float64(-dt*18)))
 	atkAlpha := 1 - float32(math.Exp(float64(-dt*30)))
 	relAlpha := 1 - float32(math.Exp(float64(-dt*4)))
 
 	for i := range st.speakerLevels {
-		raw, _ := rmsToLevel(st.lastSnap.SpeakerRMS[i])
+		raw, _ := rmsToLevel(st.LastSnap.SpeakerRMS[i])
 		if !playing {
 			raw = 0
 		}
@@ -661,47 +661,47 @@ func (st *spatialStageState) step(now time.Time, snap spatial.SceneSnapshot, has
 		st.speakerLevels[i] += (raw - st.speakerLevels[i]) * a
 	}
 
-	count := min(st.lastSnap.Objects, spatial.MaxObjects)
+	count := min(st.LastSnap.Objects, spatial.MaxObjects)
 	for i := range count {
-		obj := st.lastSnap.Object[i]
-		anim := &st.orbs[i]
+		obj := st.LastSnap.Object[i]
+		anim := &st.Orbs[i]
 		if !obj.Active || obj.IsLFE {
-			anim.level *= (1 - relAlpha)
+			anim.Level *= (1 - relAlpha)
 			anim.silentFor += dt
 			if anim.trailCount > 0 {
 				anim.trailCount = max(0, anim.trailCount-2)
 			}
 			continue
 		}
-		target := vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+		target := Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 		isBed := obj.Bed != ""
 		hasSignal := playing && obj.Gain > 0 && obj.RMS > 1e-5
 
-		if !anim.initialized {
+		if !anim.Initialized {
 			// In Dolby Atmos OAMD, silent/priming frames before a dynamic object
 			// enters frequently encode raw (0, 0, 0), which maps to front-left
 			// (-1, +1, 0). Defer initializing dynamic objects until real audio
 			// arrives so they bloom in place at their true 3D coordinates.
 			if !isBed && !hasSignal {
-				anim.level = 0
+				anim.Level = 0
 				anim.db = -60
 				anim.trailCount = 0
 				continue
 			}
-			anim.pos = target
-			anim.initialized = true
+			anim.Pos = target
+			anim.Initialized = true
 			anim.silentFor = 0
 			anim.trailCount = 0
 		} else if isBed || hasSignal {
-			jumpDist := target.sub(anim.pos).len()
+			jumpDist := target.Sub(anim.Pos).len()
 			if (!isBed && anim.silentFor > 0.25 && jumpDist > 0.65) || jumpDist > 2.2 {
-				anim.pos = target
+				anim.Pos = target
 				anim.trailCount = 0
 			} else {
-				anim.pos = vec3{
-					anim.pos.x + (target.x-anim.pos.x)*posAlpha,
-					anim.pos.y + (target.y-anim.pos.y)*posAlpha,
-					anim.pos.z + (target.z-anim.pos.z)*posAlpha,
+				anim.Pos = Vec3{
+					anim.Pos.X + (target.X-anim.Pos.X)*posAlpha,
+					anim.Pos.Y + (target.Y-anim.Pos.Y)*posAlpha,
+					anim.Pos.Z + (target.Z-anim.Pos.Z)*posAlpha,
 				}
 			}
 			if hasSignal {
@@ -720,38 +720,38 @@ func (st *spatialStageState) step(now time.Time, snap spatial.SceneSnapshot, has
 			raw, db = 0, -60
 		}
 		a := relAlpha
-		if raw > anim.level {
+		if raw > anim.Level {
 			a = atkAlpha
 		}
-		anim.level += (raw - anim.level) * a
+		anim.Level += (raw - anim.Level) * a
 		anim.db = db
 
-		if playing && obj.Audible && hasSignal && anim.level > 0.04 {
-			anim.trail[anim.trailHead] = anim.pos
+		if playing && obj.Audible && hasSignal && anim.Level > 0.04 {
+			anim.trail[anim.trailHead] = anim.Pos
 			anim.trailHead = (anim.trailHead + 1) % spatialTrailLen
 			if anim.trailCount < spatialTrailLen {
 				anim.trailCount++
 			}
 		} else if !obj.Audible {
 			anim.trailCount = 0
-		} else if anim.trailCount > 0 && (!playing || !hasSignal || anim.level < 0.03) {
+		} else if anim.trailCount > 0 && (!playing || !hasSignal || anim.Level < 0.03) {
 			anim.trailCount = max(0, anim.trailCount-2)
 		}
 	}
 
 	if now.Sub(st.lastHUDPush) >= 160*time.Millisecond {
 		st.lastHUDPush = now
-		st.updatePoseText()
-		activeObj := st.lastSnap.Objects
-		if st.lastSnap.LFE >= 0 && activeObj > 0 {
+		st.UpdatePoseText()
+		activeObj := st.LastSnap.Objects
+		if st.LastSnap.LFE >= 0 && activeObj > 0 {
 			activeObj--
 		}
-		layoutTag := stringsUpperLayout(st.lastSnap.Layout)
+		layoutTag := stringsUpperLayout(st.LastSnap.Layout)
 		target := layoutTag
-		if st.lastSnap.Head != "" && st.lastSnap.Layout == spatial.Binaural {
-			target = st.lastSnap.Head
+		if st.LastSnap.Head != "" && st.LastSnap.Layout == spatial.Binaural {
+			target = st.LastSnap.Head
 		}
-		st.pendingStatus = locales.PlayerSpatialStatus(activeObj, target)
+		st.PendingStatus = locales.PlayerSpatialStatus(activeObj, target)
 	}
 }
 
@@ -766,7 +766,7 @@ func stringsUpperLayout(l spatial.Layout) string {
 	}
 }
 
-func (st *spatialStageState) hitOrbAt(x, y float32) int {
+func (st *SpatialStageState) HitOrbAt(x, y float32) int {
 	best := -1
 	bestDepth := float32(math.Inf(1))
 	for _, h := range st.hits {
@@ -780,7 +780,7 @@ func (st *spatialStageState) hitOrbAt(x, y float32) int {
 	return best
 }
 
-func (st *spatialStageState) paint(paint *ui.Painter, r ui.Rect) {
+func (st *SpatialStageState) Paint(paint *ui.Painter, r ui.Rect) {
 	if r.W < 4 || r.H < 4 {
 		return
 	}
@@ -788,10 +788,10 @@ func (st *spatialStageState) paint(paint *ui.Painter, r ui.Rect) {
 	// transparent stage canvas so colors stay 100% unified with Now Playing
 	// with zero secondary 8-bit banding.
 
-	fpv := st.firstPerson.Peek()
-	listener := vec3{st.walkX * spatialMixRadius, st.walkY * spatialMixRadius, 0}
-	orient := spatial.Orientation{Yaw: st.yaw, Pitch: st.pitch, Roll: st.roll}
-	cam := buildSpatialCamera(r, fpv, st.camAz, st.camPitch, st.camDist, st.fpvZoom, listener, orient)
+	fpv := st.FirstPerson.Peek()
+	listener := Vec3{st.WalkX * SpatialMixRadius, st.WalkY * SpatialMixRadius, 0}
+	orient := spatial.Orientation{Yaw: st.Yaw, Pitch: st.Pitch, Roll: st.Roll}
+	cam := BuildSpatialCamera(r, fpv, st.CamAz, st.CamPitch, st.CamDist, st.FpvZoom, listener, orient)
 
 	paint.Clip(r, 0, func() {
 		if paint.Accelerated() {
@@ -800,13 +800,13 @@ func (st *spatialStageState) paint(paint *ui.Painter, r ui.Rect) {
 			// analytically in a single fragment pass (exact pure circles at
 			// any zoom, drag/tour cadence, or HiDPI scale with zero dome FBO).
 			if !fpv {
-				st.paintFocusFieldGlow(paint, cam, listener, orient, float32(st.focus.Peek()))
+				st.paintFocusFieldGlow(paint, cam, listener, orient, float32(st.Focus.Peek()))
 			}
-			st.paintAcousticDomeShader(paint, r, cam, listener, orient, fpv)
+			st.PaintAcousticDomeShader(paint, r, cam, listener, orient, fpv)
 			st.paintAcousticDomeTicks(paint, cam, 1)
-			st.flushSegs(paint)
+			st.FlushSegs(paint)
 			if !fpv {
-				st.paintFocusFieldRays(paint, cam, listener, orient, float32(st.focus.Peek()))
+				st.paintFocusFieldRays(paint, cam, listener, orient, float32(st.Focus.Peek()))
 			}
 		} else {
 			// Software fallback (headless tests / non-accelerated surfaces):
@@ -814,7 +814,7 @@ func (st *spatialStageState) paint(paint *ui.Painter, r ui.Rect) {
 			st.paintAcousticDomeCached(paint, r, fpv, listener, orient)
 			st.paintLFERipples(paint, cam, listener)
 			if !fpv {
-				st.paintFocusField(paint, cam, listener, orient, float32(st.focus.Peek()))
+				st.paintFocusField(paint, cam, listener, orient, float32(st.Focus.Peek()))
 			}
 		}
 		// Paint 3D studio monitors and floating sound objects across the full
@@ -836,7 +836,7 @@ func (st *spatialStageState) paint(paint *ui.Painter, r ui.Rect) {
 // viewport size or camera changes, turning steady-state frames into a single
 // textured blit. Accelerated GPU renderers bypass this FBO completely via
 // spatialDomeShader.
-func (st *spatialStageState) paintAcousticDomeCached(paint *ui.Painter, r ui.Rect, fpv bool, listener vec3, orient spatial.Orientation) {
+func (st *SpatialStageState) paintAcousticDomeCached(paint *ui.Painter, r ui.Rect, fpv bool, listener Vec3, orient spatial.Orientation) {
 	sc := paint.Scale()
 	if sc <= 0 {
 		sc = 1
@@ -848,12 +848,12 @@ func (st *spatialStageState) paintAcousticDomeCached(paint *ui.Painter, r ui.Rec
 		hPx:         hPx,
 		scale:       sc,
 		firstPerson: fpv,
-		camAz:       st.camAz,
-		camPitch:    st.camPitch,
-		camDist:     st.camDist,
-		fpvZoom:     st.fpvZoom,
-		walkX:       st.walkX,
-		walkY:       st.walkY,
+		camAz:       st.CamAz,
+		camPitch:    st.CamPitch,
+		camDist:     st.CamDist,
+		fpvZoom:     st.FpvZoom,
+		walkX:       st.WalkX,
+		walkY:       st.WalkY,
 	}
 	if fpv {
 		key.yaw, key.pitch, key.roll = orient.Yaw, orient.Pitch, orient.Roll
@@ -863,7 +863,7 @@ func (st *spatialStageState) paintAcousticDomeCached(paint *ui.Painter, r ui.Rec
 			st.domeCanvas = ui.NewCanvas(wPx, hPx)
 		}
 		pxRect := ui.Rect{W: float32(wPx), H: float32(hPx)}
-		pxCam := buildSpatialCamera(pxRect, fpv, st.camAz, st.camPitch, st.camDist, st.fpvZoom, listener, orient)
+		pxCam := BuildSpatialCamera(pxRect, fpv, st.CamAz, st.CamPitch, st.CamDist, st.FpvZoom, listener, orient)
 		st.domeCanvas.Draw(paint, func(cp *ui.Painter) {
 			st.paintAcousticDome(cp, pxCam, sc)
 		})
@@ -878,23 +878,23 @@ func (st *spatialStageState) paintAcousticDomeCached(paint *ui.Painter, r ui.Rec
 
 // paintAcousticDomeTicks queues the 24 radial polar degree ticks along the
 // studio speaker ring on the floor plane (batched via DrawInstances on GPU).
-func (st *spatialStageState) paintAcousticDomeTicks(paint *ui.Painter, cam spatialCamera, strokeScale float32) {
+func (st *SpatialStageState) paintAcousticDomeTicks(paint *ui.Painter, cam SpatialCamera, strokeScale float32) {
 	for i := range 24 {
 		a := float64(i) * math.Pi / 12
 		ca, sa := float32(math.Cos(a)), float32(math.Sin(a))
 		major := i%6 == 0
-		inner := spatialSpeakerRadius - 0.11
-		outer := spatialSpeakerRadius + 0.11
+		inner := SpatialSpeakerRadius - 0.11
+		outer := SpatialSpeakerRadius + 0.11
 		col := s.RGBA(255, 255, 255, 0.16)
 		if major {
-			inner = spatialSpeakerRadius - 0.18
-			outer = spatialSpeakerRadius + 0.18
+			inner = SpatialSpeakerRadius - 0.18
+			outer = SpatialSpeakerRadius + 0.18
 			col = s.RGBA(255, 255, 255, 0.28)
 		}
 		if i == 6 { // +Y Front
-			col = spatialGold.Alpha(0.80)
+			col = SpatialGold.Alpha(0.80)
 		}
-		if x0, y0, x1, y1, ok := clipSegment3D(cam, vec3{ca * inner, sa * inner, spatialFloorZ}, vec3{ca * outer, sa * outer, spatialFloorZ}); ok {
+		if x0, y0, x1, y1, ok := clipSegment3D(cam, Vec3{ca * inner, sa * inner, SpatialFloorZ}, Vec3{ca * outer, sa * outer, SpatialFloorZ}); ok {
 			st.queueSeg(paint, x0, y0, x1, y1, 1.1*strokeScale, col)
 		}
 	}
@@ -903,19 +903,19 @@ func (st *spatialStageState) paintAcousticDomeTicks(paint *ui.Painter, cam spati
 // paintAcousticDomeLines draws both the radial ticks and the orthogonal floor
 // cross-axes for the software fallback path (GPU renders floor axes inside
 // spatialDomeShader).
-func (st *spatialStageState) paintAcousticDomeLines(paint *ui.Painter, cam spatialCamera, strokeScale float32) {
+func (st *SpatialStageState) paintAcousticDomeLines(paint *ui.Painter, cam SpatialCamera, strokeScale float32) {
 	st.paintAcousticDomeTicks(paint, cam, strokeScale)
-	st.flushSegs(paint)
+	st.FlushSegs(paint)
 
 	// Soft orthogonal cross-axis guidelines on floor.
 	axisCol := s.RGBA(255, 255, 255, 0.065)
-	st.paintLine3D(paint, cam, vec3{-3.25, 0, spatialFloorZ}, vec3{3.25, 0, spatialFloorZ}, strokeScale, axisCol)
-	st.paintLine3D(paint, cam, vec3{0, -3.25, spatialFloorZ}, vec3{0, 3.25, spatialFloorZ}, strokeScale, axisCol)
+	st.paintLine3D(paint, cam, Vec3{-3.25, 0, SpatialFloorZ}, Vec3{3.25, 0, SpatialFloorZ}, strokeScale, axisCol)
+	st.paintLine3D(paint, cam, Vec3{0, -3.25, SpatialFloorZ}, Vec3{0, 3.25, SpatialFloorZ}, strokeScale, axisCol)
 }
 
 // paintAcousticDome draws AMDL's signature architectural acoustic polar stage
 // for the software fallback path using high-subdivision rotated quads.
-func (st *spatialStageState) paintAcousticDome(paint *ui.Painter, cam spatialCamera, strokeScale float32) {
+func (st *SpatialStageState) paintAcousticDome(paint *ui.Painter, cam SpatialCamera, strokeScale float32) {
 	drawHorizontalCircle := func(rad, z, width float32, col s.Color, segs int, dashed bool) {
 		w := width * strokeScale
 		var prevX, prevY float32
@@ -924,7 +924,7 @@ func (st *spatialStageState) paintAcousticDome(paint *ui.Painter, cam spatialCam
 			a := float64(i) * 2 * math.Pi / float64(segs)
 			x := float32(math.Cos(a)) * rad
 			y := float32(math.Sin(a)) * rad
-			sx, sy, _, _, ok := cam.project(vec3{x, y, z})
+			sx, sy, _, _, ok := cam.Project(Vec3{x, y, z})
 			if !ok {
 				hasPrev = false
 				continue
@@ -942,22 +942,22 @@ func (st *spatialStageState) paintAcousticDome(paint *ui.Painter, cam spatialCam
 
 	// Concentric polar floor rings aligned to mix sphere & studio speaker perimeter.
 	// High subdivision keeps chord sagitta < 0.1 px (visually exact ellipses).
-	drawHorizontalCircle(1.05, spatialFloorZ, 1.0, s.RGBA(255, 255, 255, 0.08), 96, false)
-	drawHorizontalCircle(spatialMixRadius, spatialFloorZ, 1.0, s.RGBA(255, 255, 255, 0.12), 120, false)
-	drawHorizontalCircle(spatialSpeakerRadius, spatialFloorZ, 1.25, s.RGBA(255, 255, 255, 0.22), 128, false)
-	drawHorizontalCircle(3.25, spatialFloorZ, 0.9, s.RGBA(255, 255, 255, 0.075), 144, false)
+	drawHorizontalCircle(1.05, SpatialFloorZ, 1.0, s.RGBA(255, 255, 255, 0.08), 96, false)
+	drawHorizontalCircle(SpatialMixRadius, SpatialFloorZ, 1.0, s.RGBA(255, 255, 255, 0.12), 120, false)
+	drawHorizontalCircle(SpatialSpeakerRadius, SpatialFloorZ, 1.25, s.RGBA(255, 255, 255, 0.22), 128, false)
+	drawHorizontalCircle(3.25, SpatialFloorZ, 0.9, s.RGBA(255, 255, 255, 0.075), 144, false)
 
 	st.paintAcousticDomeLines(paint, cam, strokeScale)
 
 	// Elevated acoustic dome: ear-level speaker horizon ring, overhead coaxial
 	// dashed ring, and two graceful hemispherical meridian ribs meeting overhead.
-	m := spatialSpeakerRadius
+	m := SpatialSpeakerRadius
 	drawHorizontalCircle(m, 0, 1.0, s.RGBA(255, 255, 255, 0.13), 128, false)
-	drawHorizontalCircle(spatialCeilingRadius, spatialCeilingZ, 1.0, s.RGBA(255, 255, 255, 0.13), 96, true)
+	drawHorizontalCircle(SpatialCeilingRadius, SpatialCeilingZ, 1.0, s.RGBA(255, 255, 255, 0.13), 96, true)
 
 	// Hemispherical meridian arcs (Left-Right and Front-Back) on the true
 	// speaker sphere of radius m so 45° elevation height pods sit right on the dome.
-	drawMeridian := func(dir vec3, col s.Color) {
+	drawMeridian := func(dir Vec3, col s.Color) {
 		const arcSegs = 72
 		var prevX, prevY float32
 		var hasPrev bool
@@ -965,7 +965,7 @@ func (st *spatialStageState) paintAcousticDome(paint *ui.Painter, cam spatialCam
 			t := float64(i) * math.Pi / float64(arcSegs)
 			horiz := float32(math.Cos(t)) * m
 			z := float32(math.Sin(t)) * m
-			sx, sy, _, _, ok := cam.project(vec3{dir.x * horiz, dir.y * horiz, z})
+			sx, sy, _, _, ok := cam.Project(Vec3{dir.X * horiz, dir.Y * horiz, z})
 			if !ok {
 				hasPrev = false
 				continue
@@ -976,25 +976,25 @@ func (st *spatialStageState) paintAcousticDome(paint *ui.Painter, cam spatialCam
 			prevX, prevY, hasPrev = sx, sy, true
 		}
 	}
-	drawMeridian(vec3{1, 0, 0}, s.RGBA(255, 255, 255, 0.08))
-	drawMeridian(vec3{0, 1, 0}, s.RGBA(255, 255, 255, 0.08))
+	drawMeridian(Vec3{1, 0, 0}, s.RGBA(255, 255, 255, 0.08))
+	drawMeridian(Vec3{0, 1, 0}, s.RGBA(255, 255, 255, 0.08))
 }
 
 // paintCardinalMarkers draws crisp compass landmarks after 3D entities so
 // labels remain cleanly legible and well outside the dynamic object envelope.
-func (st *spatialStageState) paintCardinalMarkers(paint *ui.Painter, cam spatialCamera) {
+func (st *SpatialStageState) paintCardinalMarkers(paint *ui.Painter, cam SpatialCamera) {
 	cardinals := [4]struct {
 		label string
-		pos   vec3
+		pos   Vec3
 		col   s.Color
 	}{
-		{locales.PlayerSpatialFront(), vec3{0, spatialSpeakerRadius * 1.03, 0.96}, spatialGold.Alpha(0.95)},
-		{locales.PlayerSpatialBack(), vec3{0, -3.25, spatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
-		{locales.PlayerSpatialLeft(), vec3{-4.45, 0, spatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
-		{locales.PlayerSpatialRight(), vec3{4.45, 0, spatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
+		{locales.PlayerSpatialFront(), Vec3{0, SpatialSpeakerRadius * 1.03, 0.96}, SpatialGold.Alpha(0.95)},
+		{locales.PlayerSpatialBack(), Vec3{0, -3.25, SpatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
+		{locales.PlayerSpatialLeft(), Vec3{-4.45, 0, SpatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
+		{locales.PlayerSpatialRight(), Vec3{4.45, 0, SpatialFloorZ}, s.RGBA(255, 255, 255, 0.50)},
 	}
 	for _, c := range cardinals {
-		sx, sy, _, _, ok := cam.project(c.pos)
+		sx, sy, _, _, ok := cam.Project(c.pos)
 		if !ok {
 			continue
 		}
@@ -1003,24 +1003,24 @@ func (st *spatialStageState) paintCardinalMarkers(paint *ui.Painter, cam spatial
 	}
 }
 
-func (st *spatialStageState) paintLFERipples(paint *ui.Painter, cam spatialCamera, listener vec3) {
-	if st.hasSnap && st.lastSnap.LFE >= 0 && !st.mixSig.Peek().Audible(st.lastSnap.LFE) {
+func (st *SpatialStageState) paintLFERipples(paint *ui.Painter, cam SpatialCamera, listener Vec3) {
+	if st.HasSnap && st.LastSnap.LFE >= 0 && !st.MixSig.Peek().Audible(st.LastSnap.LFE) {
 		return
 	}
-	lfe := st.lfeLevel
+	lfe := st.LfeLevel
 	if lfe < 0.01 {
 		return
 	}
 	const segs = 80
 	drawRing := func(rad, width, alpha float32) {
-		col := spatialGold.Alpha(clamp32(alpha, 0, 1))
+		col := SpatialGold.Alpha(Clamp32(alpha, 0, 1))
 		var prevX, prevY float32
 		var hasPrev bool
 		for i := range segs + 1 {
 			a := float64(i) * 2 * math.Pi / segs
-			x := listener.x + float32(math.Cos(a))*rad
-			y := listener.y + float32(math.Sin(a))*rad
-			sx, sy, _, _, ok := cam.project(vec3{x, y, spatialFloorZ + 0.01})
+			x := listener.X + float32(math.Cos(a))*rad
+			y := listener.Y + float32(math.Sin(a))*rad
+			sx, sy, _, _, ok := cam.Project(Vec3{x, y, SpatialFloorZ + 0.01})
 			if !ok {
 				hasPrev = false
 				continue
@@ -1037,30 +1037,30 @@ func (st *spatialStageState) paintLFERipples(paint *ui.Painter, cam spatialCamer
 	}
 }
 
-func focusFieldParams(orient spatial.Orientation, focus float32) (flatFwd, flatRight vec3, length float32, halfAngle float64, tint s.Color) {
-	right, fwd, _ := listenerBasis(orient)
-	flatFwd = vec3{fwd.x, fwd.y, 0}.norm()
-	if flatFwd == (vec3{}) {
-		flatFwd = vec3{0, 1, 0}
+func focusFieldParams(orient spatial.Orientation, focus float32) (flatFwd, flatRight Vec3, length float32, halfAngle float64, tint s.Color) {
+	right, fwd, _ := ListenerBasis(orient)
+	flatFwd = Vec3{fwd.X, fwd.Y, 0}.Norm()
+	if flatFwd == (Vec3{}) {
+		flatFwd = Vec3{0, 1, 0}
 	}
-	flatRight = vec3{right.x, right.y, 0}.norm()
-	if flatRight == (vec3{}) {
-		flatRight = vec3{1, 0, 0}
+	flatRight = Vec3{right.X, right.Y, 0}.Norm()
+	if flatRight == (Vec3{}) {
+		flatRight = Vec3{1, 0, 0}
 	}
 	length = 1.65 + focus*1.60
 	halfAngle = float64(0.48 - focus*0.22)
 	tint = spatialIce
 	if focus > 0.05 {
-		tint = spatialIce.Mix(spatialGold, clamp32(focus*0.78, 0, 0.78))
+		tint = spatialIce.Mix(SpatialGold, Clamp32(focus*0.78, 0, 0.78))
 	}
 	return flatFwd, flatRight, length, halfAngle, tint
 }
 
-func (st *spatialStageState) paintFocusFieldGlow(paint *ui.Painter, cam spatialCamera, listener vec3, orient spatial.Orientation, focus float32) {
+func (st *SpatialStageState) paintFocusFieldGlow(paint *ui.Painter, cam SpatialCamera, listener Vec3, orient spatial.Orientation, focus float32) {
 	flatFwd, _, length, _, tint := focusFieldParams(orient, focus)
-	midPt := listener.add(flatFwd.mul(length * 0.48))
-	if mx, my, _, mscale, mok := cam.project(midPt); mok {
-		beamR := clamp32(length*0.44*mscale, 24, 170)
+	midPt := listener.Add(flatFwd.Mul(length * 0.48))
+	if mx, my, _, mscale, mok := cam.Project(midPt); mok {
+		beamR := Clamp32(length*0.44*mscale, 24, 170)
 		alpha := float32(0.08) + focus*0.24
 		st.stops3[0] = ui.GradientStop{At: 0, Color: tint.Alpha(alpha)}
 		st.stops3[1] = ui.GradientStop{At: 0.65, Color: tint.Alpha(alpha * 0.24)}
@@ -1073,26 +1073,26 @@ func (st *spatialStageState) paintFocusFieldGlow(paint *ui.Painter, cam spatialC
 	}
 }
 
-func (st *spatialStageState) paintFocusFieldRays(paint *ui.Painter, cam spatialCamera, listener vec3, orient spatial.Orientation, focus float32) {
+func (st *SpatialStageState) paintFocusFieldRays(paint *ui.Painter, cam SpatialCamera, listener Vec3, orient spatial.Orientation, focus float32) {
 	flatFwd, flatRight, length, halfAngle, tint := focusFieldParams(orient, focus)
-	ox, oy, _, _, ok := cam.project(listener)
+	ox, oy, _, _, ok := cam.Project(listener)
 	if !ok {
 		return
 	}
 	rayAlpha := float32(0.14) + focus*0.44
 	for _, sign := range [2]float64{-1, 1} {
 		a := sign * halfAngle
-		dir := flatFwd.mul(float32(math.Cos(a))).add(flatRight.mul(float32(math.Sin(a))))
-		tip := listener.add(dir.mul(length))
-		if tx, ty, _, _, tok := cam.project(tip); tok {
+		dir := flatFwd.Mul(float32(math.Cos(a))).Add(flatRight.Mul(float32(math.Sin(a))))
+		tip := listener.Add(dir.Mul(length))
+		if tx, ty, _, _, tok := cam.Project(tip); tok {
 			st.paintSeg(paint, ox, oy, tx, ty, 1.0+focus*0.35, tint.Alpha(rayAlpha))
 		}
 	}
 }
 
-func (st *spatialStageState) paintFocusField(paint *ui.Painter, cam spatialCamera, listener vec3, orient spatial.Orientation, focus float32) {
+func (st *SpatialStageState) paintFocusField(paint *ui.Painter, cam SpatialCamera, listener Vec3, orient spatial.Orientation, focus float32) {
 	flatFwd, flatRight, length, halfAngle, tint := focusFieldParams(orient, focus)
-	if _, _, _, _, ok := cam.project(listener); !ok {
+	if _, _, _, _, ok := cam.Project(listener); !ok {
 		return
 	}
 	st.paintFocusFieldGlow(paint, cam, listener, orient, focus)
@@ -1112,8 +1112,8 @@ func (st *spatialStageState) paintFocusField(paint *ui.Painter, cam spatialCamer
 		var hasPrev bool
 		for i := range steps + 1 {
 			a := -halfAngle + 2*halfAngle*float64(i)/steps
-			dir := flatFwd.mul(float32(math.Cos(a))).add(flatRight.mul(float32(math.Sin(a))))
-			px, py, _, _, pok := cam.project(listener.add(dir.mul(rad)))
+			dir := flatFwd.Mul(float32(math.Cos(a))).Add(flatRight.Mul(float32(math.Sin(a))))
+			px, py, _, _, pok := cam.Project(listener.Add(dir.Mul(rad)))
 			if !pok {
 				hasPrev = false
 				continue
@@ -1126,41 +1126,41 @@ func (st *spatialStageState) paintFocusField(paint *ui.Painter, cam spatialCamer
 	}
 }
 
-func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera, fpv bool, listener vec3, orient spatial.Orientation) {
+func (st *SpatialStageState) paintEntities(paint *ui.Painter, cam SpatialCamera, fpv bool, listener Vec3, orient spatial.Orientation) {
 	const (
 		entityOrb uint8 = iota
 		entityRig
 		entitySpeaker
 	)
-	speakers := spatialSpeakersForLayout(st.lastSnap.Layout)
+	speakers := SpatialSpeakersForLayout(st.LastSnap.Layout)
 	items := st.drawItems[:0]
 	if !fpv {
-		if _, _, d, _, ok := cam.project(listener); ok {
+		if _, _, d, _, ok := cam.Project(listener); ok {
 			items = append(items, spatialDrawItem{kind: entityRig, depth: d})
 		}
 	}
 	for i, sp := range speakers {
-		if _, _, d, _, ok := cam.project(sp.pos); ok {
+		if _, _, d, _, ok := cam.Project(sp.Pos); ok {
 			items = append(items, spatialDrawItem{kind: entitySpeaker, index: i, depth: d})
 		}
 	}
 	st.hits = st.hits[:0]
-	if st.hasSnap {
-		count := min(st.lastSnap.Objects, spatial.MaxObjects)
+	if st.HasSnap {
+		count := min(st.LastSnap.Objects, spatial.MaxObjects)
 		for i := range count {
-			obj := st.lastSnap.Object[i]
+			obj := st.LastSnap.Object[i]
 			if !obj.Active || obj.IsLFE {
 				continue
 			}
-			anim := &st.orbs[i]
-			if !anim.initialized && obj.Bed == "" {
+			anim := &st.Orbs[i]
+			if !anim.Initialized && obj.Bed == "" {
 				continue
 			}
-			pos := anim.pos
-			if !anim.initialized {
-				pos = vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+			pos := anim.Pos
+			if !anim.Initialized {
+				pos = Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 			}
-			if _, _, d, _, ok := cam.project(pos); ok {
+			if _, _, d, _, ok := cam.Project(pos); ok {
 				items = append(items, spatialDrawItem{kind: entityOrb, index: i, depth: d})
 			}
 		}
@@ -1176,8 +1176,8 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 	})
 	st.drawItems = items
 
-	hovered := st.hovered.Peek()
-	mix := st.mixSig.Peek()
+	hovered := st.Hovered.Peek()
+	mix := st.MixSig.Peek()
 
 	// Precompute projected orb positions & radii so background orbs can hide
 	// their center digits when partially eclipsed by a closer foreground orb.
@@ -1195,26 +1195,26 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 		if it.kind != entityOrb {
 			continue
 		}
-		obj := st.lastSnap.Object[it.index]
-		anim := &st.orbs[it.index]
-		pos := anim.pos
-		if !anim.initialized {
-			pos = vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+		obj := st.LastSnap.Object[it.index]
+		anim := &st.Orbs[it.index]
+		pos := anim.Pos
+		if !anim.Initialized {
+			pos = Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 		}
-		sx, sy, depth, scale, ok := cam.project(pos)
+		sx, sy, depth, scale, ok := cam.Project(pos)
 		if !ok {
 			continue
 		}
-		worldR := 0.088 + 0.21*anim.level
-		sr := clamp32(worldR*scale, 4.5, 42)
+		worldR := 0.088 + 0.21*anim.Level
+		sr := Clamp32(worldR*scale, 4.5, 42)
 		edgeAlpha := float32(1)
 		if fpv {
 			// Smoothly attenuate objects entering the top 64px header or bottom dock zone.
 			if topDist := (sy - sr) - topClear; topDist < 36 {
-				edgeAlpha = min(edgeAlpha, clamp32((topDist+12)/48, 0, 1))
+				edgeAlpha = min(edgeAlpha, Clamp32((topDist+12)/48, 0, 1))
 			}
 			if botDist := botClear - (sy + sr); botDist < 28 {
-				edgeAlpha = min(edgeAlpha, clamp32((botDist+10)/38, 0, 1))
+				edgeAlpha = min(edgeAlpha, Clamp32((botDist+10)/38, 0, 1))
 			}
 		}
 		if edgeAlpha <= 0.02 {
@@ -1248,7 +1248,7 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 		if !p.ok || !mix.Audible(it.index) {
 			continue
 		}
-		lvl := st.orbs[it.index].level
+		lvl := st.Orbs[it.index].Level
 		isHov := hovered == it.index
 		isSolo := mix.Soloed(it.index)
 		if !isHov && !isSolo && lvl < 0.44 {
@@ -1268,10 +1268,10 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 			if sp.ch >= 0 && sp.ch < len(st.speakerLevels) {
 				lvl = st.speakerLevels[sp.ch]
 			}
-			if sp.kind == speakerSub && st.lfeLevel > lvl {
-				lvl = st.lfeLevel
+			if sp.kind == speakerSub && st.LfeLevel > lvl {
+				lvl = st.LfeLevel
 			}
-			st.paintStudioSpeaker(paint, cam, sp, lvl)
+			st.PaintStudioSpeaker(paint, cam, sp, lvl)
 		default:
 			p := proj[it.index]
 			if !p.ok {
@@ -1294,7 +1294,7 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 		if !p.ok {
 			continue
 		}
-		cr := clamp32(p.radius*0.36, 3.6, 13.5) + 1
+		cr := Clamp32(p.radius*0.36, 3.6, 13.5) + 1
 		orbCores = append(orbCores, ui.Rect{X: p.sx - cr, Y: p.sy - cr, W: 2 * cr, H: 2 * cr})
 	}
 	var placedBuf [spatial.MaxObjects]ui.Rect
@@ -1314,14 +1314,14 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 		if isHov || soloed || isTagOccluded(idx) || !mix.Audible(idx) {
 			continue
 		}
-		level := st.orbs[idx].level
+		level := st.Orbs[idx].Level
 		if level <= 0.14 {
 			continue
 		}
-		obj := st.lastSnap.Object[idx]
-		tl := st.shapeText(paint, spatialChannelTag(obj), 9.5, 650, true)
-		coreR := clamp32(p.radius*0.36, 3.6, 13.5)
-		rect, ok := placeSpatialTagRect(p.sx, p.sy, coreR, level, tl.Width, tl.Height, placedTags, orbCores)
+		obj := st.LastSnap.Object[idx]
+		tl := st.shapeText(paint, SpatialChannelTag(obj), 9.5, 650, true)
+		coreR := Clamp32(p.radius*0.36, 3.6, 13.5)
+		rect, ok := PlaceSpatialTagRect(p.sx, p.sy, coreR, level, tl.Width, tl.Height, placedTags, orbCores)
 		if !ok {
 			continue
 		}
@@ -1340,27 +1340,27 @@ func (st *spatialStageState) paintEntities(paint *ui.Painter, cam spatialCamera,
 // paintListenerGimbal draws AMDL's architectural frosted-glass spatial listener
 // rig: a luminous frosted core sphere inside a 3D-tilted azimuth gimbal ring,
 // sculpted L/R acoustic earcup nodes, and a champagne-gold forward pointer.
-func (st *spatialStageState) paintListenerGimbal(paint *ui.Painter, cam spatialCamera, listener vec3, orient spatial.Orientation) {
-	sx, sy, depth, scale, ok := cam.project(listener)
+func (st *SpatialStageState) paintListenerGimbal(paint *ui.Painter, cam SpatialCamera, listener Vec3, orient spatial.Orientation) {
+	sx, sy, depth, scale, ok := cam.Project(listener)
 	if !ok {
 		return
 	}
 	// Anchor drop line + soft circular floor shadow (true diagonal GPU segment).
-	if fx, fy, _, fscale, fok := cam.project(vec3{listener.x, listener.y, spatialFloorZ}); fok {
+	if fx, fy, _, fscale, fok := cam.Project(Vec3{listener.X, listener.Y, SpatialFloorZ}); fok {
 		st.paintSeg(paint, sx, sy, fx, fy, 1, s.RGBA(255, 255, 255, 0.18))
-		rx := clamp32(0.30*fscale, 4, 22)
+		rx := Clamp32(0.30*fscale, 4, 22)
 		ry := rx * 0.42
 		paint.Fill(ui.Rect{X: fx - rx, Y: fy - ry, W: 2 * rx, H: 2 * ry}, s.RGBA(4, 8, 16, 0.42), ry)
 	}
 
-	right, fwd, up := listenerBasis(orient)
-	coreR := clamp32(0.24*scale, 6, 30)
+	right, fwd, up := ListenerBasis(orient)
+	coreR := Clamp32(0.24*scale, 6, 30)
 	const ringR = float32(0.40)
 
 	// Paint back/front half of the tilted 3D azimuth gimbal ring.
 	drawGimbalHalf := func(back bool) {
 		if paint.Accelerated() {
-			st.paintGimbalHalfShader(paint, cam, listener, up, sx, sy, depth, scale, ringR, back)
+			st.PaintGimbalHalfShader(paint, cam, listener, up, sx, sy, depth, scale, ringR, back)
 			return
 		}
 		const segs = 64
@@ -1372,8 +1372,8 @@ func (st *spatialStageState) paintListenerGimbal(paint *ui.Painter, cam spatialC
 		var hasPrev bool
 		for i := range segs + 1 {
 			a := float64(i) * 2 * math.Pi / segs
-			p := listener.add(right.mul(float32(math.Cos(a)) * ringR)).add(fwd.mul(float32(math.Sin(a)) * ringR))
-			px, py, pd, _, pok := cam.project(p)
+			p := listener.Add(right.Mul(float32(math.Cos(a)) * ringR)).Add(fwd.Mul(float32(math.Sin(a)) * ringR))
+			px, py, pd, _, pok := cam.Project(p)
 			if !pok || (back && pd <= depth) || (!back && pd > depth) {
 				hasPrev = false
 				continue
@@ -1388,28 +1388,28 @@ func (st *spatialStageState) paintListenerGimbal(paint *ui.Painter, cam spatialC
 	// Acoustic earcup pods + champagne-gold forward heading marker.
 	type rigPart struct {
 		kind  string
-		pos   vec3
+		pos   Vec3
 		depth float32
 	}
 	parts := [4]rigPart{
-		{"earL", listener.sub(right.mul(ringR)), 0},
-		{"earR", listener.add(right.mul(ringR)), 0},
-		{"fwd", listener.add(fwd.mul(ringR + 0.05)), 0},
-		{"zenith", listener.add(up.mul(0.22)), 0},
+		{"earL", listener.Sub(right.Mul(ringR)), 0},
+		{"earR", listener.Add(right.Mul(ringR)), 0},
+		{"fwd", listener.Add(fwd.Mul(ringR + 0.05)), 0},
+		{"zenith", listener.Add(up.Mul(0.22)), 0},
 	}
 	for i := range parts {
-		_, _, d, _, _ := cam.project(parts[i].pos)
+		_, _, d, _, _ := cam.Project(parts[i].pos)
 		parts[i].depth = d
 	}
 
 	drawPart := func(p rigPart) {
-		px, py, _, pscale, pok := cam.project(p.pos)
+		px, py, _, pscale, pok := cam.Project(p.pos)
 		if !pok {
 			return
 		}
 		switch p.kind {
 		case "earL", "earR":
-			er := clamp32(0.115*pscale, 3.5, 13)
+			er := Clamp32(0.115*pscale, 3.5, 13)
 			col := spatialEarL
 			tag := "L"
 			if p.kind == "earR" {
@@ -1431,20 +1431,20 @@ func (st *spatialStageState) paintListenerGimbal(paint *ui.Painter, cam spatialC
 			}
 		case "fwd":
 			// Champagne-gold directional chevron pointer drawn with pure GPU quads.
-			tip := p.pos.add(fwd.mul(0.14))
-			leftWing := p.pos.sub(fwd.mul(0.05)).sub(right.mul(0.08))
-			rightWing := p.pos.sub(fwd.mul(0.05)).add(right.mul(0.08))
-			tx, ty, _, _, ok1 := cam.project(tip)
-			lx, ly, _, _, ok2 := cam.project(leftWing)
-			rx, ry, _, _, ok3 := cam.project(rightWing)
+			tip := p.pos.Add(fwd.Mul(0.14))
+			leftWing := p.pos.Sub(fwd.Mul(0.05)).Sub(right.Mul(0.08))
+			rightWing := p.pos.Sub(fwd.Mul(0.05)).Add(right.Mul(0.08))
+			tx, ty, _, _, ok1 := cam.Project(tip)
+			lx, ly, _, _, ok2 := cam.Project(leftWing)
+			rx, ry, _, _, ok3 := cam.Project(rightWing)
 			if ok1 && ok2 && ok3 {
-				st.queueSeg(paint, lx, ly, tx, ty, 2.2, spatialGold)
-				st.queueSeg(paint, rx, ry, tx, ty, 2.2, spatialGold)
-				st.flushSegs(paint)
-				paint.Fill(ui.Rect{X: tx - 2.5, Y: ty - 2.5, W: 5, H: 5}, spatialGold, 2.5)
+				st.queueSeg(paint, lx, ly, tx, ty, 2.2, SpatialGold)
+				st.queueSeg(paint, rx, ry, tx, ty, 2.2, SpatialGold)
+				st.FlushSegs(paint)
+				paint.Fill(ui.Rect{X: tx - 2.5, Y: ty - 2.5, W: 5, H: 5}, SpatialGold, 2.5)
 			}
 		case "zenith":
-			zr := clamp32(0.055*pscale, 2, 5.5)
+			zr := Clamp32(0.055*pscale, 2, 5.5)
 			paint.Fill(ui.Rect{X: px - zr, Y: py - zr, W: 2 * zr, H: 2 * zr}, s.RGBA(255, 255, 255, 0.52), zr)
 		}
 	}
@@ -1486,20 +1486,20 @@ func (st *spatialStageState) paintListenerGimbal(paint *ui.Painter, cam spatialC
 // paintAcousticBeams draws restrained luminous acoustic coupling lines from a
 // spatial sound emitter toward the top 1–2 studio speakers closest to its 3D
 // direction, visually revealing which monitors are actively reproducing it.
-func (st *spatialStageState) paintAcousticBeams(paint *ui.Painter, cam spatialCamera, speakers []spatialSpeakerSpec, index int, ox, oy, edgeAlpha float32, emphasize bool) {
-	obj := st.lastSnap.Object[index]
-	anim := &st.orbs[index]
-	pos := anim.pos
-	if !anim.initialized {
-		pos = vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+func (st *SpatialStageState) paintAcousticBeams(paint *ui.Painter, cam SpatialCamera, speakers []SpatialSpeakerSpec, index int, ox, oy, edgeAlpha float32, emphasize bool) {
+	obj := st.LastSnap.Object[index]
+	anim := &st.Orbs[index]
+	pos := anim.Pos
+	if !anim.Initialized {
+		pos = Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 	}
-	dir := pos.norm()
-	if dir == (vec3{}) {
+	dir := pos.Norm()
+	if dir == (Vec3{}) {
 		return
 	}
 	// Pick top 2 non-LFE speakers aligned with this object's 3D direction.
 	type cand struct {
-		sp  spatialSpeakerSpec
+		sp  SpatialSpeakerSpec
 		sim float32
 	}
 	var top [2]cand
@@ -1507,7 +1507,7 @@ func (st *spatialStageState) paintAcousticBeams(paint *ui.Painter, cam spatialCa
 		if sp.kind == speakerSub {
 			continue
 		}
-		sim := dir.dot(sp.pos.norm())
+		sim := dir.Dot(sp.Pos.Norm())
 		if sim <= 0.25 {
 			continue
 		}
@@ -1518,8 +1518,8 @@ func (st *spatialStageState) paintAcousticBeams(paint *ui.Painter, cam spatialCa
 			top[1] = cand{sp: sp, sim: sim}
 		}
 	}
-	hue := spatialHue(index, obj.IsLFE)
-	lvl := anim.level
+	hue := SpatialHue(index, obj.IsLFE)
+	lvl := anim.Level
 	limit := 1
 	if emphasize {
 		limit = 2
@@ -1529,32 +1529,32 @@ func (st *spatialStageState) paintAcousticBeams(paint *ui.Painter, cam spatialCa
 		if c.sim <= 0.25 {
 			continue
 		}
-		sx, sy, _, _, ok := cam.project(c.sp.pos)
+		sx, sy, _, _, ok := cam.Project(c.sp.Pos)
 		if !ok {
 			continue
 		}
-		weight := clamp32((c.sim-0.25)/0.75, 0, 1)
+		weight := Clamp32((c.sim-0.25)/0.75, 0, 1)
 		alpha := (0.10 + 0.20*lvl) * weight * edgeAlpha
 		width := float32(0.95)
-		col := hslColor(hue, 0.56, 0.78, alpha)
+		col := HslColor(hue, 0.56, 0.78, alpha)
 		if emphasize {
 			alpha = (0.24 + 0.34*max(lvl, 0.35)) * weight * edgeAlpha
 			width = 1.25
-			col = spatialGold.Alpha(clamp32(alpha, 0, 0.68))
+			col = SpatialGold.Alpha(Clamp32(alpha, 0, 0.68))
 		}
 		st.paintSeg(paint, ox, oy, sx, sy, width, col)
 	}
 }
 
-func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera, index int, sx, sy, depth, sr, edgeAlpha float32, isHovered bool, mix spatial.ObjectMix) {
-	obj := st.lastSnap.Object[index]
-	anim := &st.orbs[index]
+func (st *SpatialStageState) paintObjectOrb(paint *ui.Painter, cam SpatialCamera, index int, sx, sy, depth, sr, edgeAlpha float32, isHovered bool, mix spatial.ObjectMix) {
+	obj := st.LastSnap.Object[index]
+	anim := &st.Orbs[index]
 
-	hue := spatialHue(index, obj.IsLFE)
+	hue := SpatialHue(index, obj.IsLFE)
 	audible := mix.Audible(index)
 	soloed := mix.Soloed(index)
 	muted := mix.Muted(index)
-	level := anim.level
+	level := anim.Level
 	isBed := obj.Bed != ""
 
 	// Keep generous click/hover target even for delicate star-like emitters.
@@ -1565,7 +1565,7 @@ func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera
 		st.paintTrail(paint, cam, anim, hue)
 	}
 
-	coreR := clamp32(sr*0.36, 3.6, 13.5)
+	coreR := Clamp32(sr*0.36, 3.6, 13.5)
 	if !audible || (muted && !soloed) {
 		r := max(coreR+4, 7.5)
 		ringCol := s.RGBA(255, 255, 255, 0.24*edgeAlpha)
@@ -1586,9 +1586,9 @@ func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera
 			haloAlpha = min(0.68, haloAlpha+0.20*edgeAlpha)
 		}
 		haloBox := ui.Rect{X: sx - haloR, Y: sy - haloR, W: 2 * haloR, H: 2 * haloR}
-		st.stops3[0] = ui.GradientStop{At: 0, Color: hslColor(hue, sat, 0.76, haloAlpha)}
-		st.stops3[1] = ui.GradientStop{At: 0.42, Color: hslColor(hue, sat, 0.62, haloAlpha*0.34)}
-		st.stops3[2] = ui.GradientStop{At: 1, Color: hslColor(hue, sat, 0.50, 0)}
+		st.stops3[0] = ui.GradientStop{At: 0, Color: HslColor(hue, sat, 0.76, haloAlpha)}
+		st.stops3[1] = ui.GradientStop{At: 0.42, Color: HslColor(hue, sat, 0.62, haloAlpha*0.34)}
+		st.stops3[2] = ui.GradientStop{At: 1, Color: HslColor(hue, sat, 0.50, 0)}
 		paint.FillRadialGradient(haloBox, ui.RadialGradient{
 			Center: ui.Point{X: 0.5, Y: 0.5},
 			Radius: haloR,
@@ -1601,18 +1601,18 @@ func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera
 			r1 := coreR + sr*(0.38+0.62*float32(wavePhase))*(0.45+0.75*level)
 			a1 := (1 - float32(wavePhase)) * (0.18 + 0.44*level) * edgeAlpha
 			if soloed {
-				paint.Border(ui.Rect{X: sx - r1, Y: sy - r1, W: 2 * r1, H: 2 * r1}, spatialGold.Alpha(a1*1.15), 1.15, r1)
+				paint.Border(ui.Rect{X: sx - r1, Y: sy - r1, W: 2 * r1, H: 2 * r1}, SpatialGold.Alpha(a1*1.15), 1.15, r1)
 			} else {
-				paint.Border(ui.Rect{X: sx - r1, Y: sy - r1, W: 2 * r1, H: 2 * r1}, hslColor(hue, sat*0.9, 0.80, a1), 1.0, r1)
+				paint.Border(ui.Rect{X: sx - r1, Y: sy - r1, W: 2 * r1, H: 2 * r1}, HslColor(hue, sat*0.9, 0.80, a1), 1.0, r1)
 			}
 		}
 		if level > 0.24 || soloed {
 			p2 := math.Mod(wavePhase+0.5, 1.0)
 			r2 := coreR + sr*(0.42+0.78*float32(p2))*(0.55+0.80*level)
 			a2 := (1 - float32(p2)) * (0.14 + 0.34*level) * edgeAlpha
-			col2 := hslColor(hue, sat*0.85, 0.82, a2)
+			col2 := HslColor(hue, sat*0.85, 0.82, a2)
 			if soloed {
-				col2 = spatialGold.Alpha(a2 * 1.1)
+				col2 = SpatialGold.Alpha(a2 * 1.1)
 			}
 			paint.Border(ui.Rect{X: sx - r2, Y: sy - r2, W: 2 * r2, H: 2 * r2}, col2, 0.85, r2)
 		}
@@ -1621,13 +1621,13 @@ func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera
 		ringR := coreR + 3.2 + level*4.2
 		ringAlpha := (0.28 + 0.34*level) * edgeAlpha
 		paint.Border(ui.Rect{X: sx - ringR, Y: sy - ringR, W: 2 * ringR, H: 2 * ringR},
-			hslColor(hue, sat*0.8, 0.84, ringAlpha), 0.95, ringR)
+			HslColor(hue, sat*0.8, 0.84, ringAlpha), 0.95, ringR)
 
 		// 4. Translucent radiant star-crystal core (bright white-tinted center).
 		coreBox := ui.Rect{X: sx - coreR, Y: sy - coreR, W: 2 * coreR, H: 2 * coreR}
 		st.stops3[0] = ui.GradientStop{At: 0, Color: s.RGBA(255, 255, 255, 0.96*edgeAlpha)}
-		st.stops3[1] = ui.GradientStop{At: 0.45, Color: hslColor(hue, sat*0.85, 0.78, 0.92*edgeAlpha)}
-		st.stops3[2] = ui.GradientStop{At: 1, Color: hslColor(hue, sat, 0.56, 0.25*edgeAlpha)}
+		st.stops3[1] = ui.GradientStop{At: 0.45, Color: HslColor(hue, sat*0.85, 0.78, 0.92*edgeAlpha)}
+		st.stops3[2] = ui.GradientStop{At: 1, Color: HslColor(hue, sat, 0.56, 0.25*edgeAlpha)}
 		paint.FillRadialGradient(coreBox, ui.RadialGradient{
 			Center: ui.Point{X: 0.42, Y: 0.38},
 			Radius: coreR * 1.05,
@@ -1639,25 +1639,25 @@ func (st *spatialStageState) paintObjectOrb(paint *ui.Painter, cam spatialCamera
 	outerR := coreR + 6.5 + level*4.0
 	if soloed {
 		b := ui.Rect{X: sx - outerR, Y: sy - outerR, W: 2 * outerR, H: 2 * outerR}
-		paint.Border(b, spatialGold.Alpha(edgeAlpha), 1.8, outerR)
+		paint.Border(b, SpatialGold.Alpha(edgeAlpha), 1.8, outerR)
 	} else if isHovered {
 		b := ui.Rect{X: sx - outerR, Y: sy - outerR, W: 2 * outerR, H: 2 * outerR}
 		paint.Border(b, s.RGBA(255, 255, 255, 0.88*edgeAlpha), 1.35, outerR)
 	}
 }
 
-// rectsOverlapPad reports whether a and b overlap when expanded by pad DIP.
-func rectsOverlapPad(a, b ui.Rect, pad float32) bool {
+// RectsOverlapPad reports whether a and b overlap when expanded by pad DIP.
+func RectsOverlapPad(a, b ui.Rect, pad float32) bool {
 	return a.X < b.X+b.W+pad && a.X+a.W+pad > b.X &&
 		a.Y < b.Y+b.H+pad && a.Y+a.H+pad > b.Y
 }
 
-// placeSpatialTagRect finds a non-overlapping 2D bounding box for a spatial
+// PlaceSpatialTagRect finds a non-overlapping 2D bounding box for a spatial
 // object's micro-index tag around its projected orb center (sx, sy). It prefers
 // a quadrant clear of both already-placed tags and sibling orb cores, falling
 // back to clear-of-tags-only if a cluster is tight, and returning ok=false if
 // all four quadrants collide with existing tags.
-func placeSpatialTagRect(sx, sy, coreR, level, tw, th float32, placed, avoidOrbs []ui.Rect) (ui.Rect, bool) {
+func PlaceSpatialTagRect(sx, sy, coreR, level, tw, th float32, placed, avoidOrbs []ui.Rect) (ui.Rect, bool) {
 	gap := coreR + 5.5 + level*3.2
 	const tagPad float32 = 3
 	const orbPad float32 = 2
@@ -1669,7 +1669,7 @@ func placeSpatialTagRect(sx, sy, coreR, level, tw, th float32, placed, avoidOrbs
 	}
 	hitsPlaced := func(cand ui.Rect) bool {
 		for _, r := range placed {
-			if rectsOverlapPad(cand, r, tagPad) {
+			if RectsOverlapPad(cand, r, tagPad) {
 				return true
 			}
 		}
@@ -1677,7 +1677,7 @@ func placeSpatialTagRect(sx, sy, coreR, level, tw, th float32, placed, avoidOrbs
 	}
 	hitsOrb := func(cand ui.Rect) bool {
 		for _, r := range avoidOrbs {
-			if rectsOverlapPad(cand, r, orbPad) {
+			if RectsOverlapPad(cand, r, orbPad) {
 				return true
 			}
 		}
@@ -1696,9 +1696,9 @@ func placeSpatialTagRect(sx, sy, coreR, level, tw, th float32, placed, avoidOrbs
 	return ui.Rect{}, false
 }
 
-func (st *spatialStageState) paintOrbCallout(paint *ui.Painter, index int, sx, sy, sr float32, soloed bool) {
-	obj := st.lastSnap.Object[index]
-	anim := &st.orbs[index]
+func (st *SpatialStageState) paintOrbCallout(paint *ui.Painter, index int, sx, sy, sr float32, soloed bool) {
+	obj := st.LastSnap.Object[index]
+	anim := &st.Orbs[index]
 	title := st.shapeText(paint, spatialChannelTitle(obj), 11, 600, false)
 	// dB is deliberately quantized. The static channel title remains a stable
 	// cache entry while the live meter only replaces a tiny numeric layout.
@@ -1706,21 +1706,21 @@ func (st *spatialStageState) paintOrbCallout(paint *ui.Painter, index int, sx, s
 	level := st.shapeText(paint, fmt.Sprintf("%.0f dB", db), 11, 600, true)
 	pillW := title.Width + level.Width + 10 + 14
 	pillH := max(title.Height, level.Height) + 6
-	coreR := clamp32(sr*0.36, 3.6, 13.5)
+	coreR := Clamp32(sr*0.36, 3.6, 13.5)
 	px := sx - pillW/2
 	py := sy - (coreR + 10) - pillH - 6
 	pill := ui.Rect{X: px, Y: py, W: pillW, H: pillH}
 	paint.Fill(pill, s.RGBA(14, 18, 30, 0.88), pillH/2)
 	borderCol := s.RGBA(255, 255, 255, 0.26)
 	if soloed {
-		borderCol = spatialGold.Alpha(0.85)
+		borderCol = SpatialGold.Alpha(0.85)
 	}
 	paint.Border(pill, borderCol, 1, pillH/2)
-	paint.Text(title, px+7, py+3, deckWhite)
-	paint.Text(level, px+7+title.Width+10, py+3, deckWhite)
+	paint.Text(title, px+7, py+3, DeckWhite)
+	paint.Text(level, px+7+title.Width+10, py+3, DeckWhite)
 }
 
-func (st *spatialStageState) paintTrail(paint *ui.Painter, cam spatialCamera, anim *spatialOrbAnim, hue float32) {
+func (st *SpatialStageState) paintTrail(paint *ui.Painter, cam SpatialCamera, anim *SpatialOrbAnim, hue float32) {
 	n := anim.trailCount
 	if n < 2 {
 		return
@@ -1733,28 +1733,28 @@ func (st *spatialStageState) paintTrail(paint *ui.Painter, cam spatialCamera, an
 	var hasPrev bool
 	for i := 0; i < n; i += step {
 		p := anim.trail[(oldest+i)%spatialTrailLen]
-		sx, sy, _, _, ok := cam.project(p)
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			hasPrev = false
 			continue
 		}
 		if hasPrev {
 			frac := float32(i) / float32(n-1)
-			col := hslColor(hue, 0.62, 0.74, 0.30*frac*frac)
+			col := HslColor(hue, 0.62, 0.74, 0.30*frac*frac)
 			st.queueSeg(paint, prevX, prevY, sx, sy, 1.0+0.6*frac, col)
 		}
 		prevX, prevY, hasPrev = sx, sy, true
 	}
 	if hasPrev {
 		p := anim.trail[(oldest+n-1)%spatialTrailLen]
-		if sx, sy, _, _, ok := cam.project(p); ok {
-			st.queueSeg(paint, prevX, prevY, sx, sy, 1.6, hslColor(hue, 0.62, 0.76, 0.30))
+		if sx, sy, _, _, ok := cam.Project(p); ok {
+			st.queueSeg(paint, prevX, prevY, sx, sy, 1.6, HslColor(hue, 0.62, 0.76, 0.30))
 		}
 	}
-	st.flushSegs(paint)
+	st.FlushSegs(paint)
 }
 
-func (st *spatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
+func (st *SpatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
 	// Sleek frosted hairline azimuth compass positioned cleanly below the 60px top bar.
 	stripW := min(r.W-64, 400)
 	if stripW >= 180 {
@@ -1766,12 +1766,12 @@ func (st *spatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
 
 		// Pure-GPU rotated diamond heading caret.
 		paint.Transform(ui.Rotation(45).Then(ui.Translation(cx, topY+12)), func() {
-			paint.Fill(ui.Rect{X: -3.2, Y: -3.2, W: 6.4, H: 6.4}, spatialGold, 0.8)
+			paint.Fill(ui.Rect{X: -3.2, Y: -3.2, W: 6.4, H: 6.4}, SpatialGold, 0.8)
 		})
 
 		const halfFOV = 90.0
 		for deg := -180; deg < 180; deg += 15 {
-			diff := math.Mod(float64(deg)-st.yaw+540, 360) - 180
+			diff := math.Mod(float64(deg)-st.Yaw+540, 360) - 180
 			if math.Abs(diff) > halfFOV {
 				continue
 			}
@@ -1789,7 +1789,7 @@ func (st *spatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
 			switch deg {
 			case 0:
 				label = locales.PlayerSpatialFront()
-				col = spatialGold
+				col = SpatialGold
 			case 90:
 				label = locales.PlayerSpatialRight()
 			case -90:
@@ -1808,9 +1808,9 @@ func (st *spatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
 	rad := float32(9.5)
 	col := s.RGBA(255, 255, 255, 0.36)
-	if hov := st.hovered.Peek(); hov >= 0 && hov < spatial.MaxObjects {
+	if hov := st.Hovered.Peek(); hov >= 0 && hov < spatial.MaxObjects {
 		rad = 13
-		col = hslColor(spatialHue(hov, st.lastSnap.Object[hov].IsLFE), 0.72, 0.76, 0.90)
+		col = HslColor(SpatialHue(hov, st.LastSnap.Object[hov].IsLFE), 0.72, 0.76, 0.90)
 	}
 	paint.Border(ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col, 1.35, rad)
 	paint.Fill(ui.Rect{X: cx - 1.5, Y: cy - 1.5, W: 3, H: 3}, col, 1.5)
@@ -1820,40 +1820,40 @@ func (st *spatialStageState) paintFirstPersonHUD(paint *ui.Painter, r ui.Rect) {
 // the existing azimuth strip. It only claims horizontal directions currently
 // represented by the strip; objects outside that 180° view are left to the
 // edge indicators so the compass never implies a false front-facing position.
-func (st *spatialStageState) paintFirstPersonCompassDots(paint *ui.Painter, cx, topY, stripW float32) {
-	if !st.hasSnap {
+func (st *SpatialStageState) paintFirstPersonCompassDots(paint *ui.Painter, cx, topY, stripW float32) {
+	if !st.HasSnap {
 		return
 	}
-	listener := vec3{st.walkX * spatialMixRadius, st.walkY * spatialMixRadius, 0}
-	mix := st.mixSig.Peek()
-	for i := 0; i < min(st.lastSnap.Objects, spatial.MaxObjects); i++ {
-		obj := st.lastSnap.Object[i]
-		anim := &st.orbs[i]
+	listener := Vec3{st.WalkX * SpatialMixRadius, st.WalkY * SpatialMixRadius, 0}
+	mix := st.MixSig.Peek()
+	for i := 0; i < min(st.LastSnap.Objects, spatial.MaxObjects); i++ {
+		obj := st.LastSnap.Object[i]
+		anim := &st.Orbs[i]
 		if !obj.Active || obj.IsLFE || obj.Bed != "" || !obj.Audible ||
-			anim.level < 0.04 || !mix.Audible(i) || (mix.Muted(i) && !mix.Soloed(i)) {
+			anim.Level < 0.04 || !mix.Audible(i) || (mix.Muted(i) && !mix.Soloed(i)) {
 			continue
 		}
-		pos := anim.pos
-		if !anim.initialized {
-			pos = vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+		pos := anim.Pos
+		if !anim.Initialized {
+			pos = Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 		}
-		dx, dy := pos.x-listener.x, pos.y-listener.y
+		dx, dy := pos.X-listener.X, pos.Y-listener.Y
 		if math.Hypot(float64(dx), float64(dy)) < 0.01 {
 			continue
 		}
-		bearing := math.Atan2(float64(dx), float64(dy))*180/math.Pi - st.yaw
+		bearing := math.Atan2(float64(dx), float64(dy))*180/math.Pi - st.Yaw
 		diff := math.Mod(bearing+540, 360) - 180
 		if math.Abs(diff) > 90 {
 			continue
 		}
 		x := cx + float32(diff/90)*(stripW/2)
 		y := topY + 15.5
-		hue := spatialHue(i, obj.IsLFE)
-		level := clamp32(anim.level, 0, 1)
+		hue := SpatialHue(i, obj.IsLFE)
+		level := Clamp32(anim.Level, 0, 1)
 		haloR := 6 + level*8
-		st.stops3[0] = ui.GradientStop{At: 0, Color: hslColor(hue, 0.64, 0.78, 0.38+level*0.22)}
-		st.stops3[1] = ui.GradientStop{At: 0.55, Color: hslColor(hue, 0.64, 0.66, 0.14+level*0.08)}
-		st.stops3[2] = ui.GradientStop{At: 1, Color: hslColor(hue, 0.64, 0.58, 0)}
+		st.stops3[0] = ui.GradientStop{At: 0, Color: HslColor(hue, 0.64, 0.78, 0.38+level*0.22)}
+		st.stops3[1] = ui.GradientStop{At: 0.55, Color: HslColor(hue, 0.64, 0.66, 0.14+level*0.08)}
+		st.stops3[2] = ui.GradientStop{At: 1, Color: HslColor(hue, 0.64, 0.58, 0)}
 		paint.FillRadialGradient(ui.Rect{X: x - haloR, Y: y - haloR, W: 2 * haloR, H: 2 * haloR}, ui.RadialGradient{
 			Center: ui.Point{X: 0.5, Y: 0.5},
 			Radius: haloR,
@@ -1861,36 +1861,36 @@ func (st *spatialStageState) paintFirstPersonCompassDots(paint *ui.Painter, cx, 
 		}, haloR)
 		dotR := 2.2 + level*1.7
 		paint.Fill(ui.Rect{X: x - dotR, Y: y - dotR, W: 2 * dotR, H: 2 * dotR},
-			hslColor(hue, 0.64, 0.82, 0.72+level*0.24), dotR)
+			HslColor(hue, 0.64, 0.82, 0.72+level*0.24), dotR)
 	}
 }
 
 // paintFirstPersonEdgeIndicators keeps active moving objects findable after
 // they leave the first-person frustum. The marker is intentionally an edge
 // halo plus a short inward chevron, not a permanent label or a second panel.
-func (st *spatialStageState) paintFirstPersonEdgeIndicators(paint *ui.Painter, r ui.Rect, cam spatialCamera) {
-	if !st.hasSnap {
+func (st *SpatialStageState) paintFirstPersonEdgeIndicators(paint *ui.Painter, r ui.Rect, cam SpatialCamera) {
+	if !st.HasSnap {
 		return
 	}
-	mix := st.mixSig.Peek()
-	for i := 0; i < min(st.lastSnap.Objects, spatial.MaxObjects); i++ {
-		obj := st.lastSnap.Object[i]
-		anim := &st.orbs[i]
+	mix := st.MixSig.Peek()
+	for i := 0; i < min(st.LastSnap.Objects, spatial.MaxObjects); i++ {
+		obj := st.LastSnap.Object[i]
+		anim := &st.Orbs[i]
 		if !obj.Active || obj.IsLFE || obj.Bed != "" || !obj.Audible ||
-			anim.level < 0.04 || !mix.Audible(i) || (mix.Muted(i) && !mix.Soloed(i)) {
+			anim.Level < 0.04 || !mix.Audible(i) || (mix.Muted(i) && !mix.Soloed(i)) {
 			continue
 		}
-		pos := anim.pos
-		if !anim.initialized {
-			pos = vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius}
+		pos := anim.Pos
+		if !anim.Initialized {
+			pos = Vec3{obj.X * SpatialMixRadius, obj.Y * SpatialMixRadius, obj.Z * SpatialMixRadius}
 		}
 		point, dirX, dirY, ok := spatialFirstPersonEdgeMarker(r, cam, pos)
 		if !ok {
 			continue
 		}
-		level := clamp32(anim.level, 0, 1)
-		hue := spatialHue(i, obj.IsLFE)
-		col := hslColor(hue, 0.64, 0.78, 0.68+level*0.24)
+		level := Clamp32(anim.Level, 0, 1)
+		hue := SpatialHue(i, obj.IsLFE)
+		col := HslColor(hue, 0.64, 0.78, 0.68+level*0.24)
 		haloR := 16 + level*18
 		st.stops3[0] = ui.GradientStop{At: 0, Color: col.Alpha(0.30 + level*0.18)}
 		st.stops3[1] = ui.GradientStop{At: 0.48, Color: col.Alpha(0.12 + level*0.08)}
@@ -1921,12 +1921,12 @@ func (st *spatialStageState) paintFirstPersonEdgeIndicators(paint *ui.Painter, r
 			point.X-dirX*2-sideX*0.8, point.Y-dirY*2-sideY*0.8,
 			1.2, col.Alpha(0.74))
 	}
-	st.flushSegs(paint)
+	st.FlushSegs(paint)
 }
 
 // paintPolySeg draws a butt-joined chord for smooth high-subdivision circles
 // and arcs without rounded-cap alpha doubling at vertices.
-func (st *spatialStageState) paintPolySeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
+func (st *SpatialStageState) paintPolySeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
 	dx, dy := x1-x0, y1-y0
 	length := float32(math.Hypot(float64(dx), float64(dy)))
 	if length < 0.25 || width <= 0 || col.A == 0 {
@@ -1943,7 +1943,7 @@ func (st *spatialStageState) paintPolySeg(paint *ui.Painter, x0, y0, x1, y1, wid
 
 // paintSeg draws an arbitrarily angled anti-aliased segment via a single
 // GPU-transformed rounded rect quad with zero per-call heap allocations.
-func (st *spatialStageState) paintSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
+func (st *SpatialStageState) paintSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
 	dx, dy := x1-x0, y1-y0
 	length := float32(math.Hypot(float64(dx), float64(dy)))
 	if length < 0.5 || width <= 0 || col.A == 0 {
@@ -1960,32 +1960,32 @@ func (st *spatialStageState) paintSeg(paint *ui.Painter, x0, y0, x1, y1, width f
 
 // clipSegment3D clips a 3D world segment against the camera near plane so
 // first-person dome lines and spokes stay smooth when crossing behind eye.
-func clipSegment3D(cam spatialCamera, a, b vec3) (x0, y0, x1, y1 float32, ok bool) {
+func clipSegment3D(cam SpatialCamera, a, b Vec3) (x0, y0, x1, y1 float32, ok bool) {
 	const near = float32(0.16)
-	da := a.sub(cam.eye)
-	db := b.sub(cam.eye)
-	za := da.dot(cam.forward)
-	zb := db.dot(cam.forward)
+	da := a.Sub(cam.Eye)
+	db := b.Sub(cam.Eye)
+	za := da.Dot(cam.forward)
+	zb := db.Dot(cam.forward)
 	if za < near && zb < near {
 		return 0, 0, 0, 0, false
 	}
 	pa, pb := a, b
 	if za < near {
 		t := (near - za) / (zb - za)
-		pa = a.add(b.sub(a).mul(t))
+		pa = a.Add(b.Sub(a).Mul(t))
 	} else if zb < near {
 		t := (near - zb) / (za - zb)
-		pb = b.add(a.sub(b).mul(t))
+		pb = b.Add(a.Sub(b).Mul(t))
 	}
-	sx0, sy0, _, _, ok0 := cam.project(pa)
-	sx1, sy1, _, _, ok1 := cam.project(pb)
+	sx0, sy0, _, _, ok0 := cam.Project(pa)
+	sx1, sy1, _, _, ok1 := cam.Project(pb)
 	if !ok0 || !ok1 {
 		return 0, 0, 0, 0, false
 	}
 	return sx0, sy0, sx1, sy1, true
 }
 
-func (st *spatialStageState) paintLine3D(paint *ui.Painter, cam spatialCamera, a, b vec3, width float32, col s.Color) {
+func (st *SpatialStageState) paintLine3D(paint *ui.Painter, cam SpatialCamera, a, b Vec3, width float32, col s.Color) {
 	x0, y0, x1, y1, ok := clipSegment3D(cam, a, b)
 	if !ok {
 		return

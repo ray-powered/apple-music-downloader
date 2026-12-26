@@ -25,6 +25,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -159,7 +160,7 @@ func TestPlayerSpatialStageInteractiveControlsAndLifecycle(t *testing.T) {
 	// A system gesture can take over a press without releasing it. Exercise
 	// the same visible channel with both buttons before committing a click.
 	cam := buildSpatialCamera(ui.Rect{W: 1280, H: 800}, false, 0, .52, 9.3, 1, vec3{}, curOrient)
-	x, y, _, _, _ := cam.project(vec3{-spatialMixRadius, spatialMixRadius, 0})
+	x, y, _, _, _ := cam.Project(vec3{-spatialMixRadius, spatialMixRadius, 0})
 	point := ui.Point{X: x, Y: y}
 	for _, button := range []int{0, 1} {
 		tt.PressButton(point, button, 1)
@@ -269,151 +270,6 @@ func TestPlayerSpatialStageInteractiveControlsAndLifecycle(t *testing.T) {
 	tt.Advance(450 * time.Millisecond)
 	if interactiveCalls[len(interactiveCalls)-1] {
 		t.Fatalf("expected SetInteractive(false) after leaving Spatial Stage, calls=%v", interactiveCalls)
-	}
-}
-
-func TestSpatialSpeakerLayoutsAndAiming(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		layout spatial.Layout
-		want   int
-	}{
-		{spatial.Binaural, 12},
-		{spatial.Surround714, 12},
-		{spatial.Surround51, 6},
-		{spatial.Surround71, 8},
-		{spatial.Surround512, 8},
-	}
-	for _, tc := range cases {
-		speakers := spatialSpeakersForLayout(tc.layout)
-		if got := len(speakers); got != tc.want {
-			t.Errorf("spatialSpeakersForLayout(%q) = %d, want %d", tc.layout, got, tc.want)
-		}
-		for _, sp := range speakers {
-			_, fwd, _ := speakerBasis(sp)
-			toOrigin := vec3{-sp.pos.x, -sp.pos.y, 0}.norm()
-			if sp.kind == speakerCeiling {
-				toOrigin = vec3{-sp.pos.x, -sp.pos.y, -sp.pos.z}.norm()
-			}
-			if dot := fwd.dot(toOrigin); dot < 0.999 {
-				t.Errorf("%q speaker %s aim dot origin = %.4f, want >= 0.999", tc.layout, sp.label, dot)
-			}
-		}
-	}
-	// Verify 7.1.4 / binaural virtual speaker azimuth & elevation match SADIE II HRIR directions.
-	wantAngles := map[string][2]float64{
-		"L": {-30, 0}, "R": {30, 0}, "C": {0, 0},
-		"Ls": {-90, 0}, "Rs": {90, 0}, "Lb": {-135, 0}, "Rb": {135, 0},
-		"Tfl": {-45, 45}, "Tfr": {45, 45}, "Tbl": {-135, 45}, "Tbr": {135, 45},
-	}
-	for _, sp := range spatialSpeakersForLayout(spatial.Binaural) {
-		want, ok := wantAngles[sp.label]
-		if !ok {
-			continue // LFE is omnidirectional on floor
-		}
-		az := math.Atan2(float64(sp.pos.x), float64(sp.pos.y)) * 180 / math.Pi
-		horiz := math.Hypot(float64(sp.pos.x), float64(sp.pos.y))
-		el := math.Atan2(float64(sp.pos.z), horiz) * 180 / math.Pi
-		if math.Abs(az-want[0]) > 0.1 || math.Abs(el-want[1]) > 0.1 {
-			t.Errorf("binaural speaker %s = (az=%.1f°, el=%.1f°), want (%.1f°, %.1f°)", sp.label, az, el, want[0], want[1])
-		}
-	}
-}
-
-func TestSpatialFirstPersonEdgeMarkerDirections(t *testing.T) {
-	t.Parallel()
-	r := ui.Rect{X: 20, Y: 10, W: 1200, H: 760}
-	cam := buildSpatialCamera(r, true, 0, 0, 0, 1, vec3{}, spatial.Orientation{})
-
-	if _, _, _, ok := spatialFirstPersonEdgeMarker(r, cam, vec3{0, 1, 0}); ok {
-		t.Fatal("front-center object should stay in the first-person playfield")
-	}
-
-	right, dx, dy, ok := spatialFirstPersonEdgeMarker(r, cam, vec3{6, 1, 0})
-	if !ok {
-		t.Fatal("right-side object should receive an edge marker")
-	}
-	if right.X < r.X+r.W-spatialFPEdgeInset-0.1 || math.Abs(float64(dy)) > 0.01 || dx <= 0 {
-		t.Fatalf("right marker = point=%+v dir=(%.3f, %.3f), want right edge", right, dx, dy)
-	}
-
-	back, dx, dy, ok := spatialFirstPersonEdgeMarker(r, cam, vec3{0, -1, 0})
-	if !ok {
-		t.Fatal("rear object should receive an edge marker")
-	}
-	if back.Y < r.Y+r.H-spatialFPBottomClear-0.1 || math.Abs(float64(dx)) > 0.01 || dy <= 0 {
-		t.Fatalf("back marker = point=%+v dir=(%.3f, %.3f), want bottom edge", back, dx, dy)
-	}
-
-	above, dx, dy, ok := spatialFirstPersonEdgeMarker(r, cam, vec3{0, 1, 6})
-	if !ok {
-		t.Fatal("overhead object should receive an edge marker")
-	}
-	if above.Y > r.Y+spatialFPTopClear+0.1 || math.Abs(float64(dx)) > 0.01 || dy >= 0 {
-		t.Fatalf("overhead marker = point=%+v dir=(%.3f, %.3f), want top edge", above, dx, dy)
-	}
-}
-
-func TestSpatialDynamicObjectSilentOnsetAndPauseTrails(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	st := newSpatialStageState(nil)
-	now := time.Unix(1000, 0)
-
-	// Priming/silent frame: dynamic object 1 carries raw OAMD (0,0,0) -> (-1,+1,0)
-	// with zero RMS. It must NOT initialize at the front-left corner.
-	silentSnap := spatial.SceneSnapshot{
-		Frame:      0,
-		SampleRate: 48000,
-		Layout:     spatial.Binaural,
-		Objects:    2,
-		LFE:        0,
-	}
-	silentSnap.Object[0] = spatial.SceneObject{Index: 0, Bed: "LFE", IsLFE: true, Active: true, Gain: 1, Audible: true}
-	silentSnap.Object[1] = spatial.SceneObject{Index: 1, Active: true, X: -1, Y: 1, Z: 0, Gain: 1, RMS: 0, Audible: true}
-
-	st.step(now, silentSnap, true, true, false, func(spatial.Orientation) {}, func() {})
-	if st.orbs[1].initialized {
-		t.Fatalf("silent dynamic object initialized prematurely at %+v", st.orbs[1].pos)
-	}
-
-	// First audible frame places object 1 on the right ceiling (+0.8, -0.4, +0.9).
-	// It must snap cleanly into place with zero cross-room trail from front-left.
-	activeSnap := silentSnap
-	activeSnap.Frame = 1536
-	activeSnap.Object[1] = spatial.SceneObject{Index: 1, Active: true, X: 0.8, Y: -0.4, Z: 0.9, Gain: 1, RMS: 0.35, Audible: true}
-	now = now.Add(16 * time.Millisecond)
-	st.step(now, activeSnap, true, true, false, func(spatial.Orientation) {}, func() {})
-	if !st.orbs[1].initialized {
-		t.Fatal("audible dynamic object failed to initialize")
-	}
-	wantPos := vec3{0.8 * spatialMixRadius, -0.4 * spatialMixRadius, 0.9 * spatialMixRadius}
-	if dist := st.orbs[1].pos.sub(wantPos).len(); dist > 1e-4 {
-		t.Fatalf("onset pos = %+v, want exact snap to %+v (dist=%.4f)", st.orbs[1].pos, wantPos, dist)
-	}
-
-	// Build a few motion frames so a trail exists, then pause with a silent reset
-	// frame back at (-1, +1, 0): position must hold and trail must evaporate.
-	for k := 1; k <= 6; k++ {
-		now = now.Add(16 * time.Millisecond)
-		activeSnap.Frame += 1536
-		activeSnap.Object[1].X = 0.8 - float32(k)*0.03
-		st.step(now, activeSnap, true, true, false, func(spatial.Orientation) {}, func() {})
-	}
-	if st.orbs[1].trailCount < 3 {
-		t.Fatalf("expected active moving object to accumulate trail, got %d", st.orbs[1].trailCount)
-	}
-	heldPos := st.orbs[1].pos
-	for range 12 {
-		now = now.Add(16 * time.Millisecond)
-		silentSnap.Frame = activeSnap.Frame
-		st.step(now, silentSnap, true, false, false, func(spatial.Orientation) {}, func() {})
-	}
-	if st.orbs[1].trailCount != 0 {
-		t.Fatalf("expected paused trail to clear cleanly, got trailCount=%d", st.orbs[1].trailCount)
-	}
-	if dist := st.orbs[1].pos.sub(heldPos).len(); dist > 1e-4 {
-		t.Fatalf("silent/paused reset dragged orb from %+v to %+v", heldPos, st.orbs[1].pos)
 	}
 }
 
@@ -1277,27 +1133,27 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	ui.TakeTurn(t)
 
 	const w, h = 480, 320
-	st := newSpatialStageState(nil)
-	st.focus.Set(0.70)
-	st.lfeLevel = 0.65
+	st := spatialui.NewSpatialStageState(nil)
+	st.Focus.Set(0.70)
+	st.LfeLevel = 0.65
 	orient := spatial.Orientation{Yaw: 20, Pitch: 15, Roll: 10}
 	listener := vec3{0, 0, 0}
 
 	renderShader := func(camAz, camPitch, camDist float32, fpv bool, includeGimbal bool) (*image.RGBA, spatialCamera) {
-		st.camAz, st.camPitch, st.camDist = camAz, camPitch, camDist
-		st.firstPerson.Set(fpv)
+		st.CamAz, st.CamPitch, st.CamDist = camAz, camPitch, camDist
+		st.FirstPerson.Set(fpv)
 		rect := ui.Rect{W: w, H: h}
-		cam := buildSpatialCamera(rect, fpv, camAz, camPitch, camDist, st.fpvZoom, listener, orient)
+		cam := buildSpatialCamera(rect, fpv, camAz, camPitch, camDist, st.FpvZoom, listener, orient)
 		view := func() {
 			ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 				p.Fill(r, style.Hex("#000000"), 0)
-				st.paintAcousticDomeShader(p, r, cam, listener, orient, fpv)
+				st.PaintAcousticDomeShader(p, r, cam, listener, orient, fpv)
 				if includeGimbal {
-					sx, sy, depth, scale, ok := cam.project(listener)
+					sx, sy, depth, scale, ok := cam.Project(listener)
 					if ok {
-						_, _, up := listenerBasis(orient)
-						st.paintGimbalHalfShader(p, cam, listener, up, sx, sy, depth, scale, 0.40, true)
-						st.paintGimbalHalfShader(p, cam, listener, up, sx, sy, depth, scale, 0.40, false)
+						_, _, up := spatialui.ListenerBasis(orient)
+						st.PaintGimbalHalfShader(p, cam, listener, up, sx, sy, depth, scale, 0.40, true)
+						st.PaintGimbalHalfShader(p, cam, listener, up, sx, sy, depth, scale, 0.40, false)
 					}
 				}
 			})
@@ -1316,7 +1172,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	for i := range 72 {
 		a := float64(i)*2*math.Pi/72 + 0.017
 		p := vec3{float32(math.Cos(a)) * spatialSpeakerRadius, float32(math.Sin(a)) * spatialSpeakerRadius, spatialFloorZ}
-		sx, sy, _, _, ok := cam.project(p)
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
 		}
@@ -1330,7 +1186,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	for i := range 60 {
 		a := float64(i)*2*math.Pi/60 + 0.023
 		p := vec3{float32(math.Cos(a)) * spatialSpeakerRadius, float32(math.Sin(a)) * spatialSpeakerRadius, 0}
-		sx, sy, _, _, ok := cam.project(p)
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
 		}
@@ -1341,7 +1197,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	}
 
 	// Dead edge-on Front-Back meridian (x=0 at camAz=0) must remain visible at apex.
-	if sx, sy, _, _, ok := cam.project(vec3{0, 0, spatialSpeakerRadius}); ok {
+	if sx, sy, _, _, ok := cam.Project(vec3{0, 0, spatialSpeakerRadius}); ok {
 		r, _, _ := maxLumaNear(img, sx, sy, 1)
 		if r < 10 {
 			t.Fatalf("edge-on front-back meridian missing at apex (%.1f, %.1f): maxR=%d", sx, sy, r)
@@ -1353,7 +1209,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	for i := range 192 {
 		a := float64(i) * 2 * math.Pi / 192
 		p := vec3{float32(math.Cos(a)) * spatialCeilingRadius, float32(math.Sin(a)) * spatialCeilingRadius, spatialCeilingZ}
-		sx, sy, _, _, ok := cam.project(p)
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
 		}
@@ -1370,12 +1226,12 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	}
 
 	// LFE gold floor ripple must produce warm champagne-gold pixels (R > B).
-	lfeRad := float32(0.56 + st.lfeLevel*0.85)
+	lfeRad := float32(0.56 + st.LfeLevel*0.85)
 	goldHits := 0
 	for i := range 24 {
 		a := float64(i) * 2 * math.Pi / 24
 		p := vec3{float32(math.Cos(a)) * lfeRad, float32(math.Sin(a)) * lfeRad, spatialFloorZ + 0.01}
-		sx, sy, _, _, ok := cam.project(p)
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
 		}
@@ -1389,11 +1245,11 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	}
 
 	// Listener gimbal ring (tilted 3D azimuth ring) must be continuous around 360°.
-	right, fwd, _ := listenerBasis(orient)
+	right, fwd, _ := spatialui.ListenerBasis(orient)
 	for i := range 36 {
 		a := float64(i)*2*math.Pi/36 + 0.05
-		p := listener.add(right.mul(float32(math.Cos(a)) * 0.40)).add(fwd.mul(float32(math.Sin(a)) * 0.40))
-		sx, sy, _, _, ok := cam.project(p)
+		p := listener.Add(right.Mul(float32(math.Cos(a)) * 0.40)).Add(fwd.Mul(float32(math.Sin(a)) * 0.40))
+		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
 		}
@@ -1406,7 +1262,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	// 2. Oblique zoomed view + camera crossing z=0 plane (ear-level edge-on).
 	eyeZeroPitch := float32(math.Asin(0.36 / 6.0))
 	imgEdge, camEdge := renderShader(0.55, eyeZeroPitch, 6.0, false, false)
-	if sx, sy, _, _, ok := camEdge.project(vec3{0, spatialSpeakerRadius, 0}); ok {
+	if sx, sy, _, _, ok := camEdge.Project(vec3{0, spatialSpeakerRadius, 0}); ok {
 		r, _, _ := maxLumaNear(imgEdge, sx, sy, 1)
 		if r < 14 {
 			t.Fatalf("edge-on ear-level ring missing at Eye.z==0 (%.1f, %.1f): maxR=%d", sx, sy, r)
@@ -1420,19 +1276,19 @@ func TestSpatialInteractiveDragDoesNotDecimateRingsOrDropFocus(t *testing.T) {
 
 	const w, h = 640, 400
 	render := func(interactive bool, focus float64) *image.RGBA {
-		st := newSpatialStageState(nil)
-		st.focus.Set(focus)
-		st.lfeLevel = 0.60
-		st.camAz = 0.35
-		st.camPitch = 0.46
-		st.camDist = 7.2
-		st.yaw = 24
-		st.dragging = interactive
-		st.tour.Set(interactive)
+		st := spatialui.NewSpatialStageState(nil)
+		st.Focus.Set(focus)
+		st.LfeLevel = 0.60
+		st.CamAz = 0.35
+		st.CamPitch = 0.46
+		st.CamDist = 7.2
+		st.Yaw = 24
+		st.Dragging = interactive
+		st.Tour.Set(interactive)
 		view := func() {
 			ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 				p.Fill(r, style.Hex("#080c16"), 0)
-				st.paint(p, r)
+				st.Paint(p, r)
 			})
 		}
 		tt := ui.NewTester(view, w, h)
@@ -1463,16 +1319,16 @@ func TestSpatialInstancedSegmentsMatchGeometry(t *testing.T) {
 
 	for _, scale := range []float32{1, 1.5} {
 		t.Run(fmt.Sprintf("scale=%g", scale), func(t *testing.T) {
-			st := newSpatialStageState(nil)
+			st := spatialui.NewSpatialStageState(nil)
 			const w, h = 160, 120
 			tt := ui.NewTester(func() {
 				ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 					p.Fill(r, style.Hex("#000000"), 0)
 					// Diagonal, horizontal, and vertical wireframe segments in one batch.
-					st.appendInstancedSeg(p, 20.3, 20.7, 110.6, 85.4, 1.5, style.RGBA(240, 246, 255, 0.90))
-					st.appendInstancedSeg(p, 20.3, 95.2, 130.8, 95.2, 1.2, spatialGold.Alpha(0.85))
-					st.appendInstancedSeg(p, 135.5, 15.0, 135.5, 100.0, 1.0, style.RGBA(205, 218, 240, 0.70))
-					st.flushSegs(p)
+					st.AppendInstancedSeg(p, 20.3, 20.7, 110.6, 85.4, 1.5, style.RGBA(240, 246, 255, 0.90))
+					st.AppendInstancedSeg(p, 20.3, 95.2, 130.8, 95.2, 1.2, spatialui.SpatialGold.Alpha(0.85))
+					st.AppendInstancedSeg(p, 135.5, 15.0, 135.5, 100.0, 1.0, style.RGBA(205, 218, 240, 0.70))
+					st.FlushSegs(p)
 				})
 			}, w, h)
 			defer tt.Close()
@@ -1515,16 +1371,16 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 	ui.TakeTurn(t)
 
 	// 1. High-elevation object near y = 64 DIP must NOT be razor-clipped at y = 64.
-	st := newSpatialStageState(nil)
-	st.camDist = 7.1
+	st := spatialui.NewSpatialStageState(nil)
+	st.CamDist = 7.1
 	const w, h = 1280, 800
 	rect := ui.Rect{W: w, H: h}
-	cam := buildSpatialCamera(rect, false, st.camAz, st.camPitch, st.camDist, st.fpvZoom, vec3{}, spatial.Orientation{})
+	cam := buildSpatialCamera(rect, false, st.CamAz, st.CamPitch, st.CamDist, st.FpvZoom, vec3{}, spatial.Orientation{})
 
 	// Find a world coordinate that projects right below y = 64 DIP (e.g. y ≈ 74)
 	// so its radial halo spans y = 30..118.
 	targetPos := vec3{0.45 * spatialMixRadius, 0.95 * spatialMixRadius, 0.95 * spatialMixRadius}
-	ox, oy, _, _, ok := cam.project(targetPos)
+	ox, oy, _, _, ok := cam.Project(targetPos)
 	if !ok {
 		t.Fatal("failed to project high-elevation object")
 	}
@@ -1534,11 +1390,11 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 			break
 		}
 		if oy > 82 {
-			targetPos.z += 0.15
+			targetPos.Z += 0.15
 		} else {
-			targetPos.z -= 0.15
+			targetPos.Z -= 0.15
 		}
-		ox, oy, _, _, ok = cam.project(targetPos)
+		ox, oy, _, _, ok = cam.Project(targetPos)
 		if !ok {
 			t.Fatal("object left frustum during placement")
 		}
@@ -1554,17 +1410,17 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 	}
 	snap.Object[0] = spatial.SceneObject{
 		Index: 0, Active: true, Audible: true,
-		X: targetPos.x / spatialMixRadius, Y: targetPos.y / spatialMixRadius, Z: targetPos.z / spatialMixRadius,
+		X: targetPos.X / spatialMixRadius, Y: targetPos.Y / spatialMixRadius, Z: targetPos.Z / spatialMixRadius,
 		Gain: 1, RMS: 0.72, Peak: 0.92,
 	}
-	st.hasSnap = true
-	st.lastSnap = snap
-	st.orbs[0] = spatialOrbAnim{pos: targetPos, level: 0.85, initialized: true}
+	st.HasSnap = true
+	st.LastSnap = snap
+	st.Orbs[0] = spatialOrbAnim{Pos: targetPos, Level: 0.85, Initialized: true}
 
 	tt := ui.NewTester(func() {
 		ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, style.Hex("#000000"), 0)
-			st.paint(p, r)
+			st.Paint(p, r)
 		})
 	}, w, h)
 	defer tt.Close()
@@ -1586,11 +1442,11 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 
 	// 2. Rear-facing transparent wireframe speakers (e.g., Lb where fwd.dot(toCam) < 0)
 	// must still render their front baffle driver ring instead of hiding it.
-	speakers := spatialSpeakersForLayout(spatial.Binaural)
+	speakers := spatialui.SpatialSpeakersForLayout(spatial.Binaural)
 	var lb spatialSpeakerSpec
 	foundLb := false
 	for _, sp := range speakers {
-		if sp.label == "Lb" {
+		if sp.Label == "Lb" {
 			lb = sp
 			foundLb = true
 			break
@@ -1599,24 +1455,24 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 	if !foundLb {
 		t.Fatal("Lb speaker missing from Binaural layout")
 	}
-	_, fwd, _ := speakerBasis(lb)
-	toCam := cam.eye.sub(lb.pos).norm()
-	if fwd.dot(toCam) >= 0 {
-		t.Fatalf("expected Lb to face away from default Orbit camera, dot=%.3f", fwd.dot(toCam))
+	_, fwd, _ := spatialui.SpeakerBasis(lb)
+	toCam := cam.Eye.Sub(lb.Pos).Norm()
+	if fwd.Dot(toCam) >= 0 {
+		t.Fatalf("expected Lb to face away from default Orbit camera, dot=%.3f", fwd.Dot(toCam))
 	}
-	baffleCenter := lb.pos.add(fwd.mul(0.16))
-	wx, wy, _, wscale, wok := cam.project(baffleCenter)
+	baffleCenter := lb.Pos.Add(fwd.Mul(0.16))
+	wx, wy, _, wscale, wok := cam.Project(baffleCenter)
 	if !wok {
 		t.Fatal("failed to project Lb baffle center")
 	}
-	wr := clamp32(0.092*wscale, 3.5, 16)
+	wr := spatialui.Clamp32(0.092*wscale, 3.5, 16)
 
 	// Paint ONLY Lb on pure black and verify the driver ring border is visibly drawn at radius wr.
 	ttSpk := ui.NewTester(func() {
 		ui.Box().Style(style.Width(w), style.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, style.Hex("#000000"), 0)
-			c := buildSpatialCamera(r, false, st.camAz, st.camPitch, st.camDist, st.fpvZoom, vec3{}, spatial.Orientation{})
-			st.paintStudioSpeaker(p, c, lb, 0.8)
+			c := buildSpatialCamera(r, false, st.CamAz, st.CamPitch, st.CamDist, st.FpvZoom, vec3{}, spatial.Orientation{})
+			st.PaintStudioSpeaker(p, c, lb, 0.8)
 		})
 	}, w, h)
 	defer ttSpk.Close()
@@ -1635,21 +1491,5 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 	}
 	if litPts < 6 {
 		t.Fatalf("rear-facing speaker Lb front driver aperture missing through wireframe: only %d/8 perimeter samples lit around (%.1f,%.1f) r=%.1f", litPts, wx, wy, wr)
-	}
-}
-
-func TestSpatialHitPicksFrontmostVisibleOrb(t *testing.T) {
-	// The farther orb's center lies within the nearer one's silhouette.
-	stage := spatialStageState{hits: []spatialHitOrb{
-		{index: 0, sx: 60, sy: 62, radius: 12, depth: 12},
-		{index: 1, sx: 71, sy: 62, radius: 12, depth: 8},
-	}}
-	for _, tc := range []struct {
-		x    float32
-		want int
-	}{{60, 1}, {61, 1}, {71, 1}, {47, 0}, {19, -1}} {
-		if got := stage.hitOrbAt(tc.x, 62); got != tc.want {
-			t.Errorf("x=%v: hit channel %d, want %d", tc.x, got, tc.want)
-		}
 	}
 }

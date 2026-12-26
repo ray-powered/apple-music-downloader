@@ -8,12 +8,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 )
 
 var (
-	deckWhite    = s.RGB(255, 255, 255)
+	deckWhite    = spatialui.DeckWhite
 	deckMuted    = deckWhite.Alpha(.76)
 	deckWash     = deckWhite.Alpha(.12)
 	deckGlass    = s.Of(s.Background(deckWash), s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.14)))
@@ -372,11 +373,11 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 					return s.Transform{}
 				}
 				if isSpatial() {
-					u := clamp32(t/deckFadeEnd, 0, 1)
+					u := spatialui.Clamp32(t/deckFadeEnd, 0, 1)
 					return s.Transform{X: spatialSlide * easeInQuad(u)}
 				}
 				span := 1 - spatialFadeStart
-				u := clamp32((span-t)/span, 0, 1)
+				u := spatialui.Clamp32((span-t)/span, 0, 1)
 				return s.Transform{X: spatialSlide * (1 - easeOutCubic(u))}
 			}
 			travelSpatial := func() float32 { return textmorph.Smoothstep(0.68, 1.0, travel.Get()) }
@@ -407,10 +408,10 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				}
 				if isSpatial() {
 					span := 1 - spatialFadeStart
-					u := clamp32((t-spatialFadeStart)/span, 0, 1)
+					u := spatialui.Clamp32((t-spatialFadeStart)/span, 0, 1)
 					return s.Transform{X: -spatialSlide * (1 - easeOutCubic(u))}
 				}
-				u := clamp32((1-t)/deckFadeEnd, 0, 1)
+				u := spatialui.Clamp32((1-t)/deckFadeEnd, 0, 1)
 				return s.Transform{X: -spatialSlide * easeInQuad(u)}
 			}
 

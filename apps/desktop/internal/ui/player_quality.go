@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
@@ -696,12 +696,6 @@ func goldTagText(text string) {
 			}}})
 	})
 }
-
-// deckPopoverGlass provides AMDL's unified translucent Liquid Glass material
-// for Now Playing and Spatial Stage popovers so they inherit the active cover
-// light or wallpaper theme naturally while keeping crisp readability without
-// looking like a heavy black box.
-var deckPopoverGlass = glass.Glass{Tint: s.RGBA(18, 22, 32, 0.56)}
 
 func (a *App) qualityBadge() {
 	p := a.Player
@@ -1432,13 +1426,13 @@ func (a *App) qualityCodecDragGhost() {
 // Wasm uses zero-FBO album-light Liquid Glass sampling the active cover aura
 // directly so popovers keep luminous translucent glass without framebuffer copies.
 func (a *App) deckPopoverSurface(el ui.Element) {
-	if deckPopoverGlassModeForTest == deckPopoverGlassFlat {
+	if spatialui.DeckPopoverGlassModeForTest == deckPopoverGlassFlat {
 		el.Style(s.Background(s.RGBA(16, 19, 28, .88)))
 		return
 	}
-	var mat ui.Material = deckPopoverGlass
-	if useWasmDeckGlass() {
-		mat = &deckWasmGlass{p: a.Player}
+	var mat ui.Material = spatialui.DeckPopoverGlass
+	if spatialui.UseWasmDeckGlass() {
+		mat = &deckWasmGlass{P: a.Player.glassState()}
 	}
 	el.Material(mat)
 }

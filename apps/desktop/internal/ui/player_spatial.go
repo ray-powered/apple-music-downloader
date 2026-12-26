@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 )
@@ -154,7 +155,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	p := a.Player
 	c := ui.Current()
 	hidden := c.WindowHidden()
-	stage := newSpatialStageState(cache)
+	stage := spatialui.NewSpatialStageState(cache)
 	headMenuOpen := ui.NewSignal(false)
 	tuningOpen := ui.NewSignal(false)
 	headTrackOn := ui.NewSignal(false)
@@ -181,26 +182,26 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			dynSig.Set(b.Dynamics)
 		}
 		if ctrl.ObjectMix != nil {
-			stage.mixSig.Set(ctrl.ObjectMix())
+			stage.MixSig.Set(ctrl.ObjectMix())
 		}
 		if ctrl.Tuning != nil {
 			t := ctrl.Tuning()
-			stage.walkX, stage.walkY = t.Offset[0], t.Offset[1]
+			stage.WalkX, stage.WalkY = t.Offset[0], t.Offset[1]
 			if t.HeightScale > 0 {
-				stage.height.Set(float64(t.HeightScale))
+				stage.Height.Set(float64(t.HeightScale))
 			} else {
-				stage.height.Set(1.0)
+				stage.Height.Set(1.0)
 			}
-			stage.focus.Set(float64(t.Focus))
+			stage.Focus.Set(float64(t.Focus))
 		}
 		if ctrl.HeadOrientation != nil {
 			o := ctrl.HeadOrientation()
-			stage.yaw, stage.pitch, stage.roll = o.Yaw, o.Pitch, o.Roll
+			stage.Yaw, stage.Pitch, stage.Roll = o.Yaw, o.Pitch, o.Roll
 		}
 		if ctrl.HeadTrackActive != nil {
 			headTrackOn.Set(ctrl.HeadTrackActive())
 		}
-		stage.updatePoseText()
+		stage.UpdatePoseText()
 	}
 
 	applyBinaural := func(head, room string, dyn bool) {
@@ -233,9 +234,9 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 
 	pushTuning := func() {
 		t := spatial.Tuning{
-			Offset:      [3]float32{stage.walkX, stage.walkY, 0},
-			HeightScale: float32(stage.height.Peek()),
-			Focus:       float32(stage.focus.Peek()),
+			Offset:      [3]float32{stage.WalkX, stage.WalkY, 0},
+			HeightScale: float32(stage.Height.Peek()),
+			Focus:       float32(stage.Focus.Peek()),
 		}
 		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetTuning != nil {
 			_ = ctrl.SetTuning(t)
@@ -243,7 +244,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	}
 
 	applyMix := func(mix spatial.ObjectMix) {
-		stage.mixSig.Set(mix)
+		stage.MixSig.Set(mix)
 		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetObjectMix != nil {
 			ctrl.SetObjectMix(mix)
 		}
@@ -253,7 +254,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		if index < 0 || index >= spatial.MaxObjects {
 			return
 		}
-		mix := stage.mixSig.Peek()
+		mix := stage.MixSig.Peek()
 		bit := uint16(1) << index
 		if mix.SoloMask&bit != 0 {
 			mix.SoloMask &^= bit
@@ -268,7 +269,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		if index < 0 || index >= spatial.MaxObjects {
 			return
 		}
-		mix := stage.mixSig.Peek()
+		mix := stage.MixSig.Peek()
 		bit := uint16(1) << index
 		if mix.MuteMask&bit != 0 {
 			mix.MuteMask &^= bit
@@ -288,8 +289,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		if index < 0 || index >= spatial.MaxObjects {
 			return
 		}
-		mix := stage.mixSig.Peek()
-		count := stage.objCount.Peek()
+		mix := stage.MixSig.Peek()
+		count := stage.ObjCount.Peek()
 		if count <= 0 {
 			count = 12
 		}
@@ -309,9 +310,9 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	}
 
 	resetAllPose := func() {
-		stage.resetView()
-		stage.focus.Set(0)
-		stage.height.Set(1.0)
+		stage.ResetView()
+		stage.Focus.Set(0)
+		stage.Height.Set(1.0)
 		if ctrl := a.spatialControl(); ctrl != nil {
 			if ctrl.HeadTrackActive != nil && ctrl.HeadTrackActive() && ctrl.RecenterHead != nil {
 				ctrl.RecenterHead()
@@ -349,8 +350,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			autoSwitchedID = ""
 			headMenuOpen.Set(false)
 			tuningOpen.Set(false)
-			stage.tour.Set(false)
-			stage.walkKeys = [4]bool{}
+			stage.Tour.Set(false)
+			stage.WalkKeys = [4]bool{}
 		}
 	})
 	// Automatically switch to the native Dolby Atmos EC-3 stream (local or
@@ -392,11 +393,11 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		}
 		lastSongID = nextID
 		autoSwitchedID = ""
-		stage.resetTrails()
-		stage.mixSig.Set(spatial.ObjectMix{})
-		stage.hasSnap = false
-		stage.sceneActive.Set(false)
-		stage.objCount.Set(0)
+		stage.ResetTrails()
+		stage.MixSig.Set(spatial.ObjectMix{})
+		stage.HasSnap = false
+		stage.SceneActive.Set(false)
+		stage.ObjCount.Set(0)
 		if p.pane.Peek() == spatialPane && nextID != "" {
 			if cur := p.current.Peek(); cur.ID != "" {
 				a.ensureTrackStreams(cur)
@@ -423,32 +424,32 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		}
 		switch key {
 		case ui.KeyW:
-			stage.walkKeys[0] = true
-			if stage.canvasEl.Valid() {
-				stage.canvasEl.Repaint()
+			stage.WalkKeys[0] = true
+			if stage.CanvasEl.Valid() {
+				stage.CanvasEl.Repaint()
 			}
 			return true
 		case ui.KeyA:
-			stage.walkKeys[1] = true
-			if stage.canvasEl.Valid() {
-				stage.canvasEl.Repaint()
+			stage.WalkKeys[1] = true
+			if stage.CanvasEl.Valid() {
+				stage.CanvasEl.Repaint()
 			}
 			return true
 		case ui.KeyS:
-			stage.walkKeys[2] = true
-			if stage.canvasEl.Valid() {
-				stage.canvasEl.Repaint()
+			stage.WalkKeys[2] = true
+			if stage.CanvasEl.Valid() {
+				stage.CanvasEl.Repaint()
 			}
 			return true
 		case ui.KeyD:
-			stage.walkKeys[3] = true
-			if stage.canvasEl.Valid() {
-				stage.canvasEl.Repaint()
+			stage.WalkKeys[3] = true
+			if stage.CanvasEl.Valid() {
+				stage.CanvasEl.Repaint()
 			}
 			return true
 		case ui.KeyV:
 			if !e.Repeat {
-				stage.firstPerson.Set(!stage.firstPerson.Peek())
+				stage.FirstPerson.Set(!stage.FirstPerson.Peek())
 			}
 			return true
 		case ui.KeyR:
@@ -457,28 +458,28 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			}
 			return true
 		case ui.KeyLeft:
-			stage.tour.Set(false)
-			stage.yaw = wrapAngleDeg(stage.yaw - 7)
-			pushPose(spatial.Orientation{Yaw: stage.yaw, Pitch: stage.pitch, Roll: stage.roll})
-			stage.updatePoseText()
+			stage.Tour.Set(false)
+			stage.Yaw = wrapAngleDeg(stage.Yaw - 7)
+			pushPose(spatial.Orientation{Yaw: stage.Yaw, Pitch: stage.Pitch, Roll: stage.Roll})
+			stage.UpdatePoseText()
 			return true
 		case ui.KeyRight:
-			stage.tour.Set(false)
-			stage.yaw = wrapAngleDeg(stage.yaw + 7)
-			pushPose(spatial.Orientation{Yaw: stage.yaw, Pitch: stage.pitch, Roll: stage.roll})
-			stage.updatePoseText()
+			stage.Tour.Set(false)
+			stage.Yaw = wrapAngleDeg(stage.Yaw + 7)
+			pushPose(spatial.Orientation{Yaw: stage.Yaw, Pitch: stage.Pitch, Roll: stage.Roll})
+			stage.UpdatePoseText()
 			return true
 		case ui.KeyUp:
-			stage.tour.Set(false)
-			stage.pitch = clamp64(stage.pitch+6, -75, 75)
-			pushPose(spatial.Orientation{Yaw: stage.yaw, Pitch: stage.pitch, Roll: stage.roll})
-			stage.updatePoseText()
+			stage.Tour.Set(false)
+			stage.Pitch = clamp64(stage.Pitch+6, -75, 75)
+			pushPose(spatial.Orientation{Yaw: stage.Yaw, Pitch: stage.Pitch, Roll: stage.Roll})
+			stage.UpdatePoseText()
 			return true
 		case ui.KeyDown:
-			stage.tour.Set(false)
-			stage.pitch = clamp64(stage.pitch-6, -75, 75)
-			pushPose(spatial.Orientation{Yaw: stage.yaw, Pitch: stage.pitch, Roll: stage.roll})
-			stage.updatePoseText()
+			stage.Tour.Set(false)
+			stage.Pitch = clamp64(stage.Pitch-6, -75, 75)
+			pushPose(spatial.Orientation{Yaw: stage.Yaw, Pitch: stage.Pitch, Roll: stage.Roll})
+			stage.UpdatePoseText()
 			return true
 		}
 		return false
@@ -489,16 +490,16 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		}
 		switch key {
 		case ui.KeyW:
-			stage.walkKeys[0] = false
+			stage.WalkKeys[0] = false
 			return true
 		case ui.KeyA:
-			stage.walkKeys[1] = false
+			stage.WalkKeys[1] = false
 			return true
 		case ui.KeyS:
-			stage.walkKeys[2] = false
+			stage.WalkKeys[2] = false
 			return true
 		case ui.KeyD:
-			stage.walkKeys[3] = false
+			stage.WalkKeys[3] = false
 			return true
 		}
 		return false
@@ -571,7 +572,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				canvas.Repaint()
 			})
 		}
-		stage.canvasEl = canvas
+		stage.CanvasEl = canvas
 		canvas.Draw(func(paint *ui.Painter, r ui.Rect) {
 			ctrl := a.spatialControl()
 			var snap spatial.SceneSnapshot
@@ -588,23 +589,23 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				})
 			}
 			playing := p.Playing()
-			stage.inPaint = true
-			stage.step(paint.Now(), snap, hasSnap, playing, tracking, pushPose, pushTuning)
-			stage.inPaint = false
-			if stage.pendingPose != "" || stage.pendingStatus != "" || stage.pendingObjValid {
-				c.Post(stage.publishPending)
+			stage.InPaint = true
+			stage.Step(paint.Now(), snap, hasSnap, playing, tracking, pushPose, pushTuning)
+			stage.InPaint = false
+			if stage.PendingPose != "" || stage.PendingStatus != "" || stage.PendingObjValid {
+				c.Post(stage.PublishPending)
 			}
-			if hasSnap != stage.sceneActive.Peek() {
+			if hasSnap != stage.SceneActive.Peek() {
 				c.Post(func() {
-					if hasSnap != stage.sceneActive.Peek() {
-						stage.sceneActive.Set(hasSnap)
+					if hasSnap != stage.SceneActive.Peek() {
+						stage.SceneActive.Set(hasSnap)
 					}
 				})
 			}
-			if runtime.GOOS == "js" || spatialBlurForceForTest {
-				stage.paintWithPromptBlur(paint, r, promptBlurMix)
+			if runtime.GOOS == "js" || spatialui.SpatialBlurForceForTest {
+				stage.PaintWithPromptBlur(paint, r, promptBlurMix)
 			} else {
-				stage.paint(paint, r)
+				stage.Paint(paint, r)
 			}
 			// While the opacity ramp is active (0 < op < 0.99), keep the
 			// offscreen opacity layer cached across fade frames instead of
@@ -616,28 +617,28 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				fading = op > 0 && op < 0.99
 			}
 			now := paint.Now()
-			mixNow := stage.mixSig.Peek()
-			hovNow := stage.hovered.Peek()
-			prevHover := stage.lastChipHover
+			mixNow := stage.MixSig.Peek()
+			hovNow := stage.Hovered.Peek()
+			prevHover := stage.LastChipHover
 			hoverChanged := hovNow != prevHover
-			mixChanged := mixNow != stage.lastChipMix
+			mixChanged := mixNow != stage.LastChipMix
 			forceChips := mixChanged || hoverChanged
-			needAnim := stage.needsAnimation(playing)
-			if !fading && (forceChips || (needAnim && now.Sub(stage.lastChipPush) >= 50*time.Millisecond)) {
-				stage.lastChipPush = now
-				stage.lastChipMix = mixNow
-				stage.lastChipHover = hovNow
-				for i := range stage.chipEls {
-					if !stage.chipEls[i].Valid() {
+			needAnim := stage.NeedsAnimation(playing)
+			if !fading && (forceChips || (needAnim && now.Sub(stage.LastChipPush) >= 50*time.Millisecond)) {
+				stage.LastChipPush = now
+				stage.LastChipMix = mixNow
+				stage.LastChipHover = hovNow
+				for i := range stage.ChipEls {
+					if !stage.ChipEls[i].Valid() {
 						continue
 					}
-					lvl := stage.orbs[i].level
-					if stage.hasSnap && i < stage.lastSnap.Objects && stage.lastSnap.Object[i].IsLFE {
-						lvl = stage.lfeLevel
+					lvl := stage.Orbs[i].Level
+					if stage.HasSnap && i < stage.LastSnap.Objects && stage.LastSnap.Object[i].IsLFE {
+						lvl = stage.LfeLevel
 					}
-					if spatialChipNeedsRepaint(i, hovNow, prevHover, hoverChanged, mixChanged, lvl, stage.lastChipLevels[i]) {
-						stage.lastChipLevels[i] = lvl
-						stage.chipEls[i].Repaint()
+					if spatialChipNeedsRepaint(i, hovNow, prevHover, hoverChanged, mixChanged, lvl, stage.LastChipLevels[i]) {
+						stage.LastChipLevels[i] = lvl
+						stage.ChipEls[i].Repaint()
 					}
 				}
 			}
@@ -648,8 +649,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				// to 60 fps during active pointer, camera, tour, walk, or
 				// live head-tracking motion.
 				fps := float32(30)
-				if stage.dragging || stage.tour.Peek() || tracking ||
-					stage.walkKeys[0] || stage.walkKeys[1] || stage.walkKeys[2] || stage.walkKeys[3] {
+				if stage.Dragging || stage.Tour.Peek() || tracking ||
+					stage.WalkKeys[0] || stage.WalkKeys[1] || stage.WalkKeys[2] || stage.WalkKeys[3] {
 					fps = 60
 				}
 				paint.AnimationFrameRate(fps)
@@ -669,55 +670,55 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			_ = p.pane.Get()
 			_ = p.expanded.Get()
 			_ = ec3Active()
-			_ = stage.tour.Get()
-			_ = stage.firstPerson.Get()
-			_ = stage.focus.Get()
-			_ = stage.height.Get()
-			_ = stage.mixSig.Get()
-			_ = stage.hovered.Get()
+			_ = stage.Tour.Get()
+			_ = stage.FirstPerson.Get()
+			_ = stage.Focus.Get()
+			_ = stage.Height.Get()
+			_ = stage.MixSig.Get()
+			_ = stage.Hovered.Get()
 			canvas.Repaint()
 		})
 		canvas.OnPointer(func(e ui.PointerEvent) {
 			switch e.Kind {
 			case ui.PointerMove:
-				stage.lastHoverAt = ui.Point{X: e.X, Y: e.Y}
-				if stage.dragging {
-					dx := e.X - stage.dragLastX
-					dy := e.Y - stage.dragLastY
-					stage.dragLastX, stage.dragLastY = e.X, e.Y
-					if math.Hypot(float64(e.X-stage.dragStartX), float64(e.Y-stage.dragStartY)) > 4 {
-						stage.dragMoved = true
+				stage.LastHoverAt = ui.Point{X: e.X, Y: e.Y}
+				if stage.Dragging {
+					dx := e.X - stage.DragLastX
+					dy := e.Y - stage.DragLastY
+					stage.DragLastX, stage.DragLastY = e.X, e.Y
+					if math.Hypot(float64(e.X-stage.DragStartX), float64(e.Y-stage.DragStartY)) > 4 {
+						stage.DragMoved = true
 					}
-					fpv := stage.firstPerson.Peek()
-					orbitDrag := !fpv && (stage.dragButton == 1 || stage.dragShift)
+					fpv := stage.FirstPerson.Peek()
+					orbitDrag := !fpv && (stage.DragButton == 1 || stage.DragShift)
 					if orbitDrag {
-						stage.camAz += dx * 0.0065
-						stage.camPitch = clamp32(stage.camPitch+dy*0.0065, -0.18, 1.45)
-					} else if stage.walk.Peek() && !fpv {
-						yawRad := float64(stage.camAz)
+						stage.CamAz += dx * 0.0065
+						stage.CamPitch = spatialui.Clamp32(stage.CamPitch+dy*0.0065, -0.18, 1.45)
+					} else if stage.Walk.Peek() && !fpv {
+						yawRad := float64(stage.CamAz)
 						sa, ca := float32(math.Sin(yawRad)), float32(math.Cos(yawRad))
-						scale := float32(0.0085) * (stage.camDist / 8.8)
-						stage.walkX = clamp32(stage.walkX+(dx*ca-dy*sa)*scale, -2.2, 2.2)
-						stage.walkY = clamp32(stage.walkY+(-dx*sa-dy*ca)*scale, -2.2, 2.2)
+						scale := float32(0.0085) * (stage.CamDist / 8.8)
+						stage.WalkX = spatialui.Clamp32(stage.WalkX+(dx*ca-dy*sa)*scale, -2.2, 2.2)
+						stage.WalkY = spatialui.Clamp32(stage.WalkY+(-dx*sa-dy*ca)*scale, -2.2, 2.2)
 						pushTuning()
-						stage.updatePoseText()
+						stage.UpdatePoseText()
 					} else {
-						stage.tour.Set(false)
+						stage.Tour.Set(false)
 						sens := 0.34
 						if fpv {
-							sens = 0.24 * float64(stage.fpvZoom)
+							sens = 0.24 * float64(stage.FpvZoom)
 						}
-						stage.yaw = wrapAngleDeg(stage.yaw + float64(dx)*sens)
-						stage.pitch = clamp64(stage.pitch-float64(dy)*sens, -75, 75)
-						pushPose(spatial.Orientation{Yaw: stage.yaw, Pitch: stage.pitch, Roll: stage.roll})
-						stage.updatePoseText()
+						stage.Yaw = wrapAngleDeg(stage.Yaw + float64(dx)*sens)
+						stage.Pitch = clamp64(stage.Pitch-float64(dy)*sens, -75, 75)
+						pushPose(spatial.Orientation{Yaw: stage.Yaw, Pitch: stage.Pitch, Roll: stage.Roll})
+						stage.UpdatePoseText()
 					}
 					canvas.Repaint()
 					return
 				}
-				hit := stage.hitOrbAt(e.X, e.Y)
-				if hit != stage.hovered.Peek() {
-					stage.hovered.Set(hit)
+				hit := stage.HitOrbAt(e.X, e.Y)
+				if hit != stage.Hovered.Peek() {
+					stage.Hovered.Set(hit)
 					canvas.Repaint()
 				}
 			case ui.PointerPress:
@@ -727,19 +728,19 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 					canvas.Repaint()
 					return
 				}
-				stage.dragging = true
-				stage.dragButton = e.Button
-				stage.dragShift = e.Mods&ui.Shift != 0
-				stage.dragStartX, stage.dragStartY = e.X, e.Y
-				stage.dragLastX, stage.dragLastY = e.X, e.Y
-				stage.dragMoved = false
+				stage.Dragging = true
+				stage.DragButton = e.Button
+				stage.DragShift = e.Mods&ui.Shift != 0
+				stage.DragStartX, stage.DragStartY = e.X, e.Y
+				stage.DragLastX, stage.DragLastY = e.X, e.Y
+				stage.DragMoved = false
 			case ui.PointerRelease, ui.PointerCancel:
-				wasDrag := stage.dragging
-				moved := stage.dragMoved
-				btn := stage.dragButton
-				stage.dragging = false
+				wasDrag := stage.Dragging
+				moved := stage.DragMoved
+				btn := stage.DragButton
+				stage.Dragging = false
 				if e.Kind == ui.PointerRelease && wasDrag && !moved {
-					if idx := stage.hitOrbAt(e.X, e.Y); idx >= 0 {
+					if idx := stage.HitOrbAt(e.X, e.Y); idx >= 0 {
 						if btn == 1 || e.Mods&ui.Alt != 0 {
 							toggleMute(idx)
 						} else {
@@ -750,8 +751,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				}
 			}
 		}).OnHover(func(in bool) {
-			if !in && !stage.dragging {
-				stage.hovered.Set(-1)
+			if !in && !stage.Dragging {
+				stage.Hovered.Set(-1)
 				canvas.Repaint()
 			}
 		}).OnScroll(func(e ui.ScrollEvent) bool {
@@ -759,10 +760,10 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			if dy == 0 {
 				return false
 			}
-			if stage.firstPerson.Peek() {
-				stage.fpvZoom = clamp32(stage.fpvZoom+dy*0.0025, 0.60, 1.60)
+			if stage.FirstPerson.Peek() {
+				stage.FpvZoom = spatialui.Clamp32(stage.FpvZoom+dy*0.0025, 0.60, 1.60)
 			} else {
-				stage.camDist = clamp32(stage.camDist+dy*0.015, 3.2, 22.0)
+				stage.CamDist = spatialui.Clamp32(stage.CamDist+dy*0.015, 3.2, 22.0)
 			}
 			canvas.Repaint()
 			return true
@@ -853,13 +854,13 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 						s.FontSize(13), s.FontWeight(650), s.TextColor(deckWhite), s.SingleLine(true), s.Ellipsis("…"),
 					)
 					ui.Text(func() string {
-						if st := stage.statusText.Get(); st != "" && ec3Active() {
+						if st := stage.StatusText.Get(); st != "" && ec3Active() {
 							return st
 						}
 						return p.Current().Artist
 					}).TooltipTruncated().Style(
 						s.FontSize(11), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true), s.Ellipsis("…"),
-						s.TextColor(deckMuted), s.When(ec3Active, s.TextColor(spatialGold.Alpha(0.92))),
+						s.TextColor(deckMuted), s.When(ec3Active, s.TextColor(spatialui.SpatialGold.Alpha(0.92))),
 					)
 				})
 			})
@@ -888,7 +889,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 							if err := ctrl.SetHeadTracking(next); err == nil {
 								headTrackOn.Set(next)
 								if next {
-									stage.tour.Set(false)
+									stage.Tour.Set(false)
 								}
 							}
 						})
@@ -950,14 +951,14 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				})
 				ui.Show(ec3Active, func() {
 					ui.Row().Style(s.Align(s.Center), s.Gap(8), s.NoShrink(true)).Children(func() {
-						spatialViewSegmented(stage.firstPerson)
+						spatialViewSegmented(stage.FirstPerson)
 						a.spatialTuningPopover(stage, tuningOpen, headTrackOn, roomSig, dynSig, func(room string) {
 							applyBinaural(headSig.Peek(), room, dynSig.Peek())
 						}, func(dyn bool) {
 							applyBinaural(headSig.Peek(), roomSig.Peek(), dyn)
 						}, pushTuning, resetAllPose)
 						ui.Show(func() bool { return !narrowStage() }, func() {
-							ui.Text(stage.poseText.Get).Style(
+							ui.Text(stage.PoseText.Get).Style(
 								s.FontSize(11.5), s.TextColor(deckMuted), s.FontFeatures("tnum"),
 								s.MinWidth(74), s.SingleLine(true), s.TextAlign(s.End),
 							)
@@ -1008,7 +1009,7 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 		)
 		a.deckPopoverSurface(pill)
 		pill.Children(func() {
-			ui.Icon(icSpatial).Style(s.FontSize(17), s.TextColor(spatialGold))
+			ui.Icon(icSpatial).Style(s.FontSize(17), s.TextColor(spatialui.SpatialGold))
 			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(deckWhite.Alpha(0.92)), s.SingleLine(true))
 		})
 	})
@@ -1021,7 +1022,7 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 		)
 		a.deckPopoverSurface(card)
 		card.Children(func() {
-			ui.Icon(icSpatial).Style(s.FontSize(26), s.TextColor(spatialGold.Alpha(0.94)))
+			ui.Icon(icSpatial).Style(s.FontSize(26), s.TextColor(spatialui.SpatialGold.Alpha(0.94)))
 			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(deckWhite.Alpha(0.92)), s.SingleLine(true))
 			btn := ui.ButtonBase().Key("spatial-switch-atmos").Label(locales.PlayerSpatialSwitchAction()).
 				Disabled(switching).
@@ -1083,7 +1084,7 @@ func (a *App) spatialMiniTransport() {
 // gesture guide) into a single frosted Liquid Glass AMDL popover.
 func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[bool], headTrackOn *ui.Signal[bool], roomSig *ui.Signal[string], dynSig *ui.Signal[bool], onPickRoom func(string), onToggleDyn func(bool), pushTuning func(), resetAllPose func()) {
 	hasActiveTuning := func() bool {
-		return stage.tour.Get() || stage.walk.Get() || stage.focus.Get() > 0.01 || stage.height.Get() > 1.05 || roomSig.Get() != ""
+		return stage.Tour.Get() || stage.Walk.Get() || stage.Focus.Get() > 0.01 || stage.Height.Get() > 1.05 || roomSig.Get() != ""
 	}
 	var trigger ui.Element
 	glassRow().Children(func() {
@@ -1100,7 +1101,7 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 		trigger.Children(func() {
 			ui.Icon(icSliders).Style(
 				s.FontSize(14), s.TextColor(deckWhite),
-				s.When(func() bool { return !open.Get() && hasActiveTuning() }, s.TextColor(spatialGold)),
+				s.When(func() bool { return !open.Get() && hasActiveTuning() }, s.TextColor(spatialui.SpatialGold)),
 				s.When(open.Get, s.TextColor(deckActiveInk)),
 			)
 			ui.Text(locales.PlayerSpatialControls()).Style(
@@ -1121,13 +1122,13 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 		card.Children(func() {
 			// Mode toggles row: Tour + Walk + (HeadTrack on narrow screens) + Reset.
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(6)).Children(func() {
-				spatialPopoverToggle("spatial-tour", locales.PlayerSpatialTour(), stage.tour.Get, func() {
+				spatialPopoverToggle("spatial-tour", locales.PlayerSpatialTour(), stage.Tour.Get, func() {
 					if !headTrackOn.Peek() {
-						stage.tour.Set(!stage.tour.Peek())
+						stage.Tour.Set(!stage.Tour.Peek())
 					}
 				})
-				spatialPopoverToggle("spatial-walk", locales.PlayerSpatialWalk(), stage.walk.Get, func() {
-					stage.walk.Set(!stage.walk.Peek())
+				spatialPopoverToggle("spatial-walk", locales.PlayerSpatialWalk(), stage.Walk.Get, func() {
+					stage.Walk.Set(!stage.Walk.Peek())
 				})
 				ui.Show(func() bool {
 					sz := ui.Current().Size().Get()
@@ -1146,7 +1147,7 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 						if err := ctrl.SetHeadTracking(next); err == nil {
 							headTrackOn.Set(next)
 							if next {
-								stage.tour.Set(false)
+								stage.Tour.Set(false)
 							}
 						}
 					})
@@ -1177,10 +1178,10 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 				)
 				return max(44, float32(math.Ceil(float64(w)))+4)
 			}
-			spatialPopoverSlider("spatial-focus", locales.PlayerSpatialFocus(), sliderLabelW, stage.focus, 0, 1, 0.05, func(v float64) string {
+			spatialPopoverSlider("spatial-focus", locales.PlayerSpatialFocus(), sliderLabelW, stage.Focus, 0, 1, 0.05, func(v float64) string {
 				return fmt.Sprintf("%.0f%%", v*100)
 			}, pushTuning)
-			spatialPopoverSlider("spatial-height", locales.PlayerSpatialHeight(), sliderLabelW, stage.height, 1.0, 3.0, 0.1, func(v float64) string {
+			spatialPopoverSlider("spatial-height", locales.PlayerSpatialHeight(), sliderLabelW, stage.Height, 1.0, 3.0, 0.1, func(v float64) string {
 				return fmt.Sprintf("%.1f×", v)
 			}, pushTuning)
 			// Hairline divider.
@@ -1242,7 +1243,7 @@ func deckToggle(key string, on *ui.Signal[bool], name string) ui.Element {
 	})
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		t := phase.Peek()
-		track := deckWhite.Alpha(.22).Mix(spatialGold, t)
+		track := deckWhite.Alpha(.22).Mix(spatialui.SpatialGold, t)
 		p.Fill(r, track, radiusFull)
 		left, right := liquidSpan(2, 18, 16, 32, t, 14)
 		p.Fill(ui.Rect{X: r.X + left, Y: r.Y + 2, W: right - left, H: 16}, s.RGB(255, 255, 255), radiusFull)
@@ -1310,7 +1311,7 @@ func spatialPopoverSlider(key, label string, labelW func() float32, val *ui.Sign
 			h := float32(4) + 2*k
 			r.X += inset
 			r.W = max(0, r.W-2*inset)
-			frac := clamp32(float32((val.Peek()-minV)/(maxV-minV)), 0, 1)
+			frac := spatialui.Clamp32(float32((val.Peek()-minV)/(maxV-minV)), 0, 1)
 			paintCapsuleSlider(paint, &sliderVals, r, h, frac, deckWhite.Alpha(.26+.04*k), deckWhite.Alpha(.90+.10*min(1, k)))
 		})
 		ui.Effect(func() { _ = val.Get(); _ = touch.Get(); track.Repaint() })
@@ -1369,7 +1370,7 @@ func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal
 						item.Children(func() {
 							ui.Text(model.ID).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(deckWhite), s.Width(32), s.FontFeatures("tnum"), s.SingleLine(true))
 							ui.Text(model.Name).Style(s.FontSize(12), s.TextColor(deckMuted), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
-							ui.Icon(icCheck).Style(s.FontSize(12), s.TextColor(spatialGold), s.When(func() bool { return headSig.Get() != model.ID }, s.Opacity(0)))
+							ui.Icon(icCheck).Style(s.FontSize(12), s.TextColor(spatialui.SpatialGold), s.When(func() bool { return headSig.Get() != model.ID }, s.Opacity(0)))
 						})
 					}
 				})
@@ -1559,9 +1560,9 @@ func spatialGlassToggle(key, label string, active func() bool, click func()) {
 // Solo/focus), right-click or Alt-click to Solo, hover to spotlight.
 func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, toggleSolo func(int), applyMix func(spatial.ObjectMix)) {
 	c := ui.Current()
-	allMask := func() uint16 { return spatialObjectsMask(stage.objCount.Get()) }
+	allMask := func() uint16 { return spatialObjectsMask(stage.ObjCount.Get()) }
 	allOn := func() bool {
-		m := stage.mixSig.Get()
+		m := stage.MixSig.Get()
 		return m.SoloMask == 0 && (m.MuteMask&allMask()) == 0
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
@@ -1574,15 +1575,15 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 					for i := range spatial.MaxObjects {
 						idx := i
 						visible := func() bool {
-							n := stage.objCount.Get()
+							n := stage.ObjCount.Get()
 							if n <= 0 {
 								return idx < 12
 							}
 							return idx < n
 						}
 						ui.Show(visible, func() {
-							audibleOn := func() bool { return stage.mixSig.Get().Audible(idx) }
-							soloOn := func() bool { return stage.mixSig.Get().Soloed(idx) }
+							audibleOn := func() bool { return stage.MixSig.Get().Audible(idx) }
+							soloOn := func() bool { return stage.MixSig.Get().Soloed(idx) }
 							var suppressNextClick bool
 							colBtn := ui.ButtonBase().Key(fmt.Sprintf("spatial-ch-%d", idx)).
 								Label(locales.PlayerSpatialObjectLabel(idx+1)).
@@ -1608,43 +1609,43 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 									s.Width(deckButton), s.Height(deckButton), s.Radius(deckButton/2),
 									s.Justify(s.Center), s.Align(s.Center), s.Cursor(s.CursorPointer),
 								)
-							stage.chipEls[idx] = colBtn
+							stage.ChipEls[idx] = colBtn
 							ui.OnCleanup(func() {
-								if stage.chipEls[idx] == colBtn {
-									stage.chipEls[idx] = ui.Element{}
+								if stage.ChipEls[idx] == colBtn {
+									stage.ChipEls[idx] = ui.Element{}
 								}
 							})
 							colBtn.OnHover(func(in bool) {
 								if in {
-									stage.hovered.Set(idx)
-								} else if stage.hovered.Peek() == idx {
-									stage.hovered.Set(-1)
+									stage.Hovered.Set(idx)
+								} else if stage.Hovered.Peek() == idx {
+									stage.Hovered.Set(-1)
 								}
-								if stage.canvasEl.Valid() {
-									stage.canvasEl.Repaint()
+								if stage.CanvasEl.Valid() {
+									stage.CanvasEl.Repaint()
 								}
 							})
 							colBtn.Draw(func(paint *ui.Painter, r ui.Rect) {
 								var isLFE bool
 								var lvl float32
-								if stage.hasSnap && idx < stage.lastSnap.Objects {
-									obj := stage.lastSnap.Object[idx]
+								if stage.HasSnap && idx < stage.LastSnap.Objects {
+									obj := stage.LastSnap.Object[idx]
 									isLFE = obj.IsLFE
 									if isLFE {
-										lvl = stage.lfeLevel
+										lvl = stage.LfeLevel
 									} else {
-										lvl = stage.orbs[idx].level
+										lvl = stage.Orbs[idx].Level
 									}
 								}
-								hue := spatialHue(idx, isLFE)
-								mix := stage.mixSig.Peek()
+								hue := spatialui.SpatialHue(idx, isLFE)
+								mix := stage.MixSig.Peek()
 								audible := mix.Audible(idx)
 								isSolo := mix.Soloed(idx)
-								isHov := stage.hovered.Peek() == idx
+								isHov := stage.Hovered.Peek() == idx
 
 								if isSolo {
-									paint.Fill(r, spatialGold.Alpha(0.24), r.H/2)
-									paint.Border(r, spatialGold.Alpha(0.88), 1.2, r.H/2)
+									paint.Fill(r, spatialui.SpatialGold.Alpha(0.24), r.H/2)
+									paint.Border(r, spatialui.SpatialGold.Alpha(0.88), 1.2, r.H/2)
 								} else if isHov {
 									paint.Fill(r, deckWhite.Alpha(.12), r.H/2)
 								}
@@ -1655,42 +1656,42 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 									if !audible {
 										alpha = 0.08
 									}
-									h := clamp32(lvl, 0, 1) * (r.H - 4)
+									h := spatialui.Clamp32(lvl, 0, 1) * (r.H - 4)
 									paint.Clip(r, r.H/2, func() {
 										paint.Fill(ui.Rect{X: r.X + 2, Y: r.Y + r.H - 2 - h, W: r.W - 4, H: h},
-											hslColor(hue, 0.64, 0.62, alpha), 6)
+											spatialui.HslColor(hue, 0.64, 0.62, alpha), 6)
 									})
 								}
 
 								// Bottom micro status pip (gold for Solo, subtle dim dash when OFF).
 								if isSolo {
-									paint.Fill(ui.Rect{X: r.X + r.W/2 - 2.5, Y: r.Y + r.H - 5, W: 5, H: 2.5}, spatialGold, 1.25)
+									paint.Fill(ui.Rect{X: r.X + r.W/2 - 2.5, Y: r.Y + r.H - 5, W: 5, H: 2.5}, spatialui.SpatialGold, 1.25)
 								} else if !audible {
 									paint.Fill(ui.Rect{X: r.X + r.W/2 - 4, Y: r.Y + r.H - 4.5, W: 8, H: 1.5}, deckWhite.Alpha(0.32), 0.75)
 								}
 							})
 							colBtn.Children(func() {
 								ui.Text(func() string {
-									_ = stage.sceneActive.Get()
-									_ = stage.objCount.Get()
-									if stage.hasSnap && idx < stage.lastSnap.Objects {
-										return spatialChannelTag(stage.lastSnap.Object[idx])
+									_ = stage.SceneActive.Get()
+									_ = stage.ObjCount.Get()
+									if stage.HasSnap && idx < stage.LastSnap.Objects {
+										return spatialui.SpatialChannelTag(stage.LastSnap.Object[idx])
 									}
 									return fmt.Sprintf("%d", idx+1)
 								}).Style(
 									s.FontSize(10.5), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true),
 									s.TextColor(func() s.Color {
-										_ = stage.sceneActive.Get()
-										_ = stage.objCount.Get()
-										isLFE := stage.hasSnap && idx < stage.lastSnap.Objects && stage.lastSnap.Object[idx].IsLFE
+										_ = stage.SceneActive.Get()
+										_ = stage.ObjCount.Get()
+										isLFE := stage.HasSnap && idx < stage.LastSnap.Objects && stage.LastSnap.Object[idx].IsLFE
 										if soloOn() {
-											return spatialGoldHi
+											return spatialui.SpatialGoldHi
 										}
 										if !audibleOn() {
 											return deckWhite.Alpha(0.30)
 										}
 										if isLFE {
-											return spatialGold.Alpha(0.95)
+											return spatialui.SpatialGold.Alpha(0.95)
 										}
 										return deckWhite.Alpha(0.86)
 									}),
@@ -1717,7 +1718,7 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 					bulk := ui.ButtonBase().Key("spatial-restore").Label(bulkLabel).
 						OnClick(func() {
 							if allOn() {
-								applyMix(spatial.ObjectMix{MuteMask: spatialObjectsMask(stage.objCount.Peek())})
+								applyMix(spatial.ObjectMix{MuteMask: spatialObjectsMask(stage.ObjCount.Peek())})
 							} else {
 								applyMix(spatial.ObjectMix{})
 							}
@@ -1731,7 +1732,7 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 					bulk.Children(func() {
 						ui.Text(bulkLabel).Style(
 							bulkFont, s.MinWidth(bulkMinW), s.TextAlign(s.Center),
-							s.TextColor(deckMuted), s.When(func() bool { return !allOn() }, s.TextColor(spatialGold)),
+							s.TextColor(deckMuted), s.When(func() bool { return !allOn() }, s.TextColor(spatialui.SpatialGold)),
 						)
 					})
 				})

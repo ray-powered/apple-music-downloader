@@ -18,6 +18,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -35,11 +36,9 @@ type Playback struct {
 	State      *ui.Signal[listening.Status]
 	// status carries the discrete transport state used by player chrome. State
 	// remains public and includes the decoder's high-frequency position ticks.
-	status                            *ui.Signal[listening.Status]
-	spatialCache                      spatialStageCache
-	light                             playerLightSnap
-	iconShadows                       map[coverShadowKey]*ui.Canvas
-	iconShadowBakes                   int
+	status       *ui.Signal[listening.Status]
+	spatialCache spatialStageCache
+	spatialui.GlassState
 	Lines                             *ui.Signal[[]listening.Line]
 	current                           *ui.Signal[listening.Track]
 	playing, expanded, present        *ui.Signal[bool]
@@ -181,7 +180,8 @@ func (p *Playback) setState(st listening.Status) {
 	p.status.Set(st)
 }
 
-func (p *Playback) Enabled() bool      { return p.Available.Get() }
+func (p *Playback) Enabled() bool { return p.Available.Get() }
+
 func (p *Playback) CanPlayVideo() bool { return p.Available.Get() }
 
 func (p *Playback) mainVideo() *ui.VideoPlayer {
@@ -192,7 +192,8 @@ func (p *Playback) mainVideo() *ui.VideoPlayer {
 }
 
 // Playing includes the pending transport intent during a track change.
-func (p *Playback) Playing() bool            { return p.playing.Get() }
+func (p *Playback) Playing() bool { return p.playing.Get() }
+
 func (p *Playback) Current() listening.Track { return p.current.Get() }
 
 // BeforeMute returns the last non-zero volume remembered before muting.
@@ -980,6 +981,7 @@ func (a *App) playAlbum(index int) {
 		a.Player.expanded.Set(true)
 	}
 }
+
 func (a *App) playJob(item string) {
 	q, idx := a.jobQueue(item)
 	a.Player.play(q, idx)
@@ -1335,7 +1337,7 @@ func (a *App) playerEntryWithOccurrence(id, entry string, firstOccurrence bool, 
 			} else {
 				shadow := ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0),
 					s.Top(1), s.Bottom(-1)).Draw(func(paint *ui.Painter, r ui.Rect) {
-					p.paintCoverIconShadow(paint, r, icon(), iconSize+2)
+					p.PaintCoverIconShadow(paint, r, icon(), iconSize+2)
 				})
 				ui.Effect(func() {
 					_ = playing()
@@ -1346,4 +1348,11 @@ func (a *App) playerEntryWithOccurrence(id, entry string, firstOccurrence bool, 
 		}
 		follow(ui.Icon(icon).Style(s.FontSize(iconSize), s.TextColor(iconColor)))
 	})
+}
+
+func (p *Playback) glassState() *spatialui.GlassState {
+	if p == nil {
+		return nil
+	}
+	return &p.GlassState
 }

@@ -1,4 +1,4 @@
-package ui
+package spatial
 
 import (
 	"math"
@@ -489,26 +489,26 @@ var (
 	sgRingColor  = spatialGimbalShader.Uniform("RingColor")
 )
 
-func (st *spatialStageState) paintAcousticDomeShader(paint *ui.Painter, r ui.Rect, cam spatialCamera, listener vec3, orient spatial.Orientation, fpv bool) {
+func (st *SpatialStageState) PaintAcousticDomeShader(paint *ui.Painter, r ui.Rect, cam SpatialCamera, listener Vec3, orient spatial.Orientation, fpv bool) {
 	if st.domeVals == nil {
 		st.domeVals = spatialDomeShader.NewValues()
 	}
 	v := st.domeVals
-	v.Vec3(sdEye, cam.eye.x, cam.eye.y, cam.eye.z).
-		Vec3(sdRight, cam.right.x, cam.right.y, cam.right.z).
-		Vec3(sdUp, cam.up.x, cam.up.y, cam.up.z).
-		Vec3(sdForward, cam.forward.x, cam.forward.y, cam.forward.z).
+	v.Vec3(sdEye, cam.Eye.X, cam.Eye.Y, cam.Eye.Z).
+		Vec3(sdRight, cam.right.X, cam.right.Y, cam.right.Z).
+		Vec3(sdUp, cam.up.X, cam.up.Y, cam.up.Z).
+		Vec3(sdForward, cam.forward.X, cam.forward.Y, cam.forward.Z).
 		Float(sdFocal, cam.focal).
-		Vec2(sdListenerXY, listener.x, listener.y).
-		Color(sdGoldColor, spatialGold)
+		Vec2(sdListenerXY, listener.X, listener.Y).
+		Color(sdGoldColor, SpatialGold)
 
 	// LFE subwoofer floor ripples.
-	lfeAudible := !st.hasSnap || st.lastSnap.LFE < 0 || st.mixSig.Peek().Audible(st.lastSnap.LFE)
-	if lfeAudible && st.lfeLevel >= 0.01 {
-		lfe := st.lfeLevel
-		v.Vec4(sdLfeRing0, 0.56+lfe*0.85, 1.3+lfe*2.2, clamp32(0.20+lfe*0.56, 0, 1), 1)
+	lfeAudible := !st.HasSnap || st.LastSnap.LFE < 0 || st.MixSig.Peek().Audible(st.LastSnap.LFE)
+	if lfeAudible && st.LfeLevel >= 0.01 {
+		lfe := st.LfeLevel
+		v.Vec4(sdLfeRing0, 0.56+lfe*0.85, 1.3+lfe*2.2, Clamp32(0.20+lfe*0.56, 0, 1), 1)
 		if lfe > 0.18 {
-			v.Vec4(sdLfeRing1, 0.88+lfe*1.38, 1.0+lfe*1.1, clamp32((lfe-0.18)*0.36, 0, 1), 1)
+			v.Vec4(sdLfeRing1, 0.88+lfe*1.38, 1.0+lfe*1.1, Clamp32((lfe-0.18)*0.36, 0, 1), 1)
 		} else {
 			v.Vec4(sdLfeRing1, 0, 0, 0, 0)
 		}
@@ -518,19 +518,19 @@ func (st *spatialStageState) paintAcousticDomeShader(paint *ui.Painter, r ui.Rec
 
 	// Directional Focus range arcs (Orbit view only).
 	if !fpv {
-		focus := float32(st.focus.Peek())
-		_, fwd, _ := listenerBasis(orient)
-		flatFwd := vec3{fwd.x, fwd.y, 0}.norm()
-		if flatFwd == (vec3{}) {
-			flatFwd = vec3{0, 1, 0}
+		focus := float32(st.Focus.Peek())
+		_, fwd, _ := ListenerBasis(orient)
+		flatFwd := Vec3{fwd.X, fwd.Y, 0}.Norm()
+		if flatFwd == (Vec3{}) {
+			flatFwd = Vec3{0, 1, 0}
 		}
 		length := 1.65 + focus*1.60
 		halfAngle := float32(0.48 - focus*0.22)
 		tint := spatialIce
 		if focus > 0.05 {
-			tint = spatialIce.Mix(spatialGold, clamp32(focus*0.78, 0, 0.78))
+			tint = spatialIce.Mix(SpatialGold, Clamp32(focus*0.78, 0, 0.78))
 		}
-		v.Vec4(sdFocusDir, flatFwd.x, flatFwd.y, halfAngle, length).
+		v.Vec4(sdFocusDir, flatFwd.X, flatFwd.Y, halfAngle, length).
 			Vec4(sdFocusMeta, float32(tint.R)/255, float32(tint.G)/255, float32(tint.B)/255, focus)
 	} else {
 		v.Vec4(sdFocusDir, 0, 1, 0, 0).Vec4(sdFocusMeta, 0, 0, 0, 0)
@@ -539,10 +539,10 @@ func (st *spatialStageState) paintAcousticDomeShader(paint *ui.Painter, r ui.Rec
 	spatialDomeShader.Draw(paint, r, shader.Options{Values: v})
 }
 
-func (st *spatialStageState) paintGimbalHalfShader(paint *ui.Painter, cam spatialCamera, listener, up vec3, sx, sy, depth, scale, ringR float32, back bool) {
+func (st *SpatialStageState) PaintGimbalHalfShader(paint *ui.Painter, cam SpatialCamera, listener, up Vec3, sx, sy, depth, scale, ringR float32, back bool) {
 	// Tight bounding box around the tilted gimbal ring (at most 1.35× projected
 	// radius plus stroke padding), clipped to the stage rect.
-	pad := clamp32(ringR*scale*1.35+8, 20, max(cam.rect.W, cam.rect.H))
+	pad := Clamp32(ringR*scale*1.35+8, 20, max(cam.rect.W, cam.rect.H))
 	x0 := max(cam.rect.X, float32(math.Floor(float64(sx-pad))))
 	y0 := max(cam.rect.Y, float32(math.Floor(float64(sy-pad))))
 	x1 := min(cam.rect.X+cam.rect.W, float32(math.Ceil(float64(sx+pad))))
@@ -562,14 +562,14 @@ func (st *spatialStageState) paintGimbalHalfShader(paint *ui.Painter, cam spatia
 		backFlag = 1
 	}
 	st.gimbalVals.
-		Vec3(sgEye, cam.eye.x, cam.eye.y, cam.eye.z).
-		Vec3(sgRight, cam.right.x, cam.right.y, cam.right.z).
-		Vec3(sgUp, cam.up.x, cam.up.y, cam.up.z).
-		Vec3(sgForward, cam.forward.x, cam.forward.y, cam.forward.z).
+		Vec3(sgEye, cam.Eye.X, cam.Eye.Y, cam.Eye.Z).
+		Vec3(sgRight, cam.right.X, cam.right.Y, cam.right.Z).
+		Vec3(sgUp, cam.up.X, cam.up.Y, cam.up.Z).
+		Vec3(sgForward, cam.forward.X, cam.forward.Y, cam.forward.Z).
 		Float(sgFocal, cam.focal).
 		Vec2(sgCamCenter, cam.rect.X+cam.rect.W*0.5-box.X, cam.rect.Y+cam.rect.H*0.5-box.Y).
-		Vec3(sgCenter, listener.x, listener.y, listener.z).
-		Vec3(sgNormal, up.x, up.y, up.z).
+		Vec3(sgCenter, listener.X, listener.Y, listener.Z).
+		Vec3(sgNormal, up.X, up.Y, up.Z).
 		Vec4(sgRingParams, ringR, 1.5, depth, backFlag).
 		Color(sgRingColor, col)
 
@@ -604,21 +604,21 @@ func Fragment(dst vec4, pos vec2) vec4 {
 }
 `)
 
-func (st *spatialStageState) queueSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
+func (st *SpatialStageState) queueSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
 	if !paint.Accelerated() {
 		st.paintSeg(paint, x0, y0, x1, y1, width, col)
 		return
 	}
-	st.appendInstancedSeg(paint, x0, y0, x1, y1, width, col)
+	st.AppendInstancedSeg(paint, x0, y0, x1, y1, width, col)
 }
 
-func (st *spatialStageState) appendInstancedSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
+func (st *SpatialStageState) AppendInstancedSeg(paint *ui.Painter, x0, y0, x1, y1, width float32, col s.Color) {
 	dx, dy := x1-x0, y1-y0
 	if dx*dx+dy*dy < 0.25 || width <= 0 || col.A == 0 {
 		return
 	}
 	if len(st.lineRects) >= shader.MaxInstances {
-		st.flushSegs(paint)
+		st.FlushSegs(paint)
 	}
 	sc := paint.Scale()
 	if sc <= 0 {
@@ -647,7 +647,7 @@ func (st *spatialStageState) appendInstancedSeg(paint *ui.Painter, x0, y0, x1, y
 	)
 }
 
-func (st *spatialStageState) flushSegs(paint *ui.Painter) {
+func (st *SpatialStageState) FlushSegs(paint *ui.Painter) {
 	if len(st.lineRects) == 0 {
 		return
 	}

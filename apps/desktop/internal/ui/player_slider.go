@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -69,7 +70,7 @@ func paintCapsuleSlider(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, f
 	paint.StrokePath(&rail, h, unfilled)
 	if frac > 0 {
 		played := r
-		played.W *= clamp32(frac, 0, 1)
+		played.W *= spatialui.Clamp32(frac, 0, 1)
 		paint.Clip(played, 0, func() { paint.StrokePath(&rail, h, filled) })
 	}
 }
@@ -92,7 +93,7 @@ func paintCapsuleSliderShader(paint *ui.Painter, vals **shader.Values, r ui.Rect
 	if *vals == nil {
 		*vals = capsuleSliderShader.NewValues()
 	}
-	frac = clamp32(frac, 0, 1)
+	frac = spatialui.Clamp32(frac, 0, 1)
 	var cutX, hasFill float32
 	if frac > 0 {
 		hasFill = 1

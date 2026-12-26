@@ -1,4 +1,4 @@
-package ui
+package spatial
 
 import (
 	"math"
@@ -16,28 +16,28 @@ const (
 	speakerSub
 )
 
-type spatialSpeakerSpec struct {
+type SpatialSpeakerSpec struct {
 	ch        int
-	label     string
-	pos       vec3
+	Label     string
+	Pos       Vec3
 	kind      spatialSpeakerKind
 	worldSize float32
 }
 
 const (
-	spatialSpeakerRadius   = spatialMixRadius * 1.18
-	spatialCeilingRadius   = spatialSpeakerRadius * 0.70710678 // exact cos(45°) on speaker sphere
-	spatialCeilingZ        = spatialSpeakerRadius * 0.70710678 // exact sin(45°) on speaker sphere
+	SpatialSpeakerRadius   = SpatialMixRadius * 1.18
+	SpatialCeilingRadius   = SpatialSpeakerRadius * 0.70710678 // exact cos(45°) on speaker sphere
+	SpatialCeilingZ        = SpatialSpeakerRadius * 0.70710678 // exact sin(45°) on speaker sphere
 	spatialSubFloorOffsetZ = float32(0.44)
 )
 
-func speakerPosAz(azDeg, radius, z float32) vec3 {
+func speakerPosAz(azDeg, radius, z float32) Vec3 {
 	rad := float64(azDeg) * math.Pi / 180
 	// Azimuth 0° = Front (+Y), +90° = Right (+X), -90° = Left (-X).
-	return vec3{
-		x: float32(math.Sin(rad)) * radius,
-		y: float32(math.Cos(rad)) * radius,
-		z: z,
+	return Vec3{
+		X: float32(math.Sin(rad)) * radius,
+		Y: float32(math.Cos(rad)) * radius,
+		Z: z,
 	}
 }
 
@@ -48,9 +48,9 @@ var (
 	spatialSpeakers714 = buildSpatialSpeakers(spatial.Surround714)
 )
 
-// spatialSpeakersForLayout returns the cached physical/virtual studio speaker
+// SpatialSpeakersForLayout returns the cached physical/virtual studio speaker
 // array matching spatial.Layout channel ordering in amcore-hiro-go/player/spatial.
-func spatialSpeakersForLayout(layout spatial.Layout) []spatialSpeakerSpec {
+func SpatialSpeakersForLayout(layout spatial.Layout) []SpatialSpeakerSpec {
 	switch layout {
 	case spatial.Surround51:
 		return spatialSpeakers51
@@ -63,90 +63,90 @@ func spatialSpeakersForLayout(layout spatial.Layout) []spatialSpeakerSpec {
 	}
 }
 
-func buildSpatialSpeakers(layout spatial.Layout) []spatialSpeakerSpec {
+func buildSpatialSpeakers(layout spatial.Layout) []SpatialSpeakerSpec {
 	const (
-		rEar  = spatialSpeakerRadius
-		rTop  = spatialCeilingRadius
-		zTop  = spatialCeilingZ
-		zSub  = spatialFloorZ + spatialSubFloorOffsetZ
+		rEar  = SpatialSpeakerRadius
+		rTop  = SpatialCeilingRadius
+		zTop  = SpatialCeilingZ
+		zSub  = SpatialFloorZ + spatialSubFloorOffsetZ
 		szMon = float32(0.38)
 		szTop = float32(0.38)
 		szSub = float32(0.44)
 	)
-	base51 := []spatialSpeakerSpec{
-		{ch: 0, label: "L", pos: speakerPosAz(-30, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-		{ch: 1, label: "R", pos: speakerPosAz(30, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-		{ch: 2, label: "C", pos: speakerPosAz(0, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-		{ch: 3, label: "LFE", pos: speakerPosAz(0, rEar*1.16, zSub), kind: speakerSub, worldSize: szSub},
+	base51 := []SpatialSpeakerSpec{
+		{ch: 0, Label: "L", Pos: speakerPosAz(-30, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+		{ch: 1, Label: "R", Pos: speakerPosAz(30, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+		{ch: 2, Label: "C", Pos: speakerPosAz(0, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+		{ch: 3, Label: "LFE", Pos: speakerPosAz(0, rEar*1.16, zSub), kind: speakerSub, worldSize: szSub},
 	}
 	switch layout {
 	case spatial.Surround51:
 		return append(base51,
-			spatialSpeakerSpec{ch: 4, label: "Ls", pos: speakerPosAz(-110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 5, label: "Rs", pos: speakerPosAz(110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 4, Label: "Ls", Pos: speakerPosAz(-110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 5, Label: "Rs", Pos: speakerPosAz(110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
 		)
 	case spatial.Surround71:
 		return append(base51,
-			spatialSpeakerSpec{ch: 4, label: "Lb", pos: speakerPosAz(-135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 5, label: "Rb", pos: speakerPosAz(135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 6, label: "Ls", pos: speakerPosAz(-90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 7, label: "Rs", pos: speakerPosAz(90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 4, Label: "Lb", Pos: speakerPosAz(-135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 5, Label: "Rb", Pos: speakerPosAz(135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 6, Label: "Ls", Pos: speakerPosAz(-90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 7, Label: "Rs", Pos: speakerPosAz(90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
 		)
 	case spatial.Surround512:
 		return append(base51,
-			spatialSpeakerSpec{ch: 4, label: "Ls", pos: speakerPosAz(-110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 5, label: "Rs", pos: speakerPosAz(110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 6, label: "Tfl", pos: speakerPosAz(-45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
-			spatialSpeakerSpec{ch: 7, label: "Tfr", pos: speakerPosAz(45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 4, Label: "Ls", Pos: speakerPosAz(-110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 5, Label: "Rs", Pos: speakerPosAz(110, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 6, Label: "Tfl", Pos: speakerPosAz(-45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 7, Label: "Tfr", Pos: speakerPosAz(45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
 		)
 	default:
 		// Binaural renders internally through a full 7.1.4 virtual studio rig
 		// matching SADIE II HRIR speaker directions (±30°/0°/±90°/±135° ear,
 		// ±45°/±135° at +45° elevation overhead).
 		return append(base51,
-			spatialSpeakerSpec{ch: 4, label: "Lb", pos: speakerPosAz(-135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 5, label: "Rb", pos: speakerPosAz(135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 6, label: "Ls", pos: speakerPosAz(-90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 7, label: "Rs", pos: speakerPosAz(90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
-			spatialSpeakerSpec{ch: 8, label: "Tfl", pos: speakerPosAz(-45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
-			spatialSpeakerSpec{ch: 9, label: "Tfr", pos: speakerPosAz(45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
-			spatialSpeakerSpec{ch: 10, label: "Tbl", pos: speakerPosAz(-135, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
-			spatialSpeakerSpec{ch: 11, label: "Tbr", pos: speakerPosAz(135, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 4, Label: "Lb", Pos: speakerPosAz(-135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 5, Label: "Rb", Pos: speakerPosAz(135, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 6, Label: "Ls", Pos: speakerPosAz(-90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 7, Label: "Rs", Pos: speakerPosAz(90, rEar, 0), kind: speakerMonitor, worldSize: szMon},
+			SpatialSpeakerSpec{ch: 8, Label: "Tfl", Pos: speakerPosAz(-45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 9, Label: "Tfr", Pos: speakerPosAz(45, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 10, Label: "Tbl", Pos: speakerPosAz(-135, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
+			SpatialSpeakerSpec{ch: 11, Label: "Tbr", Pos: speakerPosAz(135, rTop, zTop), kind: speakerCeiling, worldSize: szTop},
 		)
 	}
 }
 
-// speakerBasis returns an orthonormal (right, fwd, up) frame for a speaker
+// SpeakerBasis returns an orthonormal (right, fwd, up) frame for a speaker
 // aimed squarely at the central listening origin (0, 0, 0).
-func speakerBasis(sp spatialSpeakerSpec) (right, fwd, up vec3) {
+func SpeakerBasis(sp SpatialSpeakerSpec) (right, fwd, up Vec3) {
 	if sp.kind == speakerCeiling {
-		fwd = vec3{-sp.pos.x, -sp.pos.y, -sp.pos.z}.norm()
+		fwd = Vec3{-sp.Pos.X, -sp.Pos.Y, -sp.Pos.Z}.Norm()
 	} else {
-		fwd = vec3{-sp.pos.x, -sp.pos.y, 0}.norm()
+		fwd = Vec3{-sp.Pos.X, -sp.Pos.Y, 0}.Norm()
 	}
-	if fwd == (vec3{}) {
-		fwd = vec3{0, -1, 0}
+	if fwd == (Vec3{}) {
+		fwd = Vec3{0, -1, 0}
 	}
-	worldUp := vec3{0, 0, 1}
-	right = fwd.cross(worldUp).norm()
-	if right == (vec3{}) {
-		right = vec3{1, 0, 0}
+	worldUp := Vec3{0, 0, 1}
+	right = fwd.cross(worldUp).Norm()
+	if right == (Vec3{}) {
+		right = Vec3{1, 0, 0}
 	}
-	up = right.cross(fwd).norm()
+	up = right.cross(fwd).Norm()
 	return right, fwd, up
 }
 
-// paintStudioSpeaker draws a clean 3D perspective wireframe cube placeholder
+// PaintStudioSpeaker draws a clean 3D perspective wireframe cube placeholder
 // oriented accurately toward the acoustic center (0, 0, 0), without floor
 // stands, ceiling stems, or sprites.
-func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCamera, sp spatialSpeakerSpec, level float32) {
-	sx, sy, depth, scale, ok := cam.project(sp.pos)
+func (st *SpatialStageState) PaintStudioSpeaker(paint *ui.Painter, cam SpatialCamera, sp SpatialSpeakerSpec, level float32) {
+	sx, sy, depth, scale, ok := cam.Project(sp.Pos)
 	if !ok {
 		return
 	}
 
-	right, fwd, up := speakerBasis(sp)
-	toCam := cam.eye.sub(sp.pos).norm()
+	right, fwd, up := SpeakerBasis(sp)
+	toCam := cam.Eye.Sub(sp.Pos).Norm()
 
 	halfExtent := float32(0.16)
 	if sp.kind == speakerSub {
@@ -157,14 +157,14 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 	// Reactive acoustic tint (cool sapphire-ice shifting toward champagne gold when driven).
 	accent := spatialIce
 	if sp.kind == speakerSub {
-		accent = spatialGold
+		accent = SpatialGold
 	} else if level > 0.25 {
-		accent = accent.Mix(spatialGold, clamp32((level-0.25)/0.55, 0, 0.80))
+		accent = accent.Mix(SpatialGold, Clamp32((level-0.25)/0.55, 0, 0.80))
 	}
-	depthAlpha := clamp32(1.14-depth*0.028, 0.65, 1.0)
+	depthAlpha := Clamp32(1.14-depth*0.028, 0.65, 1.0)
 
 	// 1. Subtle reactive acoustic bloom behind active placeholder housing.
-	size := clamp32(sp.worldSize*scale, 22, 88)
+	size := Clamp32(sp.worldSize*scale, 22, 88)
 	half := size * 0.5
 	bloomAlpha := float32(0.07) + level*0.42
 	bloomR := half * (1.35 + level*0.55)
@@ -196,8 +196,8 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 	for _, fd := range [2]float32{halfD, -halfD} {
 		for _, hz := range [2]float32{halfH, -halfH} {
 			for _, wr := range [2]float32{-halfW, halfW} {
-				p := sp.pos.add(fwd.mul(fd)).add(up.mul(hz)).add(right.mul(wr))
-				px, py, _, _, pok := cam.project(p)
+				p := sp.Pos.Add(fwd.Mul(fd)).Add(up.Mul(hz)).Add(right.Mul(wr))
+				px, py, _, _, pok := cam.Project(p)
 				corners[idx] = struct {
 					x, y float32
 					ok   bool
@@ -221,18 +221,18 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 		// Corner indices:
 		//   Front (+fwd): 0=(+H,-W) 1=(+H,+W) 2=(-H,-W) 3=(-H,+W)
 		//   Rear  (-fwd): 4=(+H,-W) 5=(+H,+W) 6=(-H,-W) 7=(-H,+W)
-		showFront := fwd.dot(toCam) > 0
+		showFront := fwd.Dot(toCam) > 0
 		showRear := !showFront
-		showTop := up.dot(toCam) > 0
+		showTop := up.Dot(toCam) > 0
 		showBot := !showTop
-		showRight := right.dot(toCam) > 0
+		showRight := right.Dot(toCam) > 0
 		showLeft := !showRight
 
 		hiddenCol := s.RGBA(205, 218, 240, (0.14+level*0.10)*depthAlpha)
 		visCol := s.RGBA(224, 234, 250, (0.42+level*0.28)*depthAlpha)
 		frontCol := s.RGBA(240, 246, 255, (0.58+level*0.36)*depthAlpha)
 		if level > 0.25 || sp.kind == speakerSub {
-			frontCol = frontCol.Mix(accent, clamp32(0.40+level*0.52, 0, 0.88))
+			frontCol = frontCol.Mix(accent, Clamp32(0.40+level*0.52, 0, 0.88))
 		}
 
 		// Each of the 12 cube edges belongs to 2 adjacent faces: visible if either
@@ -260,8 +260,8 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 			{2, 0, showFront || showLeft, true},
 		}
 		drawDriver := func(behind bool) {
-			baffleCenter := sp.pos.add(fwd.mul(halfD))
-			wx, wy, _, wscale, wok := cam.project(baffleCenter)
+			baffleCenter := sp.Pos.Add(fwd.Mul(halfD))
+			wx, wy, _, wscale, wok := cam.Project(baffleCenter)
 			if !wok {
 				return
 			}
@@ -269,7 +269,7 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 			if sp.kind == speakerSub {
 				radWorld = 0.115
 			}
-			wr := clamp32(radWorld*wscale, 3.5, 16)
+			wr := Clamp32(radWorld*wscale, 3.5, 16)
 			fillAlpha := float32(0.78) * depthAlpha
 			ringAlpha := (0.52 + level*0.46) * depthAlpha
 			if behind {
@@ -306,7 +306,7 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 				a, b := corners[e.a], corners[e.b]
 				st.queueSeg(paint, a.x, a.y, b.x, b.y, 1.35+level*0.35, frontCol)
 			}
-			st.flushSegs(paint)
+			st.FlushSegs(paint)
 			drawDriver(true)
 			for _, e := range edges {
 				if !e.visible || e.isFront {
@@ -315,7 +315,7 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 				a, b := corners[e.a], corners[e.b]
 				st.queueSeg(paint, a.x, a.y, b.x, b.y, 1.10+level*0.20, visCol)
 			}
-			st.flushSegs(paint)
+			st.FlushSegs(paint)
 		} else {
 			for _, e := range edges {
 				if e.visible {
@@ -331,7 +331,7 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 				a, b := corners[e.a], corners[e.b]
 				st.queueSeg(paint, a.x, a.y, b.x, b.y, 1.10+level*0.20, visCol)
 			}
-			st.flushSegs(paint)
+			st.FlushSegs(paint)
 			drawDriver(false)
 			for _, e := range edges {
 				if !e.visible || !e.isFront {
@@ -340,14 +340,14 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 				a, b := corners[e.a], corners[e.b]
 				st.queueSeg(paint, a.x, a.y, b.x, b.y, 1.45+level*0.45, frontCol)
 			}
-			st.flushSegs(paint)
+			st.FlushSegs(paint)
 		}
 
 		// Subtle inward acoustic aiming tick pointing from front baffle toward listener.
-		bafflePt := sp.pos.add(fwd.mul(halfD))
-		aimTip := sp.pos.add(fwd.mul(halfD + 0.18 + level*0.12))
-		if ax0, ay0, _, _, ok0 := cam.project(bafflePt); ok0 {
-			if ax1, ay1, _, _, ok1 := cam.project(aimTip); ok1 {
+		bafflePt := sp.Pos.Add(fwd.Mul(halfD))
+		aimTip := sp.Pos.Add(fwd.Mul(halfD + 0.18 + level*0.12))
+		if ax0, ay0, _, _, ok0 := cam.Project(bafflePt); ok0 {
+			if ax1, ay1, _, _, ok1 := cam.Project(aimTip); ok1 {
 				st.paintSeg(paint, ax0, ay0, ax1, ay1, 1.1+level*0.5, accent.Alpha((0.26+level*0.48)*depthAlpha))
 			}
 		}
@@ -357,16 +357,16 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 	if size >= 22 {
 		tagCol := s.RGBA(255, 255, 255, 0.60+level*0.36)
 		if level > 0.35 || (sp.kind == speakerSub && level > 0.20) {
-			tagCol = spatialGold.Alpha(0.78 + level*0.22)
+			tagCol = SpatialGold.Alpha(0.78 + level*0.22)
 		}
-		tl := st.shapeText(paint, sp.label, 10, 650, false)
+		tl := st.shapeText(paint, sp.Label, 10, 650, false)
 		pillW := tl.Width + 10
 		pillH := tl.Height + 3
 		lx := sx - pillW/2
 		var ly float32
 		if allOK {
 			ly = maxY + 5
-			if sp.kind == speakerCeiling || (sp.label == "C" && !cam.firstPerson) {
+			if sp.kind == speakerCeiling || (sp.Label == "C" && !cam.firstPerson) {
 				ly = minY - pillH - 5
 			} else if sp.kind == speakerSub && !cam.firstPerson {
 				lx = maxX + 6
@@ -374,7 +374,7 @@ func (st *spatialStageState) paintStudioSpeaker(paint *ui.Painter, cam spatialCa
 			}
 		} else {
 			ly = sy + half*0.78
-			if sp.kind == speakerCeiling || (sp.label == "C" && !cam.firstPerson) {
+			if sp.kind == speakerCeiling || (sp.Label == "C" && !cam.firstPerson) {
 				ly = sy - half*0.78 - pillH
 			}
 		}

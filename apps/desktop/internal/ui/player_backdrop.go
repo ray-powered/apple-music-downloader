@@ -125,16 +125,16 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 			paint.AnimationFrameRate(playerBackdropFPS(gpu))
 		}
 		v.Color(oldColor, from.color).Color(newColor, to.color).Float(clock, phase).Float(mix, blend.Peek())
-		p.light = playerLightSnap{
-			prev:     prev,
-			cur:      cur,
-			oldColor: from.color,
-			newColor: to.color,
-			phase:    phase,
-			blend:    blend.Peek(),
-			view:     r,
-			moving:   moving,
-			ready:    true,
+		p.Light = playerLightSnap{
+			Prev:     prev,
+			Cur:      cur,
+			OldColor: from.color,
+			NewColor: to.color,
+			Phase:    phase,
+			Blend:    blend.Peek(),
+			View:     r,
+			Moving:   moving,
+			Ready:    true,
 		}
 		// Match Cover.Shadow's vertical offset, blur (2 sigma) and opacity.
 		// Fade the shadow out completely when the cover layer is hidden (e.g.
