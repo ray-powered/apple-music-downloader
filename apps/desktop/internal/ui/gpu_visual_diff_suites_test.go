@@ -222,7 +222,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 	// C. Artist Detail Page + Shelf Tabs + 2D Keyboard Navigation (home_search.go, home_tiles.go)
 	if sess.wantSuite("desktop", []string{"core", "artist", "search", "actions", "tabs"}, "artist-detail-1280", "artist-detail-keynav-1280") {
 		artist := client.SearchHit{Type: "artist", ID: "9", Name: "Hoshimachi Suisei", URL: "https://music.apple.com/jp/artist/hoshimachi-suisei/9"}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/artists/9/albums": func(w http.ResponseWriter, r *http.Request) {
 				inc := r.URL.Query().Get("include")
 				if inc == "" {
@@ -298,7 +298,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		playlists := []domain.AppleLibraryItem{
 			{ID: "p.1", CatalogID: "pl.1", URL: "https://music.apple.com/jp/playlist/p/pl.1", Name: "Night Drive Mix", TrackCount: 24},
 		}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/apple-library/albums": func(w http.ResponseWriter, r *http.Request) {
 				testkit.Reply(w, http.StatusOK, client.AppleLibraryPage{Kind: "albums", Items: albums, Total: len(albums)})
 			},
