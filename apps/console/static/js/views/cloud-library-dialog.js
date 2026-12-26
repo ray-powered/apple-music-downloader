@@ -173,7 +173,9 @@ function useCloudTarget(accounts, initialId, onClose) {
 
 export function CloudUploadDialog({ accounts, initialId, record = null, initialFile = null, onClose, onStarted }) {
   const app = useApp();
-  const { id, select, valid, writable } = useCloudTarget(accounts, initialId, onClose);
+  // A record is already a draft on open. An empty library picker may still be waiting for its account.
+  const initialTarget = initialId || (record ? accounts[0]?.id : '');
+  const { id, select, valid, writable } = useCloudTarget(accounts, initialTarget, onClose);
   const [entries, setEntries] = useState(() =>
     initialFile ? [{ key: `f-0-${initialFile.name}`, file: initialFile, digest: '', meta: emptyTrackMeta(initialFile), dirty: false }] : [],
   );
