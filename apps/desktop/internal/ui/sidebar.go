@@ -42,90 +42,107 @@ func (a *App) sidebar(vib ui.Reader[bool], side *ui.Animated) {
 func (a *App) sidebarContent(vib ui.Reader[bool], isDrawer bool) {
 	c := ui.Current()
 	bar := c.TitleBar()
-	col := ui.Column().Style(
+	shell := ui.Box().Style(
 		style.Width(sidebarWidth), style.Grow(1),
-		style.Padding(0, 10, 12, 10),
-		style.BorderColor(adaptiveInk.Line), style.BorderWidth(0, 1, 0, 0),
-		style.Dynamic(func() style.Attr {
-			_ = a.sig.revThemes.Get()
-			_ = a.sig.revThemeDraft.Get()
-			th := a.activeThemeDef()
-			dark := a.isDark(c)
-			hasWall := ThemeHasWallpaperFor(th, dark)
-			solid := isDrawer || hasWall
-			if th != nil {
-				switch th.SidebarMaterial {
-				case "solid":
-					solid = true
-				case "vibrancy":
-					// Keep system vibrancy unless wallpaper is shown.
-				default:
-					if th.ID != "default" {
+	)
+	shell.Children(func() {
+		// Keep the wallpaper shader off the animated controls. For ordinary
+		// themes paint the background and border together on the column so
+		// their shared edge is blended only once.
+		if !isDrawer {
+			bg := ui.Box().PassThrough(true).Style(
+				style.Position(style.Absolute),
+				style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+			)
+			a.glassTintSurface(bg, func() style.Color {
+				return a.effectiveSidebarBg(c, a.activeThemeDef(), a.isDark(c))
+			})
+		}
+		col := ui.Column().Style(
+			style.Position(style.Absolute),
+			style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
+			style.Padding(0, 10, 12, 10),
+			style.BorderColor(adaptiveInk.Line), style.BorderWidth(0, 1, 0, 0),
+			style.Dynamic(func() style.Attr {
+				_ = a.sig.revThemes.Get()
+				_ = a.sig.revThemeDraft.Get()
+				th := a.activeThemeDef()
+				if isDrawer {
+					return style.Background(adaptiveInk.SidebarDrawer)
+				}
+				if a.wallpaperCards() && !c.PreparingGPU() {
+					return style.Attr{}
+				}
+				dark := a.isDark(c)
+				if ThemeHasWallpaperFor(th, dark) {
+					return style.Background(a.effectiveSidebarBg(c, th, dark))
+				}
+				solid := false
+				if th != nil {
+					switch th.SidebarMaterial {
+					case "solid":
 						solid = true
+					case "vibrancy":
+						// Keep system vibrancy unless wallpaper is shown.
+					default:
+						if th.ID != "default" {
+							solid = true
+						}
 					}
 				}
-			}
-			if isDrawer {
-				return style.Background(adaptiveInk.SidebarDrawer)
-			}
-			if hasWall {
-				return style.Background(a.effectiveSidebarBg(c, th, dark))
-			}
-			if !vib.Get() || a.sig.opaque.Get() || solid {
-				return style.Background(adaptiveInk.SidebarBg)
-			}
-			return style.Attr{}
-		}),
-	)
-	if !isDrawer {
-		a.glassSurface(col)
-	}
-	col.Children(func() {
-		// The band of the traffic lights and the sidebar button
-		// (sidebarToggle), which drags the window.
-		ui.Box().Style(
-			style.Height(func() style.Length { return style.Px(controlsBand(bar.Get())) }),
-			style.Margin(0, -10, 4, -10),
-		).DragWindow()
-		navSel := ui.NewSelector(ui.NewMemo(func() Screen {
-			_ = a.sig.screen.Get()
-			return a.navScreen()
-		}))
-		ui.Column().Style(style.Gap(2)).Children(func() {
-			a.navItem(navSel, ScreenHome, icHome, "home", locales.NavHome(), nil)
-			a.navItem(navSel, ScreenQueue, icQueue, "queue", locales.NavQueue(), func() string {
-				_ = a.sig.revJobStatus.Get()
-				return countText(a.Store.Count(store.TabActive))
-			})
-			ui.Show(func() bool {
-				_ = a.sig.revServer.Get()
-				return a.Store.AppleLibraryOn()
-			}, func() {
-				ui.Column().Style(a.revealMotion()).Children(func() {
-					a.navItem(navSel, ScreenLibrary, icShelf, "library", locales.NavLibrary(), nil)
+				if !vib.Get() || a.sig.opaque.Get() || solid {
+					return style.Background(adaptiveInk.SidebarBg)
+				}
+				return style.Attr{}
+			}),
+		)
+		col.Children(func() {
+			// The band of the traffic lights and the sidebar button
+			// (sidebarToggle), which drags the window.
+			ui.Box().Style(
+				style.Height(func() style.Length { return style.Px(controlsBand(bar.Get())) }),
+				style.Margin(0, -10, 4, -10),
+			).DragWindow()
+			navSel := ui.NewSelector(ui.NewMemo(func() Screen {
+				_ = a.sig.screen.Get()
+				return a.navScreen()
+			}))
+			ui.Column().Style(style.Gap(2)).Children(func() {
+				a.navItem(navSel, ScreenHome, icHome, "home", locales.NavHome(), nil)
+				a.navItem(navSel, ScreenQueue, icQueue, "queue", locales.NavQueue(), func() string {
+					_ = a.sig.revJobStatus.Get()
+					return countText(a.Store.Count(store.TabActive))
 				})
+				ui.Show(func() bool {
+					_ = a.sig.revServer.Get()
+					return a.Store.AppleLibraryOn()
+				}, func() {
+					ui.Column().Style(a.revealMotion()).Children(func() {
+						a.navItem(navSel, ScreenLibrary, icShelf, "library", locales.NavLibrary(), nil)
+					})
+				})
+				a.navItem(navSel, ScreenRecognize, icRecognize, "recognize", locales.NavRecognize(), nil)
+				a.navItem(navSel, ScreenSettings, icSettings, "settings", locales.NavSettings(), nil)
 			})
-			a.navItem(navSel, ScreenRecognize, icRecognize, "recognize", locales.NavRecognize(), nil)
-			a.navItem(navSel, ScreenSettings, icSettings, "settings", locales.NavSettings(), nil)
-		})
-		// Let this gap contract at minimum height when a download,
-		// maintenance and an update share the sidebar with the player.
-		gap := ui.Spacer().Style(style.MinHeight(4))
-		// A fading player leaves layout immediately. Keep it relative to
-		// the full sidebar, not the footer that shrinks beneath it.
-		a.playerSlot(gap)
-		ui.Column().Children(func() {
-			a.cloudNowSlot()
-			a.nowSlot()
-			a.hookProgressSlot()
-			a.upgradeProgressSlot()
-			a.updateSlot()
-			if a.BrowserDemo != nil {
-				a.browserDemoCard()
-			} else {
-				a.classicConsoleSlot()
-				a.serverCard()
-			}
+			// Let this gap contract at minimum height when a download,
+			// maintenance and an update share the sidebar with the player.
+			gap := ui.Spacer().Style(style.MinHeight(4))
+			// A fading player leaves layout immediately. Keep it relative to
+			// the full sidebar, not the footer that shrinks beneath it.
+			a.playerSlot(gap)
+			ui.Column().Children(func() {
+				a.cloudNowSlot()
+				a.nowSlot()
+				a.hookProgressSlot()
+				a.upgradeProgressSlot()
+				a.updateSlot()
+				if a.BrowserDemo != nil {
+					a.browserDemoCard()
+				} else {
+					a.classicConsoleSlot()
+					a.serverCard()
+				}
+			})
 		})
 	})
 }

@@ -1,12 +1,22 @@
 package ui
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"runtime"
 	"testing"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
+
+	"amdl/apps/desktop/internal/mode"
+	"amdl/internal/client"
+	"amdl/internal/testwait"
+	"amdl/internal/themes"
 )
 
 // A view opened before the GPU is ready can switch from the CPU mask
@@ -194,4 +204,466 @@ func TestSolidScrollEdgeFadeUpdatesOnThemeSwitch(t *testing.T) {
 	if darkAgain.R > 40 || darkAgain.G > 40 || darkAgain.B > 50 {
 		t.Fatalf("expected dark ground after switching back, got %v", darkAgain)
 	}
+}
+
+// Regression test: on Album Glass / wallpaper themes, scrollPane must use
+// zero-FBO 28-DIP wallpaper edge strips instead of wrapping the entire
+// ScrollView in wallpaperGlass.Effect, preserving MyGo copyMoved reuse and
+// keeping per-scroll offscreen FBO layers at zero.
+func TestAlbumGlassScrollRestoresCopyMovedAndZeroFBO(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	prefs := mode.DefaultSettings()
+	prefs.Mode = mode.Standalone
+	a, act := newTestApp(prefs)
+	a.Act = applyingActions{fakeActions: act, app: a}
+	a.Theme = "dark"
+	a.EdgeFades = true
+	a.Store.Conn.Phase = client.Live
+	a.Store.SetActiveTheme(themes.Selection{ThemeID: "album-glass"})
+	a.Store.Loaded = true
+	a.SyncStore()
+
+	tt := ui.NewTester(a.View, 1280, 800)
+	defer tt.Close()
+	tt.SetScale(1)
+	tt.SetDark(true)
+	a.Go(ScreenSettings)
+	for range 20 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	// Prime scrolling so top and bottom edge fade bands are active.
+	tt.Scroll(ui.Point{X: 800, Y: 450}, 0, 120)
+	tt.Frame()
+	tt.Frame()
+
+	before := tt.Stats()
+	for range 6 {
+		tt.Scroll(ui.Point{X: 800, Y: 450}, 0, 20)
+		tt.Frame()
+	}
+	after := tt.Stats()
+	if moved := after.Moved - before.Moved; moved <= 0 {
+		t.Fatalf("expected Album Glass Settings scroll to hit copyMoved (Moved > 0), got Moved=%d Painted=%d Layers=%d",
+			moved, after.Painted-before.Painted, after.Layers-before.Layers)
+	}
+	if layers := after.Layers - before.Layers; layers != 0 {
+		t.Fatalf("expected 0 offscreen scroll FBO layers on Album Glass Settings scroll, got Layers=%d", layers)
+	}
+}
+
+func solidTestWallpaperPNG(t *testing.T, c color.RGBA) []byte {
+	t.Helper()
+	im := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	for y := range 16 {
+		for x := range 16 {
+			im.SetRGBA(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, im); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func splitTestWallpaperPNG(t *testing.T, left, right color.RGBA) []byte {
+	t.Helper()
+	im := image.NewRGBA(image.Rect(0, 0, 32, 16))
+	for y := range 16 {
+		for x := range 32 {
+			if x < 16 {
+				im.SetRGBA(x, y, left)
+			} else {
+				im.SetRGBA(x, y, right)
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, im); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func colorDeltaMax(a, b color.RGBA) int {
+	abs := func(v int) int {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	return max(
+		abs(int(a.R)-int(b.R)),
+		abs(int(a.G)-int(b.G)),
+		abs(int(a.B)-int(b.B)),
+	)
+}
+
+// Regression test (#1): wallpaperCache.peekBlur must remain race-free while
+// ensureFull concurrently rebuilds ent.small and ent.blurred under -race.
+func TestWallpaperPeekBlurConcurrentWithEnsureFull(t *testing.T) {
+	t.Parallel()
+	wc := newWallpaperCache()
+	raw := solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255})
+	const u = "https://example.invalid/race.png"
+	for range 120 {
+		e := &wallpaperEntry{small: []float32{1, 0, 0}, sw: 1, sh: 1, loaded: true, raw: raw}
+		wc.mu.Lock()
+		wc.putLocked(u, e)
+		wc.mu.Unlock()
+		done := make(chan struct{})
+		wc.ensureFull(e, func() { close(done) })
+		for {
+			select {
+			case <-done:
+				goto next
+			default:
+				_ = wc.hasSmall(e)
+				_ = wc.peekBlur(e, 12)
+				runtime.Gosched()
+			}
+		}
+	next:
+	}
+}
+
+// Regression tests (#2–#6 + resize): wallpaperLayer publishes the single
+// authoritative presentedWallpaper so Album Glass ("album:"+key), crossfades,
+// async blurDone, transparent sharp PNGs, video detail ("album" key without
+// panel), and window resizes all keep scroll edges and sidebar pixel-matched.
+func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+
+	const (
+		urlA = "https://example.invalid/pr3b-a.png"
+		urlB = "https://example.invalid/pr3b-b.png"
+	)
+
+	// 1. Real Album Glass ("album:"+key): presentedWallpaper is ready and
+	// scroll edge matches the blurred blue wallpaper during active scrolling.
+	t.Run("album-glass-key-parity", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.PageMotion = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		a.Store.Search.Album.Album.ArtworkURL = urlA
+		a.sig.screen.Set(ScreenAlbum)
+		a.wallpapers = newWallpaperCache()
+		norm, _ := artKey(urlA, 600)
+		cacheKey := "album:" + urlA
+		if norm != "" {
+			cacheKey = "album:" + norm
+		}
+		raw := solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255})
+		ent, err := decodeWallpaperEntry(raw, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.wallpapers.putLocked(cacheKey, ent)
+		a.wallpapers.blurPair(ent, ThemeBackgroundBlur(&ed.draft))
+		a.sig.edgeFades.Set(true)
+
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			a.scrollbars()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				a.scrollPane("settings", 0, func(scrollViewport) {
+					ui.Box().Style(s.Width(80), s.Height(500))
+				}).Style(s.Width(100), s.Height(100))
+			})
+			sb := ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(0), s.Width(24), s.Height(100))
+			a.glassTintSurface(sb, func() s.Color { return adaptiveInk.SidebarBg })
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		if !a.wallpaperPresented.ready || !a.wallpaperPresented.settled {
+			t.Fatalf("expected authoritative presentedWallpaper ready & settled for Album Glass, got %+v", a.wallpaperPresented)
+		}
+		// Trigger active scroll so scrollPane hands off to zero-FBO wallpaperEdgeFade strip.
+		tt.Scroll(ui.Point{X: 50, Y: 50}, 0, 120)
+		tt.Frame()
+		tt.Frame()
+		im := testImage(t, tt)
+		edge, outside := im.RGBAAt(85, 99), im.RGBAAt(105, 99)
+		if d := colorDeltaMax(edge, outside); d > 3 {
+			t.Fatalf("Album Glass scrolling edge %v diverged from wallpaper %v (delta=%d)", edge, outside, d)
+		}
+	})
+
+	// 2. Crossfade settle (#3): mid-crossfade (blue -> red) stays on live
+	// backdrop blend instead of jumping early to red, then settles cleanly.
+	t.Run("crossfade-does-not-switch-early", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.PageMotion = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.draft.Background = &themes.Background{
+			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
+		}
+		a.wallpapers = newWallpaperCache()
+		for _, pair := range []struct {
+			u string
+			c color.RGBA
+		}{
+			{urlA, color.RGBA{0, 0, 255, 255}},
+			{urlB, color.RGBA{255, 0, 0, 255}},
+		} {
+			ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, pair.c), true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.wallpapers.putLocked(pair.u, ent)
+		}
+		a.sig.edgeFades.Set(true)
+
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
+				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+			})
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		ed.draft.Background.ImageURL = urlB
+		bumpSignal(a.sig.revThemeDraft)
+		tt.Frame()
+		tt.Advance(60 * time.Millisecond)
+		if a.wallpaperPresented.settled {
+			t.Fatal("expected wallpaperPresented.settled == false mid-crossfade")
+		}
+		mid := testImage(t, tt)
+		edgeMid, outMid := mid.RGBAAt(95, 99), mid.RGBAAt(105, 99)
+		if d := colorDeltaMax(edgeMid, outMid); d > 4 {
+			t.Fatalf("mid-crossfade edge %v diverged from live blended wallpaper %v (delta=%d)", edgeMid, outMid, d)
+		}
+		tt.Advance(time.Second)
+		if !a.wallpaperPresented.settled || !a.wallpaperPresented.ready {
+			t.Fatalf("expected settled & ready after crossfade, got %+v", a.wallpaperPresented)
+		}
+		settled := testImage(t, tt)
+		edgeEnd, outEnd := settled.RGBAAt(95, 99), settled.RGBAAt(105, 99)
+		if d := colorDeltaMax(edgeEnd, outEnd); d > 3 {
+			t.Fatalf("post-crossfade edge %v diverged from red wallpaper %v (delta=%d)", edgeEnd, outEnd, d)
+		}
+	})
+
+	// 3. Async blurDone (#4): switching blur 0 -> 22 repaints edge strip when
+	// background blur finishes and publishes via revWallpaperPresented.
+	t.Run("async-blur-updates-edge", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.PageMotion = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.draft.Background = &themes.Background{
+			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
+		}
+		a.wallpapers = newWallpaperCache()
+		ent, err := decodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.wallpapers.putLocked(urlA, ent)
+		a.sig.edgeFades.Set(true)
+
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
+				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+			})
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		ed.draft.Background.Blur = ptrFloat32(22)
+		bumpSignal(a.sig.revThemeDraft)
+		testwait.Until(t, 3*time.Second, "presentedWallpaper blurred ready", func() presentedWallpaper {
+			tt.Frame()
+			tt.Advance(20 * time.Millisecond)
+			return a.wallpaperPresented
+		}, func(ws presentedWallpaper) bool {
+			return ws.ready && !ws.isSharp
+		})
+		im := testImage(t, tt)
+		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(105, 99)
+		if d := colorDeltaMax(edge, outside); d > 4 {
+			t.Fatalf("post-async-blur edge %v diverged from blurred wallpaper %v (delta=%d)", edge, outside, d)
+		}
+	})
+
+	// 4. Transparent PNG sharp wallpaper (#5): alpha=0 composites over theme
+	// Ground rather than black.
+	t.Run("transparent-sharp-png-uses-ground", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.draft.Background = &themes.Background{
+			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
+		}
+		a.wallpapers = newWallpaperCache()
+		ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{}), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.wallpapers.putLocked(urlA, ent)
+		a.sig.edgeFades.Set(true)
+
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
+				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+			})
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		im := testImage(t, tt)
+		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(105, 99)
+		if d := colorDeltaMax(edge, outside); d > 3 {
+			t.Fatalf("transparent sharp PNG edge %v diverged from theme ground %v (delta=%d)", edge, outside, d)
+		}
+	})
+
+	// 5. Video detail ("album" key without panel, #6): fadeEdgesSolid("album")
+	// must NOT tint the wallpaper strip with opaque Ground.
+	t.Run("video-detail-album-key-has-no-panel-tint", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.draft.Background = &themes.Background{
+			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
+		}
+		a.wallpapers = newWallpaperCache()
+		ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.wallpapers.putLocked(urlA, ent)
+		a.sig.edgeFades.Set(true)
+
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
+				a.fadeEdgesSolid("album", list, st, func() s.Color { return adaptiveInk.Ground }, func() float32 { return 1 })
+			})
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		im := testImage(t, tt)
+		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(105, 99)
+		if d := colorDeltaMax(edge, outside); d > 3 {
+			t.Fatalf("video detail fadeEdgesSolid(\"album\") edge %v diverged from blue wallpaper %v (delta=%d)", edge, outside, d)
+		}
+	})
+
+	// 6. Window resize updates TexMap immediately on both scroll edge strips
+	// and sidebar glassTintSurface.
+	t.Run("window-resize-updates-texmap", func(t *testing.T) {
+		a, _ := newTestApp(remoteSettings())
+		a.Theme = "dark"
+		a.EdgeFades = true
+		a.ensureSignals()
+		ed := a.ensureThemeEditor()
+		ed.open = true
+		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.draft.Background = &themes.Background{
+			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
+		}
+		a.wallpapers = newWallpaperCache()
+		ent, err := decodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.wallpapers.putLocked(urlA, ent)
+		a.sig.edgeFades.Set(true)
+
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			a.wallpaperLayer()
+			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
+				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+			})
+			sb := ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(0), s.Width(20), s.Height(100))
+			a.glassTintSurface(sb, func() s.Color { return adaptiveInk.SidebarBg })
+		}, 160, 120)
+		defer tt.Close()
+		tt.SetDark(true)
+		for range 5 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		// Resize horizontally: at width=160 x=130 is in the right (red) half;
+		// at width=300 x=130 moves into the left (blue) half!
+		tt.Resize(300, 120)
+		tt.Frame()
+		tt.Frame()
+		im := testImage(t, tt)
+		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(101, 99)
+		if d := colorDeltaMax(edge, outside); d > 3 {
+			t.Fatalf("post-resize scroll edge %v diverged from wallpaper %v (delta=%d)", edge, outside, d)
+		}
+		sbPx := im.RGBAAt(130, 50)
+		if sbPx.B <= sbPx.R {
+			t.Fatalf("post-resize sidebar at x=130 still sampled stale right (red) half instead of left (blue) half: %v", sbPx)
+		}
+	})
 }

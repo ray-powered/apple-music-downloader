@@ -1378,6 +1378,38 @@ func wallpaperBlurKey(blur float32) int {
 	return max(1, int(blur*2+.5))
 }
 
+// presentedWallpaper is the single authoritative snapshot of what
+// wallpaperLayer currently presents on screen. Scroll edge strips and sidebar
+// glass read this directly instead of guessing cache keys or crossfade timers.
+type presentedWallpaper struct {
+	hi, lo  *ui.Bitmap
+	veil    style.Color
+	ground  style.Color
+	isSharp bool
+	settled bool
+	ready   bool
+}
+
+func (a *App) setWallpaperPresented(next presentedWallpaper) {
+	if a.wallpaperPresented == next {
+		return
+	}
+	a.wallpaperPresented = next
+	bumpSignal(a.sig.revWallpaperPresented)
+}
+
+func (wc *wallpaperCache) peekBlur(ent *wallpaperEntry, blur float32) *blur16Pair {
+	if wc == nil || ent == nil {
+		return nil
+	}
+	wc.mu.Lock()
+	defer wc.mu.Unlock()
+	if len(ent.small) == 0 || ent.sw <= 0 || ent.sh <= 0 {
+		return nil
+	}
+	return ent.blurred[wallpaperBlurKey(blur)]
+}
+
 // Coalesce slider input: one worker per image. Its completion invalidates
 // the live layer, which will request only the latest radius if it changed.
 func (wc *wallpaperCache) requestBlur(ent *wallpaperEntry, blur float32, onReady func()) *blur16Pair {
@@ -2800,6 +2832,8 @@ func (a *App) wallpaperLayer() {
 			alive = false
 			if a.wallLive != nil && a.wallLive[c] == liveState {
 				delete(a.wallLive, c)
+				a.wallpaperPresented = presentedWallpaper{}
+				c.Post(func() { bumpSignal(a.sig.revWallpaperPresented) })
 			}
 			releaseAllHolds()
 		})
@@ -3388,6 +3422,46 @@ func (a *App) wallpaperLayer() {
 			}
 			return false
 		})
+		fadeSettled := ui.NewMemo(func() bool {
+			return fadeAnim.Settled() && fadeAnim.Peek() >= 0.999 && outLayersSig.Get().n == 0
+		})
+		// Publish the authoritative currently-presented wallpaper state so
+		// scroll edge strips and sidebar glass stay locked to the exact live
+		// image, blur pair, and crossfade settlement without guessing cache
+		// keys or racing with background ensureFull/blur workers.
+		// Use ui.Watch so writing revWallpaperPresented stays outside MyGo's
+		// owned-write scope.
+		ui.Watch(func() presentedWallpaper {
+			_ = blurRev.Get()
+			blur16 := useBlur16.Get()
+			settled := fadeSettled.Get()
+			veil := veilMemo.Get()
+			rk := a.rawTokens(c)
+			ground := rk.Ground
+			switch {
+			case !settled:
+				return presentedWallpaper{veil: veil, ground: ground, settled: false, ready: false}
+			case blur16:
+				ent := currEntSig.Get()
+				if pair := a.wallpapers.peekBlur(ent, blurMemo.Get()); pair != nil && pair.hi != nil && pair.lo != nil {
+					return presentedWallpaper{
+						hi: pair.hi, lo: pair.lo, veil: veil, ground: ground,
+						isSharp: false, settled: true, ready: true,
+					}
+				}
+				return presentedWallpaper{veil: veil, ground: ground, settled: false, ready: false}
+			default:
+				if bmp, ok := currImgSig.Get().(*ui.Bitmap); ok && bmp != nil {
+					return presentedWallpaper{
+						hi: bmp, veil: veil, ground: ground,
+						isSharp: true, settled: true, ready: true,
+					}
+				}
+				return presentedWallpaper{veil: veil, ground: ground, settled: true, ready: false}
+			}
+		}, func(next, _ presentedWallpaper) {
+			a.setWallpaperPresented(next)
+		})
 
 		sharpOutOpacity := func(slot int) float32 {
 			out := outLayersSig.Get()
@@ -3482,9 +3556,9 @@ func (a *App) wallpaperLayer() {
 				// step stays float32-dithered without reallocating a cache FBO per frame;
 				// switch to a cached static layer once settled so steady frames pay zero
 				// shader cost.
-				fadeSettled := ui.NewMemo(func() bool {
+				blurSettled := ui.NewMemo(func() bool {
 					b := blendSig.Get()
-					return fadeAnim.Settled() && fadeAnim.Peek() >= 0.999 && outLayersSig.Get().n == 0 && b.currTarget > 0.5 && currEntSig.Get() != nil
+					return fadeSettled.Get() && b.currTarget > 0.5 && currEntSig.Get() != nil
 				})
 				drawBlur16 := func(p *ui.Painter, r ui.Rect, values *shader.Values, currPair, prevPair *blur16Pair, veil style.Color, wPrev, wCurr float32) {
 					if prevPair == nil {
@@ -3518,7 +3592,7 @@ func (a *App) wallpaperLayer() {
 						Vec4(wallpaperBlur16CurrMap, currMap[0], currMap[1], currMap[2], currMap[3])
 					wallpaperBlur16Shader.Draw(p, r, shader.Options{Values: values, Images: imgs})
 				}
-				ui.Show(fadeSettled.Get, func() {
+				ui.Show(blurSettled.Get, func() {
 					canvas := ui.Box().Key("wallpaper-blur16").Style(
 						style.Position(style.Absolute),
 						style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),

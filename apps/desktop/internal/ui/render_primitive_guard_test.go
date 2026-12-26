@@ -90,7 +90,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 
 		// --- MustCompileBackdrop (backdrop-sampling fragment shaders) ---
 		{"ui/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
-		{"ui/scroll.go", "MustCompileBackdrop"}:          1, // wallpaperGlass (float32 dithered composite on wallpaper themes only)
+		{"ui/scroll.go", "MustCompileBackdrop"}:          2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
 		{"ui/wallpaper.go", "MustCompileBackdrop"}:       1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
 		{"widgets/glow.go", "MustCompileBackdrop"}:       2, // glowOverBackdrop & feather (wallpaper ambient glow)
 		{"widgets/prism_glow.go", "MustCompileBackdrop"}: 1, // setup wizard prism backdrop (one-time onboarding)

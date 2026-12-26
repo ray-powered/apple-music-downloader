@@ -14,6 +14,7 @@ import (
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
+	"amdl/internal/themes"
 )
 
 func TestBrowserDemoSidebarKeepsAppSettings(t *testing.T) {
@@ -536,4 +537,58 @@ func TestTheLibraryItemFollowsTheAccountsWithoutVisitingSettings(t *testing.T) {
 	})
 	a.SyncStore()
 	until(func() bool { return a.Screen != ScreenLibrary && !tt.HasText("Library") })
+}
+
+// Regression test: under Album Glass wallpaper, ticking an active downloading
+// StageBar/AlbumBar in the sidebar must not allocate or redraw a full-sidebar
+// offscreen FBO (Layers == 0).
+func TestAlbumGlassSidebarStageBarAvoidsFullSidebarFBO(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	prefs := mode.DefaultSettings()
+	prefs.Mode = mode.Standalone
+	a, act := newTestApp(prefs)
+	a.Act = applyingActions{fakeActions: act, app: a}
+	a.Theme = "dark"
+	a.NoMotion = false
+	a.PageMotion = true
+	a.Store.Conn.Phase = client.Live
+	a.Store.SetActiveTheme(themes.Selection{ThemeID: "album-glass"})
+	a.Store.ApplySnapshot(client.DownloadList{
+		StatusCounts: domain.JobStatusCounts{Running: 1, Total: 1},
+		Downloads: []domain.Job{{
+			ID: "j-resolve", Type: "album", Status: domain.JobRunning,
+			Title: "Meisekiha", ArtistName: "MyGO!!!!!",
+			TotalItems: 0, CompletedItems: 0, CreatedAt: time.Date(2026, 11, 7, 18, 28, 0, 0, time.UTC),
+		}},
+	})
+	a.Store.Loaded = true
+	a.SyncStore()
+
+	tt := ui.NewTester(a.View, 1280, 800)
+	defer tt.Close()
+	tt.SetScale(1)
+	tt.SetDark(true)
+	a.Go(ScreenHome)
+	for range 8 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	// Unfocus the Home omnibox so only the sidebar resolving StageBar ticks.
+	tt.ClickAt(ui.Point{X: 300, Y: 100})
+	for range 20 {
+		tt.Advance(20 * time.Millisecond)
+	}
+
+	before := tt.Stats()
+	for range 10 {
+		tt.Advance(35 * time.Millisecond)
+	}
+	after := tt.Stats()
+	if painted := after.Painted - before.Painted; painted == 0 {
+		t.Fatal("expected live sidebar StageBar to tick and repaint during 350ms")
+	}
+	if layers := after.Layers - before.Layers; layers != 0 {
+		t.Fatalf("expected 0 offscreen FBO layers when sidebar StageBar ticks under Album Glass, got Layers=%d (Painted=%d)",
+			layers, after.Painted-before.Painted)
+	}
 }

@@ -595,9 +595,10 @@ type App struct {
 	// panelH is the height the tray panel was last fitted to.
 	panelH float32
 	// wallpapers caches decoded custom background image bitmaps.
-	wallpapers      *wallpaperCache
-	wallpaperErrURL string
-	wallpaperErrMsg string
+	wallpapers         *wallpaperCache
+	wallpaperPresented presentedWallpaper
+	wallpaperErrURL    string
+	wallpaperErrMsg    string
 	// themeEd holds the in-place Appearance Theme Studio live draft state.
 	themeEd *themeEditorState
 }

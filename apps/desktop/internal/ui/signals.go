@@ -135,22 +135,23 @@ type appSignals struct {
 
 	// Non-store domain revisions: Setup, Updater, and scoped per-feature UI
 	// form/drag revisions (each read only by its own feature subtree).
-	revSetup          *ui.Signal[uint64]
-	revUpdater        *ui.Signal[uint64]
-	revSettingsForm   *ui.Signal[uint64]
-	revOrderDrag      *ui.Signal[uint64]
-	revDRMDrag        *ui.Signal[uint64]
-	revQueueDrag      *ui.Signal[uint64]
-	revHookForm       *ui.Signal[uint64]
-	revRuleForm       *ui.Signal[uint64]
-	revTune           *ui.Signal[uint64]
-	revSearchUI       *ui.Signal[uint64]
-	revLibraryUI      *ui.Signal[uint64]
-	revThemeDraft     *ui.Signal[uint64]
-	revWallpaper      *ui.Signal[uint64]
-	revHeroShadow     *ui.Signal[uint64]
-	revWrapperConnect *ui.Signal[uint64]
-	revRoute          *ui.Signal[uint64]
+	revSetup              *ui.Signal[uint64]
+	revUpdater            *ui.Signal[uint64]
+	revSettingsForm       *ui.Signal[uint64]
+	revOrderDrag          *ui.Signal[uint64]
+	revDRMDrag            *ui.Signal[uint64]
+	revQueueDrag          *ui.Signal[uint64]
+	revHookForm           *ui.Signal[uint64]
+	revRuleForm           *ui.Signal[uint64]
+	revTune               *ui.Signal[uint64]
+	revSearchUI           *ui.Signal[uint64]
+	revLibraryUI          *ui.Signal[uint64]
+	revThemeDraft         *ui.Signal[uint64]
+	revWallpaper          *ui.Signal[uint64]
+	revWallpaperPresented *ui.Signal[uint64]
+	revHeroShadow         *ui.Signal[uint64]
+	revWrapperConnect     *ui.Signal[uint64]
+	revRoute              *ui.Signal[uint64]
 
 	// Per-key Config value signals created via ui.NewSignalFunc with
 	// slice/map-safe deep equality (never panicking on []any values).
@@ -297,6 +298,7 @@ func (a *App) ensureSignals() {
 	a.sig.revLibraryUI = ui.NewSignal(uint64(1))
 	a.sig.revThemeDraft = ui.NewSignal(uint64(1))
 	a.sig.revWallpaper = ui.NewSignal(uint64(1))
+	a.sig.revWallpaperPresented = ui.NewSignal(uint64(1))
 	a.sig.revHeroShadow = ui.NewSignal(uint64(1))
 	a.sig.revWrapperConnect = ui.NewSignal(uint64(1))
 	a.sig.revRoute = ui.NewSignal(a.routeResolveSeq)
