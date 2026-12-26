@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -799,7 +800,7 @@ func (a *App) artistFlyOverlay(_ ui.Element) {
 						HoldArt:     a.holdArt,
 						ArtKey:      artKey,
 						Image:       a.artistAvatarFallback(h),
-						Placeholder: hitPalette(h).Bg,
+						Placeholder: uikit.HitPalette(h).Bg,
 						Size:        f.dst.W,
 						Radius:      radiusFull,
 						Color:       1,

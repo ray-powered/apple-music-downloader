@@ -816,7 +816,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 				resolved := a.resolveTrackCredits(p.Current)
 				bylineMemo := ui.NewMemoFunc(func() artistByline {
 					return trackArtistByline(resolved())
-				}, artistByline.equal)
+				}, artistByline.Equal)
 				artistTextStyle := s.Of(s.FontSize(12.5), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 				ui.Dynamic(func() {
 					artistLinks = artistLinks[:0]
@@ -831,7 +831,7 @@ func (a *App) videoDeckContent(root ui.Element, travel *ui.Animated, header func
 								p.ToggleFullscreen()
 							}
 							p.expanded.Set(false)
-							a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.storefront)
+							a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.Storefront)
 						},
 						func(el ui.Element) {
 							artistLinks = append(artistLinks, el)

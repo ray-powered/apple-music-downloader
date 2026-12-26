@@ -380,7 +380,7 @@ func (a *App) screenPalette(s Screen) Palette {
 	case ScreenRecognize:
 		r := &a.Store.Recognize
 		if r.Result != nil && r.Result.Matched && r.Result.Song != nil && r.Err == "" {
-			return hitPalette(*r.Result.Song)
+			return uikit.HitPalette(*r.Result.Song)
 		}
 	case ScreenQueue:
 		if j := a.heroJob(); j != nil {

@@ -415,7 +415,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 				a.flySourceTextFn(func() ui.Element {
 					return a.artistText(byline, func() s.Color { return s.Palette.Accent }).Style(s.FontSize(heroBy))
 				}, func() ui.Span {
-					return ui.Span{Text: byline().text, Style: s.FontSize(heroBy)}
+					return ui.Span{Text: byline().Text, Style: s.FontSize(heroBy)}
 				}, from, partArtist, hc.meta.Get, 1)
 			})
 		})

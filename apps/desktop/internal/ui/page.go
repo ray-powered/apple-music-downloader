@@ -275,11 +275,11 @@ func (a *App) backLabel() string {
 	if top, ok := a.peekNavEntry(); ok {
 		switch top.kind {
 		case navEntryArtist:
-			if name := firstNonEmptyStr(top.title, top.hit.Name, s.Search.Artist.Artist.Name); name != "" {
+			if name := uikit.FirstNonEmptyStr(top.title, top.hit.Name, s.Search.Artist.Artist.Name); name != "" {
 				return clip(name, 28)
 			}
 		case navEntryAlbum:
-			if name := firstNonEmptyStr(top.title, top.hit.Name); name != "" {
+			if name := uikit.FirstNonEmptyStr(top.title, top.hit.Name); name != "" {
 				return clip(name, 28)
 			}
 		}
@@ -1116,17 +1116,17 @@ func (a *App) pageHead(l heroLayout, p *store.AlbumPage, j *store.Job, pal Palet
 	var kind string
 	switch {
 	case album && p.Kind() == domain.ResourcePlaylist:
-		kind, h.title, h.byline.text = "Playlist", f.title, f.artist
+		kind, h.title, h.byline.Text = "Playlist", f.title, f.artist
 	case album:
 		kind, h.title = store.AlbumKind(f.title)
-		h.byline.text = f.artist
+		h.byline.Text = f.artist
 		if p.Status == store.SearchReady {
 			al := p.Album
-			h.byline.storefront = cmp.Or(al.Storefront, p.Storefront, store.LinkStorefront(al.ArtistURL))
-			h.byline = h.byline.withCredits(al.ArtistCredits)
+			h.byline.Storefront = cmp.Or(al.Storefront, p.Storefront, store.LinkStorefront(al.ArtistURL))
+			h.byline = h.byline.WithCredits(al.ArtistCredits)
 		}
 	default:
-		kind, h.title, h.byline.text = j.Kind(), j.Name(), j.By()
+		kind, h.title, h.byline.Text = j.Kind(), j.Name(), j.By()
 	}
 	h.kicker = locales.MediaKind(kind)
 	if !album && j.IsMusicVideo() {
@@ -1143,8 +1143,8 @@ func (a *App) pageHead(l heroLayout, p *store.AlbumPage, j *store.Job, pal Palet
 	}
 	if it != nil {
 		h.quality, h.hi = qualitySpec(it.Codec, it.BitDepth, it.SampleRate, it.Bitrate)
-	} else if hints := qualityHints(f.traits); len(hints) > 0 {
-		h.quality, h.hi, h.hints = localizeQualityHint(hints[0]), hints[0] == "Hi-Res Lossless", hints[1:]
+	} else if hints := uikit.QualityHints(f.traits); len(hints) > 0 {
+		h.quality, h.hi, h.hints = uikit.LocalizeQualityHint(hints[0]), hints[0] == "Hi-Res Lossless", hints[1:]
 	}
 	h.alacBadge, h.alacWarn = albumALACStatusBadge(p, j)
 	h.fallbackBadge, h.fallbackWarn = albumFallbackBadge(p, j)
@@ -1367,7 +1367,7 @@ func (a *App) pageFiguresWith(l heroLayout, p *store.AlbumPage, j *store.Job, f 
 		}
 		return []figure{{name: locales.AlbumFigureArtists(), value: count}, length, where, n}
 	}
-	return []figure{a.releaseFigureWith(l, f.releaseDate, wc), {name: locales.AlbumFigureGenre(), value: firstNonEmptyStr(f.genre, "—")}, length, n}
+	return []figure{a.releaseFigureWith(l, f.releaseDate, wc), {name: locales.AlbumFigureGenre(), value: uikit.FirstNonEmptyStr(f.genre, "—")}, length, n}
 }
 
 // jobTracks is how many of a run's tracks are on disk and how many it

@@ -638,7 +638,7 @@ func TestPageArtistAllowsMusicVideoJob(t *testing.T) {
 		got = line()
 	}, 800, 600)
 	t.Cleanup(tt.Close)
-	if len(got.credits) != 1 || got.credits[0].ID != "1490256993" || got.credits[0].Name != "YOASOBI" || got.storefront != "jp" {
+	if len(got.Credits) != 1 || got.Credits[0].ID != "1490256993" || got.Credits[0].Name != "YOASOBI" || got.Storefront != "jp" {
 		t.Fatalf("jobByline(music-video) = %+v, want artist 1490256993 in jp", got)
 	}
 }

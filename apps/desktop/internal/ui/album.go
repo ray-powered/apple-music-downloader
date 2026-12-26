@@ -806,15 +806,15 @@ func (a *App) albumPageHit(p *store.AlbumPage) client.SearchHit {
 func albumOf(p *store.AlbumPage) albumFacts {
 	h := p.Hit
 	f := albumFacts{title: h.Name, artist: h.ArtistName, artwork: h.ArtworkURL, genre: h.Genre, traits: h.AudioTraits,
-		explicit: h.ContentRating == "explicit", tracks: h.TrackCount, pal: hitPalette(h)}
+		explicit: h.ContentRating == "explicit", tracks: h.TrackCount, pal: uikit.HitPalette(h)}
 	date := h.ReleaseDate
 	if p.Status == store.SearchReady {
 		al := p.Album
-		f.title = firstNonEmptyStr(al.Title, f.title)
-		f.artist = firstNonEmptyStr(al.ArtistName, f.artist)
-		f.artwork = firstNonEmptyStr(al.ArtworkURL, f.artwork)
-		f.genre = firstNonEmptyStr(al.Genre, f.genre)
-		date = firstNonEmptyStr(al.ReleaseDate, date)
+		f.title = uikit.FirstNonEmptyStr(al.Title, f.title)
+		f.artist = uikit.FirstNonEmptyStr(al.ArtistName, f.artist)
+		f.artwork = uikit.FirstNonEmptyStr(al.ArtworkURL, f.artwork)
+		f.genre = uikit.FirstNonEmptyStr(al.Genre, f.genre)
+		date = uikit.FirstNonEmptyStr(al.ReleaseDate, date)
 		if len(al.AudioTraits) > 0 {
 			f.traits = al.AudioTraits
 		}
@@ -828,7 +828,7 @@ func albumOf(p *store.AlbumPage) albumFacts {
 		}
 	}
 	f.releaseDate = date
-	f.title = firstNonEmptyStr(f.title, locales.KindAlbum())
+	f.title = uikit.FirstNonEmptyStr(f.title, locales.KindAlbum())
 	return f
 }
 
@@ -1130,7 +1130,7 @@ func trackNamesStyledFn(title func() string, explicit bool, titleCol func() styl
 			}
 			ui.Text(title).Style(attrs...)
 			if explicit {
-				explicitBadge()
+				uikit.ExplicitBadge()
 			}
 		})
 		ui.Show(func() bool { return sub() != "" }, func() {
@@ -1577,7 +1577,7 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 							}),
 						)
 						if initial.ContentRating == "explicit" {
-							explicitBadge()
+							uikit.ExplicitBadge()
 						}
 					})
 					ui.Show(func() bool { return subTextMemo.Get() != "" }, func() {

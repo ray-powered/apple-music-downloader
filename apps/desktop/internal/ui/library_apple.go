@@ -183,8 +183,8 @@ func (a *App) appleGridStageWith(stage func() appleStageKey, filter func() strin
 		n := 1 + int(height/appleSongRowHeight)
 		if next.kind != "songs" {
 			w := width - 2*libraryPadX
-			size = tileSize(w)
-			cols = min(maxAppleGridCols, tileColumns(w))
+			size = uikit.TileSize(w)
+			cols = min(maxAppleGridCols, uikit.TileColumns(w))
 			n = (1 + int(height/(size+appleGridRowChrome))) * cols
 		}
 		n = min(n, len(items))
@@ -658,7 +658,7 @@ func appleSyncProgress(st *client.AppleLibraryAccountStatus) appleSyncProgressSn
 		if frac > 0.99 {
 			frac = 0.99
 		}
-		detail := joinParts(parts)
+		detail := uikit.JoinParts(parts)
 		if detail == "" {
 			detail = locales.LibrarySyncingLists()
 		}
@@ -827,7 +827,7 @@ func (a *App) appleReadingSkeleton(kind string) {
 				return
 			}
 			width := ui.Untrack(a.pageWidth) - 2*padX
-			cols, size := tileColumns(width), tileSize(width)
+			cols, size := uikit.TileColumns(width), uikit.TileSize(width)
 			if cols <= 0 {
 				cols = 1
 			}
@@ -1220,10 +1220,10 @@ func appleGridEstimatedRowHeightFor(kind string, listWidth float32) float32 {
 	}
 	if kind == "music-videos" {
 		cols := groupColumns("music-videos", w)
-		sz := gridCellWidth(w, tileGap, cols)
+		sz := uikit.GridCellWidth(w, tileGap, cols)
 		return sz*9/16 + appleGridRowChrome
 	}
-	return tileSize(w) + appleGridRowChrome
+	return uikit.TileSize(w) + appleGridRowChrome
 }
 
 const maxAppleGridCols = 16
@@ -1244,7 +1244,7 @@ func (a *App) appleGridFor(acct, kind string, curFilter func() string, filterCac
 
 	colsMemo := ui.NewMemo(func() int {
 		w := a.pageWidth() - 2*a.libraryGutterX()
-		cols := tileColumns(w)
+		cols := uikit.TileColumns(w)
 		if wide {
 			cols = groupColumns("music-videos", w)
 		}
@@ -1259,9 +1259,9 @@ func (a *App) appleGridFor(acct, kind string, curFilter func() string, filterCac
 	tileSz := ui.NewMemo(func() float32 {
 		w := a.pageWidth() - 2*a.libraryGutterX()
 		if wide {
-			return gridCellWidth(w, tileGap, colsMemo.Get())
+			return uikit.GridCellWidth(w, tileGap, colsMemo.Get())
 		}
-		return tileSize(w)
+		return uikit.TileSize(w)
 	})
 
 	rows := ui.NewMemoFunc(func() []appleGridRow {
@@ -1425,7 +1425,7 @@ func (a *App) appleTile(kind string, curItem func() domain.AppleLibraryItem, siz
 				a.Sync()
 			})
 			open.Children(func() {
-				coverBorder := lightCoverBorder()
+				coverBorder := uikit.LightCoverBorder()
 				cover := widgets.Cover{
 					HoldArt:     a.holdArt,
 					ArtKey:      artKey,
@@ -1842,7 +1842,7 @@ func appleSongSubtitle(cur domain.AppleLibraryItem) string {
 	if cur.AlbumName == "" {
 		return cur.ArtistName
 	}
-	return joinParts([]string{cur.ArtistName, cur.AlbumName})
+	return uikit.JoinParts([]string{cur.ArtistName, cur.AlbumName})
 }
 
 // appleRow is an Apple library song: its cover, title, artist and album,

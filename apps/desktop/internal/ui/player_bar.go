@@ -11,31 +11,13 @@ import (
 	"amdl/apps/desktop/locales"
 )
 
-// The resting pair has the same 0.46 em spacing as the animated arrows.
-// One nonzero fill keeps their overlapping tips at the same opacity.
-const skipRightPath = " 5.18q0-1.85 1.55-.92l7.56 4.83q1.35.91 0 1.82l-7.56 4.83q-1.55.93-1.55-.92Z"
-
-var (
-	icPlayerPlay  = fluent("M4.25 3.64c0-1.17 1.27-1.9 2.28-1.31l10.8 6.36c1 .59 1 2.03 0 2.62l-10.8 6.36c-1.01.59-2.28-.14-2.28-1.31Z")
-	icPlayerPause = icon(`<g fill="currentColor" stroke="none"><rect x="3" y="2" width="3.7" height="12" rx="1.1"/><rect x="9.3" y="2" width="3.7" height="12" rx="1.1"/></g>`)
-	icSkipRight   = fluent("M5.4" + skipRightPath)
-	icNext        = fluent("M.8" + skipRightPath + "M10" + skipRightPath)
-	icSkipLeft    = fluent("M14.6 5.18q0-1.85-1.55-.92L5.49 9.09q-1.35.91 0 1.82l7.56 4.83q1.55.93 1.55-.92Z")
-	icShuffleDown = icon(`<path d="M2 4h1.5c3 0 5 8 8 8H14m-2-2 2 2-2 2"/>`)
-	icShuffleUp   = icon(`<path d="M2 12h1.5c1 0 1.7-.8 2.5-2m4-4c.8-1.3 1.5-2 2-2h2m-2-2 2 2-2 2"/>`)
-	icSpeaker     = icon(`<path d="M2 6h2l4-3v10l-4-3H2z"/>`)
-	icWaveNear    = icon(`<path d="M11 6q1.5 2 0 4"/>`)
-	icWaveFar     = icon(`<path d="M13 4q3 4 0 8"/>`)
-	icMuteMark    = icon(`<path d="M11 6l3 4m0-4-3 4"/>`)
-)
-
 func (a *App) playerExpanded() bool {
 	return a.Player != nil && (a.Player.expanded.Get() || a.Player.present.Get())
 }
 
 func (a *App) playerCover(t listening.Track, size float32) {
 	widgets.Cover{ArtTemplate: t.Cover, ArtPx: max(76, int(size*2)), Image: a.Art.Preview(t.Cover), HoldArt: a.holdArt, ArtKey: artKey,
-		Placeholder: adaptiveInk.Track, Size: size, Radius: min(size/8, 14), Color: 1, Border: lightCoverBorder()}.Show()
+		Placeholder: adaptiveInk.Track, Size: size, Radius: min(size/8, 14), Color: 1, Border: uikit.LightCoverBorder()}.Show()
 }
 
 const (
@@ -114,7 +96,7 @@ func (a *App) playerSlot(gap ui.Element) {
 								return s.Hex("#0B0D12")
 							}
 							return adaptiveInk.Wash
-						}), s.BorderWidth(1), s.BorderColor(lightCoverBorder()),
+						}), s.BorderWidth(1), s.BorderColor(uikit.LightCoverBorder()),
 						s.Cursor(s.CursorPointer),
 						s.Align(s.Center), s.Justify(s.Center),
 						s.When(p.present.Get, s.Opacity(0)),

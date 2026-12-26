@@ -9,7 +9,6 @@ import (
 )
 
 func icon(body string) *ui.SVG { return uitheme.Icon(body) }
-func fluent(d string) *ui.SVG  { return uitheme.Fluent(d) }
 
 var icQueue = uitheme.IcQueue
 var icSettings = uitheme.IcSettings
@@ -61,6 +60,17 @@ var icSpatial = uitheme.IcSpatial
 var icRecognize = uitheme.IcRecognize
 var icMic = uitheme.IcMic
 var icShield = uitheme.IcShield
+var icPlayerPlay = uitheme.IcPlayerPlay
+var icPlayerPause = uitheme.IcPlayerPause
+var icSkipRight = uitheme.IcSkipRight
+var icNext = uitheme.IcNext
+var icSkipLeft = uitheme.IcSkipLeft
+var icShuffleDown = uitheme.IcShuffleDown
+var icShuffleUp = uitheme.IcShuffleUp
+var icSpeaker = uitheme.IcSpeaker
+var icWaveNear = uitheme.IcWaveNear
+var icWaveFar = uitheme.IcWaveFar
+var icMuteMark = uitheme.IcMuteMark
 
 const sidebarWidth = uitheme.SidebarWidth
 const compactContent = uitheme.CompactContent

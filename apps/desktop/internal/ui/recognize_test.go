@@ -21,6 +21,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	recognizeui "amdl/apps/desktop/internal/ui/recognize"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -1027,7 +1028,7 @@ func TestRecognizeSourceDownloadStateAndSearchFallback(t *testing.T) {
 			m, _ := a.Store.HitMark(ed)
 			return submits.Load() == 2 && m == store.MarkDone
 		})
-		if _, ok := tt.Find(a.tileActionLabel(tileLabelInLibraryAgain, ed.AlbumName)); !ok || !tt.HasText(recognizeFacts("2023", a.songLength(ed.DurationMS), locales.RecognizeDownloaded())) {
+		if _, ok := tt.Find(a.tileActionLabel(tileLabelInLibraryAgain, ed.AlbumName)); !ok || !tt.HasText(recognizeui.RecognizeFacts("2023", a.songLength(ed.DurationMS), locales.RecognizeDownloaded())) {
 			t.Fatalf("edition did not reflect MarkDone: texts=%v", tt.Texts())
 		}
 		tt.Resize(390, 844)

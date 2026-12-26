@@ -40,7 +40,7 @@ func (a *App) playerCredits(line s.Attr) {
 				byline := trackArtistByline(t)
 				a.playerArtistLinks("player-artist", byline, line, artistSize, true, nil, func(cr client.ArtistCredit) {
 					p.expanded.Set(false)
-					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, byline.storefront)
+					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, byline.Storefront)
 				}, nil)
 				if both {
 					ui.Text("—").Style(line, s.Margin(0, 5), s.TextColor(deckMuted), s.NoShrink(true))

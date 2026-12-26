@@ -919,11 +919,11 @@ func (a *App) homeKeys() {
 func (a *App) homePalette() Palette {
 	s := a.Store
 	if s.Search.Artist.ID != "" {
-		if p := hitPalette(s.Search.Artist.Artist); p.OK {
+		if p := uikit.HitPalette(s.Search.Artist.Artist); p.OK {
 			return p
 		}
 		for _, h := range s.Search.Artist.Albums.Items {
-			if p := hitPalette(h); p.OK {
+			if p := uikit.HitPalette(h); p.OK {
 				return p
 			}
 		}
@@ -938,7 +938,7 @@ func (a *App) homePalette() Palette {
 	}
 	if len(s.Omni.Links) == 0 {
 		for _, h := range s.Search.ShownHits() {
-			if p := hitPalette(h); p.OK {
+			if p := uikit.HitPalette(h); p.OK {
 				return p
 			}
 		}

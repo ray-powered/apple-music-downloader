@@ -37,18 +37,9 @@ func pageHero(page float32, compact bool) heroLayout {
 	return l
 }
 
-// heroPad is the room left and right of the head, and heroBottom under
-// it; pageCover is the head's cover at its largest.
-const heroPad, heroBottom, pageCover = 32, 22, 248
-
 // height is the head's: its column never runs taller than the cover
 // (titleSize).
 func (l heroLayout) height() float32 { return l.top + l.cover + heroBottom }
-
-// heroArtist is the size of the head's artists; heroColGap is the minimum gap
-// between the top block and the bottom band (SpaceBetween expands it whenever
-// the column has room); heroTopGap separates kicker, title, and artist rows.
-const heroArtist, heroColGap, heroTopGap = 17, 8, 12
 
 // titleFor is the title's size on one line: smaller as a title runs
 // longer.
@@ -268,7 +259,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 				ui.DynamicOn(func() titleKey {
 					h := spec()
 					l := layoutFn()
-					size, wrapped := l.titleSize(a.uiCtx(), h.title, h.byline.text)
+					size, wrapped := l.titleSize(a.uiCtx(), h.title, h.byline.Text)
 					return titleKey{raw: h.title, wrapped: wrapped, size: size}
 				}, func(tk titleKey) {
 					titleEl := uikit.Display(tk.wrapped, tk.size).Key("title:"+tk.raw).Style(style.TextColor(titleCol), style.MaxLines(2), style.Ellipsis("…"))
@@ -276,7 +267,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 					a.flyText(titleEl, partTitle, uikit.DisplaySpan(tk.raw, tk.size), titleCol, roomFn)
 				})
 				ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(true), style.MinWidth(0)).Children(func() {
-					ui.DynamicOn(func() string { return spec().byline.text }, func(name string) {
+					ui.DynamicOn(func() string { return spec().byline.Text }, func(name string) {
 						if name == "" {
 							return
 						}
@@ -341,7 +332,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 							ui.For(func() []string {
 								return spec().hints
 							}, func(q string) string { return q }, func(q string) {
-								el := uikit.TagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
+								el := uikit.TagFn(uikit.LocalizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
 								a.restFadeTransition(el)
 							})
 							type alacBadgeKey struct {
@@ -387,7 +378,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 							ui.Show(func() bool {
 								return spec().explicit
 							}, func() {
-								el := explicitBadge().Key("explicit")
+								el := uikit.ExplicitBadge().Key("explicit")
 								a.restFadeTransition(el)
 							})
 						})
@@ -416,9 +407,6 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 		})
 	})
 }
-
-// mobileHeroCover is the centered artwork size on phone Album Detail.
-const mobileHeroCover = 208
 
 // collectionHeroMobile renders the Apple Music-style centered album header
 // used on narrow phone screens (< 640 DIP): artwork, title/artist, a single
@@ -466,7 +454,7 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 				)
 			})
 			ui.DynamicOn(func() string {
-				return spec().byline.text
+				return spec().byline.Text
 			}, func(name string) {
 				if name == "" {
 					return
@@ -500,7 +488,7 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 				ui.For(func() []string {
 					return spec().hints
 				}, func(q string) string { return q }, func(q string) {
-					uikit.TagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
+					uikit.TagFn(uikit.LocalizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
 				})
 				type alacBadgeKey struct {
 					badge string
@@ -539,7 +527,7 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 				ui.Show(func() bool {
 					return spec().explicit
 				}, func() {
-					explicitBadge().Key("explicit")
+					uikit.ExplicitBadge().Key("explicit")
 				})
 			})
 		})

@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -243,10 +244,10 @@ func TestStatusBoardTilesOpenTheirSections(t *testing.T) {
 
 func TestSearchHitRowsSayWhatTheirTypeHas(t *testing.T) {
 	t.Parallel()
-	if got := qualityHints([]string{"atmos", "lossless", "hi-res-lossless", "lossy-stereo"}); strings.Join(got, ",") != "Hi-Res Lossless,Dolby Atmos" {
+	if got := uikit.QualityHints([]string{"atmos", "lossless", "hi-res-lossless", "lossy-stereo"}); strings.Join(got, ",") != "Hi-Res Lossless,Dolby Atmos" {
 		t.Errorf("hints %v", got)
 	}
-	if got := qualityHints([]string{"lossy-stereo"}); len(got) != 0 {
+	if got := uikit.QualityHints([]string{"lossy-stereo"}); len(got) != 0 {
 		t.Errorf("lossy hints %v", got)
 	}
 	if got := shortHints([]string{"atmos", "hi-res-lossless"}, 200); got != "Hi-Res · Atmos" {

@@ -484,7 +484,7 @@ func (a *App) notchSubtitle(openMain func(expand bool)) {
 	resolved := a.resolveTrackCredits(p.Current)
 	bylineMemo := ui.NewMemoFunc(func() artistByline {
 		return trackArtistByline(resolved())
-	}, artistByline.equal)
+	}, artistByline.Equal)
 	type notchSubMode uint8
 	const (
 		notchSubArtist notchSubMode = iota
@@ -516,13 +516,13 @@ func (a *App) notchSubtitle(openMain func(expand bool)) {
 		default:
 			ui.Dynamic(func() {
 				b := bylineMemo.Get()
-				if b.text == "" {
+				if b.Text == "" {
 					ui.Text(" ").Style(textStyle, s.TextColor(deckMuted))
 					return
 				}
 				a.playerArtistLinks("notch-artist", b, textStyle, s.Of(s.MinWidth(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start)), false, nil, func(cr client.ArtistCredit) {
 					p.expanded.Set(false)
-					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.storefront)
+					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.Storefront)
 					openMain(false)
 				}, nil)
 			})

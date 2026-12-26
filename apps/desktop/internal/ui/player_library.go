@@ -50,7 +50,7 @@ func appleSongHit(it domain.AppleLibraryItem) client.SearchHit {
 }
 
 func appleSongEntry(account string, it domain.AppleLibraryItem) string {
-	id := firstNonEmptyStr(it.ID, it.CatalogID)
+	id := uikit.FirstNonEmptyStr(it.ID, it.CatalogID)
 	if id == "" {
 		return ""
 	}
@@ -71,7 +71,7 @@ func (a *App) appleSongTrack(it domain.AppleLibraryItem, account string) listeni
 		Album:      h.AlbumName,
 		Cover:      h.ArtworkURL,
 		Account:    account,
-		Storefront: firstNonEmptyStr(a.Store.PlaybackStorefront(h.URL, account), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(a.Store.PlaybackStorefront(h.URL, account), a.Store.SearchRegion()),
 		Duration:   time.Duration(h.DurationMS) * time.Millisecond,
 	}
 	t.AlbumID = songAlbumID(h.AlbumID, h.ID, h.URL)
@@ -154,7 +154,7 @@ func (a *App) playAppleLibraryVideo(it domain.AppleLibraryItem) {
 		Album:      it.AlbumName,
 		Cover:      it.ArtworkURL,
 		Account:    account,
-		Storefront: firstNonEmptyStr(a.Store.PlaybackStorefront(it.URL, account), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(a.Store.PlaybackStorefront(it.URL, account), a.Store.SearchRegion()),
 		Duration:   time.Duration(it.DurationMS) * time.Millisecond,
 		IsVideo:    true,
 	}

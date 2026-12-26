@@ -18,6 +18,15 @@ func windowApp(c *ui.Context) *App {
 	return a
 }
 
+type artistByline = uikit.ArtistByline
+
+const heroPad = uikit.HeroPad
+const heroBottom = uikit.HeroBottom
+const pageCover = uikit.PageCover
+const heroArtist = uikit.HeroArtist
+const heroColGap = uikit.HeroColGap
+const heroTopGap = uikit.HeroTopGap
+const mobileHeroCover = uikit.MobileHeroCover
 const trackRowHeight = uikit.TrackRowHeight
 const trackControl = uikit.TrackControl
 const trackPadX = uikit.TrackPadX
@@ -50,6 +59,14 @@ const videoTileMin = uikit.VideoTileMin
 const videoRadius = uikit.VideoRadius
 const videoCaptionGap = uikit.VideoCaptionGap
 const videoCaptionHeight = uikit.VideoCaptionHeight
+const tileTitleLineH = uikit.TileTitleLineH
+const tileSubLineH = uikit.TileSubLineH
+const tileTextGap = uikit.TileTextGap
+const tileTextBlockH = uikit.TileTextBlockH
+const tileControlSize = uikit.TileControlSize
+
+type tileControlKey = uikit.TileControlKey
+
 const trackStateWidth = uikit.TrackStateWidth
 const trackInset = uikit.TrackInset
 const trackPadY = uikit.TrackPadY
@@ -80,7 +97,6 @@ type buttonKind = uikit.ButtonKind
 const buttonPlain = uikit.ButtonPlain
 const buttonPrimary = uikit.ButtonPrimary
 const buttonGhost = uikit.ButtonGhost
-const buttonPill = uikit.ButtonPill
 const buttonOnArt = uikit.ButtonOnArt
 
 func button(kind buttonKind, text string, ic *ui.SVG) ui.Element { return uikit.Button(kind, text, ic) }

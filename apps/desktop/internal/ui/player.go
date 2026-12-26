@@ -19,6 +19,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -1007,12 +1008,12 @@ func albumPageOrigin(page *store.AlbumPage) listening.Origin {
 				Version:   page.From.Version,
 			}
 		}
-		if id := firstNonEmptyStr(page.Album.ID, page.ID); id != "" {
+		if id := uikit.FirstNonEmptyStr(page.Album.ID, page.ID); id != "" {
 			return listening.Origin{Kind: listening.OriginPlaylist, ID: id}
 		}
 		return listening.Origin{}
 	}
-	if id := firstNonEmptyStr(page.Album.ID, page.ID); id != "" {
+	if id := uikit.FirstNonEmptyStr(page.Album.ID, page.ID); id != "" {
 		return listening.Origin{Kind: listening.OriginAlbum, ID: id}
 	}
 	return listening.Origin{}
@@ -1053,10 +1054,10 @@ func (a *App) pageQueue(page *store.AlbumPage, index int, byAdam map[string]*dom
 		return nil, -1
 	}
 	album := albumOf(page)
-	bg := firstNonEmptyStr(page.Album.ArtworkBgColor, page.Hit.ArtworkBgColor)
-	sf := firstNonEmptyStr(page.Album.Storefront, page.Storefront, a.Store.SearchRegion())
+	bg := uikit.FirstNonEmptyStr(page.Album.ArtworkBgColor, page.Hit.ArtworkBgColor)
+	sf := uikit.FirstNonEmptyStr(page.Album.Storefront, page.Storefront, a.Store.SearchRegion())
 	origin := albumPageOrigin(page)
-	albumID := firstNonEmptyStr(page.Album.ID, page.ID)
+	albumID := uikit.FirstNonEmptyStr(page.Album.ID, page.ID)
 	// A playlist's title and curator are not a song's album and artist.
 	if page.Kind() == domain.ResourcePlaylist {
 		album.title, album.artist, album.motion = "", "", ""
@@ -1081,13 +1082,13 @@ func (a *App) pageQueue(page *store.AlbumPage, index int, byAdam map[string]*dom
 					artistID = t.ArtistCredits[0].ID
 				}
 			} else if albumID != "" && (t.ArtistName == "" || t.ArtistName == page.Album.ArtistName) {
-				artistID = firstNonEmptyStr(page.Album.ArtistID, page.Hit.ArtistID)
+				artistID = uikit.FirstNonEmptyStr(page.Album.ArtistID, page.Hit.ArtistID)
 				artistCredits = ampCredits(page.Album.ArtistCredits)
 			}
 			q = append(q, listening.Track{
-				Entry: albumEntry(page.ID, i), ID: t.ID, Title: t.Name, Artist: firstNonEmptyStr(t.ArtistName, album.artist),
-				Album: firstNonEmptyStr(t.AlbumName, album.title), Cover: art, Background: color, Motion: album.motion,
-				Storefront: firstNonEmptyStr(store.LinkStorefront(t.URL), sf), Account: page.From.Account,
+				Entry: albumEntry(page.ID, i), ID: t.ID, Title: t.Name, Artist: uikit.FirstNonEmptyStr(t.ArtistName, album.artist),
+				Album: uikit.FirstNonEmptyStr(t.AlbumName, album.title), Cover: art, Background: color, Motion: album.motion,
+				Storefront: uikit.FirstNonEmptyStr(store.LinkStorefront(t.URL), sf), Account: page.From.Account,
 				AlbumID: songAlbumID(albumID, t.ID, t.URL), ArtistID: artistID, ArtistCredits: artistCredits,
 				Duration: time.Duration(t.DurationMS) * time.Millisecond, Origin: origin, IsVideo: t.Kind == "music-video",
 				Atmos: listening.AtmosHintFromTraits(t.AudioTraits),
@@ -1118,13 +1119,13 @@ func (a *App) jobQueue(item string) ([]listening.Track, int) {
 		if t.ID == item {
 			start = len(q)
 		}
-		art := firstNonEmptyStr(t.ArtworkURL, j.ArtworkURL)
+		art := uikit.FirstNonEmptyStr(t.ArtworkURL, j.ArtworkURL)
 		var bg string
 		if art == j.ArtworkURL {
 			bg = j.ArtworkBgColor
 		}
 		q = append(q, listening.Track{Entry: t.ID, ID: t.AdamID, Title: t.Title, Artist: t.Artist, Album: t.Album, Cover: art, Background: bg, Motion: master,
-			Storefront: firstNonEmptyStr(j.Storefront, a.Store.SearchRegion()), AlbumID: albumID, Duration: time.Duration(t.DurationMS) * time.Millisecond, Origin: origin, IsVideo: t.Kind == "music-video"})
+			Storefront: uikit.FirstNonEmptyStr(j.Storefront, a.Store.SearchRegion()), AlbumID: albumID, Duration: time.Duration(t.DurationMS) * time.Millisecond, Origin: origin, IsVideo: t.Kind == "music-video"})
 	}
 	return q, start
 }
@@ -1158,7 +1159,7 @@ func (a *App) playSong(h client.SearchHit, account string) {
 // A recognized track can carry a storefront separately from its catalog link.
 // Keep the original URL intact for album and library resolution.
 func (a *App) songStorefront(h client.SearchHit, account, fallback string) string {
-	return firstNonEmptyStr(a.Store.PlaybackStorefront(h.URL, account), strings.ToLower(strings.TrimSpace(fallback)), a.Store.SearchRegion())
+	return uikit.FirstNonEmptyStr(a.Store.PlaybackStorefront(h.URL, account), strings.ToLower(strings.TrimSpace(fallback)), a.Store.SearchRegion())
 }
 
 func (a *App) playSongSynced(h client.SearchHit, account, fallback string, anchor player.SyncAnchor) {

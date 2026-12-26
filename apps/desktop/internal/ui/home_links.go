@@ -330,7 +330,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 								Wide:        ck.video,
 								Radius:      rad,
 								Color:       1,
-								Border:      lightCoverBorder(),
+								Border:      uikit.LightCoverBorder(),
 							}
 						})
 						if ck.video {
@@ -400,7 +400,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 							}).Style(style.FontSize(13.5), style.FontWeight(600), style.Ellipsis("…"), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 						}
 						ui.Show(explicitMemo.Get, func() {
-							explicitBadge()
+							uikit.ExplicitBadge()
 						})
 					})
 					ui.Text(facts).Style(metaTextStyle(11), style.TextColor(adaptiveInk.Faint), style.Ellipsis("…"), style.SingleLine(true))
@@ -538,7 +538,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 					for i := range sh.count {
 						sec := sh.items[i]
 						secID := sec.ID
-						label := locales.ArtistSectionLabel(sec.ID, firstNonEmptyStr(sec.Label, domain.ArtistSectionLabel(sec.ID)))
+						label := locales.ArtistSectionLabel(sec.ID, uikit.FirstNonEmptyStr(sec.Label, domain.ArtistSectionLabel(sec.ID)))
 						selected := sec.Selected
 						bg := adaptiveInk.Wash
 						border := adaptiveInk.Line
@@ -599,7 +599,7 @@ func linkTextSnap(l omniLinkSnap) (title, meta string) {
 		},
 	}
 	if l.State == store.LinkReady && l.LookupType == "artist" && l.Err != "" {
-		return firstNonEmptyStr(l.Title, l.ArtistName), linkFailedReason(l.ErrCode, l.Err)
+		return uikit.FirstNonEmptyStr(l.Title, l.ArtistName), linkFailedReason(l.ErrCode, l.Err)
 	}
 	if l.LookupType == "artist" && l.ArtistShelfCount > 0 {
 		return linkArtistText(link, "", l.ArtistReleases, l.ArtistTracks, l.ArtistVideos)
@@ -642,7 +642,7 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			artistID = cmp.Or(lk.ArtistID, ampapi.ArtistIDFromURL(lk.ArtistURL))
 		}
 		hit := client.SearchHit{
-			Type: lk.Type, ID: lk.ID, Name: lk.Title, ArtistName: firstNonEmptyStr(lk.ArtistName, lk.CuratorName),
+			Type: lk.Type, ID: lk.ID, Name: lk.Title, ArtistName: uikit.FirstNonEmptyStr(lk.ArtistName, lk.CuratorName),
 			ArtistID: artistID, ArtistCredits: lk.ArtistCredits,
 			URL: l.URL, ArtworkURL: lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
 			ArtworkTextColor1: lk.ArtworkTextColor1, ArtworkTextColor2: lk.ArtworkTextColor2,
@@ -655,7 +655,7 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			sf := cmp.Or(lk.Storefront, store.LinkStorefront(l.URL))
 			hit := client.SearchHit{
 				Type: "album", ID: lk.Resource.ID, URL: catalogAlbumURL(sf, lk.Resource.ID),
-				Name: firstNonEmptyStr(lk.AlbumName, lk.Title), ArtistName: lk.ArtistName,
+				Name: uikit.FirstNonEmptyStr(lk.AlbumName, lk.Title), ArtistName: lk.ArtistName,
 				ArtistID:      cmp.Or(lk.ArtistID, ampapi.ArtistIDFromURL(lk.ArtistURL)),
 				ArtistCredits: lk.ArtistCredits,
 				ArtworkURL:    lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
@@ -670,8 +670,8 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			return nil
 		}
 		hit := client.SearchHit{
-			Type: "artist", ID: lk.ID, Name: firstNonEmptyStr(lk.Title, lk.ArtistName),
-			URL: firstNonEmptyStr(lk.ArtistURL, l.URL), Genre: lk.Genre,
+			Type: "artist", ID: lk.ID, Name: uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName),
+			URL: uikit.FirstNonEmptyStr(lk.ArtistURL, l.URL), Genre: lk.Genre,
 			ArtworkURL: lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
 			ArtworkTextColor1: lk.ArtworkTextColor1, ArtworkTextColor2: lk.ArtworkTextColor2,
 			ArtworkTextColor3: lk.ArtworkTextColor3, ArtworkTextColor4: lk.ArtworkTextColor4,
@@ -714,7 +714,7 @@ func linkFailedReason(errCode, errMsg string) string {
 
 func linkArtistText(l *store.Link, storefront string, releases, tracks, videos int) (title, meta string) {
 	lk := l.Lookup
-	title = firstNonEmptyStr(lk.Title, lk.ArtistName)
+	title = uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName)
 	parts := []string{locales.MediaKind("artist")}
 	if releases > 0 {
 		parts = append(parts, locales.CountReleases(releases))
@@ -749,13 +749,13 @@ func linkText(l *store.Link) (title, meta string) {
 	}
 	if lk.Type == "artist" {
 		if l.Err != "" {
-			return firstNonEmptyStr(lk.Title, lk.ArtistName), linkFailedReason(l.ErrCode, l.Err)
+			return uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName), linkFailedReason(l.ErrCode, l.Err)
 		}
 		releases, tracks, videos := l.ArtistSelectedCounts()
 		return linkArtistText(l, "", releases, tracks, videos)
 	}
 	parts := []string{}
-	if by := firstNonEmptyStr(lk.ArtistName, lk.CuratorName); by != "" {
+	if by := uikit.FirstNonEmptyStr(lk.ArtistName, lk.CuratorName); by != "" {
 		parts = append(parts, by)
 	}
 	title, kind := lk.Title, lk.Type
@@ -1126,13 +1126,4 @@ func summaryNoun(kinds map[string]int, n int) string {
 		}
 	}
 	return locales.CountLinks(n)
-}
-
-func firstNonEmptyStr(s ...string) string {
-	for _, v := range s {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

@@ -1,4 +1,4 @@
-package ui
+package recognize
 
 import (
 	"math"
@@ -8,14 +8,15 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 // The wave is decoration. Only the central button takes focus or captures a
 // click. Both layers share a fixed centre even when the audio level changes.
-func (a *App) recognizeWaveButton(diameter func() float32, label func() string, disabled func() bool, click func()) {
+func (a View) recognizeWaveButton(diameter func() float32, label func() string, disabled func() bool, click func()) {
 	c := ui.Current()
-	r := &a.Store.Recognize
+	r := &a.Store().Recognize
 	side := func() style.Length { return style.Px(diameter()) }
 	field := ui.Box().Key("recognize-wave").Style(
 		style.Width(style.Fill), style.MaxWidth(1320), style.Margin(0, 0, -24, 0),
@@ -25,7 +26,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 	var key ui.Element
 	field.Children(func() {
 		key = ui.ButtonBase().Key("recognize-medallion").Label(label).Disabled(disabled).
-			Style(style.Width(side), style.Height(side), style.Radius(radiusFull),
+			Style(style.Width(side), style.Height(side), style.Radius(uitheme.RadiusFull),
 				uikit.StPointerCursor, style.Hover(style.Scale(1.035)),
 				style.Pressed(style.Scale(.96)), ui.Animate(&ui.Transition{
 					Animation: ui.Animation{Duration: 140 * time.Millisecond, Ease: ui.EaseOut}, Pose: true,
@@ -36,26 +37,26 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 	level := ui.NewAnimated(0, ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut})
 	active := ui.NewAnimated(0, uikit.ControlSlide)
 	ui.Effect(func() {
-		_ = a.sig.revRecognize.Get()
+		_ = a.RevRecognize().Get()
 		target := float32(0)
-		if r.Listening && r.ListenLevel >= recognizeSilenceThreshold {
+		if r.Listening && r.ListenLevel >= RecognizeSilenceThreshold {
 			target = float32(math.Sqrt(float64(textmorph.Unit(r.ListenLevel))))
 		}
-		if c.Preferences().ReduceMotion || !a.PageMotion {
+		if c.Preferences().ReduceMotion || !a.PageMotion() {
 			level.Jump(target)
 		} else {
 			level.Set(target)
 		}
 	})
-	ui.Watch(func() bool { _ = a.sig.revRecognize.Get(); return r.Listening || r.Busy }, func(on, _ bool) {
-		if c.Preferences().ReduceMotion || !a.PageMotion {
+	ui.Watch(func() bool { _ = a.RevRecognize().Get(); return r.Listening || r.Busy }, func(on, _ bool) {
+		if c.Preferences().ReduceMotion || !a.PageMotion() {
 			active.Jump(uikit.Pick[float32](on, 1, 0))
 		} else {
 			active.Set(uikit.Pick[float32](on, 1, 0))
 		}
 	})
 	ui.Effect(func() {
-		_ = a.sig.revRecognize.Get()
+		_ = a.RevRecognize().Get()
 		_ = level.Get()
 		field.Repaint()
 	})
@@ -74,7 +75,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 		}
 		warmingUp := r.Listening && r.ListenElapsed < recognizeSilenceNoticeAfter
 		moving := amp > .001 || warmingUp || !r.Listening && p.Hovered()
-		if moving && a.PageMotion && !c.Preferences().ReduceMotion {
+		if moving && a.PageMotion() && !c.Preferences().ReduceMotion {
 			if wasMoving && !last.IsZero() {
 				phase += min(.05, max(0, p.Now().Sub(last).Seconds())) * (.48 + 3.2*float64(amp))
 			}
@@ -86,7 +87,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 		drawRecognizeWave(p, box, &path, amp, phase)
 	})
 	key.Draw(func(p *ui.Painter, b ui.Rect) {
-		accent := p.Theme().Resolve(adaptiveInk.Accent)
+		accent := p.Theme().Resolve(uitheme.AdaptiveInk.Accent)
 		white := style.RGB(255, 255, 255)
 		rad := b.W / 2
 		// The specular edge follows the same light as the pearl in the centre.
@@ -105,8 +106,8 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 			{At: 1, Color: white.Alpha(.66)},
 		}}, rad)
 		p.Border(b, white.Alpha(.52), 1, rad)
-		if a.StartAudioCapture == nil && !r.Busy {
-			p.Icon(icFolder, ui.Rect{X: b.X + .32*b.W, Y: b.Y + .32*b.H, W: .36 * b.W, H: .36 * b.H}, white)
+		if a.StartAudioCapture() == nil && !r.Busy {
+			p.Icon(uitheme.IcFolder, ui.Rect{X: b.X + .32*b.W, Y: b.Y + .32*b.H, W: .36 * b.W, H: .36 * b.H}, white)
 			return
 		}
 		t := active.Peek()
@@ -135,7 +136,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 func drawRecognizeWave(p *ui.Painter, box ui.Rect, path *ui.Path, amp float32, phase float64) {
 	cx, cy := box.X+box.W/2, box.Y+box.H/2
 	r := box.H / 4
-	accent := p.Theme().Resolve(adaptiveInk.Accent)
+	accent := p.Theme().Resolve(uitheme.AdaptiveInk.Accent)
 	disc := func(radius float32) ui.Rect {
 		return ui.Rect{X: cx - radius, Y: cy - radius, W: 2 * radius, H: 2 * radius}
 	}

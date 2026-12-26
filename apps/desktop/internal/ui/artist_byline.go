@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/SyngUp/amcore-hiro-go/ampapi"
 	s "github.com/egoist/mygo/style"
@@ -16,63 +14,6 @@ import (
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
-
-type artistByline struct {
-	text, storefront string
-	credits          []client.ArtistCredit
-	lastSeparator    string
-}
-
-func (b artistByline) separator(i int) string {
-	if i == len(b.credits)-1 {
-		return b.lastSeparator
-	}
-	return ", "
-}
-
-// creditText returns the visible text for credit i. A single authoritative
-// credit preserves Apple Music's display artistName when it differs from the
-// canonical artist entity name (such as localized/romanized aliases or
-// character-voice credits) while still linking the whole byline to that artist.
-func (b artistByline) creditText(i int) string {
-	if len(b.credits) == 1 && b.text != "" {
-		return b.text
-	}
-	return b.credits[i].Name
-}
-
-// Build the flight text and the inline links from the same ordered credits.
-// A lone catalog credit keeps Apple Music's full display artistName intact and
-// links the whole byline to that artist entity without guessing substrings.
-func (b artistByline) withCredits(credits []client.ArtistCredit) artistByline {
-	if len(credits) == 0 {
-		return b
-	}
-	if len(credits) == 1 {
-		if b.text == "" {
-			b.text = credits[0].Name
-		}
-		b.credits = credits
-		return b
-	}
-	b.credits = credits
-	names := make([]string, len(credits)-1)
-	for i := range names {
-		names[i] = credits[i].Name
-	}
-	first, last := strings.Join(names, ", "), credits[len(credits)-1].Name
-	// Preserve comma-only labels across the queue/detail transition.
-	b.lastSeparator = " & "
-	if b.text == first+", "+last {
-		b.lastSeparator = ", "
-	}
-	b.text = first + b.lastSeparator + last
-	return b
-}
-
-func (b artistByline) equal(o artistByline) bool {
-	return b.text == o.text && b.storefront == o.storefront && b.lastSeparator == o.lastSeparator && slices.Equal(b.credits, o.credits)
-}
 
 func clientCredits(src []ampapi.ArtistCredit) []client.ArtistCredit {
 	if len(src) == 0 {
@@ -99,12 +40,12 @@ func ampCredits(src []client.ArtistCredit) []ampapi.ArtistCredit {
 // trackArtistByline builds clickable artist segments for a playback track
 // using the same conservative credit rules as album and queue heroes.
 func trackArtistByline(t listening.Track) artistByline {
-	b := artistByline{text: t.Artist, storefront: t.Storefront}
+	b := artistByline{Text: t.Artist, Storefront: t.Storefront}
 	if len(t.ArtistCredits) > 0 {
-		return b.withCredits(clientCredits(t.ArtistCredits))
+		return b.WithCredits(clientCredits(t.ArtistCredits))
 	}
 	if t.Artist != "" && ampapi.IsCatalogID(t.ArtistID) {
-		b.credits = []client.ArtistCredit{{ID: t.ArtistID, Name: t.Artist}}
+		b.Credits = []client.ArtistCredit{{ID: t.ArtistID, Name: t.Artist}}
 	}
 	return b
 }
@@ -187,26 +128,26 @@ func (a *App) resolveTrackCredits(current func() listening.Track) func() listeni
 // artists are individually clickable and underline only on hover or keyboard
 // focus, keeping separators plain and non-interactive.
 func (a *App) playerArtistLinks(keyPrefix string, b artistByline, textStyle, containerStyle s.Attr, focusRing bool, passThrough func() bool, onClick func(client.ArtistCredit), register func(ui.Element)) {
-	if b.text == "" {
+	if b.Text == "" {
 		return
 	}
 	hasLink := false
-	for _, credit := range b.credits {
+	for _, credit := range b.Credits {
 		if ampapi.IsCatalogID(credit.ID) {
 			hasLink = true
 			break
 		}
 	}
 	if !hasLink {
-		ui.Text(b.text).Style(textStyle, containerStyle, s.TextColor(deckMuted))
+		ui.Text(b.Text).Style(textStyle, containerStyle, s.TextColor(deckMuted))
 		return
 	}
 	ui.Row().Style(containerStyle, s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
-		for i, credit := range b.credits {
+		for i, credit := range b.Credits {
 			if i > 0 {
-				ui.Text(b.separator(i)).Style(textStyle, s.TextColor(deckMuted), s.NoShrink(true), s.Shrink(0))
+				ui.Text(b.Separator(i)).Style(textStyle, s.TextColor(deckMuted), s.NoShrink(true), s.Shrink(0))
 			}
-			displayText := b.creditText(i)
+			displayText := b.CreditText(i)
 			if !ampapi.IsCatalogID(credit.ID) {
 				ui.Text(displayText).Style(textStyle, s.TextColor(deckMuted), s.Shrink(1), s.MinWidth(0))
 				continue
@@ -239,20 +180,20 @@ func (a *App) playerArtistLinks(keyPrefix string, b artistByline, textStyle, con
 
 func (a *App) artistText(read func() artistByline, color func() s.Color) ui.Element {
 	line := ui.NewMemoFunc(read, func(x, y artistByline) bool {
-		return x.equal(y)
+		return x.Equal(y)
 	})
 	return ui.RichText(func() {
 		ui.Dynamic(func() {
 			b := line.Get()
-			if len(b.credits) == 0 {
-				ui.Text(b.text)
+			if len(b.Credits) == 0 {
+				ui.Text(b.Text)
 				return
 			}
-			for i, credit := range b.credits {
+			for i, credit := range b.Credits {
 				if i > 0 {
-					ui.Text(b.separator(i))
+					ui.Text(b.Separator(i))
 				}
-				displayText := b.creditText(i)
+				displayText := b.CreditText(i)
 				el := ui.Text(displayText)
 				if !ampapi.IsCatalogID(credit.ID) {
 					continue
@@ -260,7 +201,7 @@ func (a *App) artistText(read func() artistByline, color func() s.Color) ui.Elem
 				targetName := cmp.Or(credit.Name, displayText)
 				label := locales.TileOpenItem(targetName)
 				el.Label(label).Tooltip(label).Style(s.TextColor(color)).OnClick(func() {
-					a.openArtistDirect(client.SearchHit{Type: "artist", ID: credit.ID, Name: targetName}, b.storefront)
+					a.openArtistDirect(client.SearchHit{Type: "artist", ID: credit.ID, Name: targetName}, b.Storefront)
 				})
 			}
 		})
@@ -306,11 +247,11 @@ func (a *App) jobByline(current func() *store.Job) func() artistByline {
 		if j == nil {
 			return artistByline{}
 		}
-		b := artistByline{text: j.By(), storefront: cmp.Or(j.Storefront, store.LinkStorefront(j.Input), store.LinkStorefront(j.ArtistURL))}
+		b := artistByline{Text: j.By(), Storefront: cmp.Or(j.Storefront, store.LinkStorefront(j.Input), store.LinkStorefront(j.ArtistURL))}
 		if lk := loaded.Get(); lk != nil {
-			return b.withCredits(lk.ArtistCredits)
+			return b.WithCredits(lk.ArtistCredits)
 		} else if j.Type == "artist" && j.ArtistName != "" {
-			b.credits = []client.ArtistCredit{{Name: j.ArtistName, ID: ampapi.ArtistIDFromURL(j.Input)}}
+			b.Credits = []client.ArtistCredit{{Name: j.ArtistName, ID: ampapi.ArtistIDFromURL(j.Input)}}
 		} else if j.IsMusicVideo() && j.ArtistName != "" {
 			id, artistURL := ampapi.ArtistIDFromURL(j.ArtistURL), j.ArtistURL
 			if id == "" {
@@ -319,8 +260,8 @@ func (a *App) jobByline(current func() *store.Job) func() artistByline {
 				}
 			}
 			if id != "" {
-				b.storefront = cmp.Or(b.storefront, store.LinkStorefront(artistURL))
-				b.credits = []client.ArtistCredit{{Name: j.ArtistName, ID: id}}
+				b.Storefront = cmp.Or(b.Storefront, store.LinkStorefront(artistURL))
+				b.Credits = []client.ArtistCredit{{Name: j.ArtistName, ID: id}}
 			}
 		}
 		return b

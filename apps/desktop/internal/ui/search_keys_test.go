@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 )
 
@@ -168,7 +169,7 @@ func TestSearchGridHorizontalAndVerticalNavigation(t *testing.T) {
 	// At 1280x800 with sidebar open, results width is 960 DIPs:
 	// 5 tile columns, 3 song columns (6 songs = 2 rows of 3 in Overview).
 	a, tt := gridSearchApp(5, 6, 5, 5)
-	if got := tileColumns(a.searchWidth); got != 5 {
+	if got := uikit.TileColumns(a.searchWidth); got != 5 {
 		t.Fatalf("tileColumns(%.0f) = %d, want 5", a.searchWidth, got)
 	}
 	if got := songColumns(a.searchWidth); got != 3 {
@@ -590,7 +591,7 @@ func TestSearchSevenCompleteAlbumsKeepConsistentColumnsAt960(t *testing.T) {
 	for _, gap := range []float32{tileGap, songGap} {
 		for w := float32(280); w <= 1200; w += 7 {
 			for cols := 1; cols <= 12; cols++ {
-				cell := gridCellWidth(w, gap, cols)
+				cell := uikit.GridCellWidth(w, gap, cols)
 				if cell <= 0 {
 					continue
 				}
@@ -655,8 +656,8 @@ func TestSearchSevenCompleteAlbumsKeepConsistentColumnsAt960(t *testing.T) {
 	}
 	a.focusGroup("albums")
 	tt.Frame()
-	if a.searchWidth != 960 || tileColumns(a.searchWidth) != 5 {
-		t.Fatalf("unexpected layout: width=%.1f cols=%d", a.searchWidth, tileColumns(a.searchWidth))
+	if a.searchWidth != 960 || uikit.TileColumns(a.searchWidth) != 5 {
+		t.Fatalf("unexpected layout: width=%.1f cols=%d", a.searchWidth, uikit.TileColumns(a.searchWidth))
 	}
 	albumLabels := make([]string, 7)
 	for i := range albumLabels {

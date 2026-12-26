@@ -645,7 +645,7 @@ func (a *App) applyUploadSelection(d *cloudUploadDraft, sel AudioSelection, repl
 	if truncated {
 		notes = append(notes, locales.CloudBatchTruncated(strconv.Itoa(domain.MaxCloudUploadBatchFiles)))
 	}
-	d.scanNote.Set(joinParts(notes))
+	d.scanNote.Set(uikit.JoinParts(notes))
 	if !replace && added == 0 {
 		return
 	}
@@ -1098,7 +1098,7 @@ func (a *App) cloudTransferDialog(d *cloudTransferDraft, open *ui.Signal[bool]) 
 		if d.source.TrackCount > 0 {
 			subParts = append(subParts, locales.CountSongs(d.source.TrackCount))
 		}
-		cloudDetail(d.source.Title, joinParts(subParts), "")
+		cloudDetail(d.source.Title, uikit.JoinParts(subParts), "")
 		if sf := strings.ToUpper(d.source.Storefront); sf != "" {
 			uikit.Pill(pillWait, nil, locales.CloudSourceRegion(sf))
 		}
@@ -1562,7 +1562,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 										parts = append(parts, a.songLength(it.probed.DurationMS))
 									}
 									parts = append(parts, format.Bytes(it.size))
-									cloudNote(joinParts(parts)).Style(style.SingleLine(true), style.Ellipsis("…"))
+									cloudNote(uikit.JoinParts(parts)).Style(style.SingleLine(true), style.Ellipsis("…"))
 								})
 							})
 							if a.PickAudioFiles != nil {
@@ -1767,7 +1767,7 @@ func (a *App) cloudUploadDialog(d *cloudUploadDraft, open *ui.Signal[bool]) {
 									if it.probed.DurationMS > 0 {
 										sub = append(sub, a.songLength(it.probed.DurationMS))
 									}
-									cloudDetail(it.displayTitle(), joinParts(sub), "")
+									cloudDetail(it.displayTitle(), uikit.JoinParts(sub), "")
 									if isDup {
 										uikit.Pill(pillWarn, nil, locales.CloudTrackExists())
 									}
@@ -2237,7 +2237,7 @@ func (a *App) cloudTracksDialog(d *cloudTracksDraft, open *ui.Signal[bool]) {
 							detail = append(detail, part)
 						}
 					}
-					return joinParts(detail)
+					return uikit.JoinParts(detail)
 				}
 				cloudListRow(cloudID, func() {
 					ui.DynamicOn(func() bool { return deletingSel.Is(cloudID) }, func(isDeleting bool) {

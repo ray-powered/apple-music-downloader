@@ -62,7 +62,8 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 
 		// --- Element.Material (Liquid Glass backdrop capture + blur) ---
 		{"ui/home_links.go", "Element.Material"}:     1, // floating omnibox download dock (1 instance when links queued)
-		{"ui/home_tiles.go", "Element.Material"}:     2, // compact tile qualityHint pill & corner glass markLook
+		{"ui/home_tiles.go", "Element.Material"}:     1, // corner glass markLook
+		{"ui/uikit/tiles.go", "Element.Material"}:    1, // compact tile qualityHint pill
 		{"ui/layout_mode.go", "Element.Material"}:    1, // floating phone Liquid Glass bottom tab capsule (LayoutPhone only, 1 compact 60 DIP bar)
 		{"ui/player_bar.go", "Element.Material"}:     1, // floating phone Liquid Glass mini player capsule (LayoutPhone active playback only, 1 compact 56 DIP pill)
 		{"ui/player_quality.go", "Element.Material"}: 1, // deckPopoverSurface: guarded runtime.GOOS != "js" (frosted surface on js)
@@ -80,14 +81,15 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"widgets/backdrop.go", "Element.Cache"}:   2, // static opaque radial glow layer (invalidated only on palette change)
 
 		// --- fadeEdges / scrollArea / scrollPane (non-solid scroll FBO audit) ---
-		{"ui/hooks.go", "fadeEdges"}:        1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
-		{"ui/player_queue.go", "fadeEdges"}: 1, // miniQueue over translucent sidebar card (tiny 180px height)
-		{"ui/setup.go", "fadeEdges"}:        1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
-		{"ui/home.go", "scrollArea"}:        2, // home-body links/too-long (edgeFade skipped on js flights)
-		{"ui/home_search.go", "scrollArea"}: 2, // home-body search & home-artist (edgeFade skipped on js flights)
-		{"ui/settings.go", "scrollArea"}:    2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
-		{"ui/settings.go", "scrollPane"}:    1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
-		{"ui/recognize.go", "scrollPane"}:   1, // recognize uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
+		{"ui/hooks.go", "fadeEdges"}:             1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
+		{"ui/player_queue.go", "fadeEdges"}:      1, // miniQueue over translucent sidebar card (tiny 180px height)
+		{"ui/setup.go", "fadeEdges"}:             1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
+		{"ui/home.go", "scrollArea"}:             2, // home-body links/too-long (edgeFade skipped on js flights)
+		{"ui/home_search.go", "scrollArea"}:      2, // home-body search & home-artist (edgeFade skipped on js flights)
+		{"ui/settings.go", "scrollArea"}:         2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
+		{"ui/settings.go", "scrollPane"}:         1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
+		{"ui/recognize_bridge.go", "scrollPane"}: 1, // Host forwards the call below to App
+		{"ui/recognize/screen.go", "scrollPane"}: 1, // recognize uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
 
 		// --- MustCompileBackdrop (backdrop-sampling fragment shaders) ---
 		{"ui/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
@@ -221,7 +223,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 					found[siteKey{rel, "fadeEdges"}]++
 				case "scrollArea":
 					found[siteKey{rel, "scrollArea"}]++
-				case "scrollPane":
+				case "scrollPane", "ScrollPane":
 					if rel != "ui/scroll.go" {
 						found[siteKey{rel, "scrollPane"}]++
 					}

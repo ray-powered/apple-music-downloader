@@ -1554,7 +1554,7 @@ func (a *App) artistView(width func() float32) {
 				_ = a.sig.revSearch.Get()
 				_ = a.sig.revArtist.Get()
 				_ = a.sig.revSearchUI.Get()
-				return firstNonEmptyStr(currentArtist().Artist.Name, locales.ArtistDefaultName())
+				return uikit.FirstNonEmptyStr(currentArtist().Artist.Name, locales.ArtistDefaultName())
 			}
 			artistFactsFn := func() string {
 				_ = a.sig.revSearch.Get()
@@ -1583,7 +1583,7 @@ func (a *App) artistView(width func() float32) {
 						HoldArt:     a.holdArt,
 						ArtKey:      artKey,
 						Image:       a.artistAvatarFallback(h),
-						Placeholder: hitPalette(h).Bg,
+						Placeholder: uikit.HitPalette(h).Bg,
 						Size:        sz,
 						Radius:      radiusFull,
 						Color:       1,
@@ -2671,7 +2671,7 @@ func (a *App) askArtistDownload(artist client.SearchHit, include string, count i
 }
 
 func artistConfirmCopy(d artistDownloadConfirm) (title, body, confirmBtn string) {
-	name := firstNonEmptyStr(d.artist.Name, locales.ArtistThisArtist())
+	name := uikit.FirstNonEmptyStr(d.artist.Name, locales.ArtistThisArtist())
 	switch d.include {
 	case domain.ArtistIncludeAlbums:
 		if d.count > 0 {

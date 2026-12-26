@@ -175,7 +175,7 @@ func (a *App) playVideoHit(h client.SearchHit) {
 	t := listening.Track{
 		ID: h.ID, Title: h.Name, Artist: h.ArtistName, ArtistID: h.ArtistID, ArtistCredits: ampCredits(h.ArtistCredits), Album: h.AlbumName,
 		Cover: h.ArtworkURL, Background: h.ArtworkBgColor,
-		Storefront: firstNonEmptyStr(store.LinkStorefront(h.URL), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(store.LinkStorefront(h.URL), a.Store.SearchRegion()),
 		Duration:   time.Duration(h.DurationMS) * time.Millisecond,
 		IsVideo:    true,
 	}
@@ -274,8 +274,8 @@ func (a *App) playVideoJob(j *store.Job) {
 	artistURL := j.ArtistURL
 	if artistID == "" {
 		if r := a.videoRecord(j); r != nil {
-			artistID = firstNonEmptyStr(r.ArtistID, ampapi.ArtistIDFromURL(r.ArtistURL))
-			artistURL = firstNonEmptyStr(artistURL, r.ArtistURL)
+			artistID = uikit.FirstNonEmptyStr(r.ArtistID, ampapi.ArtistIDFromURL(r.ArtistURL))
+			artistURL = uikit.FirstNonEmptyStr(artistURL, r.ArtistURL)
 		}
 	}
 	acct := a.videoPreviewAccount(j)
@@ -288,7 +288,7 @@ func (a *App) playVideoJob(j *store.Job) {
 		Cover:      j.ArtworkURL,
 		Background: j.ArtworkBgColor,
 		Account:    acct,
-		Storefront: firstNonEmptyStr(j.Storefront, a.Store.PlaybackStorefront(j.Input, acct), store.LinkStorefront(j.Input), store.LinkStorefront(artistURL), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(j.Storefront, a.Store.PlaybackStorefront(j.Input, acct), store.LinkStorefront(j.Input), store.LinkStorefront(artistURL), a.Store.SearchRegion()),
 		Duration:   dur,
 		Origin:     jobOrigin(j),
 		IsVideo:    true,

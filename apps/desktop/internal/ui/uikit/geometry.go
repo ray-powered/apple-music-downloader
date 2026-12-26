@@ -50,22 +50,6 @@ const (
 // is how far from the end of a group shown alone its next page is read.
 const GroupRow, LoadAhead = 30, 600
 
-// The result grids, in DIPs.
-const (
-	// TileGap is the room between tiles, and tileMin the narrowest tile
-	// before a row holds one fewer.
-	TileGap = 16
-	TileMin = 160
-	// SongMin is the narrowest song card before a row holds one fewer.
-	SongMin = 300
-	// SongHeight is a song card's height around its padTile-inset cover.
-	SongHeight         = 64
-	VideoTileMin       = 260
-	VideoRadius        = 14
-	VideoCaptionGap    = 9
-	VideoCaptionHeight = 40
-)
-
 // SnapAnimatedHeight aligns a height animation's residual offset from target to
 // whole physical pixels so sibling elements beneath the container advance in
 // pixel lockstep instead of crossing independent sub-pixel rounding thresholds
