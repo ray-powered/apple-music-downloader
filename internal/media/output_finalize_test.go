@@ -289,7 +289,7 @@ func TestFinalizeToOutputSameFilesystemRenames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := finalizeToOutput(src, dst); err != nil {
+	if err := finalizeToOutput(t.Context(), src, dst, nil); err != nil {
 		t.Fatalf("finalizeToOutput: %v", err)
 	}
 	got, err := os.ReadFile(dst)
@@ -321,7 +321,7 @@ func TestCopyIntoPlaceLeavesCompleteFileAndKeepsSource(t *testing.T) {
 
 	// copyIntoPlace is the cross-filesystem branch of finalizeToOutput; exercise
 	// it directly (a real EXDEV needs two filesystems).
-	if err := copyIntoPlace(src, dst); err != nil {
+	if _, _, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{}); err != nil {
 		t.Fatalf("copyIntoPlace: %v", err)
 	}
 	got, err := os.ReadFile(dst)
@@ -361,7 +361,7 @@ func TestCopyIntoPlaceWithSizePreservesModeAndExactByteCount(t *testing.T) {
 	if err := os.WriteFile(src, want, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	written, chmodDone, err := copyIntoPlaceWithSize(src, dst)
+	written, chmodDone, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{})
 	if err != nil {
 		t.Fatalf("copyIntoPlaceWithSize: %v", err)
 	}
@@ -450,7 +450,7 @@ func TestCopyIntoPlaceConcurrentWritersToSameDestination(t *testing.T) {
 			go func() {
 				defer done.Done()
 				start.Wait()
-				errs[i] = copyIntoPlace(srcs[i], dst)
+				_, _, errs[i] = copyIntoPlace(t.Context(), srcs[i], dst, commitFileOps{})
 			}()
 		}
 		start.Done()
@@ -562,7 +562,7 @@ func TestCopyIntoPlaceDoesNotClaimTheDestinationDerivedName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := copyIntoPlace(src, dst); err != nil {
+	if _, _, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{}); err != nil {
 		t.Fatalf("copyIntoPlace: %v", err)
 	}
 
@@ -1084,7 +1084,7 @@ func TestRemoveSupersededOutputPathSerializesWithOutputLocksAndNoDeadlock(t *tes
 		case <-time.After(50 * time.Millisecond):
 		}
 
-		if err := copyIntoPlace(replacementSrc, oldM4A); err != nil {
+		if _, _, err := copyIntoPlace(t.Context(), replacementSrc, oldM4A, commitFileOps{}); err != nil {
 			unlockOld()
 			t.Fatalf("copyIntoPlace replacement: %v", err)
 		}
@@ -1279,7 +1279,7 @@ func TestRemoveSupersededOutputPathSerializesWithOutputLocksAndNoDeadlock(t *tes
 		if err := os.WriteFile(replacementSrc, []byte("concurrent-fresh-m4a-payload"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyIntoPlace(replacementSrc, oldM4A); err != nil {
+		if _, _, err := copyIntoPlace(t.Context(), replacementSrc, oldM4A, commitFileOps{}); err != nil {
 			t.Fatalf("copyIntoPlace: %v", err)
 		}
 		if err := os.WriteFile(newFLAC, []byte("new-flac"), 0o644); err != nil {

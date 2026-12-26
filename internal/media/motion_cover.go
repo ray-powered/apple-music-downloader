@@ -281,7 +281,7 @@ func (d *Downloader) downloadMotionCoverFile(ctx context.Context, masterURL, des
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
 		return fmt.Errorf("create motion cover dir: %w", err)
 	}
-	if err := finalizeToOutputWithContext(ctx, tmpPath, destPath, d.commitLimit); err != nil {
+	if err := finalizeToOutput(ctx, tmpPath, destPath, d.commitLimit); err != nil {
 		return fmt.Errorf("commit motion cover: %w", err)
 	}
 	return nil

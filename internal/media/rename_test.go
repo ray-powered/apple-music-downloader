@@ -41,11 +41,11 @@ func TestFinalizeToOutputWithRenameFallbackAndPropagate(t *testing.T) {
 		if err := os.WriteFile(src, want, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		err := finalizeToOutputWithRename(src, dst, nil, func(oldPath, newPath string) error {
+		_, err := commitToOutput(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 			return &os.LinkError{Op: "rename", Old: oldPath, New: newPath, Err: syscall.EXDEV}
-		})
+		}, nil)
 		if err != nil {
-			t.Fatalf("finalizeToOutputWithRename: %v", err)
+			t.Fatalf("commitToOutput: %v", err)
 		}
 		got, err := os.ReadFile(dst)
 		if err != nil {
@@ -68,11 +68,11 @@ func TestFinalizeToOutputWithRenameFallbackAndPropagate(t *testing.T) {
 			t.Fatal(err)
 		}
 		boom := &os.LinkError{Op: "rename", Old: src, New: dst, Err: os.ErrPermission}
-		err := finalizeToOutputWithRename(src, dst, nil, func(string, string) error {
+		_, err := commitToOutput(t.Context(), src, dst, nil, func(string, string) error {
 			return boom
-		})
+		}, nil)
 		if !errors.Is(err, os.ErrPermission) {
-			t.Fatalf("finalizeToOutputWithRename err = %v, want os.ErrPermission", err)
+			t.Fatalf("commitToOutput err = %v, want os.ErrPermission", err)
 		}
 		if _, statErr := os.Stat(dst); !errors.Is(statErr, os.ErrNotExist) {
 			t.Fatalf("dst should not exist after non-cross-device rename failure, stat err = %v", statErr)

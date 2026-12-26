@@ -947,26 +947,9 @@ const maxStagingNameLen = 255
 // The finished file is forced to 0644 either way: staging goes through
 // os.CreateTemp (0600), so without this the download could inherit an
 // owner-only mode instead of the world-readable one the direct-write path used.
-func finalizeToOutput(src, dst string) error {
-	return finalizeToOutputWithLimit(src, dst, nil)
-}
-
-func finalizeToOutputWithLimit(src, dst string, commitLimit *limits.Semaphore) error {
-	return finalizeToOutputWithContext(context.Background(), src, dst, commitLimit)
-}
-
-func finalizeToOutputWithContext(ctx context.Context, src, dst string, commitLimit *limits.Semaphore) error {
+func finalizeToOutput(ctx context.Context, src, dst string, commitLimit *limits.Semaphore) error {
 	_, err := commitToOutput(ctx, src, dst, commitLimit, nil, nil)
 	return err
-}
-
-func finalizeToOutputWithRename(src, dst string, commitLimit *limits.Semaphore, rename func(string, string) error) error {
-	_, err := finalizeToOutputWithRenameSize(src, dst, commitLimit, rename)
-	return err
-}
-
-func finalizeToOutputWithRenameSize(src, dst string, commitLimit *limits.Semaphore, rename func(string, string) error) (int64, error) {
-	return commitToOutput(context.Background(), src, dst, commitLimit, rename, nil)
 }
 
 type commitFileOps struct {
@@ -1082,7 +1065,7 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 			return -1, err
 		}
 		recordCommit = true
-		written, _, err := copyIntoPlaceWithSizeOps(ctx, src, dst, ops)
+		written, _, err := copyIntoPlace(ctx, src, dst, ops)
 		if err != nil {
 			return -1, err
 		}
@@ -1107,16 +1090,7 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 // the lock is an optimisation of scheduling rather than a property of the file
 // layout. A per-call name makes "a staging file belongs to exactly one writer"
 // true of the naming itself.
-func copyIntoPlace(src, dst string) error {
-	_, _, err := copyIntoPlaceWithSize(src, dst)
-	return err
-}
-
-func copyIntoPlaceWithSize(src, dst string) (written int64, chmodDone bool, err error) {
-	return copyIntoPlaceWithSizeOps(context.Background(), src, dst, commitFileOps{})
-}
-
-func copyIntoPlaceWithSizeOps(ctx context.Context, src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
+func copyIntoPlace(ctx context.Context, src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
 	staging, err := os.CreateTemp(filepath.Dir(dst), stagingPattern(dst))
 	if err != nil {
 		return 0, false, err

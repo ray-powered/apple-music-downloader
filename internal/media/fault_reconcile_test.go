@@ -71,7 +71,7 @@ func (m interruptedCommit) commit(ctx context.Context, staged stagedFile, dst st
 				time.Sleep(time.Millisecond)
 			}
 		}()
-		return finalizeToOutputWithRenameSize("/dev/stdin", dst, nil, func(string, string) error { return syscall.EXDEV })
+		return commitToOutput(ctx, "/dev/stdin", dst, nil, func(string, string) error { return syscall.EXDEV }, nil)
 	}
 	size, err := m.realMedia.commit(ctx, staged, dst)
 	if err == nil && m.point == "rename" {

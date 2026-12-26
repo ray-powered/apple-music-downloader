@@ -175,11 +175,11 @@ func TestFinalizeToOutputWindowsNotSameDeviceFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := finalizeToOutputWithRename(src, dst, nil, func(oldPath, newPath string) error {
+	_, err := commitToOutput(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 		return &os.LinkError{Op: "rename", Old: oldPath, New: newPath, Err: syscall.Errno(0x11)}
-	})
+	}, nil)
 	if err != nil {
-		t.Fatalf("finalizeToOutputWithRename with ERROR_NOT_SAME_DEVICE: %v", err)
+		t.Fatalf("commitToOutput with ERROR_NOT_SAME_DEVICE: %v", err)
 	}
 	got, err := os.ReadFile(dst)
 	if err != nil {
