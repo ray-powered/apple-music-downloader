@@ -1484,8 +1484,4 @@ func revealLabel() string {
 	return locales.ActionShowFolder()
 }
 
-// detailInk is how much of the ink the album screen's lower half mixes into
-// the ground, and detailGround the color that makes.
-const detailInk = 0.72
-
 func detailGround() s.Color { return adaptiveInk.DetailGround }

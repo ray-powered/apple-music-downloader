@@ -2,37 +2,12 @@ package ui
 
 import (
 	"runtime"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/widgets"
-)
-
-// Scroll bars, in DIPs. MyGo draws the thumbs over the content, in the
-// theme's color, at all times; the app hides them at rest where the desktop
-// does (ScrollbarsAlways), and keeps lists clear of them.
-const (
-	// scrollThumb is a thumb's width.
-	scrollThumb = 6
-	// scrollGutter is the room a list keeps at its trailing edge, so that a
-	// thumb never covers its text.
-	scrollGutter = 12
-	// scrollFade is the most a list's edge fades out over while more is
-	// beyond it, instead of showing a line cut in half. The band grows
-	// from nothing as the list scrolls (fadeEdges), so it never appears at
-	// once.
-	scrollFade = 28
-	// scrollFadeRamp is how many DIPs of band the edge gains for each DIP
-	// scrolled, until scrollFade.
-	scrollFadeRamp = 2
-	// scrollHold is how long thumbs stay after the content stops moving,
-	// and scrollFadeOut how long they take to go, as macOS's overlay
-	// scrollers.
-	scrollHold    = 700 * time.Millisecond
-	scrollFadeOut = 250 * time.Millisecond
 )
 
 // scrollState is the place of the scroll container under key, created once and

@@ -1,4 +1,4 @@
-package ui
+package theme
 
 import (
 	"fmt"
@@ -22,15 +22,15 @@ func BuiltinThemes() []themes.Theme {
 
 // BuiltinThemeByID returns a copy of built-in preset id, or nil if unknown.
 func BuiltinThemeByID(id string) *themes.Theme {
-	if preset := builtinTheme(id); preset != nil {
+	if preset := BuiltinTheme(id); preset != nil {
 		cp := preset.Clone()
 		return &cp
 	}
 	return nil
 }
 
-// builtinTheme borrows the preset for read-only rendering.
-func builtinTheme(id string) *themes.Theme {
+// BuiltinTheme borrows the preset for read-only rendering.
+func BuiltinTheme(id string) *themes.Theme {
 	for i := range builtinThemesList {
 		if builtinThemesList[i].ID == id {
 			return &builtinThemesList[i]
@@ -106,15 +106,15 @@ var builtinThemesList = []themes.Theme{
 		},
 		Background: &themes.Background{
 			Mode:        "album",
-			Blur:        ptrFloat32(26),
-			Dim:         ptrFloat32(0.58),
-			CardOpacity: ptrFloat32(0.74),
+			Blur:        PtrFloat32(26),
+			Dim:         PtrFloat32(0.58),
+			CardOpacity: PtrFloat32(0.74),
 		},
 		LightBackground: &themes.Background{
 			Mode:        "album",
-			Blur:        ptrFloat32(26),
-			Dim:         ptrFloat32(0.80),
-			CardOpacity: ptrFloat32(0.84),
+			Blur:        PtrFloat32(26),
+			Dim:         PtrFloat32(0.80),
+			CardOpacity: PtrFloat32(0.84),
 		},
 	},
 	{
@@ -455,7 +455,7 @@ func ThemeBackgroundCardOpacity(th *themes.Theme) float32 {
 // via ui.Themed without touching the window's active theme.
 func PreviewTheme(th *themes.Theme, dark bool, osAccent style.Color) *ui.Theme {
 	k := CompileTokens(th, dark, osAccent)
-	return themeFromTokens(&k, 0)
+	return ThemeFromTokens(&k, 0)
 }
 
 // FormatHex formats c as #rrggbb (or #rrggbbaa when translucent).
@@ -466,4 +466,4 @@ func FormatHex(c style.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A)
 }
 
-func ptrFloat32(v float32) *float32 { return &v }
+func PtrFloat32(v float32) *float32 { return &v }

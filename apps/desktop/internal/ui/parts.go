@@ -2,18 +2,12 @@ package ui
 
 import (
 	"strings"
-	"unicode"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/locales"
 )
-
-// isCJK reports whether the active UI language is CJK (Chinese, Japanese, or Korean).
-func isCJK() bool {
-	return locales.IsCJK(locales.Current())
-}
 
 // label is the design's small caps label: 11 px, uppercase, spaced out in
 // Latin locales; CJK locales keep natural casing and tighter tracking.
@@ -52,35 +46,9 @@ func metaText(s string, size float32) ui.Element {
 	return ui.Text(s).Style(metaStyle(size))
 }
 
-// hasCJK reports whether s contains Han, Hiragana, Katakana, or Hangul runes
-// so CJK titles in Latin UI locales avoid tight negative Latin tracking.
-func hasCJK(s string) bool {
-	for _, r := range s {
-		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
-			return true
-		}
-	}
-	return false
-}
-
-// displayTextStyle returns the typography attributes of display at size for
-// CJK or Latin script.
-func displayTextStyle(size float32, cjk bool) style.Attr {
-	if cjk {
-		return style.Of(style.FontSize(size), style.FontWeight(700), style.LineHeight(1.12))
-	}
-	return style.Of(style.FontSize(size), style.FontWeight(800), style.LetterSpacing(-0.02*size), style.LineHeight(1.05))
-}
-
 // displayStyle returns the typography attributes of display at size.
 func displayStyle(size float32) style.Attr {
 	return displayTextStyle(size, isCJK())
-}
-
-// displayStyleFor returns display typography tailored to s's script so CJK
-// album titles in a Latin UI locale keep clean neutral tracking and weight.
-func displayStyleFor(s string, size float32) style.Attr {
-	return displayTextStyle(size, isCJK() || hasCJK(s))
 }
 
 // display is a big title in the system font's heaviest weight, tracked tight
