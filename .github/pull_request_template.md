@@ -51,7 +51,7 @@
 
 ### Regression Coverage
 
-<!-- Bug fixes only. Name the test and the failure it caught. -->
+<!-- Bug fixes only. Name the affected user guarantee, why earlier checks missed it and the test assertion that failed before the fix. Identify any isolated fault used to reproduce it. -->
 
 - [ ] Reproduced the failure before the fix
 - [ ] Added or updated a regression test

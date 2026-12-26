@@ -97,7 +97,16 @@ the same plan selects shared Go code for native testing.
   The first `plain` and `cover` writers each UTC week start clean; PRs can
   still restore older archives until the new ones are available.
 
-`make test`, `make cover`, and `make verify-changed` all split
+For a scoped `make verify-changed` run, a change to a listed backend or desktop
+store input that reaches `apps/desktop/internal/ui` through the Go dependency
+graph runs a small CPU-only selection in that package. Each named test must
+pass, including its subtests. Keep `isUiBehaviorInput` and `UI_BEHAVIOR_TESTS`
+in [verify-changed.mjs](.github/scripts/verify-changed.mjs) current when moving
+packages or renaming these tests. Inspect the selection with
+`node .github/scripts/verify-changed.mjs --files internal/jobs/records.go --dry-run`.
+GPU inputs still run the full UI and golden suites.
+
+When running the full UI suite, `make test`, `make cover`, and `make verify-changed` split
 `apps/desktop/internal/ui` across four parallel processes using the same
 balanced 4-way disjoint partition (two pure-CPU `TestGPUDiff*` shards plus two
 GPU+CPU shards via `-run` / `-skip`, so Go's test result cache stays active and
@@ -157,6 +166,29 @@ libraries download again, and the desktop stills are rewritten with
 
 The API in `internal/api/openapi.yaml`, config keys, the DB schema and output paths
 are contracts.
+
+### Behavior across components
+
+Start with a user action and check its observable result. Include a successful
+control and a case where only one important fact changes. For a rejected action,
+also check that it left files, records and queued work untouched. Use the actual
+route, store and planner where they meet. Keep external accounts and services
+out of these tests.
+
+For a regression, explain which guarantee broke, why the previous checks missed
+it and which assertion failed before the fix. If the old revision cannot run the
+test, reproduce the mistake in an isolated checkout or with a Go overlay. Check
+that the test builds and fails on the intended behavior. Keep the fault out of CI.
+
+| What to protect | Example |
+| --- | --- |
+| Overwrite permission and preview accuracy | [Change the song at the same file count](apps/desktop/internal/ui/download_regression_test.go). A smaller set may proceed with the selected quality. A new song or slot needs fresh confirmation. |
+| Account isolation | [Reorder or remove accounts while a record upload is open](apps/console/jstest/console-dialogs-and-entries.test.mjs). [Retry and delete using colliding cloud IDs](internal/cloudupload/recovery_test.go). |
+| Truthful job results | [Mix immediate and pending downloads](apps/amdl/internal/cli/wait_test.go). Check the exit code and the results of individual jobs. |
+| Queue intent across restarts | [Reopen SQLite with interrupted work](internal/jobs/records_test.go). Check queue order, each slot's replacement flag and its quality priority. |
+| Existing files on cancellation | [Cancel during sync](internal/media/output_finalize_cancel_test.go). Check bytes and staging files on both sides of the final rename. |
+| Feed recovery | [Disconnect while a job outside the first page disappears](internal/client/client_test.go). Check the replayed deletion and totals. |
+| Input and navigation | [Exercise Enter and pointer activation](apps/desktop/internal/ui/mv_browse_test.go). [Deliver an older lookup last](apps/desktop/internal/ui/navigation_mv_preview_test.go) and check the resource, account and return destination. |
 
 ### Test examples
 
