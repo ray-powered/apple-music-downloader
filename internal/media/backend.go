@@ -1049,7 +1049,7 @@ func (m realMedia) commit(ctx context.Context, staged stagedFile, outPath string
 	if m.d != nil {
 		commitLimit, pressure = m.d.commitLimit, m.d.disk
 	}
-	size, err := commitToOutput(ctx, staged.path, outPath, commitLimit, renameReplace, pressure)
+	size, err := commitToOutput(ctx, staged.path, outPath, commitLimit, nil, pressure)
 	if err != nil {
 		return 0, err
 	}

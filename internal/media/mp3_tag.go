@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -18,7 +19,7 @@ import (
 // writeMP3Tags prepends an ID3v2.3 tag built from Apple's authoritative track
 // metadata and optional cover image to an MP3 file, replacing any existing
 // leading ID3v2 header while preserving all MPEG audio frames verbatim.
-func writeMP3Tags(path string, song applemusic.Song, cover []byte, disabled []string) error {
+func writeMP3Tags(ctx context.Context, path string, song applemusic.Song, cover []byte, disabled []string) error {
 	var body bytes.Buffer
 	addText := func(key, frameID, val string) {
 		val = strings.TrimSpace(val)
@@ -128,7 +129,7 @@ func writeMP3Tags(path string, song applemusic.Song, cover []byte, disabled []st
 		return err
 	}
 	_ = src.Close()
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := replaceFile(ctx, tmpPath, path); err != nil {
 		return err
 	}
 	cleanup = false

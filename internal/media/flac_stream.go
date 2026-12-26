@@ -1287,7 +1287,7 @@ func writeFLACMetadata(
 	if err := f.Close(); err != nil {
 		return 0, err
 	}
-	if err := renameReplace(tmpPath, path); err != nil {
+	if err := replaceFile(ctx, tmpPath, path); err != nil {
 		return 0, err
 	}
 	cleanupTmp = false

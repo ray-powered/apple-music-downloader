@@ -1140,7 +1140,7 @@ func patchFLACVorbisCommentsLocked(ctx context.Context, path string, updates []f
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := renameReplace(tmpPath, path); err != nil {
+	if err := replaceFile(ctx, tmpPath, path); err != nil {
 		return err
 	}
 	cleanupTmp = false

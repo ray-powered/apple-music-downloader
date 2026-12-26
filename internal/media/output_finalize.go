@@ -848,7 +848,8 @@ func stageFileAtomic(path string, data []byte) (install func() error, discard fu
 		_ = os.Remove(tmpPath)
 		return nil, nil, writeErr
 	}
-	return func() error { return renameReplace(tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
+	// The sidecar set must finish installing after the audio is visible.
+	return func() error { return replaceFile(context.Background(), tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
 }
 
 // stagedSidecars are the lyrics sidecars of one track, written to temp files
@@ -947,7 +948,7 @@ func finalizeToOutputWithLimit(src, dst string, commitLimit *limits.Semaphore) e
 }
 
 func finalizeToOutputWithContext(ctx context.Context, src, dst string, commitLimit *limits.Semaphore) error {
-	_, err := commitToOutput(ctx, src, dst, commitLimit, renameReplace, nil)
+	_, err := commitToOutput(ctx, src, dst, commitLimit, nil, nil)
 	return err
 }
 
@@ -1054,12 +1055,9 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 	if err := prepareStagedFileForRename(src, ops); err != nil {
 		return -1, err
 	}
-	// Sync can block. Check cancellation immediately before each rename:
-	// once it succeeds the new file is visible and the commit must stand.
-	if err := ctx.Err(); err != nil {
-		return -1, err
-	}
-	if err := rename(src, dst); err != nil {
+	// Recheck cancellation after sync and before each OS attempt. Once a
+	// rename succeeds the file is visible and the commit must stand.
+	if err := renameReplaceWith(ctx, src, dst, rename); err != nil {
 		if !isCrossDeviceRenameError(err) {
 			return -1, err
 		}
@@ -1130,10 +1128,7 @@ func copyIntoPlaceWithSizeOps(ctx context.Context, src, dst string, ops commitFi
 		// never fail after dst is already committed.
 		chmodDone = ops.chmod(partPath, 0o644) == nil
 	}
-	if err := ctx.Err(); err != nil {
-		return 0, false, err
-	}
-	if err := renameReplace(partPath, dst); err != nil {
+	if err := replaceFile(ctx, partPath, dst); err != nil {
 		return 0, false, err
 	}
 	return written, chmodDone, nil

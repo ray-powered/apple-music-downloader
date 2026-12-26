@@ -1,6 +1,7 @@
 package media
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -72,7 +73,9 @@ func cleanupResumeOwner(dir, owner string) {
 // before returning nil so a concurrent re-add of the same owner cannot race
 // with the removal.
 func detachResumeOwner(dir, owner string) func() {
-	return detachResumeOwnerWith(dir, owner, renameReplace)
+	return detachResumeOwnerWith(dir, owner, func(src, dst string) error {
+		return replaceFile(context.Background(), src, dst)
+	})
 }
 
 func detachResumeOwnerWith(dir, owner string, rename func(oldPath, newPath string) error) func() {

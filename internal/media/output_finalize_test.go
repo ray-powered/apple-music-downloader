@@ -825,7 +825,7 @@ func TestCommitToOutputSameFSChmodBeforeRename(t *testing.T) {
 			return statErr
 		}
 		modeAtRename = info.Mode().Perm()
-		return renameReplace(oldPath, newPath)
+		return os.Rename(oldPath, newPath)
 	}, nil)
 	if err != nil {
 		t.Fatalf("commitToOutput: %v", err)
@@ -865,7 +865,7 @@ func TestCommitToOutputSyncAndNonFatalChmodBeforeRename(t *testing.T) {
 		}
 		_, err := commitToOutputWithOps(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 			events = append(events, "rename")
-			return renameReplace(oldPath, newPath)
+			return os.Rename(oldPath, newPath)
 		}, nil, ops)
 		if err != nil {
 			t.Fatalf("commitToOutputWithOps failed on non-fatal chmod: %v", err)
@@ -894,7 +894,7 @@ func TestCommitToOutputSyncAndNonFatalChmodBeforeRename(t *testing.T) {
 		}
 		_, err := commitToOutputWithOps(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 			renamed = true
-			return renameReplace(oldPath, newPath)
+			return os.Rename(oldPath, newPath)
 		}, nil, ops)
 		if !errors.Is(err, syscall.EIO) {
 			t.Fatalf("commitToOutputWithOps err = %v, want EIO", err)

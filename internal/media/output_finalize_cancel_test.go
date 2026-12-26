@@ -20,7 +20,7 @@ func TestCommitToOutputExpiredBeforePreparation(t *testing.T) {
 		synced = true
 		return file.Sync()
 	}}
-	_, err := commitToOutputWithOps(ctx, f.staged, f.outPath, nil, renameReplace, nil, ops)
+	_, err := commitToOutputWithOps(ctx, f.staged, f.outPath, nil, os.Rename, nil, ops)
 	if !errors.Is(err, context.DeadlineExceeded) || synced {
 		t.Errorf("expired commit: err=%v, synced=%v, want deadline exceeded before sync", err, synced)
 	}
@@ -36,7 +36,7 @@ func TestCommitToOutputCancelledDuringSync(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			limit := limits.NewSemaphore(1)
-			rename := renameReplace
+			rename := os.Rename
 			if crossFS {
 				rename = func(string, string) error { return syscall.EXDEV }
 			}
@@ -66,7 +66,7 @@ func TestCommitToOutputCancellationAfterRenameKeepsSuccess(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	_, err := commitToOutput(ctx, f.staged, f.outPath, nil, func(src, dst string) error {
-		err := renameReplace(src, dst)
+		err := os.Rename(src, dst)
 		cancel()
 		return err
 	}, nil)
