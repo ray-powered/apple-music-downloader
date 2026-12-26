@@ -223,7 +223,7 @@ function hero(h) {
     <div class="intro">
       <h1 id="hero-title">${headline(h.title)}</h1>
       <p>${esc(h.lead)}</p>
-      <div class="actions">${demoLink(h)}<a class="btn secondary" href="#install">${icon('download', 18)}${esc(h.download)}</a></div>
+      <div class="actions">${demoLink(h)}<a class="btn secondary" href="#install" data-download-auto>${icon('download', 18)}${esc(h.download)}</a></div>
       <small>${esc(h.note)}</small>
     </div>
     ${record('../art')}

@@ -78,6 +78,108 @@
     });
   }
 
+  // Point the hero download button straight to the matching macOS or Windows
+  // installer when the browser identifies a desktop OS and CPU architecture,
+  // falling back to #install on Linux, mobile devices, or unknown setups.
+  function resolveDesktopDownload({ uaPlatform = '', navPlatform = '', userAgent = '', architecture = '', mobile = false, maxTouchPoints = 0, renderer = '' }) {
+    const uap = String(uaPlatform).trim().toLowerCase();
+    const np = String(navPlatform).trim().toLowerCase();
+    const ua = String(userAgent).toLowerCase();
+    const arch = String(architecture).trim().toLowerCase();
+    const gpu = String(renderer).toLowerCase();
+    if (mobile || /android|iphone|ipad|ipod|mobile/.test(ua) || /iphone|ipad|ipod/.test(uap) || /iphone|ipad|ipod/.test(np)) {
+      return null;
+    }
+    if (np === 'macintel' && maxTouchPoints > 1) return null;
+
+    const isMac = uap ? uap === 'macos' || uap.startsWith('mac') : np ? np.startsWith('mac') : /macintosh|mac os x/.test(ua);
+    if (isMac) {
+      if (arch === 'arm' || arch === 'arm64' || arch === 'aarch64') return { slug: 'mac-arm64', label: 'macOS (Apple Silicon)' };
+      if (arch === 'x86' || arch === 'x64' || arch === 'amd64') return { slug: 'mac-intel', label: 'macOS (Intel)' };
+      if (/apple/.test(gpu)) return { slug: 'mac-arm64', label: 'macOS (Apple Silicon)' };
+      if (/intel|amd|radeon|nvidia|geforce/.test(gpu)) return { slug: 'mac-intel', label: 'macOS (Intel)' };
+      return { slug: 'mac-arm64', label: 'macOS (Apple Silicon)' };
+    }
+
+    const isWin = uap ? uap === 'windows' || uap.startsWith('win') : np ? np.startsWith('win') : /windows/.test(ua);
+    if (isWin) {
+      if (arch === 'arm' || arch === 'arm64' || arch === 'aarch64') return { slug: 'win-arm64', label: 'Windows (ARM64)' };
+      if (arch === 'x86' || arch === 'x64' || arch === 'amd64') return { slug: 'win-x64', label: 'Windows (x64)' };
+      if (/arm64|aarch64|woa/.test(ua) || /qualcomm|adreno|snapdragon|oryon|microsoft sq/.test(gpu)) {
+        return { slug: 'win-arm64', label: 'Windows (ARM64)' };
+      }
+      return { slug: 'win-x64', label: 'Windows (x64)' };
+    }
+
+    return null;
+  }
+
+  const readWebGLRenderer = () => {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (!gl) return '';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const value = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return typeof value === 'string' ? value : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const heroDownload = document.querySelector('[data-download-auto]');
+  if (heroDownload) {
+    const baseHref = heroDownload.getAttribute('href') || '#install';
+    const baseLabel = heroDownload.textContent.trim();
+    const applyDownloadTarget = (target) => {
+      const link = target && document.querySelector('#install a[href$="/dl/' + target.slug + '"]');
+      if (link) {
+        heroDownload.href = link.href;
+        heroDownload.title = baseLabel + ' · ' + target.label;
+        heroDownload.setAttribute('aria-label', baseLabel + ' · ' + target.label);
+      } else {
+        heroDownload.setAttribute('href', baseHref);
+        heroDownload.removeAttribute('title');
+        heroDownload.removeAttribute('aria-label');
+      }
+    };
+    const uad = navigator.userAgentData;
+    const hasHighEntropy = Boolean(uad && typeof uad.getHighEntropyValues === 'function');
+    const baseEnv = {
+      uaPlatform: uad?.platform || '',
+      navPlatform: navigator.platform || '',
+      userAgent: navigator.userAgent || '',
+      mobile: Boolean(uad?.mobile),
+      maxTouchPoints: navigator.maxTouchPoints || 0,
+    };
+    const initialTarget = resolveDesktopDownload(baseEnv);
+    if (initialTarget && !hasHighEntropy) {
+      baseEnv.renderer = readWebGLRenderer();
+      applyDownloadTarget(resolveDesktopDownload(baseEnv));
+    } else {
+      applyDownloadTarget(initialTarget);
+    }
+    if (hasHighEntropy) {
+      uad.getHighEntropyValues(['architecture', 'platform']).then((hints) => {
+        const nextEnv = {
+          ...baseEnv,
+          uaPlatform: hints?.platform || baseEnv.uaPlatform,
+          architecture: hints?.architecture || '',
+        };
+        if (!nextEnv.architecture && resolveDesktopDownload(nextEnv)) {
+          nextEnv.renderer = readWebGLRenderer();
+        }
+        applyDownloadTarget(resolveDesktopDownload(nextEnv));
+      }).catch(() => {
+        if (initialTarget) {
+          baseEnv.renderer = readWebGLRenderer();
+          applyDownloadTarget(resolveDesktopDownload(baseEnv));
+        }
+      });
+    }
+  }
+
   // Use document scroll throughout. The spacer only exists while the complete
   // stage fits, so even a short window can reach the last line of each panel.
   const feature = document.querySelector('.feature');

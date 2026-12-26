@@ -502,6 +502,35 @@ describe('built site', () => {
     }
   });
 
+  test('hero download button resolves direct macOS/Windows installer slugs and falls back elsewhere', () => {
+    for (const lang of LANGS) {
+      const html = pages[`${lang.code}/index.html`];
+      assert.match(html, /<a class="btn secondary" href="#install" data-download-auto>/);
+    }
+    const siteJs = fs.readFileSync(path.join(here, 'static', 'site.js'), 'utf8');
+    const match = siteJs.match(/function resolveDesktopDownload\([\s\S]*?\n  \}/);
+    assert.ok(match, 'resolveDesktopDownload helper should exist in site.js');
+    const resolve = vm.runInNewContext(`(${match[0]})`);
+    const cases = [
+      [{ uaPlatform: 'macOS', architecture: 'arm', navPlatform: 'MacIntel' }, 'mac-arm64'],
+      [{ uaPlatform: 'macOS', architecture: 'x86', navPlatform: 'MacIntel' }, 'mac-intel'],
+      [{ navPlatform: 'MacIntel', renderer: 'Apple GPU' }, 'mac-arm64'],
+      [{ navPlatform: 'MacIntel', renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro)' }, 'mac-arm64'],
+      [{ navPlatform: 'MacIntel', renderer: 'Intel(R) Iris(TM) Plus Graphics 645' }, 'mac-intel'],
+      [{ uaPlatform: 'Windows', architecture: 'x86', navPlatform: 'Win32' }, 'win-x64'],
+      [{ uaPlatform: 'Windows', architecture: 'arm', navPlatform: 'Win32' }, 'win-arm64'],
+      [{ navPlatform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', renderer: 'Qualcomm Adreno X1-85' }, 'win-arm64'],
+      [{ navPlatform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', renderer: 'NVIDIA GeForce RTX 5080' }, 'win-x64'],
+      [{ uaPlatform: 'Linux', architecture: 'x86', navPlatform: 'Linux x86_64' }, null],
+      [{ navPlatform: 'MacIntel', maxTouchPoints: 5, renderer: 'Apple GPU' }, null],
+      [{ uaPlatform: 'Android', mobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14)' }, null],
+      [{ navPlatform: 'iPhone', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }, null],
+    ];
+    for (const [env, want] of cases) {
+      assert.equal(resolve(env)?.slug ?? null, want, JSON.stringify(env));
+    }
+  });
+
   test('no private addresses leak into the pages', () => {
     for (const [page, html] of Object.entries(pages)) {
       assert.doesNotMatch(html, PRIVATE_ADDRESS, page);

@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"math"
-	"runtime"
 	"slices"
 	"time"
 
@@ -47,7 +46,7 @@ var queueRowMotion = ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.Cub
 
 // queueHint tells assistive technology how the keyboard moves a queued job.
 func queueHint() string {
-	if runtime.GOOS == "darwin" {
+	if uikit.MacKeys() {
 		return locales.QueueOrderHintMac()
 	}
 	return locales.QueueOrderHintOther()

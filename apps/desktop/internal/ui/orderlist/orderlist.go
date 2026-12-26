@@ -2,7 +2,6 @@ package orderlist
 
 import (
 	"math"
-	"runtime"
 	"slices"
 	"strconv"
 	"time"
@@ -40,7 +39,7 @@ var (
 
 // MoveHint tells assistive technology how the keyboard moves an ordered row.
 func MoveHint() string {
-	if runtime.GOOS == "darwin" {
+	if uikit.MacKeys() {
 		return locales.FieldOrderHintMac()
 	}
 	return locales.FieldOrderHintOther()

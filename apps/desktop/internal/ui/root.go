@@ -15,7 +15,7 @@ import (
 )
 
 // shortcutLabel names the field's shortcut as the platform writes it.
-var shortcutLabel = map[bool]string{true: "⌘L", false: "Ctrl L"}[runtime.GOOS == "darwin"]
+var shortcutLabel = uikit.FieldShortcutLabel(uikit.MacKeys())
 
 // WatchChrome runs fn whenever theme, sidebar visibility, setup containment, or
 // UI locale changes so the host window can sync native appearance and menus.
