@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 const priorityKey = "download.quality_priority"
@@ -26,7 +28,7 @@ func qualityApp(t *testing.T) (*App, *ui.Tester, func(until func() bool)) {
 	return a, tt, run
 }
 
-func priority(a *App) []string { return strs(a.Store.Config.Value(priorityKey)) }
+func priority(a *App) []string { return uikit.Strs(a.Store.Config.Value(priorityKey)) }
 
 func center(t *testing.T, tt *ui.Tester, s string) (float32, float32) {
 	t.Helper()

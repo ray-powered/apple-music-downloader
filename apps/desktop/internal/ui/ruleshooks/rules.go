@@ -1,4 +1,4 @@
-package ui
+package ruleshooks
 
 import (
 	"fmt"
@@ -13,14 +13,15 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
 )
 
-// ruleSnap is the comparable snapshot of one rule row reconciled into rulesStore.
-type ruleSnap struct {
+// RuleSnap is the comparable snapshot of one rule row reconciled into rulesStore.
+type RuleSnap struct {
 	ID      string
 	Name    string
 	Enabled bool
@@ -30,13 +31,13 @@ type ruleSnap struct {
 	Total   int
 }
 
-func (a *App) snapshotRules() []ruleSnap {
-	rs := a.Store.Server.Rules
+func (a View) SnapshotRules() []RuleSnap {
+	rs := a.Store().Server.Rules
 	if rs == nil || len(rs.Rules) == 0 {
 		return nil
 	}
 	total := len(rs.Rules)
-	out := make([]ruleSnap, total)
+	out := make([]RuleSnap, total)
 	for i, r := range rs.Rules {
 		kind := "cleanup"
 		if len(r.Actions) > 0 {
@@ -45,7 +46,7 @@ func (a *App) snapshotRules() []ruleSnap {
 			}
 		}
 		r.Name = ruleDisplayName(r.Name)
-		out[i] = ruleSnap{
+		out[i] = RuleSnap{
 			ID:      r.ID,
 			Name:    r.Name,
 			Enabled: r.Enabled,
@@ -58,67 +59,67 @@ func (a *App) snapshotRules() []ruleSnap {
 	return out
 }
 
-type ruleMapEntry struct {
+type RuleMapEntry struct {
 	From string
 	To   string
 }
 
 type ruleActionState struct {
 	joinExpanded bool
-	entries      []ruleMapEntry
+	Entries      []RuleMapEntry
 }
 
-// ruleSheet holds the state of the modal sheet that adds or edits a rule.
-type ruleSheet struct {
-	open           bool
-	editing        string
+// RuleSheet holds the state of the modal sheet that adds or edits a rule.
+type RuleSheet struct {
+	Open           bool
+	Editing        string
 	copyEnabled    *bool
-	picking        bool
+	Picking        bool
 	focusFirst     bool
-	name           string
-	nameSig        *ui.Signal[string]
+	Name           string
+	NameSig        *ui.Signal[string]
 	match          string
-	conditions     []outputrule.Condition
-	condListText   []string
+	Conditions     []outputrule.Condition
+	CondListText   []string
 	condListDirty  []bool
-	actions        []outputrule.Action
-	actionMeta     []ruleActionState
-	tests          []outputrule.TestCase
-	samples        []client.RuleSample
+	Actions        []outputrule.Action
+	ActionMeta     []ruleActionState
+	Tests          []outputrule.TestCase
+	Samples        []client.RuleSample
 	sampleIdx      int
 	seed           string
-	jsonMode       bool
-	text           *ui.Signal[string]
+	JsonMode       bool
+	Text           *ui.Signal[string]
 	allRules       bool
 	sourceName     string
 	notice         string
 	layout         int
-	busy           bool
-	saveSeq        uint64
-	saveConnGen    uint64
-	since          time.Time
-	err            string
+	Busy           bool
+	SaveSeq        uint64
+	SaveConnGen    uint64
+	Since          time.Time
+	Err            string
 	baseJSON       string
 	seenRemoteJSON string
-	conflictKind   string // "", "changed", or "deleted"
+	ConflictKind   string // "", "changed", or "deleted"
 	conflictAck    bool
 	reloadGen      uint64
 	lastFieldErrs  map[string]string
 }
 
-func hydrateMapEntries(raw map[string]string) []ruleMapEntry {
+func hydrateMapEntries(raw map[string]string) []RuleMapEntry {
 	if len(raw) == 0 {
-		return []ruleMapEntry{{}}
+		return []RuleMapEntry{{}}
 	}
 	keys := slices.Sorted(maps.Keys(raw))
-	out := make([]ruleMapEntry, 0, len(keys))
+	out := make([]RuleMapEntry, 0, len(keys))
 	for _, k := range keys {
-		out = append(out, ruleMapEntry{From: k, To: raw[k]})
+		out = append(out, RuleMapEntry{From: k, To: raw[k]})
 	}
 	return out
 }
 
-func serializeMapEntries(rows []ruleMapEntry) map[string]string {
+func serializeMapEntries(rows []RuleMapEntry) map[string]string {
 	out := make(map[string]string, len(rows))
 	for _, row := range rows {
 		if row.From == "" && row.To == "" {
@@ -129,56 +130,56 @@ func serializeMapEntries(rows []ruleMapEntry) map[string]string {
 	return out
 }
 
-func (d *ruleSheet) ensureState() {
-	if len(d.condListText) != len(d.conditions) {
-		next := make([]string, len(d.conditions))
-		for i, c := range d.conditions {
-			if i < len(d.condListText) && d.condListText[i] != "" {
-				next[i] = d.condListText[i]
+func (d *RuleSheet) ensureState() {
+	if len(d.CondListText) != len(d.Conditions) {
+		next := make([]string, len(d.Conditions))
+		for i, c := range d.Conditions {
+			if i < len(d.CondListText) && d.CondListText[i] != "" {
+				next[i] = d.CondListText[i]
 			} else if isListConditionOp(c.Op) {
 				next[i] = formatConditionValues(c.Values)
 			}
 		}
-		d.condListText = next
+		d.CondListText = next
 	}
-	if len(d.condListDirty) != len(d.conditions) {
-		next := make([]bool, len(d.conditions))
+	if len(d.condListDirty) != len(d.Conditions) {
+		next := make([]bool, len(d.Conditions))
 		copy(next, d.condListDirty)
 		d.condListDirty = next
 	}
-	if len(d.actionMeta) != len(d.actions) {
-		next := make([]ruleActionState, len(d.actions))
-		for i, act := range d.actions {
-			if i < len(d.actionMeta) {
-				next[i] = d.actionMeta[i]
+	if len(d.ActionMeta) != len(d.Actions) {
+		next := make([]ruleActionState, len(d.Actions))
+		for i, act := range d.Actions {
+			if i < len(d.ActionMeta) {
+				next[i] = d.ActionMeta[i]
 			}
 			if act.Processor == outputrule.ProcessorJoin && (act.Params["max_items"] != "" || act.Params["overflow"] != "") {
 				next[i].joinExpanded = true
 			}
-			if p, ok := outputrule.Find(act.Processor); ok && p.HasEntries && len(next[i].entries) == 0 {
-				next[i].entries = hydrateMapEntries(act.Entries)
+			if p, ok := outputrule.Find(act.Processor); ok && p.HasEntries && len(next[i].Entries) == 0 {
+				next[i].Entries = hydrateMapEntries(act.Entries)
 			}
 		}
-		d.actionMeta = next
+		d.ActionMeta = next
 	}
 }
 
-func (d *ruleSheet) joinLimitExpanded(index int) bool {
-	if index < 0 || index >= len(d.actions) {
+func (d *RuleSheet) joinLimitExpanded(index int) bool {
+	if index < 0 || index >= len(d.Actions) {
 		return false
 	}
-	act := d.actions[index]
+	act := d.Actions[index]
 	if act.Params["max_items"] != "" || act.Params["overflow"] != "" {
 		return true
 	}
-	return index < len(d.actionMeta) && d.actionMeta[index].joinExpanded
+	return index < len(d.ActionMeta) && d.ActionMeta[index].joinExpanded
 }
 
 func ruleLook(kind string) (*ui.SVG, style.Color) {
 	if kind == "tags" {
-		return icNote, adaptiveInk.TileSystem
+		return uitheme.IcNote, uitheme.AdaptiveInk.TileSystem
 	}
-	return icSliders, adaptiveInk.TileDisk
+	return uitheme.IcSliders, uitheme.AdaptiveInk.TileDisk
 }
 
 func ruleProcessorLabel(id, fallback string) string {
@@ -258,7 +259,7 @@ func ruleFieldLabel(key, fallback string) string {
 func ruleChoiceLabel(fieldKey, val string) string {
 	switch fieldKey {
 	case "targets", "source":
-		return ruleConditionLabel(val)
+		return RuleConditionLabel(val)
 	case "on_empty":
 		if val == "original" {
 			return locales.RuleUseOriginal()
@@ -316,7 +317,7 @@ func ruleChoiceLabel(fieldKey, val string) string {
 		case "source":
 			return locales.RuleInPlace()
 		}
-		return ruleConditionLabel(val)
+		return RuleConditionLabel(val)
 	}
 	return val
 }
@@ -369,7 +370,7 @@ func ruleSummaryLine(r client.Rule) string {
 			targets = []string{params["source"]}
 		}
 		for i, target := range targets {
-			targets[i] = ruleConditionLabel(target)
+			targets[i] = RuleConditionLabel(target)
 		}
 		detail := strings.Join(targets, ", ")
 		if action.IsTag() {
@@ -409,9 +410,9 @@ func ruleSummaryLine(r client.Rule) string {
 	return proc
 }
 
-func (a *App) ruleCatalogList() []client.RuleProcessor {
-	if len(a.Store.Server.RuleCatalog) > 0 {
-		return a.Store.Server.RuleCatalog
+func (a View) ruleCatalogList() []client.RuleProcessor {
+	if len(a.Store().Server.RuleCatalog) > 0 {
+		return a.Store().Server.RuleCatalog
 	}
 	// Fallback to embedded catalog metadata before the first server fetch settles.
 	out := make([]client.RuleProcessor, len(outputrule.All))
@@ -432,7 +433,7 @@ func (a *App) ruleCatalogList() []client.RuleProcessor {
 	return out
 }
 
-func (a *App) findRuleProcessor(id string) (client.RuleProcessor, bool) {
+func (a View) findRuleProcessor(id string) (client.RuleProcessor, bool) {
 	ps := a.ruleCatalogList()
 	if i := slices.IndexFunc(ps, func(p client.RuleProcessor) bool { return p.ID == id }); i >= 0 {
 		return ps[i], true
@@ -440,8 +441,8 @@ func (a *App) findRuleProcessor(id string) (client.RuleProcessor, bool) {
 	return client.RuleProcessor{}, false
 }
 
-func (a *App) ruleByID(id string) (client.Rule, bool) {
-	if rs := a.Store.Server.Rules; rs != nil {
+func (a View) RuleByID(id string) (client.Rule, bool) {
+	if rs := a.Store().Server.Rules; rs != nil {
 		if i := slices.IndexFunc(rs.Rules, func(r client.Rule) bool { return r.ID == id }); i >= 0 {
 			return rs.Rules[i], true
 		}
@@ -453,59 +454,59 @@ func ruleAffectsAlbumFolder(r client.Rule) bool {
 	return r.Enabled && slices.ContainsFunc(r.Actions, outputrule.Action.AffectsAlbumFolder)
 }
 
-// rulesList renders Settings -> Processing rules: no redundant master switch
+// RulesList renders Settings -> Processing rules: no redundant master switch
 // (empty list means off), a single entry point for creating rules, ordered rule
 // cards with per-rule switches, up/down ordering, collision note, and inline
 // retry when GET /api/v1/rules fails.
-func (a *App) rulesList() {
+func (a View) RulesList() {
 	ui.Show(func() bool {
-		_ = a.sig.revRules.Get()
-		_ = a.sig.revServer.Get()
-		return a.Store.Server.Rules == nil && a.Store.Server.RulesErr != ""
+		_ = a.RevRules().Get()
+		_ = a.RevServer().Get()
+		return a.Store().Server.Rules == nil && a.Store().Server.RulesErr != ""
 	}, func() {
 		uikit.SettingsNoticeRow("rule-load-err", func() {
 			ui.Text(func() string {
-				_ = a.sig.revRules.Get()
-				_ = a.sig.revServer.Get()
-				return a.Store.Server.RulesErr
-			}).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Bad), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			button(buttonPlain, locales.ActionRetry(), icSync).OnClick(func() {
-				a.Store.RefreshRules()
+				_ = a.RevRules().Get()
+				_ = a.RevServer().Get()
+				return a.Store().Server.RulesErr
+			}).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+			uikit.Button(uikit.ButtonPlain, locales.ActionRetry(), uitheme.IcSync).OnClick(func() {
+				a.Store().RefreshRules()
 			})
-		}, a.revealMotion())
+		}, a.RevealMotion())
 	})
 	ui.Show(func() bool {
-		_ = a.sig.revRules.Get()
-		_ = a.sig.revServer.Get()
-		return a.Store.Server.Rules != nil
+		_ = a.RevRules().Get()
+		_ = a.RevServer().Get()
+		return a.Store().Server.Rules != nil
 	}, func() {
 		ui.Column().Key("rule-section").Style(style.Gap(10)).Children(func() {
 
 			uikit.SettingsGroup("rule-list", func() {
 				renderRuleActions := func() {
 					ui.Show(func() bool {
-						_ = a.sig.revRules.Get()
-						_ = a.sig.revServer.Get()
-						rs := a.Store.Server.Rules
+						_ = a.RevRules().Get()
+						_ = a.RevServer().Get()
+						rs := a.Store().Server.Rules
 						return rs != nil && len(rs.Rules) > 0
 					}, func() {
-						button(buttonPlain, locales.RuleExportAll(), icDown).Key("rule-export-all").OnClick(func() {
-							rs := a.Store.Server.Rules
+						uikit.Button(uikit.ButtonPlain, locales.RuleExportAll(), uitheme.IcDown).Key("rule-export-all").OnClick(func() {
+							rs := a.Store().Server.Rules
 							if rs == nil || len(rs.Rules) == 0 {
 								return
 							}
-							a.Act.ExportRuleJSON("amdl-rules-bundle.json", outputrule.ExportBundle(rs.Rules).JSON(), func(saved bool, err error) {
+							a.Actions().ExportRuleJSON("amdl-rules-bundle.json", outputrule.ExportBundle(rs.Rules).JSON(), func(saved bool, err error) {
 								if saved || err != nil {
 									a.ruleFeedback(nil, locales.RuleExported(), err)
 								}
 							})
 						})
 					})
-					addBtn := button(buttonPlain, locales.RuleAddRule(), icPlus)
-					a.ruleAddBtn = addBtn
+					addBtn := uikit.Button(uikit.ButtonPlain, locales.RuleAddRule(), uitheme.IcPlus)
+					a.Editors().RuleAddBtn = addBtn
 					ui.OnCleanup(func() {
-						if a.ruleAddBtn == addBtn {
-							a.ruleAddBtn = ui.Element{}
+						if a.Editors().RuleAddBtn == addBtn {
+							a.Editors().RuleAddBtn = ui.Element{}
 						}
 					})
 					addBtn.OnClick(func() { a.OpenRuleSheet("") })
@@ -513,26 +514,26 @@ func (a *App) rulesList() {
 				ui.DynamicOn(uikit.SettingsRowStacked, func(stacked bool) {
 					if stacked {
 						ui.Column().Key("rule-head-row").Style(style.Width(style.Fill), style.Padding(10, 0), style.Gap(10)).Children(func() {
-							ui.Text(locales.RuleSectionIntro()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4), style.Width(style.Fill))
+							ui.Text(locales.RuleSectionIntro()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.4), style.Width(style.Fill))
 							ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Justify(style.End)).Children(renderRuleActions)
 						})
 						return
 					}
 					ui.Row().Key("rule-head-row").Style(style.Gap(12), style.Padding(10, 0), style.MinHeight(46), style.Align(style.Center), style.AlignContent(style.Center), style.Wrap(true)).Children(func() {
-						ui.Text(locales.RuleSectionIntro()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.Grow(1), style.MinWidth(0), style.Shrink(1))
+						ui.Text(locales.RuleSectionIntro()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.Grow(1), style.MinWidth(0), style.Shrink(1))
 						renderRuleActions()
 					})
 				})
-				ui.ForStore(a.rulesListStore(), func(r ruleSnap) string {
+				ui.ForStore(a.RulesListStore(), func(r RuleSnap) string {
 					return r.ID
-				}, func(item *ui.Store[ruleSnap]) {
-					a.ruleRow(item)
+				}, func(item *ui.Store[RuleSnap]) {
+					a.RuleRow(item)
 				})
 			})
 			ui.Show(func() bool {
-				_ = a.sig.revRules.Get()
-				_ = a.sig.revServer.Get()
-				rs := a.Store.Server.Rules
+				_ = a.RevRules().Get()
+				_ = a.RevServer().Get()
+				rs := a.Store().Server.Rules
 				if rs == nil {
 					return false
 				}
@@ -543,15 +544,15 @@ func (a *App) rulesList() {
 						return style.Align(style.Start)
 					}
 					return style.Align(style.Center)
-				}), a.revealMotion()).Children(func() {
-					ui.Icon(icInfo).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.NoShrink(true), style.Dynamic(func() style.Attr {
+				}), a.RevealMotion()).Children(func() {
+					ui.Icon(uitheme.IcInfo).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.NoShrink(true), style.Dynamic(func() style.Attr {
 						if uikit.SettingsHelpWraps() {
 							return style.Margin(2, 0, 0, 0)
 						}
 						return style.Of()
 					}))
 					ui.Text(locales.RuleCollisionNote()).TooltipTruncated().Style(
-						style.FontSize(12), style.TextColor(adaptiveInk.Muted),
+						style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted),
 						style.Grow(1), style.Shrink(1), style.MinWidth(0), uikit.SettingsHelpTextStyle(),
 					)
 				})
@@ -560,19 +561,19 @@ func (a *App) rulesList() {
 	})
 }
 
-func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
+func (a View) RuleRow(item *ui.Store[RuleSnap]) {
 	initR := item.Peek()
 	ruleID := initR.ID
-	activeMemo := item.Select(func(r *ruleSnap) bool { return r.Enabled })
-	nameMemo := item.Select(func(r *ruleSnap) string { return r.Name })
-	subMemo := item.Select(func(r *ruleSnap) string { return r.Summary })
-	posMemo := item.Select(func(r *ruleSnap) [2]int { return [2]int{r.Index, r.Total} })
+	activeMemo := item.Select(func(r *RuleSnap) bool { return r.Enabled })
+	nameMemo := item.Select(func(r *RuleSnap) string { return r.Name })
+	subMemo := item.Select(func(r *RuleSnap) string { return r.Summary })
+	posMemo := item.Select(func(r *RuleSnap) [2]int { return [2]int{r.Index, r.Total} })
 
 	renderIcon := func() {
-		kind := item.Select(func(r *ruleSnap) string { return r.Kind })
+		kind := item.Select(func(r *RuleSnap) string { return r.Kind })
 		ui.DynamicOn(kind.Get, func(k string) {
 			ic, tile := ruleLook(k)
-			ui.Box().Style(style.Width(30), style.Height(30), style.NoShrink(true), style.Radius(radiusInner), style.Background(tile.Alpha(0.16)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(30), style.Height(30), style.NoShrink(true), style.Radius(uitheme.RadiusInner), style.Background(tile.Alpha(0.16)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				ui.Icon(ic).Style(style.FontSize(15), style.TextColor(tile))
 			})
 		})
@@ -583,13 +584,13 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 				style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"),
 				style.TextColor(func() style.Color {
 					if !activeMemo.Get() {
-						return adaptiveInk.Faint
+						return uitheme.AdaptiveInk.Faint
 					}
-					return adaptiveInk.Fg
+					return uitheme.AdaptiveInk.Fg
 				}),
 			)
 			ui.DynamicOn(subMemo.Get, func(sub string) {
-				uikit.MetaText(sub, 11).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
+				uikit.MetaText(sub, 11).Style(style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 			})
 		})
 	}
@@ -606,14 +607,14 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 				if mk.total <= 1 {
 					return
 				}
-				moveSize := func() float32 { return uikit.Pick[float32](a.isTouch(), 32, 26) }
+				moveSize := func() float32 { return uikit.Pick[float32](a.IsTouch(), 32, 26) }
 				moveBtn := func(key, aria string, glyph *ui.SVG, disabled bool, delta int) {
 					b := ui.ButtonBase().Key(key).Label(aria).Disabled(disabled).Style(
-						style.Width(moveSize), style.Height(moveSize), style.Radius(radiusControl),
+						style.Width(moveSize), style.Height(moveSize), style.Radius(uitheme.RadiusControl),
 						style.Align(style.Center), style.Justify(style.Center),
 						style.Cursor(uikit.Pick(disabled, style.CursorDefault, style.CursorPointer)),
 						style.Opacity(uikit.Pick[float32](disabled, 0.3, 1)),
-						style.Hover(style.Background(adaptiveInk.Track)),
+						style.Hover(style.Background(uitheme.AdaptiveInk.Track)),
 					)
 					b.OnClick(func() {
 						if !disabled {
@@ -621,17 +622,17 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 						}
 					})
 					b.Children(func() {
-						ui.Icon(glyph).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+						ui.Icon(glyph).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 					})
 				}
-				moveBtn("up-"+ruleID, locales.RuleMoveUp(mk.name), icChevronUp, mk.idx <= 0, -1)
-				moveBtn("down-"+ruleID, locales.RuleMoveDown(mk.name), icChevron, mk.idx >= mk.total-1, 1)
+				moveBtn("up-"+ruleID, locales.RuleMoveUp(mk.name), uitheme.IcChevronUp, mk.idx <= 0, -1)
+				moveBtn("down-"+ruleID, locales.RuleMoveDown(mk.name), uitheme.IcChevron, mk.idx >= mk.total-1, 1)
 			})
 			onSig := ui.NewSignal(initR.Enabled)
 			ui.Watch(activeMemo.Get, func(v, _ bool) { onSig.Set(v) })
 			ui.DynamicOn(nameMemo.Get, func(curName string) {
 				uikit.Toggle("rule-on-"+ruleID, onSig, locales.RuleToggleOn(curName)).OnChange(func() {
-					a.Store.SwitchRule(ruleID, item.Peek().Name, onSig.Peek())
+					a.Store().SwitchRule(ruleID, item.Peek().Name, onSig.Peek())
 					a.Sync()
 				})
 				moreBtn := uikit.MoreIconButton("rule-more-"+ruleID, func(m *ui.Menu) {
@@ -643,34 +644,34 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 					m.Item(locales.HookDeleteEllipsis()).OnClick(func() {
 						titleName := item.Peek().Name
 						neighbors := a.adjacentRuleIDs(ruleID)
-						a.openConfirm(&pendingChange{
-							open:   true,
-							danger: true,
-							verb:   locales.ActionDelete(),
-							title:  locales.RuleDeleteTitle(titleName),
-							body:   locales.RuleDeleteBody(),
-							apply:  func() { a.Store.DeleteRule(ruleID, titleName) },
-							afterConfirm: func(keyed bool) {
-								a.pendingRuleDeleteID = ruleID
-								a.pendingRuleFocus = neighbors
-								a.pendingRuleFocusKeyed = keyed
-								if _, exists := a.ruleByID(ruleID); !exists {
+						a.OpenConfirm(&uikit.PendingChange{
+							Open:   true,
+							Danger: true,
+							Verb:   locales.ActionDelete(),
+							Title:  locales.RuleDeleteTitle(titleName),
+							Body:   locales.RuleDeleteBody(),
+							Apply:  func() { a.Store().DeleteRule(ruleID, titleName) },
+							AfterConfirm: func(keyed bool) {
+								a.Editors().PendingRuleDeleteID = ruleID
+								a.Editors().PendingRuleFocus = neighbors
+								a.Editors().PendingRuleFocusKeyed = keyed
+								if _, exists := a.RuleByID(ruleID); !exists {
 									a.restoreRuleDeleteFocus()
 								}
 							},
 						})
 					})
 				}).Label(locales.AccountMoreActionsFor(curName))
-				if a.ruleMoreBtns == nil {
-					a.ruleMoreBtns = map[string]ui.Element{}
+				if a.Editors().RuleMoreBtns == nil {
+					a.Editors().RuleMoreBtns = map[string]ui.Element{}
 				}
-				a.ruleMoreBtns[ruleID] = moreBtn
+				a.Editors().RuleMoreBtns[ruleID] = moreBtn
 				ui.OnCleanup(func() {
-					if cur, ok := a.ruleMoreBtns[ruleID]; ok && cur == moreBtn {
-						delete(a.ruleMoreBtns, ruleID)
+					if cur, ok := a.Editors().RuleMoreBtns[ruleID]; ok && cur == moreBtn {
+						delete(a.Editors().RuleMoreBtns, ruleID)
 					}
-					if a.pendingRuleDeleteID == ruleID {
-						if c := a.uiCtx(); c != nil {
+					if a.Editors().PendingRuleDeleteID == ruleID {
+						if c := a.UiCtx(); c != nil {
 							c.Post(a.restoreRuleDeleteFocus)
 						} else {
 							a.restoreRuleDeleteFocus()
@@ -699,8 +700,8 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 	})
 }
 
-func (a *App) moveRule(id string, delta int) {
-	rs := a.Store.Server.Rules
+func (a View) moveRule(id string, delta int) {
+	rs := a.Store().Server.Rules
 	if rs == nil || len(rs.Rules) < 2 {
 		return
 	}
@@ -714,15 +715,15 @@ func (a *App) moveRule(id string, delta int) {
 		ids[i] = r.ID
 	}
 	ids[idx], ids[next] = ids[next], ids[idx]
-	a.Store.ReorderRules(ids)
+	a.Store().ReorderRules(ids)
 	a.Sync()
 }
 
 // Documents are cloned before being opened as editable drafts.
-var rulePresets = sync.OnceValue(outputrule.Presets)
+var RulePresets = sync.OnceValue(outputrule.Presets)
 
-func (a *App) adjacentRuleIDs(id string) []string {
-	rs := a.Store.Server.Rules
+func (a View) adjacentRuleIDs(id string) []string {
+	rs := a.Store().Server.Rules
 	if rs == nil {
 		return nil
 	}
@@ -740,55 +741,55 @@ func (a *App) adjacentRuleIDs(id string) []string {
 	return out
 }
 
-func (a *App) restoreRuleDeleteFocus() {
-	if a.pendingRuleDeleteID == "" {
+func (a View) restoreRuleDeleteFocus() {
+	if a.Editors().PendingRuleDeleteID == "" {
 		return
 	}
-	targets := a.pendingRuleFocus
-	keyed := a.pendingRuleFocusKeyed
-	a.pendingRuleDeleteID = ""
-	a.pendingRuleFocus = nil
-	a.pendingRuleFocusKeyed = false
+	targets := a.Editors().PendingRuleFocus
+	keyed := a.Editors().PendingRuleFocusKeyed
+	a.Editors().PendingRuleDeleteID = ""
+	a.Editors().PendingRuleFocus = nil
+	a.Editors().PendingRuleFocusKeyed = false
 	opts := ui.FocusOptions{PreventScroll: true, FocusVisible: keyed, NoRing: !keyed}
 	for _, id := range targets {
-		if el, ok := a.ruleMoreBtns[id]; ok && el.Valid() {
+		if el, ok := a.Editors().RuleMoreBtns[id]; ok && el.Valid() {
 			el.Focus(opts)
 			return
 		}
 	}
-	if a.ruleAddBtn.Valid() {
-		a.ruleAddBtn.Focus(opts)
+	if a.Editors().RuleAddBtn.Valid() {
+		a.Editors().RuleAddBtn.Focus(opts)
 	}
 }
 
-func (a *App) rulePresetGrid(d *ruleSheet, pickFn func(id string)) {
+func (a View) rulePresetGrid(d *RuleSheet, pickFn func(id string)) {
 	ui.Column().Style(style.Gap(14)).Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Gap(10), style.Wrap(true)).Children(func() {
-			customBtn := button(buttonPlain, locales.RuleCustom(), icPlus).Key("rule-custom").OnClick(func() { pickFn(customRuleChoice) })
+			customBtn := uikit.Button(uikit.ButtonPlain, locales.RuleCustom(), uitheme.IcPlus).Key("rule-custom").OnClick(func() { pickFn(customRuleChoice) })
 			if d != nil && d.focusFirst {
 				d.focusFirst = false
 				customBtn.AutoFocus(ui.FocusOptions{PreventScroll: true, FocusVisible: true})
 			}
-			button(buttonPlain, locales.RuleImport(), nil).Key("rule-import").OnClick(func() { pickFn(importRuleChoice) })
+			uikit.Button(uikit.ButtonPlain, locales.RuleImport(), nil).Key("rule-import").OnClick(func() { pickFn(importRuleChoice) })
 			ui.Box().Style(style.Grow(1))
 			a.rulePromptButton()
 		})
 		uikit.Label(locales.RulePresets())
 		ui.Box().Style(style.Columns(func() style.TrackList {
-			if a.isPhone() {
+			if a.IsPhone() {
 				return style.Repeat(1, style.Fr(1))
 			}
 			return style.Repeat(2, style.Fr(1))
 		}), style.Gap(8)).Children(func() {
-			for _, p := range rulePresets() {
+			for _, p := range RulePresets() {
 				title := rulePresetLabel(p)
 				ic, tile := ruleLook(string(outputrule.KindCleanup))
 				if len(p.Document.Actions) > 0 && p.Document.Actions[0].IsTag() {
 					ic, tile = ruleLook(string(outputrule.KindTags))
 				}
 				b := ui.ButtonBase().Key("rule-preset-"+p.ID).Label(title).Style(
-					style.Height(40), style.Padding(0, 12), style.Gap(8), style.Radius(radiusControl), style.Align(style.Center),
-					style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2), style.Cursor(style.CursorPointer), style.Hover(style.Background(adaptiveInk.Track)))
+					style.Height(40), style.Padding(0, 12), style.Gap(8), style.Radius(uitheme.RadiusControl), style.Align(style.Center),
+					style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line2), style.Cursor(style.CursorPointer), style.Hover(style.Background(uitheme.AdaptiveInk.Track)))
 				b.OnClick(func() { pickFn(p.ID) })
 				b.Children(func() {
 					ui.Icon(ic).Style(style.FontSize(14), style.TextColor(tile))
@@ -814,7 +815,7 @@ func rulePresetLabel(p outputrule.Preset) string {
 }
 
 func ruleDisplayName(name string) string {
-	for _, p := range rulePresets() {
+	for _, p := range RulePresets() {
 		if name == p.Document.Name {
 			return rulePresetLabel(p)
 		}
@@ -836,22 +837,22 @@ func ruleDisplayName(name string) string {
 }
 
 // OpenRuleSheet shows the preset picker, a preset or a blank editor.
-func (a *App) OpenRuleSheet(id string) { a.openRuleSheet(nil, id) }
+func (a View) OpenRuleSheet(id string) { a.OpenRuleEditor(nil, id) }
 
 // EditRule opens a saved rule, retaining all actions and conditions.
-func (a *App) EditRule(id string) {
-	if r, ok := a.ruleByID(id); ok {
-		a.openRuleSheet(&r, "")
+func (a View) EditRule(id string) {
+	if r, ok := a.RuleByID(id); ok {
+		a.OpenRuleEditor(&r, "")
 	}
 }
 
 // CloseRuleSheet discards the current draft.
-func (a *App) CloseRuleSheet() {
-	a.syncSheetConnGen()
-	if d := a.ruleAsk; d != nil && !d.busy {
-		d.open = false
-		a.ruleAsk = nil
-		a.sig.ruleOpen.Set(false)
+func (a View) CloseRuleSheet() {
+	a.SyncSheetConnGen()
+	if d := a.Editors().RuleAsk; d != nil && !d.Busy {
+		d.Open = false
+		a.Editors().RuleAsk = nil
+		a.RuleOpen().Set(false)
 		a.Sync()
 	}
 }
@@ -861,11 +862,11 @@ const (
 	importRuleChoice = "_import"
 )
 
-func (a *App) openRuleSheet(existing *client.Rule, id string) {
-	d := &ruleSheet{open: true, picking: true, match: "all", sampleIdx: -1, nameSig: ui.NewSignal(""), text: ui.NewSignal("")}
+func (a View) OpenRuleEditor(existing *client.Rule, id string) {
+	d := &RuleSheet{Open: true, Picking: true, match: "all", sampleIdx: -1, NameSig: ui.NewSignal(""), Text: ui.NewSignal("")}
 	if existing != nil {
 		d.seed = "rule"
-		d.editing = existing.ID
+		d.Editing = existing.ID
 		if existing.ID != "" {
 			d.baseJSON = existing.Document().JSON()
 		}
@@ -874,52 +875,52 @@ func (a *App) openRuleSheet(existing *client.Rule, id string) {
 			d.copyEnabled = new(existing.Enabled)
 		}
 		if id == importRuleChoice {
-			d.jsonMode = true
-			d.text.Set(existing.Document().JSON())
+			d.JsonMode = true
+			d.Text.Set(existing.Document().JSON())
 		}
 	} else if id != "" {
 		d.start(id)
 	}
-	a.ruleAsk = d
-	sampleConnGen := a.Store.ConnGen()
-	a.Store.RuleSamples(func(samples []client.RuleSample, reason string) {
-		if a.ruleAsk != d || !d.open || a.Store == nil || a.Store.ConnGen() != sampleConnGen || reason != "" || len(samples) == 0 {
+	a.Editors().RuleAsk = d
+	sampleConnGen := a.Store().ConnGen()
+	a.Store().RuleSamples(func(samples []client.RuleSample, reason string) {
+		if a.Editors().RuleAsk != d || !d.Open || a.Store() == nil || a.Store().ConnGen() != sampleConnGen || reason != "" || len(samples) == 0 {
 			return
 		}
-		d.samples = samples
+		d.Samples = samples
 		a.Sync()
 	})
 	a.Sync()
 }
 
-func (d *ruleSheet) load(r outputrule.Rule) {
-	d.picking = false
+func (d *RuleSheet) load(r outputrule.Rule) {
+	d.Picking = false
 	d.sourceName = r.Name
-	d.name = ruleDisplayName(r.Name)
-	d.nameSig.Set(d.name)
+	d.Name = ruleDisplayName(r.Name)
+	d.NameSig.Set(d.Name)
 	d.match = r.Match
 	if d.match == "" {
 		d.match = "all"
 	}
-	d.conditions = r.Conditions
-	d.condListText = make([]string, len(r.Conditions))
+	d.Conditions = r.Conditions
+	d.CondListText = make([]string, len(r.Conditions))
 	d.condListDirty = make([]bool, len(r.Conditions))
 	for i, c := range r.Conditions {
 		if isListConditionOp(c.Op) {
-			d.condListText[i] = formatConditionValues(c.Values)
+			d.CondListText[i] = formatConditionValues(c.Values)
 		}
 	}
-	d.actions = r.Actions
-	d.actionMeta = make([]ruleActionState, len(r.Actions))
+	d.Actions = r.Actions
+	d.ActionMeta = make([]ruleActionState, len(r.Actions))
 	for i, act := range r.Actions {
 		if act.Processor == outputrule.ProcessorJoin && (act.Params["max_items"] != "" || act.Params["overflow"] != "") {
-			d.actionMeta[i].joinExpanded = true
+			d.ActionMeta[i].joinExpanded = true
 		}
 		if p, ok := outputrule.Find(act.Processor); ok && p.HasEntries {
-			d.actionMeta[i].entries = hydrateMapEntries(act.Entries)
+			d.ActionMeta[i].Entries = hydrateMapEntries(act.Entries)
 		}
 	}
-	d.tests = r.Tests
+	d.Tests = r.Tests
 }
 
 // Keep both destinations' edits in the form. Only visible parameters belong
@@ -932,18 +933,18 @@ func fillRuleDefaults(p client.RuleProcessor, params map[string]string) {
 	}
 }
 
-func (d *ruleSheet) start(id string) {
-	d.seed, d.err, d.notice = id, "", ""
+func (d *RuleSheet) start(id string) {
+	d.seed, d.Err, d.notice = id, "", ""
 	d.copyEnabled = nil
-	d.jsonMode = id == importRuleChoice
+	d.JsonMode = id == importRuleChoice
 	d.allRules = false
-	d.text.Set("")
+	d.Text.Set("")
 	switch id {
 	case customRuleChoice, importRuleChoice:
 		d.load(outputrule.Rule{Name: locales.RuleCustom()})
 		d.seed = "rule"
 	default:
-		for _, p := range rulePresets() {
+		for _, p := range RulePresets() {
 			if p.ID == id {
 				d.load(p.Document.Rule("", true))
 				break
@@ -952,19 +953,19 @@ func (d *ruleSheet) start(id string) {
 	}
 }
 
-func (a *App) rebuildRule(d *ruleSheet) {
+func (a View) rebuildRule(d *RuleSheet) {
 	d.layout++
 	a.ruleFormChanged(d)
 }
 
 // Editing localized default names should not rewrite their shared spelling.
-func (d *ruleSheet) draft() outputrule.Rule {
+func (d *RuleSheet) Draft() outputrule.Rule {
 	d.ensureState()
-	name := d.name
+	name := d.Name
 	if name == ruleDisplayName(d.sourceName) {
 		name = d.sourceName
 	}
-	conditions := slices.Clone(d.conditions)
+	conditions := slices.Clone(d.Conditions)
 	for i := range conditions {
 		c := &conditions[i]
 		switch {
@@ -974,7 +975,7 @@ func (d *ruleSheet) draft() outputrule.Rule {
 		case isListConditionOp(c.Op):
 			c.Value = ""
 			if d.condListDirty[i] {
-				c.Values = parseConditionValues(d.condListText[i])
+				c.Values = parseConditionValues(d.CondListText[i])
 			} else {
 				c.Values = slices.Clone(c.Values)
 			}
@@ -985,7 +986,7 @@ func (d *ruleSheet) draft() outputrule.Rule {
 			c.Values = nil
 		}
 	}
-	actions := slices.Clone(d.actions)
+	actions := slices.Clone(d.Actions)
 	for i, act := range actions {
 		p, _ := outputrule.Find(act.Processor)
 		actions[i].Params = maps.Clone(act.Params)
@@ -1003,15 +1004,15 @@ func (d *ruleSheet) draft() outputrule.Rule {
 			}
 		}
 		if p.HasEntries {
-			actions[i].Entries = serializeMapEntries(d.actionMeta[i].entries)
+			actions[i].Entries = serializeMapEntries(d.ActionMeta[i].Entries)
 		} else {
 			actions[i].Entries = nil
 		}
 	}
-	return outputrule.Rule{ID: d.editing, Name: name, Enabled: true, Match: d.match, Conditions: conditions, Actions: actions, Tests: d.tests}
+	return outputrule.Rule{ID: d.Editing, Name: name, Enabled: true, Match: d.match, Conditions: conditions, Actions: actions, Tests: d.Tests}
 }
 
-func (a *App) freeRuleID(seed string) string {
+func (a View) freeRuleID(seed string) string {
 	base := strings.ReplaceAll(seed, "_", "-")
 	if base == "" {
 		base = "rule"
@@ -1020,7 +1021,7 @@ func (a *App) freeRuleID(seed string) string {
 		if outputrule.ValidateID(id) != nil {
 			return true
 		}
-		rs := a.Store.Server.Rules
+		rs := a.Store().Server.Rules
 		return rs != nil && slices.ContainsFunc(rs.Rules, func(r client.Rule) bool { return r.ID == id })
 	}
 	id := base
@@ -1030,49 +1031,49 @@ func (a *App) freeRuleID(seed string) string {
 	return id
 }
 
-func (a *App) ruleDialog() {
-	a.ensureSignals()
-	ui.Watch(a.sig.ruleOpen.Get, func(open, prev bool) {
-		if prev && !open && a.ruleAsk != nil {
-			a.syncSheetConnGen()
-			if a.ruleAsk.busy {
-				a.sig.ruleOpen.Set(true)
+func (a View) RuleDialog() {
+	a.EnsureSignals()
+	ui.Watch(a.RuleOpen().Get, func(open, prev bool) {
+		if prev && !open && a.Editors().RuleAsk != nil {
+			a.SyncSheetConnGen()
+			if a.Editors().RuleAsk.Busy {
+				a.RuleOpen().Set(true)
 				return
 			}
-			a.ruleAsk.open = false
+			a.Editors().RuleAsk.Open = false
 		}
 	})
-	a.dialogBase(a.sig.ruleOpen, func(back, panel ui.Element) {
+	a.DialogBase(a.RuleOpen(), func(back, panel ui.Element) {
 		c := ui.Current()
-		d := a.ruleAsk
+		d := a.Editors().RuleAsk
 		if d == nil {
 			return
 		}
 		ui.OnCleanup(func() {
 			c.Post(func() {
-				if a.ruleAsk == d && !d.open {
-					a.ruleAsk = nil
+				if a.Editors().RuleAsk == d && !d.Open {
+					a.Editors().RuleAsk = nil
 				}
 			})
 		})
 
 		wide := func() bool {
-			_ = a.sig.revRuleForm.Get()
-			return !d.picking && c.Size().Get().Width >= 1110
+			_ = a.RevRuleForm().Get()
+			return !d.Picking && c.Size().Get().Width >= 1110
 		}
 		sheetTitle := func() string {
-			_ = a.sig.revRuleForm.Get()
-			if d.editing != "" {
+			_ = a.RevRuleForm().Get()
+			if d.Editing != "" {
 				return locales.RuleEditing()
 			}
-			if !d.picking && d.jsonMode {
+			if !d.Picking && d.JsonMode {
 				return locales.RuleImport()
 			}
 			return locales.RuleAddRule()
 		}
 		panel.Key("rule-sheet").Label(sheetTitle).Style(
 			style.Dynamic(func() style.Attr {
-				if a.isPhone() {
+				if a.IsPhone() {
 					return style.Of(
 						style.Width(style.Fill),
 						style.MaxWidth(style.Percent(100)),
@@ -1085,52 +1086,52 @@ func (a *App) ruleDialog() {
 					style.Width(style.Px(uikit.Pick[float32](wide(), 1060, 700))),
 					style.MaxWidth(style.Percent(96)),
 					style.MaxHeight(style.Percent(90)),
-					style.Padding(padCard+4),
+					style.Padding(uitheme.PadCard+4),
 					style.Gap(16),
 				)
 			}),
 		)
 		isPicking := func() bool {
-			_ = a.sig.revRules.Get()
-			_ = a.sig.revRuleForm.Get()
-			return d.picking
+			_ = a.RevRules().Get()
+			_ = a.RevRuleForm().Get()
+			return d.Picking
 		}
 		slowFn := func() bool {
-			_ = a.sig.revRuleForm.Get()
-			return a.waited(d.busy, d.since)
+			_ = a.RevRuleForm().Get()
+			return a.Waited(d.Busy, d.Since)
 		}
 		ui.Column().Style(style.NoShrink(true), style.Gap(8)).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Dynamic(func() style.Attr {
-				if a.isDesktop() {
+				if a.IsDesktop() {
 					return style.Height(28)
 				}
 				return style.MinHeight(28)
 			})).Children(func() {
 				ui.Show(func() bool {
-					return !isPicking() && d.editing == ""
+					return !isPicking() && d.Editing == ""
 				}, func() {
 					b := ui.ButtonBase().Key("rule-back").Label(locales.ActionBack()).Disabled(slowFn).Style(
-						style.Width(28), style.Height(28), style.Radius(radiusControl),
+						style.Width(28), style.Height(28), style.Radius(uitheme.RadiusControl),
 						style.Align(style.Center), style.Justify(style.Center),
 						style.Cursor(style.CursorPointer),
-						style.Hover(style.Background(adaptiveInk.Track)),
+						style.Hover(style.Background(uitheme.AdaptiveInk.Track)),
 						style.Disabled(style.Opacity(0.45)),
 					)
 					b.OnClick(func() {
-						if d.busy {
+						if d.Busy {
 							return
 						}
-						d.picking, d.focusFirst, d.err, d.notice = true, true, "", ""
+						d.Picking, d.focusFirst, d.Err, d.notice = true, true, "", ""
 						a.Sync()
 					})
 					b.Children(func() {
-						ui.Icon(icBack).Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted))
+						ui.Icon(uitheme.IcBack).Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Muted))
 					})
 				})
 				ui.Text(sheetTitle).Style(style.FontSize(15), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.Grow(1), style.MinWidth(0))
-				ui.Show(func() bool { return !isPicking() && !a.isPhone() }, func() { a.ruleModeButtons(d) })
+				ui.Show(func() bool { return !isPicking() && !a.IsPhone() }, func() { a.ruleModeButtons(d) })
 			})
-			ui.Show(func() bool { return !isPicking() && a.isPhone() }, func() {
+			ui.Show(func() bool { return !isPicking() && a.IsPhone() }, func() {
 				ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
 					a.ruleModeButtons(d)
 				})
@@ -1138,28 +1139,28 @@ func (a *App) ruleDialog() {
 		})
 
 		validation := ui.NewMemo(func() *ruleValidation {
-			_ = a.sig.revRuleForm.Get()
-			return d.validate()
+			_ = a.RevRuleForm().Get()
+			return d.Validate()
 		})
 		// Watch SSE rule updates while editing an existing rule so concurrent
 		// CLI edits or deletions surface a conflict banner instead of silently
 		// overwriting or resurrecting the rule on Save.
 		ui.Watch(func() uint64 {
-			return a.sig.revRules.Get()
+			return a.RevRules().Get()
 		}, func(_, _ uint64) {
 			if a.syncRuleConflict(d) {
 				a.Sync()
 			}
 		})
 		ui.Show(func() bool {
-			_ = a.sig.revRules.Get()
-			_ = a.sig.revRuleForm.Get()
-			return !isPicking() && d.editing != "" && d.conflictKind != ""
+			_ = a.RevRules().Get()
+			_ = a.RevRuleForm().Get()
+			return !isPicking() && d.Editing != "" && d.ConflictKind != ""
 		}, func() {
 			ui.DynamicOn(func() string {
-				_ = a.sig.revRules.Get()
-				_ = a.sig.revRuleForm.Get()
-				return d.conflictKind
+				_ = a.RevRules().Get()
+				_ = a.RevRuleForm().Get()
+				return d.ConflictKind
 			}, func(kind string) {
 				if kind == "" {
 					return
@@ -1168,36 +1169,36 @@ func (a *App) ruleDialog() {
 				if kind == "deleted" {
 					msg = locales.EditorConflictDeleted()
 				}
-				uikit.InlineBannerColumn("rule-conflict-banner", bannerWarn, style.Gap(8)).Children(func() {
+				uikit.InlineBannerColumn("rule-conflict-banner", uikit.BannerWarn, style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-						ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
-						ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Fg), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+						ui.Icon(uitheme.IcWarn).Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true))
+						ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(uitheme.AdaptiveInk.Fg), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 					})
 					ui.Row().Style(style.Gap(8), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 						if kind == "changed" {
-							button(buttonPlain, locales.ActionReload(), nil).Key("rule-conflict-reload").Disabled(slowFn).OnClick(func() {
-								if cur, ok := a.ruleByID(d.editing); ok {
+							uikit.Button(uikit.ButtonPlain, locales.ActionReload(), nil).Key("rule-conflict-reload").Disabled(slowFn).OnClick(func() {
+								if cur, ok := a.RuleByID(d.Editing); ok {
 									d.baseJSON = cur.Document().JSON()
 									d.seenRemoteJSON = ""
-									d.conflictKind = ""
+									d.ConflictKind = ""
 									d.conflictAck = false
 									d.reloadGen++
-									d.err = ""
+									d.Err = ""
 									d.load(cur.Clone())
-									if d.jsonMode {
-										d.text.Set(d.baseJSON)
+									if d.JsonMode {
+										d.Text.Set(d.baseJSON)
 									}
 									a.rebuildRule(d)
 								}
 							})
-							button(buttonPlain, locales.ActionOverwrite(), nil).Key("rule-conflict-overwrite").Disabled(slowFn).OnClick(func() {
+							uikit.Button(uikit.ButtonPlain, locales.ActionOverwrite(), nil).Key("rule-conflict-overwrite").Disabled(slowFn).OnClick(func() {
 								d.conflictAck = true
-								a.saveRule(d)
+								a.SaveRule(d)
 							})
 						} else {
-							button(buttonPlain, locales.ActionRecreate(), nil).Key("rule-conflict-recreate").Disabled(slowFn).OnClick(func() {
+							uikit.Button(uikit.ButtonPlain, locales.ActionRecreate(), nil).Key("rule-conflict-recreate").Disabled(slowFn).OnClick(func() {
 								d.conflictAck = true
-								a.saveRule(d)
+								a.SaveRule(d)
 							})
 						}
 					})
@@ -1206,7 +1207,7 @@ func (a *App) ruleDialog() {
 		})
 		ui.DynamicOn(isPicking, func(picking bool) {
 			if picking {
-				dialogScroll("rule-picker-scroll", style.Shrink(1), style.MinHeight(0)).Children(func() {
+				uikit.DialogScroll("rule-picker-scroll", style.Shrink(1), style.MinHeight(0)).Children(func() {
 					a.rulePresetGrid(d, func(id string) { d.start(id); d.focusFirst = true; a.rebuildRule(d) })
 				})
 				return
@@ -1218,14 +1219,14 @@ func (a *App) ruleDialog() {
 				}
 				render := func() {
 					ui.DynamicOn(func() ruleBodyKey {
-						_ = a.sig.revRuleForm.Get()
-						return ruleBodyKey{raw: d.jsonMode, gen: d.reloadGen}
+						_ = a.RevRuleForm().Get()
+						return ruleBodyKey{raw: d.JsonMode, gen: d.reloadGen}
 					}, func(bk ruleBodyKey) {
 						if bk.raw {
 							a.ruleJSONEditor(d)
 							return
 						}
-						dialogScroll("rule-sheet-scroll", style.Shrink(1), style.MinHeight(0), style.MinWidth(0), style.Grow(1)).Children(func() {
+						uikit.DialogScroll("rule-sheet-scroll", style.Shrink(1), style.MinHeight(0), style.MinWidth(0), style.Grow(1)).Children(func() {
 							ui.Column().Style(style.Padding(3, 4, 3, 3)).Children(func() { a.ruleForm(d) })
 						})
 					})
@@ -1235,7 +1236,7 @@ func (a *App) ruleDialog() {
 					ui.Row().Style(style.Align(style.Stretch), style.Gap(20), style.Height(542), style.MinHeight(0), style.Shrink(1)).Children(render)
 				} else {
 					ui.Column().Style(style.Gap(16), style.MinHeight(0), style.Shrink(1), style.Dynamic(func() style.Attr {
-						if a.isPhone() {
+						if a.IsPhone() {
 							return style.Of(style.Grow(1))
 						}
 						return style.Of(style.Height(542))
@@ -1244,8 +1245,8 @@ func (a *App) ruleDialog() {
 			})
 		})
 
-		ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.BorderColor(adaptiveInk.Line), style.Dynamic(func() style.Attr {
-			if a.isPhone() {
+		ui.Row().Style(style.NoShrink(true), style.Gap(8), style.Wrap(true), style.Align(style.Center), style.BorderColor(uitheme.AdaptiveInk.Line), style.Dynamic(func() style.Attr {
+			if a.IsPhone() {
 				return style.Of(style.BorderWidth(1, 0, 0, 0), style.Padding(10, 0, 0, 0))
 			}
 			return style.Padding(2, 0, 0, 0)
@@ -1253,10 +1254,10 @@ func (a *App) ruleDialog() {
 			ui.Show(func() bool { return !isPicking() }, func() {
 				ui.DynamicOn(func() bool {
 					v := validation.Get()
-					return v.empty || v.summary.invalid
+					return v.Empty || v.Summary.Invalid
 				}, func(disabled bool) {
-					uikit.ButtonOff(buttonPlain, locales.RuleCopyJSON(), nil, disabled).OnClick(func() {
-						if check, err := d.check(); err == nil {
+					uikit.ButtonOff(uikit.ButtonPlain, locales.RuleCopyJSON(), nil, disabled).OnClick(func() {
+						if check, err := d.Check(); err == nil {
 							if check.Kind == "bundle" && check.Bundle != nil {
 								a.copyRuleText(check.Bundle.JSON())
 							} else if check.Document != nil {
@@ -1267,43 +1268,43 @@ func (a *App) ruleDialog() {
 				})
 			})
 			ui.Text(func() string {
-				_ = a.sig.revRuleForm.Get()
-				if d.err != "" {
-					return d.err
+				_ = a.RevRuleForm().Get()
+				if d.Err != "" {
+					return d.Err
 				}
 				return d.notice
-			}).Tooltip(func() string { _ = a.sig.revRuleForm.Get(); return d.err }).Style(style.FontSize(12), style.TextColor(func() style.Color {
-				_ = a.sig.revRuleForm.Get()
-				return uikit.Pick(d.err != "", adaptiveInk.Bad, adaptiveInk.Muted)
+			}).Tooltip(func() string { _ = a.RevRuleForm().Get(); return d.Err }).Style(style.FontSize(12), style.TextColor(func() style.Color {
+				_ = a.RevRuleForm().Get()
+				return uikit.Pick(d.Err != "", uitheme.AdaptiveInk.Bad, uitheme.AdaptiveInk.Muted)
 			}), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-			button(buttonPlain, locales.ActionCancel(), nil).Disabled(slowFn).OnClick(a.CloseRuleSheet)
+			uikit.Button(uikit.ButtonPlain, locales.ActionCancel(), nil).Disabled(slowFn).OnClick(a.CloseRuleSheet)
 			ui.Show(func() bool { return !isPicking() }, func() {
 				type saveState struct {
 					slow, disabled bool
 					conflict       string
 				}
 				ui.DynamicOn(func() saveState {
-					_ = a.sig.revRules.Get()
-					_ = a.sig.revRuleForm.Get()
-					_ = a.sig.revConn.Get()
+					_ = a.RevRules().Get()
+					_ = a.RevRuleForm().Get()
+					_ = a.RevConn().Get()
 					v := validation.Get()
-					offline := a.Store == nil || a.Store.Client() == nil
-					blockedConflict := d.editing != "" && d.conflictKind != "" && !d.conflictAck
+					offline := a.Store() == nil || a.Store().Client() == nil
+					blockedConflict := d.Editing != "" && d.ConflictKind != "" && !d.conflictAck
 					return saveState{
-						slow:     a.waited(d.busy, d.since),
-						disabled: d.busy || v.empty || v.summary.failed || offline || blockedConflict,
-						conflict: d.conflictKind,
+						slow:     a.Waited(d.Busy, d.Since),
+						disabled: d.Busy || v.Empty || v.Summary.Failed || offline || blockedConflict,
+						conflict: d.ConflictKind,
 					}
 				}, func(state saveState) {
 					slow := state.slow
-					idle := uikit.Pick(d.editing == "", locales.ActionAdd(), locales.ActionSave())
+					idle := uikit.Pick(d.Editing == "", locales.ActionAdd(), locales.ActionSave())
 					if state.conflict == "deleted" {
 						idle = locales.ActionRecreate()
 					}
-					saving := uikit.Pick(d.editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
+					saving := uikit.Pick(d.Editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
 					verb := uikit.Pick(slow, saving, idle)
-					uikit.ButtonRooms(buttonPrimary, verb, nil, state.disabled, idle, saving).OnClick(func() {
-						a.saveRule(d)
+					uikit.ButtonRooms(uikit.ButtonPrimary, verb, nil, state.disabled, idle, saving).OnClick(func() {
+						a.SaveRule(d)
 					})
 				})
 			})
@@ -1311,7 +1312,7 @@ func (a *App) ruleDialog() {
 	})
 }
 
-func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleValidation) {
+func (a View) ruleLivePreview(d *RuleSheet, split bool, validate func() *ruleValidation) {
 	type row struct{ key, before, after string }
 	type testRow struct {
 		name   string
@@ -1335,14 +1336,14 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 		customSample bool
 	}
 	result := ui.NewMemoFunc(func() preview {
-		_ = a.sig.revRules.Get()
-		_ = a.sig.revRuleForm.Get()
+		_ = a.RevRules().Get()
+		_ = a.RevRuleForm().Get()
 		v := validate()
-		out := preview{summary: v.summary}
-		if v.empty || v.summary.invalid {
+		out := preview{summary: v.Summary}
+		if v.Empty || v.Summary.Invalid {
 			return out
 		}
-		check := v.result
+		check := v.Result
 		for _, tc := range check.Results {
 			out.tests = append(out.tests, testRow{name: tc.Name, passed: tc.Passed})
 		}
@@ -1379,22 +1380,22 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 			return out
 		}
 		var base []outputrule.Rule
-		if a.Store.Server.Rules != nil {
-			base = a.Store.Server.Rules.Rules
+		if a.Store().Server.Rules != nil {
+			base = a.Store().Server.Rules.Rules
 		}
-		draft := check.Document.Rule(d.editing, true)
+		draft := check.Document.Rule(d.Editing, true)
 		in := outputrule.PreviewInput{
-			DraftRule: &draft, Isolated: !d.allRules, LibraryPathFormat: uikit.ValueText(a.configVal("download.library_path_format")),
-			DisabledTags: strs(a.configVal("download.disabled_tags")),
+			DraftRule: &draft, Isolated: !d.allRules, LibraryPathFormat: uikit.ValueText(a.ConfigVal("download.library_path_format")),
+			DisabledTags: uikit.Strs(a.ConfigVal("download.disabled_tags")),
 		}
-		if d.sampleIdx >= 0 && d.sampleIdx < len(d.samples) {
-			in.Sample = d.samples[d.sampleIdx].Sample
+		if d.sampleIdx >= 0 && d.sampleIdx < len(d.Samples) {
+			in.Sample = d.Samples[d.sampleIdx].Sample
 			in.ExactSample = true
 			out.customSample = true
 		}
 		res, err := outputrule.Preview(base, in)
 		if err != nil {
-			out.summary = summarizeRuleCheck(check, err)
+			out.summary = SummarizeRuleCheck(check, err)
 			return out
 		}
 		if len(draft.Conditions) > 0 && res.Matched != nil {
@@ -1434,8 +1435,8 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 			bundle bool
 		}
 		ui.DynamicOn(func() sampleKey {
-			_ = a.sig.revRuleForm.Get()
-			return sampleKey{count: len(d.samples), bundle: validate().result.Kind == "bundle"}
+			_ = a.RevRuleForm().Get()
+			return sampleKey{count: len(d.Samples), bundle: validate().Result.Kind == "bundle"}
 		}, func(sk sampleKey) {
 			if sk.bundle || sk.count == 0 {
 				return
@@ -1453,33 +1454,33 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 				if v == "" {
 					return locales.RuleSampleDefault()
 				}
-				if idx, err := strconv.Atoi(v); err == nil && idx >= 0 && idx < len(d.samples) {
-					return d.samples[idx].Label
+				if idx, err := strconv.Atoi(v); err == nil && idx >= 0 && idx < len(d.Samples) {
+					return d.Samples[idx].Label
 				}
 				return locales.RuleSampleDefault()
 			}, func(v string) {
 				if v == "" {
 					d.sampleIdx = -1
-				} else if idx, err := strconv.Atoi(v); err == nil && idx >= 0 && idx < len(d.samples) {
+				} else if idx, err := strconv.Atoi(v); err == nil && idx >= 0 && idx < len(d.Samples) {
 					d.sampleIdx = idx
 				}
 				a.Sync()
 			}).Style(style.Width(style.Fill), style.NoShrink(true))
 		})
 	}
-	pane := ui.Column().Style(style.NoShrink(true), style.BorderColor(adaptiveInk.Line), style.Gap(10))
+	pane := ui.Column().Style(style.NoShrink(true), style.BorderColor(uitheme.AdaptiveInk.Line), style.Gap(10))
 	if split {
 		pane.Style(style.Padding(6, 0, 0, 18), style.BorderWidth(0, 0, 0, 1), style.Width(388))
 	} else {
 		pane.Style(style.Padding(10, 0, 0, 0), style.BorderWidth(1, 0, 0, 0), style.Dynamic(func() style.Attr {
-			return style.Height(uikit.Pick[float32](a.isDesktop(), 138, 156))
+			return style.Height(uikit.Pick[float32](a.IsDesktop(), 138, 156))
 		}))
 	}
 	pane.Children(func() {
 		ui.Row().Style(style.Gap(12), style.MinHeight(28), style.Align(style.Center)).Children(func() {
 			uikit.Label(locales.RulePreviewHeading())
 			ui.Box().Style(style.Grow(1))
-			ui.Show(func() bool { return validate().result.Kind != "bundle" }, func() {
+			ui.Show(func() bool { return validate().Result.Kind != "bundle" }, func() {
 				scope := ui.NewSignal(uikit.Pick(d.allRules, 1, 0))
 				toggle := uikit.SettingsSegments("rule-preview-scope", scope, []string{locales.RuleCurrent(), locales.RuleCombined()})
 				toggle.OnChange(func() { d.allRules = scope.Peek() == 1; a.Sync() })
@@ -1488,7 +1489,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 		if split {
 			renderSamplePicker()
 		}
-		dialogScroll("rule-preview-scroll", style.MinHeight(0), style.Shrink(1), style.Grow(1)).Children(func() {
+		uikit.DialogScroll("rule-preview-scroll", style.MinHeight(0), style.Shrink(1), style.Grow(1)).Children(func() {
 			ui.Column().Style(style.Gap(13)).Children(func() {
 				if !split {
 					renderSamplePicker()
@@ -1496,33 +1497,33 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 				ui.Dynamic(func() {
 					s := result.Get()
 					ui.Row().Style(style.Height(28), style.Gap(8), style.Align(style.Center)).Children(func() {
-						ui.Text(s.summary.status).Tooltip(s.summary.status).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uikit.Pick(s.summary.failed, adaptiveInk.Bad, adaptiveInk.Fg)), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.Grow(1))
-						if s.summary.detail != "" {
-							button(buttonPlain, uikit.Pick(s.summary.invalid, locales.RuleCopyError(), locales.RuleCopyDiff()), nil).OnClick(func() {
-								source := d.draft().Document().JSON()
-								if d.jsonMode {
-									source = d.text.Peek()
+						ui.Text(s.summary.Status).Tooltip(s.summary.Status).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uikit.Pick(s.summary.Failed, uitheme.AdaptiveInk.Bad, uitheme.AdaptiveInk.Fg)), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.Grow(1))
+						if s.summary.Detail != "" {
+							uikit.Button(uikit.ButtonPlain, uikit.Pick(s.summary.Invalid, locales.RuleCopyError(), locales.RuleCopyDiff()), nil).OnClick(func() {
+								source := d.Draft().Document().JSON()
+								if d.JsonMode {
+									source = d.Text.Peek()
 								}
-								a.copyRuleText(outputrule.FormatFixPrompt(locales.Current(), source, s.summary.detail))
+								a.copyRuleText(outputrule.FormatFixPrompt(locales.Current(), source, s.summary.Detail))
 							})
 						} else if s.match != "" {
 							uikit.MetaText(s.match, 12)
 						}
 					})
 					if s.bundle {
-						if s.summary.detail != "" {
-							ui.Text(s.summary.detail).Tooltip(s.summary.detail).Style(style.FontSize(12), style.Font(MonoFont), style.TextColor(adaptiveInk.Bad))
+						if s.summary.Detail != "" {
+							ui.Text(s.summary.Detail).Tooltip(s.summary.Detail).Style(style.FontSize(12), style.Font(uitheme.MonoFont), style.TextColor(uitheme.AdaptiveInk.Bad))
 						}
 						ui.Column().Style(style.Gap(10)).Children(func() {
 							for _, br := range s.bundleRules {
 								ui.Column().Style(style.Gap(4)).Children(func() {
 									ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
-										ui.Text(br.name).Tooltip(br.name).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1))
-										statusColor := adaptiveInk.Muted
+										ui.Text(br.name).Tooltip(br.name).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1))
+										statusColor := uitheme.AdaptiveInk.Muted
 										if br.failed {
-											statusColor = adaptiveInk.Bad
+											statusColor = uitheme.AdaptiveInk.Bad
 										} else if br.hasAll {
-											statusColor = adaptiveInk.OK
+											statusColor = uitheme.AdaptiveInk.OK
 										}
 										ui.Text(br.status).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(statusColor), style.SingleLine(true), style.NoShrink(true))
 									})
@@ -1530,8 +1531,8 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 										ui.Column().Style(style.Gap(4), style.Padding(0, 0, 0, 10)).Children(func() {
 											for _, tc := range br.tests {
 												ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-													ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
-													ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
+													ui.Icon(uikit.Pick(tc.passed, uitheme.IcCheck, uitheme.IcWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, uitheme.AdaptiveInk.OK, uitheme.AdaptiveInk.Bad)))
+													ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Fg))
 												})
 											}
 										})
@@ -1541,11 +1542,11 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 						})
 						if len(s.tests) > 0 {
 							ui.Column().Style(style.Gap(5)).Children(func() {
-								ui.Text(locales.RuleBundleChainTests()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+								ui.Text(locales.RuleBundleChainTests()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
 								for _, tc := range s.tests {
 									ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-										ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
-										ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
+										ui.Icon(uikit.Pick(tc.passed, uitheme.IcCheck, uitheme.IcWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, uitheme.AdaptiveInk.OK, uitheme.AdaptiveInk.Bad)))
+										ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Fg))
 									})
 								}
 							})
@@ -1556,16 +1557,16 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 						ui.Column().Style(style.Gap(5)).Children(func() {
 							for _, tc := range s.tests {
 								ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-									ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
-									ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
+									ui.Icon(uikit.Pick(tc.passed, uitheme.IcCheck, uitheme.IcWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, uitheme.AdaptiveInk.OK, uitheme.AdaptiveInk.Bad)))
+									ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Fg))
 								})
 							}
 						})
 					}
-					if s.summary.detail != "" {
-						ui.Text(s.summary.detail).Tooltip(s.summary.detail).Style(style.FontSize(12), style.Font(MonoFont), style.TextColor(adaptiveInk.Bad))
+					if s.summary.Detail != "" {
+						ui.Text(s.summary.Detail).Tooltip(s.summary.Detail).Style(style.FontSize(12), style.Font(uitheme.MonoFont), style.TextColor(uitheme.AdaptiveInk.Bad))
 					}
-					if s.summary.invalid || validate().empty {
+					if s.summary.Invalid || validate().Empty {
 						return
 					}
 					if len(s.rows) == 0 {
@@ -1576,15 +1577,15 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 					}
 					for _, r := range s.rows {
 						ui.Column().Style(style.Gap(3)).Children(func() {
-							ui.Text(r.key).Tooltip(r.key).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
+							ui.Text(r.key).Tooltip(r.key).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
 							if r.before != "" {
-								uikit.Mono(r.before, 11.5).Tooltip(r.before).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
+								uikit.Mono(r.before, 11.5).Tooltip(r.before).Style(style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
 							}
 							after := r.after
 							if after == "" {
 								after = "—"
 							}
-							uikit.Mono(after, 12).Tooltip(after).Style(style.TextColor(adaptiveInk.Fg), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
+							uikit.Mono(after, 12).Tooltip(after).Style(style.TextColor(uitheme.AdaptiveInk.Fg), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
 						})
 					}
 				})
@@ -1593,147 +1594,147 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 	})
 }
 
-func (a *App) syncRuleConflict(d *ruleSheet) bool {
-	if d == nil || d.editing == "" || d.busy || d.baseJSON == "" || a.Store == nil || a.Store.Server.Rules == nil {
+func (a View) syncRuleConflict(d *RuleSheet) bool {
+	if d == nil || d.Editing == "" || d.Busy || d.baseJSON == "" || a.Store() == nil || a.Store().Server.Rules == nil {
 		return false
 	}
-	prevKind, prevSeen, prevAck := d.conflictKind, d.seenRemoteJSON, d.conflictAck
-	cur, ok := a.ruleByID(d.editing)
+	prevKind, prevSeen, prevAck := d.ConflictKind, d.seenRemoteJSON, d.conflictAck
+	cur, ok := a.RuleByID(d.Editing)
 	if !ok {
-		d.conflictKind = "deleted"
+		d.ConflictKind = "deleted"
 		if prevKind != "deleted" {
 			d.conflictAck = false
 		}
 		d.seenRemoteJSON = ""
 	} else if curJSON := cur.Document().JSON(); curJSON != d.baseJSON {
-		d.conflictKind = "changed"
+		d.ConflictKind = "changed"
 		if curJSON != d.seenRemoteJSON {
 			d.seenRemoteJSON = curJSON
 			d.conflictAck = false
 		}
 	} else {
-		d.conflictKind = ""
+		d.ConflictKind = ""
 		d.seenRemoteJSON = ""
 		d.conflictAck = false
 	}
-	return d.conflictKind != prevKind || d.seenRemoteJSON != prevSeen || d.conflictAck != prevAck
+	return d.ConflictKind != prevKind || d.seenRemoteJSON != prevSeen || d.conflictAck != prevAck
 }
 
-func (a *App) saveRule(d *ruleSheet) {
-	if d.busy {
+func (a View) SaveRule(d *RuleSheet) {
+	if d.Busy {
 		return
 	}
-	if d.editing != "" {
+	if d.Editing != "" {
 		a.syncRuleConflict(d)
-		if d.conflictKind != "" && !d.conflictAck {
-			if d.conflictKind == "deleted" {
-				d.err = locales.EditorConflictDeleted()
+		if d.ConflictKind != "" && !d.conflictAck {
+			if d.ConflictKind == "deleted" {
+				d.Err = locales.EditorConflictDeleted()
 			} else {
-				d.err = locales.EditorConflictChanged()
+				d.Err = locales.EditorConflictChanged()
 			}
 			a.Sync()
 			return
 		}
 	}
-	check, err := d.check()
+	check, err := d.Check()
 	if err != nil {
 		rawJSON := ""
-		if d.jsonMode {
-			rawJSON = d.text.Peek()
+		if d.JsonMode {
+			rawJSON = d.Text.Peek()
 		}
-		d.err, d.lastFieldErrs = localizeRuleError(err, rawJSON)
+		d.Err, d.lastFieldErrs = LocalizeRuleError(err, rawJSON)
 		a.Sync()
 		return
 	}
 	if check.Kind == "bundle" {
-		if d.editing != "" {
-			d.err = locales.RuleBundleEditBlocked()
+		if d.Editing != "" {
+			d.Err = locales.RuleBundleEditBlocked()
 			a.Sync()
 			return
 		}
 		if check.ErrorText() != "" {
-			d.err = locales.RuleTestsFailed()
+			d.Err = locales.RuleTestsFailed()
 			a.Sync()
 			return
 		}
-		if a.Store == nil || a.Store.Client() == nil {
-			d.err = locales.StoreNotConnected()
+		if a.Store() == nil || a.Store().Client() == nil {
+			d.Err = locales.StoreNotConnected()
 			a.Sync()
 			return
 		}
 		sheet := d
-		d.saveSeq++
-		seq := d.saveSeq
-		connGen := a.Store.ConnGen()
-		d.saveConnGen = connGen
-		d.busy, d.since, d.err = true, time.Now(), ""
+		d.SaveSeq++
+		seq := d.SaveSeq
+		connGen := a.Store().ConnGen()
+		d.SaveConnGen = connGen
+		d.Busy, d.Since, d.Err = true, time.Now(), ""
 		a.Sync()
-		a.Store.ImportRules(d.text.Peek(), func(added []client.Rule, reason string) {
-			if a.ruleAsk != sheet || sheet.saveSeq != seq || a.Store == nil || a.Store.ConnGen() != connGen {
+		a.Store().ImportRules(d.Text.Peek(), func(added []client.Rule, reason string) {
+			if a.Editors().RuleAsk != sheet || sheet.SaveSeq != seq || a.Store() == nil || a.Store().ConnGen() != connGen {
 				return
 			}
-			sheet.busy = false
-			sheet.saveConnGen = 0
+			sheet.Busy = false
+			sheet.SaveConnGen = 0
 			if reason == store.ErrSaveSuperseded {
 				a.Sync()
 				return
 			}
 			if reason != "" {
-				sheet.err = reason
+				sheet.Err = reason
 				a.Sync()
 				return
 			}
-			sheet.open = false
-			a.ruleAsk = nil
-			a.sig.ruleOpen.Set(false)
-			a.Store.RuleNotice(locales.RuleImportedCount(len(added)), false)
+			sheet.Open = false
+			a.Editors().RuleAsk = nil
+			a.RuleOpen().Set(false)
+			a.Store().RuleNotice(locales.RuleImportedCount(len(added)), false)
 			a.Sync()
 		})
 		return
 	}
 	if len(check.Results) > 0 && !check.Verified {
-		d.err = locales.RuleTestsFailed()
+		d.Err = locales.RuleTestsFailed()
 		a.Sync()
 		return
 	}
-	if a.Store == nil || a.Store.Client() == nil {
-		d.err = locales.StoreNotConnected()
+	if a.Store() == nil || a.Store().Client() == nil {
+		d.Err = locales.StoreNotConnected()
 		a.Sync()
 		return
 	}
-	id := d.editing
+	id := d.Editing
 	if id == "" {
 		id = a.freeRuleID(d.seed)
 	}
 	text := check.Document.JSON()
-	w := client.RuleWrite{Document: &text, CreateOnly: d.editing == "", Enabled: d.copyEnabled}
+	w := client.RuleWrite{Document: &text, CreateOnly: d.Editing == "", Enabled: d.copyEnabled}
 	sheet := d
-	d.saveSeq++
-	seq := d.saveSeq
-	connGen := a.Store.ConnGen()
-	d.saveConnGen = connGen
-	d.busy, d.since, d.err = true, time.Now(), ""
+	d.SaveSeq++
+	seq := d.SaveSeq
+	connGen := a.Store().ConnGen()
+	d.SaveConnGen = connGen
+	d.Busy, d.Since, d.Err = true, time.Now(), ""
 	a.Sync()
 
 	commitPut := func() {
-		a.Store.PutRule(id, w, func(reason string) {
-			if a.ruleAsk != sheet || sheet.saveSeq != seq || a.Store == nil || a.Store.ConnGen() != connGen {
+		a.Store().PutRule(id, w, func(reason string) {
+			if a.Editors().RuleAsk != sheet || sheet.SaveSeq != seq || a.Store() == nil || a.Store().ConnGen() != connGen {
 				return
 			}
-			sheet.busy = false
-			sheet.saveConnGen = 0
+			sheet.Busy = false
+			sheet.SaveConnGen = 0
 			if reason == store.ErrSaveSuperseded {
 				a.Sync()
 				return
 			}
 			if reason != "" {
-				sheet.err = reason
+				sheet.Err = reason
 				a.Sync()
 				return
 			}
-			sheet.open = false
-			a.ruleAsk = nil
-			a.sig.ruleOpen.Set(false)
+			sheet.Open = false
+			a.Editors().RuleAsk = nil
+			a.RuleOpen().Set(false)
 			a.Sync()
 		})
 	}
@@ -1741,31 +1742,31 @@ func (a *App) saveRule(d *ruleSheet) {
 	// Pre-save authoritative check when editing an existing rule so delayed or
 	// blocked SSE events cannot let stale editors silently overwrite or
 	// resurrect a rule modified/deleted externally.
-	if sheet.editing != "" && sheet.baseJSON != "" {
-		a.Store.FetchRulesNow(func(_ *client.Rules, fetchErr string) {
-			if a.ruleAsk != sheet || sheet.saveSeq != seq || a.Store == nil || a.Store.ConnGen() != connGen {
+	if sheet.Editing != "" && sheet.baseJSON != "" {
+		a.Store().FetchRulesNow(func(_ *client.Rules, fetchErr string) {
+			if a.Editors().RuleAsk != sheet || sheet.SaveSeq != seq || a.Store() == nil || a.Store().ConnGen() != connGen {
 				return
 			}
 			if fetchErr != "" {
-				sheet.busy = false
-				sheet.saveConnGen = 0
-				sheet.err = fetchErr
+				sheet.Busy = false
+				sheet.SaveConnGen = 0
+				sheet.Err = fetchErr
 				a.Sync()
 				return
 			}
-			sheet.busy = false
+			sheet.Busy = false
 			a.syncRuleConflict(sheet)
-			if sheet.conflictKind != "" && !sheet.conflictAck {
-				sheet.saveConnGen = 0
-				if sheet.conflictKind == "deleted" {
-					sheet.err = locales.EditorConflictDeleted()
+			if sheet.ConflictKind != "" && !sheet.conflictAck {
+				sheet.SaveConnGen = 0
+				if sheet.ConflictKind == "deleted" {
+					sheet.Err = locales.EditorConflictDeleted()
 				} else {
-					sheet.err = locales.EditorConflictChanged()
+					sheet.Err = locales.EditorConflictChanged()
 				}
 				a.Sync()
 				return
 			}
-			sheet.busy = true
+			sheet.Busy = true
 			commitPut()
 		})
 		return

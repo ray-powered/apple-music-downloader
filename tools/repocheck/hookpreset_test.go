@@ -57,15 +57,15 @@ func TestHookPresetGridBalanceAndParity(t *testing.T) {
 	}
 	consoleKinds := strings.Split(lines[1], ",")
 
-	// Evaluate desktop's presetGridCols from apps/desktop/internal/ui/hooks.go
+	// Evaluate desktop's presetGridCols from apps/desktop/internal/ui/ruleshooks/hooks.go
 	// by checking both its exact switch cases and running the desktop unit test.
-	desktopSrc, err := os.ReadFile(filepath.Join(root, "apps", "desktop", "internal", "ui", "hooks.go"))
+	desktopSrc, err := os.ReadFile(filepath.Join(root, "apps", "desktop", "internal", "ui", "ruleshooks", "hooks.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, kind := range consoleKinds {
 		if !strings.Contains(string(desktopSrc), `"`+kind+`"`) {
-			t.Errorf("apps/desktop/internal/ui/hooks.go does not handle preset kind %q listed in console PRESET_KINDS", kind)
+			t.Errorf("apps/desktop/internal/ui/ruleshooks/hooks.go does not handle preset kind %q listed in console PRESET_KINDS", kind)
 		}
 	}
 	// Verify desktop's presetGridCols matches console's for n = 0..12.
@@ -109,7 +109,7 @@ func desktopPresetGridCols(t *testing.T, src string) func(int) int {
 	t.Helper()
 	m := desktopGridColsRE.FindStringSubmatch(src)
 	if m == nil {
-		t.Fatal("apps/desktop/internal/ui/hooks.go: presetGridCols signature/cases changed; update TestHookPresetGridBalanceAndParity")
+		t.Fatal("apps/desktop/internal/ui/ruleshooks/hooks.go: presetGridCols signature/cases changed; update TestHookPresetGridBalanceAndParity")
 	}
 	c1, _ := strconv.Atoi(m[1])
 	c2, _ := strconv.Atoi(m[2])
@@ -179,7 +179,7 @@ func TestOutputRuleGridBalanceAndParity(t *testing.T) {
 			}
 		}
 	}
-	hooks, err := os.ReadFile(filepath.Join(root, "apps", "desktop", "internal", "ui", "hooks.go"))
+	hooks, err := os.ReadFile(filepath.Join(root, "apps", "desktop", "internal", "ui", "ruleshooks", "hooks.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

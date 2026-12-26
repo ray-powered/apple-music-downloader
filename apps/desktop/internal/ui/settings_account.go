@@ -195,12 +195,12 @@ func (a *App) startAccountBundleImport() {
 		case res.Exists && res.RetryOverwrite != nil:
 			retry := res.RetryOverwrite
 			a.openConfirm(&pendingChange{
-				open:   true,
-				danger: true,
-				verb:   locales.ActionOverwrite(),
-				title:  locales.AccountImportOverwriteTitle(),
-				body:   locales.AccountImportOverwriteBody(),
-				apply: func() {
+				Open:   true,
+				Danger: true,
+				Verb:   locales.ActionOverwrite(),
+				Title:  locales.AccountImportOverwriteTitle(),
+				Body:   locales.AccountImportOverwriteBody(),
+				Apply: func() {
 					retry(handle)
 				},
 			})

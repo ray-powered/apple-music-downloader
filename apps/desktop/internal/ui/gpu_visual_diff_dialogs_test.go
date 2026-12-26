@@ -283,11 +283,11 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		tt.Type("/new")
 		tt.Key(0, ui.KeyEnter)
 		gpuDiffSettle(tt, 4)
-		if a.set.edit.confirm == nil || !a.set.edit.confirm.open || !strings.Contains(a.set.edit.confirm.detail, "/new") {
+		if a.set.edit.confirm == nil || !a.set.edit.confirm.Open || !strings.Contains(a.set.edit.confirm.Detail, "/new") {
 			t.Fatalf("%s (%s): settings confirm dialog did not open (confirm=%+v)", id, gpuDiffLocale(), a.set.edit.confirm)
 		}
 		gpuDiffDialogAssertOpen(t, tt, id,
-			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.edit.confirm.detail},
+			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.edit.confirm.Detail},
 			[]string{locales.ActionCancel(), locales.FieldConfirmFolderVerb()}, nil,
 		)
 		sess.capture(tt, gpuDiffCaptureOpts{
@@ -295,7 +295,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Downloads folder change confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.edit.confirm != nil && a.set.edit.confirm.open })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.edit.confirm != nil && a.set.edit.confirm.Open })
 		tt.Close()
 	}
 

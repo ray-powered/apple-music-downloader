@@ -8,6 +8,8 @@ import (
 	"amdl/apps/desktop/locales"
 )
 
+var WaitedTick = ui.NewSignal(uint64(0))
+
 const MobileSettingsPadX float32 = 16
 
 // FieldBox is a one-line text input in the design's look: the box and the

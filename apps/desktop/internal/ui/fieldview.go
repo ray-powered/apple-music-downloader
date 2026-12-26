@@ -32,22 +32,6 @@ type fieldEdit struct {
 	connGen uint64
 }
 
-// pendingChange is a change that waits for its dialog's confirmation.
-type pendingChange struct {
-	title, body, verb string
-	// detail is the new value, shown under the body.
-	detail       string
-	danger       bool
-	apply        func()
-	afterConfirm func(keyed bool)
-	// open is the dialog's: Escape and a click beside it clear it too.
-	open bool
-	// configKey and connGen let confirmDialog dismiss stale confirmations when
-	// the target key becomes locked or the backend connection resets.
-	configKey string
-	connGen   uint64
-}
-
 // openConfirm opens the confirmation dialog for pc.
 func (a *App) openConfirm(pc *pendingChange) {
 	e := &a.set.edit
@@ -57,9 +41,9 @@ func (a *App) openConfirm(pc *pendingChange) {
 		if e.connGen == 0 {
 			e.connGen = gen
 		}
-		pc.connGen = gen
+		pc.ConnGen = gen
 	}
-	pc.open = true
+	pc.Open = true
 	e.confirm = pc
 	e.confirmSig.Set(true)
 	a.Sync()
@@ -68,7 +52,7 @@ func (a *App) openConfirm(pc *pendingChange) {
 // closeConfirm dismisses any open settings confirmation dialog.
 func (e *fieldEdit) closeConfirm() {
 	if e.confirm != nil {
-		e.confirm.open = false
+		e.confirm.Open = false
 		e.confirm = nil
 	}
 	if e.confirmSig != nil && e.confirmSig.Peek() {
@@ -89,10 +73,10 @@ func (a *App) confirmStale(pc *pendingChange) bool {
 	if pc == nil {
 		return false
 	}
-	if a.Store != nil && pc.connGen != 0 && a.Store.ConnGen() != pc.connGen {
+	if a.Store != nil && pc.ConnGen != 0 && a.Store.ConnGen() != pc.ConnGen {
 		return true
 	}
-	return pc.configKey != "" && a.Store != nil && a.Store.Config.LockedBy(pc.configKey) != ""
+	return pc.ConfigKey != "" && a.Store != nil && a.Store.Config.LockedBy(pc.ConfigKey) != ""
 }
 
 func (a *App) clearFieldDraft(key string) bool {
@@ -118,14 +102,14 @@ func (a *App) confirmField(f *configField, value string) {
 	e := &a.set.edit
 	e.init()
 	e.text[f.key] = value
-	pc := &pendingChange{detail: value, configKey: f.key,
-		title: locales.FieldConfirmNamesTitle(), verb: locales.FieldConfirmNamesVerb(),
-		body: locales.FieldConfirmNamesBody()}
+	pc := &pendingChange{Detail: value, ConfigKey: f.key,
+		Title: locales.FieldConfirmNamesTitle(), Verb: locales.FieldConfirmNamesVerb(),
+		Body: locales.FieldConfirmNamesBody()}
 	if f.kind == fieldPath {
-		pc.title, pc.verb = locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderVerb()
-		pc.body = locales.FieldConfirmFolderBody()
+		pc.Title, pc.Verb = locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderVerb()
+		pc.Body = locales.FieldConfirmFolderBody()
 	}
-	pc.apply = func() {
+	pc.Apply = func() {
 		if a.confirmStale(pc) {
 			return
 		}
@@ -144,13 +128,13 @@ func (a *App) confirmMoveTempDir(target string) {
 	e := &a.set.edit
 	e.init()
 	pc := &pendingChange{
-		title:     locales.StorageConfirmMoveTitle(),
-		body:      locales.StorageConfirmMoveBody(),
-		verb:      locales.StorageConfirmMoveVerb(),
-		detail:    target,
-		configKey: "download.temp_dir",
+		Title:     locales.StorageConfirmMoveTitle(),
+		Body:      locales.StorageConfirmMoveBody(),
+		Verb:      locales.StorageConfirmMoveVerb(),
+		Detail:    target,
+		ConfigKey: "download.temp_dir",
 	}
-	pc.apply = func() {
+	pc.Apply = func() {
 		if a.confirmStale(pc) {
 			return
 		}
@@ -165,22 +149,8 @@ func (e *fieldEdit) init() {
 		e.text, e.focus, e.errs = map[string]string{}, map[string]bool{}, map[string]string{}
 	}
 	if e.confirmSig == nil {
-		e.confirmSig = ui.NewSignal(e.confirm != nil && e.confirm.open)
+		e.confirmSig = ui.NewSignal(e.confirm != nil && e.confirm.Open)
 	}
-}
-
-// strs is a list value as strings: as the server sends it, or as a change
-// waiting for its answer holds it.
-func strs(v any) []string {
-	if l, ok := v.([]string); ok {
-		return l
-	}
-	l, _ := v.([]any)
-	out := make([]string, 0, len(l))
-	for _, x := range l {
-		out = append(out, uikit.ValueText(x))
-	}
-	return out
 }
 
 type localAccountStatus uint8
@@ -465,21 +435,21 @@ func (a *App) fieldOff(f *configField) bool {
 	}
 	switch f.key {
 	case "download.alac_max_sample_rate", "download.alac_max_bit_depth", "download.lossless_format":
-		return !slices.Contains(strs(a.configVal("download.quality_priority")), "alac")
+		return !slices.Contains(uikit.Strs(a.configVal("download.quality_priority")), "alac")
 	case "download.embed_cover_size", "download.embed_cover_format":
 		on, _ := a.configVal("download.embed_cover").(bool)
 		return !on
 	case "download.motion_cover_quality":
-		return len(strs(a.configVal("download.motion_cover_files"))) == 0
+		return len(uikit.Strs(a.configVal("download.motion_cover_files"))) == 0
 	case "download.lyrics_timing", "download.lyrics_extras":
 		on, _ := a.configVal("download.embed_lyrics").(bool)
 		override := "download.lyrics_file_timing"
 		if f.key == "download.lyrics_extras" {
 			override = "download.lyrics_file_extras"
 		}
-		return !on && (!slices.Contains(strs(a.configVal("download.lyrics_files")), "lrc") || uikit.ValueText(a.configVal(override)) != "")
+		return !on && (!slices.Contains(uikit.Strs(a.configVal("download.lyrics_files")), "lrc") || uikit.ValueText(a.configVal(override)) != "")
 	case "download.lyrics_file_timing", "download.lyrics_file_extras":
-		return !slices.Contains(strs(a.configVal("download.lyrics_files")), "lrc")
+		return !slices.Contains(uikit.Strs(a.configVal("download.lyrics_files")), "lrc")
 	case "library_sync.interval_minutes":
 		on, _ := a.configVal("library_sync.enabled").(bool)
 		return !on
@@ -926,7 +896,7 @@ func (a *App) fieldControl(f *configField, off func() bool) {
 	cf := &a.Store.Config
 	switch f.kind {
 	case fieldALACBroken:
-		enabled := func() bool { return !slices.Contains(strs(a.configVal(f.key)), alacBrokenTagName) }
+		enabled := func() bool { return !slices.Contains(uikit.Strs(a.configVal(f.key)), alacBrokenTagName) }
 		on := ui.NewSignal(ui.Untrack(enabled))
 		ui.Watch(enabled, func(v, _ bool) { on.Set(v) })
 		uikit.Toggle(alacBrokenTagName, on, f.Label()).Disabled(off).OnChange(func() {
@@ -1201,7 +1171,7 @@ func (a *App) textField(f *configField, savedFn func() string, width float32, of
 // A saved set can arrive in either order, as JSON or as a pending edit.
 func (o option) matches(v any) bool {
 	if set, ok := o.value.([]string); ok {
-		actual := strs(v)
+		actual := uikit.Strs(v)
 		return !slices.ContainsFunc(set, func(x string) bool { return !slices.Contains(actual, x) }) &&
 			!slices.ContainsFunc(actual, func(x string) bool { return !slices.Contains(set, x) })
 	}
@@ -1605,7 +1575,7 @@ func (a *App) setField(f *configField, off func() bool) {
 			v := uikit.ValueText(o.value)
 			lbl := o.Label()
 			isOn := func() bool {
-				return slices.Contains(strs(a.configVal(f.key)), v)
+				return slices.Contains(uikit.Strs(a.configVal(f.key)), v)
 			}
 			b := ui.ButtonBase().Key(v).Role(ui.RoleToggleButton).Label(lbl).Checked(isOn).Disabled(off).Style(
 				style.Height(28), style.Padding(0, 10, 0, 10), style.Radius(radiusControl),
@@ -1615,7 +1585,7 @@ func (a *App) setField(f *configField, off func() bool) {
 				style.Checked(style.Background(adaptiveInk.AccentSoft), style.BorderColor(adaptiveInk.Accent)),
 			)
 			b.OnClick(func() {
-				items := strs(cf.Value(f.key))
+				items := uikit.Strs(cf.Value(f.key))
 				on := slices.Contains(items, v)
 				a.Store.SetConfig(f.key, f.withOption(items, v, !on))
 				a.Sync()
@@ -1646,9 +1616,9 @@ func (a *App) confirmDialog() {
 		_ = a.sig.revSettingsForm.Get()
 		_ = a.sig.revConfig.Get()
 		_ = a.sig.revConn.Get()
-		return e.confirm != nil && e.confirm.open && !a.confirmStale(e.confirm)
+		return e.confirm != nil && e.confirm.Open && !a.confirmStale(e.confirm)
 	}, func(open, _ bool) {
-		if !open && e.confirm != nil && e.confirm.open && a.confirmStale(e.confirm) {
+		if !open && e.confirm != nil && e.confirm.Open && a.confirmStale(e.confirm) {
 			e.closeConfirm()
 			return
 		}
@@ -1656,7 +1626,7 @@ func (a *App) confirmDialog() {
 	})
 	ui.Watch(e.confirmSig.Get, func(open, prev bool) {
 		if prev && !open && e.confirm != nil {
-			e.confirm.open = false
+			e.confirm.Open = false
 			e.confirm = nil
 			a.Sync()
 		}
@@ -1667,37 +1637,37 @@ func (a *App) confirmDialog() {
 		if pc == nil {
 			return
 		}
-		panel.Key("confirm").Label(pc.title).Style(a.dialogWidth(460))
-		if pc.danger {
+		panel.Key("confirm").Label(pc.Title).Style(a.dialogWidth(460))
+		if pc.Danger {
 			panel.Role(ui.RoleAlertDialog)
 		}
-		ui.Text(pc.title).Style(style.FontSize(15), style.FontWeight(650))
-		bodyEl := ui.Text(pc.body).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
+		ui.Text(pc.Title).Style(style.FontSize(15), style.FontWeight(650))
+		bodyEl := ui.Text(pc.Body).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
 		panel.DescribedBy(bodyEl)
-		if pc.detail != "" {
-			uikit.Mono(pc.detail, 12).Style(style.TextColor(adaptiveInk.Fg), style.MaxLines(3), style.Ellipsis("…"))
+		if pc.Detail != "" {
+			uikit.Mono(pc.Detail, 12).Style(style.TextColor(adaptiveInk.Fg), style.MaxLines(3), style.Ellipsis("…"))
 		}
 		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(6, 0, 0, 0)).Children(func() {
 			button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() {
-				pc.open = false
+				pc.Open = false
 				if e.confirm == pc {
 					e.confirm = nil
 				}
 				e.confirmSig.Set(false)
 				a.Sync()
 			})
-			ok := button(buttonPrimary, pc.verb, nil)
-			if pc.danger {
+			ok := button(buttonPrimary, pc.Verb, nil)
+			if pc.Danger {
 				ok.Style(style.Background(adaptiveInk.Bad))
 			}
 			ok.OnClick(func() {
 				keyed := ok.FocusVisible()
-				after := pc.afterConfirm
+				after := pc.AfterConfirm
 				wantSeq := a.inputSeq
 				if !a.confirmStale(pc) {
-					pc.apply()
+					pc.Apply()
 				}
-				pc.open = false
+				pc.Open = false
 				if e.confirm == pc {
 					e.confirm = nil
 				}

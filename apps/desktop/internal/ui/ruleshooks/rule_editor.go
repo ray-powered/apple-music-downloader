@@ -1,4 +1,4 @@
-package ui
+package ruleshooks
 
 import (
 	"fmt"
@@ -8,13 +8,14 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
 )
 
-func ruleConditionLabel(key string) string {
+func RuleConditionLabel(key string) string {
 	switch key {
 	case "album":
 		return locales.RuleAlbumTitle()
@@ -199,31 +200,31 @@ func syncConditionForOp(c *outputrule.Condition, listText *string, listDirty *bo
 
 // Editing text and updating the preview must preserve focus, selection and
 // scroll position. Rebuild the lists only on structural edits.
-func (a *App) ruleForm(d *ruleSheet) {
+func (a View) ruleForm(d *RuleSheet) {
 	ui.Column().Style(style.Gap(12)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Dynamic(func() style.Attr {
-			if a.isPhone() {
+			if a.IsPhone() {
 				return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6))
 			}
 			return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 		})).Children(func() {
 			ruleFieldTitle(locales.RuleName())
-			in := uikit.FieldLabeled("rule-name", locales.RuleName(), d.nameSig, locales.RuleName(), false)
+			in := uikit.FieldLabeled("rule-name", locales.RuleName(), d.NameSig, locales.RuleName(), false)
 			if d.focusFirst {
 				d.focusFirst = false
 				in.AutoFocus(ui.FocusOptions{PreventScroll: true})
 			}
-			in.OnChange(func() { d.name = d.nameSig.Peek(); a.ruleFormChanged(d) })
+			in.OnChange(func() { d.Name = d.NameSig.Peek(); a.ruleFormChanged(d) })
 		})
-		ui.DynamicOn(func() int { _ = a.sig.revRuleForm.Get(); return d.layout }, func(_ int) {
+		ui.DynamicOn(func() int { _ = a.RevRuleForm().Get(); return d.layout }, func(_ int) {
 			a.ruleConditions(d)
 			a.ruleActions(d)
 		})
 	})
 }
 
-func (a *App) ruleFormChanged(d *ruleSheet) {
-	d.err, d.notice = "", ""
+func (a View) ruleFormChanged(d *RuleSheet) {
+	d.Err, d.notice = "", ""
 	a.Sync()
 }
 
@@ -235,15 +236,15 @@ func ruleFieldTitle(text string) {
 			}
 			return style.Of(style.Width(124), style.NoShrink(true))
 		}),
-		style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"),
+		style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"),
 	)
 }
 
-func (a *App) ruleSection(title string, build func()) {
+func (a View) ruleSection(title string, build func()) {
 	ui.Row().Style(
-		style.Gap(8), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0), style.BorderColor(adaptiveInk.Line), style.Padding(8, 0, 0, 0),
+		style.Gap(8), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0), style.BorderColor(uitheme.AdaptiveInk.Line), style.Padding(8, 0, 0, 0),
 		style.Dynamic(func() style.Attr {
-			if a.isDesktop() {
+			if a.IsDesktop() {
 				return style.Height(40)
 			}
 			return style.Of(style.MinHeight(40), style.AlignContent(style.Center), style.Wrap(true))
@@ -254,26 +255,26 @@ func (a *App) ruleSection(title string, build func()) {
 	})
 }
 
-func (a *App) ruleConditions(d *ruleSheet) {
+func (a View) ruleConditions(d *RuleSheet) {
 	d.ensureState()
 	a.ruleSection(locales.RuleConditions(), func() {
-		if len(d.conditions) == 0 {
+		if len(d.Conditions) == 0 {
 			uikit.MetaText(locales.RuleAlways(), 12)
 		}
-		if len(d.conditions) > 1 {
+		if len(d.Conditions) > 1 {
 			match := ui.NewSignal(uikit.Pick(d.match == "any", 1, 0))
 			selector, _ := uikit.Segmented("rule-match", match, []string{locales.RuleAll(), locales.RuleAny()}, nil)
 			selector.OnChange(func() { d.match = uikit.Pick(match.Peek() == 1, "any", "all"); a.ruleFormChanged(d) })
 		}
-		button(buttonPlain, locales.RuleAddCondition(), icPlus).Key("rule-add-condition").OnClick(func() {
-			d.conditions = append(d.conditions, outputrule.Condition{Field: "album", Op: "contains"})
-			d.condListText = append(d.condListText, "")
+		uikit.Button(uikit.ButtonPlain, locales.RuleAddCondition(), uitheme.IcPlus).Key("rule-add-condition").OnClick(func() {
+			d.Conditions = append(d.Conditions, outputrule.Condition{Field: "album", Op: "contains"})
+			d.CondListText = append(d.CondListText, "")
 			d.condListDirty = append(d.condListDirty, false)
 			a.rebuildRule(d)
 		})
 	})
-	for i := range d.conditions {
-		c := &d.conditions[i]
+	for i := range d.Conditions {
+		c := &d.Conditions[i]
 		key := fmt.Sprintf("rule-condition-%d", i)
 		fieldType := outputrule.ConditionFieldTypes[c.Field]
 		allowedOps := ruleConditionOpsForField(c.Field)
@@ -282,7 +283,7 @@ func (a *App) ruleConditions(d *ruleSheet) {
 			ops = append(slices.Clone(allowedOps), c.Op)
 		}
 		renderFieldSel := func(full bool) ui.Element {
-			el := ruleSelect(key+"-field", locales.RuleFieldTargetField(), c.Field, outputrule.ConditionFields, ruleConditionLabel, func(v string) {
+			el := ruleSelect(key+"-field", locales.RuleFieldTargetField(), c.Field, outputrule.ConditionFields, RuleConditionLabel, func(v string) {
 				prevType := outputrule.ConditionFieldTypes[c.Field]
 				nextType := outputrule.ConditionFieldTypes[v]
 				prevOp := c.Op
@@ -291,7 +292,7 @@ func (a *App) ruleConditions(d *ruleSheet) {
 				if !slices.Contains(nextAllowed, c.Op) {
 					c.Op = nextAllowed[0]
 				}
-				syncConditionForOp(c, &d.condListText[i], &d.condListDirty[i], prevType, prevOp, nextType)
+				syncConditionForOp(c, &d.CondListText[i], &d.condListDirty[i], prevType, prevOp, nextType)
 				a.rebuildRule(d)
 			})
 			if full {
@@ -302,10 +303,10 @@ func (a *App) ruleConditions(d *ruleSheet) {
 			return el
 		}
 		renderOpSel := func(full bool) ui.Element {
-			el := ruleSelect(key+"-op", locales.RuleFieldMatchMode(), c.Op, ops, ruleConditionLabel, func(v string) {
+			el := ruleSelect(key+"-op", locales.RuleFieldMatchMode(), c.Op, ops, RuleConditionLabel, func(v string) {
 				prevOp := c.Op
 				c.Op = v
-				syncConditionForOp(c, &d.condListText[i], &d.condListDirty[i], fieldType, prevOp, fieldType)
+				syncConditionForOp(c, &d.CondListText[i], &d.condListDirty[i], fieldType, prevOp, fieldType)
 				a.rebuildRule(d)
 			})
 			if full {
@@ -323,27 +324,27 @@ func (a *App) ruleConditions(d *ruleSheet) {
 				c.Value = "true"
 				c.Values = nil
 				val := ui.NewSignal("true")
-				box, in := fieldBox(key+"-value", val, locales.RuleFieldValue(), true)
+				box, in := uikit.FieldBox(key+"-value", val, locales.RuleFieldValue(), true)
 				box.Style(style.Shrink(1), style.MinWidth(0))
 				in.ReadOnly(true)
-				in.Style(style.TextColor(adaptiveInk.Muted))
+				in.Style(style.TextColor(uitheme.AdaptiveInk.Muted))
 			case isListConditionOp(c.Op):
 				lossy := !d.condListDirty[i] && hasLossyConditionValues(c.Values)
-				val := ui.NewSignal(d.condListText[i])
+				val := ui.NewSignal(d.CondListText[i])
 				box, in := uikit.FieldBoxLabeled(key+"-value", locales.RuleFieldValue(), val, "Pop; J-Pop", true)
 				errKey := fmt.Sprintf("cond:%d:value", i)
 				box.Style(style.Shrink(1), style.MinWidth(0), style.When(func() bool {
-					_ = a.sig.revRuleForm.Get()
+					_ = a.RevRuleForm().Get()
 					return d.lastFieldErrs[errKey] != ""
-				}, style.BorderColor(adaptiveInk.Bad)))
+				}, style.BorderColor(uitheme.AdaptiveInk.Bad)))
 				if lossy {
 					in.ReadOnly(true)
-					in.Style(style.TextColor(adaptiveInk.Muted))
+					in.Style(style.TextColor(uitheme.AdaptiveInk.Muted))
 					box.Tooltip(locales.RuleListJSONOnly())
 				} else {
 					in.OnChange(func() {
 						raw := val.Peek()
-						d.condListText[i] = raw
+						d.CondListText[i] = raw
 						d.condListDirty[i] = true
 						c.Values = parseConditionValues(raw)
 						c.Value = ""
@@ -352,12 +353,12 @@ func (a *App) ruleConditions(d *ruleSheet) {
 				}
 			default:
 				val := ui.NewSignal(c.Value)
-				box, in := fieldBox(key+"-value", val, locales.RuleFieldValue(), true)
+				box, in := uikit.FieldBox(key+"-value", val, locales.RuleFieldValue(), true)
 				errKey := fmt.Sprintf("cond:%d:value", i)
 				box.Style(style.Shrink(1), style.MinWidth(0), style.When(func() bool {
-					_ = a.sig.revRuleForm.Get()
+					_ = a.RevRuleForm().Get()
 					return d.lastFieldErrs[errKey] != ""
-				}, style.BorderColor(adaptiveInk.Bad)))
+				}, style.BorderColor(uitheme.AdaptiveInk.Bad)))
 				in.OnChange(func() {
 					c.Value = val.Peek()
 					c.Values = nil
@@ -366,16 +367,16 @@ func (a *App) ruleConditions(d *ruleSheet) {
 			}
 		}
 		renderRemove := func() {
-			ruleIcon(key+"-remove", fmt.Sprintf("%s · %s %d", locales.ActionRemove(), locales.RuleConditions(), i+1), icMinus, false, func() {
-				d.conditions = slices.Delete(d.conditions, i, i+1)
-				d.condListText = slices.Delete(d.condListText, i, i+1)
+			ruleIcon(key+"-remove", fmt.Sprintf("%s · %s %d", locales.ActionRemove(), locales.RuleConditions(), i+1), uitheme.IcMinus, false, func() {
+				d.Conditions = slices.Delete(d.Conditions, i, i+1)
+				d.CondListText = slices.Delete(d.CondListText, i, i+1)
 				d.condListDirty = slices.Delete(d.condListDirty, i, i+1)
 				a.rebuildRule(d)
 			})
 		}
-		ui.DynamicOn(a.isPhone, func(phone bool) {
+		ui.DynamicOn(a.IsPhone, func(phone bool) {
 			if phone {
-				uikit.InsetWell(key, style.Width(style.Fill), style.Padding(8), style.Gap(8), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
+				uikit.InsetWell(key, style.Width(style.Fill), style.Padding(8), style.Gap(8), style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(func() {
 					renderFieldSel(true)
 					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 						renderOpSel(true)
@@ -405,19 +406,19 @@ func ruleIcon(key, title string, ic *ui.SVG, disabled bool, fn func()) {
 			}
 			return style.Of(style.Width(26), style.Height(26))
 		}),
-		style.Radius(radiusControl),
+		style.Radius(uitheme.RadiusControl),
 		style.Align(style.Center), style.Justify(style.Center),
 		style.Cursor(uikit.Pick(disabled, style.CursorDefault, style.CursorPointer)),
-		style.Opacity(uikit.Pick[float32](disabled, 0.3, 1)), style.Hover(style.Background(adaptiveInk.Track)),
-	).OnClick(fn).Children(func() { ui.Icon(ic).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted)) })
+		style.Opacity(uikit.Pick[float32](disabled, 0.3, 1)), style.Hover(style.Background(uitheme.AdaptiveInk.Track)),
+	).OnClick(fn).Children(func() { ui.Icon(ic).Style(style.FontSize(13), style.TextColor(uitheme.AdaptiveInk.Muted)) })
 }
 
-func (a *App) ruleActions(d *ruleSheet) {
+func (a View) ruleActions(d *RuleSheet) {
 	d.ensureState()
 	a.ruleSection(locales.RuleActions(), func() {
-		button(buttonPlain, locales.RuleAddAction(), icPlus).Key("rule-add-action").PopoverMenuButton(func(m *ui.Menu) {
-			tagsOnly := slices.ContainsFunc(d.conditions, func(c outputrule.Condition) bool { return !outputrule.IsOutputField(c.Field) })
-			track := slices.ContainsFunc(d.conditions, func(c outputrule.Condition) bool { return slices.Contains(outputrule.TrackFields, c.Field) })
+		uikit.Button(uikit.ButtonPlain, locales.RuleAddAction(), uitheme.IcPlus).Key("rule-add-action").PopoverMenuButton(func(m *ui.Menu) {
+			tagsOnly := slices.ContainsFunc(d.Conditions, func(c outputrule.Condition) bool { return !outputrule.IsOutputField(c.Field) })
+			track := slices.ContainsFunc(d.Conditions, func(c outputrule.Condition) bool { return slices.Contains(outputrule.TrackFields, c.Field) })
 			for _, p := range a.ruleCatalogList() {
 				m.Item(ruleProcessorLabel(p.ID, p.Name)).OnClick(func() {
 					initial := map[string]string{}
@@ -435,40 +436,40 @@ func (a *App) ruleActions(d *ruleSheet) {
 					}
 					meta := ruleActionState{}
 					if p.HasEntries {
-						meta.entries = []ruleMapEntry{{}}
+						meta.Entries = []RuleMapEntry{{}}
 					}
-					d.actions = append(d.actions, act)
-					d.actionMeta = append(d.actionMeta, meta)
+					d.Actions = append(d.Actions, act)
+					d.ActionMeta = append(d.ActionMeta, meta)
 					a.orderRuleActions(d)
 				})
 			}
 		}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: style.End}})
 	})
-	for i, act := range d.actions {
+	for i, act := range d.Actions {
 		p, _ := a.findRuleProcessor(act.Processor)
 		title := ruleProcessorLabel(act.Processor, p.Name)
 		key := fmt.Sprintf("rule-action-%d-%s", i, act.Processor)
 		ui.Column().Key(key).Style(style.Gap(8)).Children(func() {
 			ui.Row().Style(style.Gap(5), style.Height(26), style.Align(style.Center)).Children(func() {
 				ui.Text(fmt.Sprintf("%d. %s", i+1, title)).Style(style.FontSize(13), style.FontWeight(600), style.Grow(1))
-				if len(d.actions) > 1 {
+				if len(d.Actions) > 1 {
 					move := func(delta int, ic *ui.SVG, aria string) {
 						j := i + delta
-						blocked := j < 0 || j >= len(d.actions) || d.actions[j].IsTag() != act.IsTag()
+						blocked := j < 0 || j >= len(d.Actions) || d.Actions[j].IsTag() != act.IsTag()
 						ruleIcon(fmt.Sprintf("%s-move-%d", key, delta), aria, ic, blocked, func() {
 							if !blocked {
-								d.actions[i], d.actions[j] = d.actions[j], d.actions[i]
-								d.actionMeta[i], d.actionMeta[j] = d.actionMeta[j], d.actionMeta[i]
+								d.Actions[i], d.Actions[j] = d.Actions[j], d.Actions[i]
+								d.ActionMeta[i], d.ActionMeta[j] = d.ActionMeta[j], d.ActionMeta[i]
 								a.rebuildRule(d)
 							}
 						})
 					}
-					move(-1, icChevronUp, locales.RuleMoveUp(title))
-					move(1, icChevron, locales.RuleMoveDown(title))
+					move(-1, uitheme.IcChevronUp, locales.RuleMoveUp(title))
+					move(1, uitheme.IcChevron, locales.RuleMoveDown(title))
 				}
-				ruleIcon(key+"-remove", locales.ActionRemove()+" · "+title, icMinus, false, func() {
-					d.actions = slices.Delete(d.actions, i, i+1)
-					d.actionMeta = slices.Delete(d.actionMeta, i, i+1)
+				ruleIcon(key+"-remove", locales.ActionRemove()+" · "+title, uitheme.IcMinus, false, func() {
+					d.Actions = slices.Delete(d.Actions, i, i+1)
+					d.ActionMeta = slices.Delete(d.ActionMeta, i, i+1)
 					a.rebuildRule(d)
 				})
 			})
@@ -484,7 +485,7 @@ func (a *App) ruleActions(d *ruleSheet) {
 					continue
 				}
 				ui.Show(func() bool {
-					_ = a.sig.revRuleForm.Get()
+					_ = a.RevRuleForm().Get()
 					return f.ShowWhen.Visible(act.Params)
 				}, build)
 			}
@@ -495,23 +496,23 @@ func (a *App) ruleActions(d *ruleSheet) {
 	}
 }
 
-func (a *App) ruleMapEntries(d *ruleSheet, index int, prefix string) {
-	rows := d.actionMeta[index].entries
+func (a View) ruleMapEntries(d *RuleSheet, index int, prefix string) {
+	rows := d.ActionMeta[index].Entries
 	if len(rows) == 0 {
-		rows = []ruleMapEntry{{}}
-		d.actionMeta[index].entries = rows
+		rows = []RuleMapEntry{{}}
+		d.ActionMeta[index].Entries = rows
 	}
 	syncEntries := func() {
-		d.actions[index].Entries = serializeMapEntries(d.actionMeta[index].entries)
+		d.Actions[index].Entries = serializeMapEntries(d.ActionMeta[index].Entries)
 	}
 	ui.Row().Key(prefix+"-entries").Style(style.Gap(10), style.Dynamic(func() style.Attr {
-		if a.isPhone() {
+		if a.IsPhone() {
 			return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6))
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Start))
 	})).Children(func() {
 		ui.Box().Style(style.Dynamic(func() style.Attr {
-			if a.isPhone() {
+			if a.IsPhone() {
 				return style.Of()
 			}
 			return style.Of(style.Padding(8, 0, 0, 0), style.NoShrink(true))
@@ -523,42 +524,42 @@ func (a *App) ruleMapEntries(d *ruleSheet, index int, prefix string) {
 				rowKey := fmt.Sprintf("%s-entry-%d", prefix, j)
 				renderFrom := func() {
 					fromSig := ui.NewSignal(rows[j].From)
-					fromBox, fromIn := fieldBox(rowKey+"-from", fromSig, locales.RuleEntryFrom(), true)
+					fromBox, fromIn := uikit.FieldBox(rowKey+"-from", fromSig, locales.RuleEntryFrom(), true)
 					fromBox.Style(style.Shrink(1), style.MinWidth(0))
 					fromIn.OnChange(func() {
-						d.actionMeta[index].entries[j].From = fromSig.Peek()
+						d.ActionMeta[index].Entries[j].From = fromSig.Peek()
 						syncEntries()
 						a.ruleFormChanged(d)
 					})
 				}
 				renderTo := func() {
 					toSig := ui.NewSignal(rows[j].To)
-					toBox, toIn := fieldBox(rowKey+"-to", toSig, locales.RuleEntryTo(), true)
+					toBox, toIn := uikit.FieldBox(rowKey+"-to", toSig, locales.RuleEntryTo(), true)
 					toBox.Style(style.Shrink(1), style.MinWidth(0))
 					toIn.OnChange(func() {
-						d.actionMeta[index].entries[j].To = toSig.Peek()
+						d.ActionMeta[index].Entries[j].To = toSig.Peek()
 						syncEntries()
 						a.ruleFormChanged(d)
 					})
 				}
 				disabled := len(rows) == 1 && rows[j].From == "" && rows[j].To == ""
 				renderRemove := func() {
-					ruleIcon(rowKey+"-remove", fmt.Sprintf("%s · %s %d", locales.ActionRemove(), locales.RuleFieldEntries(), j+1), icMinus, disabled, func() {
+					ruleIcon(rowKey+"-remove", fmt.Sprintf("%s · %s %d", locales.ActionRemove(), locales.RuleFieldEntries(), j+1), uitheme.IcMinus, disabled, func() {
 						if disabled {
 							return
 						}
-						next := slices.Delete(d.actionMeta[index].entries, j, j+1)
+						next := slices.Delete(d.ActionMeta[index].Entries, j, j+1)
 						if len(next) == 0 {
-							next = []ruleMapEntry{{}}
+							next = []RuleMapEntry{{}}
 						}
-						d.actionMeta[index].entries = next
+						d.ActionMeta[index].Entries = next
 						syncEntries()
 						a.rebuildRule(d)
 					})
 				}
-				ui.DynamicOn(a.isPhone, func(phone bool) {
+				ui.DynamicOn(a.IsPhone, func(phone bool) {
 					if phone {
-						uikit.InsetWell(rowKey, style.Width(style.Fill), style.Padding(8), style.Gap(6), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
+						uikit.InsetWell(rowKey, style.Width(style.Fill), style.Padding(8), style.Gap(6), style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line)).Children(func() {
 							renderFrom()
 							ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 								renderTo()
@@ -575,8 +576,8 @@ func (a *App) ruleMapEntries(d *ruleSheet, index int, prefix string) {
 				})
 			}
 			ui.Row().Style(style.Align(style.Center)).Children(func() {
-				button(buttonPlain, locales.RuleAddEntry(), icPlus).Key(prefix + "-add-entry").OnClick(func() {
-					d.actionMeta[index].entries = append(d.actionMeta[index].entries, ruleMapEntry{})
+				uikit.Button(uikit.ButtonPlain, locales.RuleAddEntry(), uitheme.IcPlus).Key(prefix + "-add-entry").OnClick(func() {
+					d.ActionMeta[index].Entries = append(d.ActionMeta[index].Entries, RuleMapEntry{})
 					a.rebuildRule(d)
 				})
 			})
@@ -586,15 +587,15 @@ func (a *App) ruleMapEntries(d *ruleSheet, index int, prefix string) {
 
 // Keep relative order within each stage, including when a user switches
 // between an output field and a final tag halfway through a rule.
-func (a *App) orderRuleActions(d *ruleSheet) {
+func (a View) orderRuleActions(d *RuleSheet) {
 	d.ensureState()
 	type actionPair struct {
 		act  outputrule.Action
 		meta ruleActionState
 	}
-	pairs := make([]actionPair, len(d.actions))
-	for i := range d.actions {
-		pairs[i] = actionPair{act: d.actions[i], meta: d.actionMeta[i]}
+	pairs := make([]actionPair, len(d.Actions))
+	for i := range d.Actions {
+		pairs[i] = actionPair{act: d.Actions[i], meta: d.ActionMeta[i]}
 	}
 	slices.SortStableFunc(pairs, func(left, right actionPair) int {
 		if left.act.IsTag() == right.act.IsTag() {
@@ -606,22 +607,22 @@ func (a *App) orderRuleActions(d *ruleSheet) {
 		return -1
 	})
 	for i, p := range pairs {
-		d.actions[i] = p.act
-		d.actionMeta[i] = p.meta
+		d.Actions[i] = p.act
+		d.ActionMeta[i] = p.meta
 	}
 	a.rebuildRule(d)
 }
 
-func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.RuleProcessor, f client.RuleField, params map[string]string) {
+func (a View) ruleActionField(d *RuleSheet, index int, prefix string, p client.RuleProcessor, f client.RuleField, params map[string]string) {
 	key := prefix + "-" + f.Key
 	title := ruleFieldLabel(f.Key, f.Label)
 	update := func(v string) {
-		wasTag := d.actions[index].IsTag()
+		wasTag := d.Actions[index].IsTag()
 		params[f.Key] = v
 		if f.Key == "field" {
 			fillRuleDefaults(p, params)
 			// Only a change of stage can move a step or change its neighbours' controls.
-			if len(d.actions) > 1 && d.actions[index].IsTag() != wasTag {
+			if len(d.Actions) > 1 && d.Actions[index].IsTag() != wasTag {
 				a.orderRuleActions(d)
 				return
 			}
@@ -629,24 +630,24 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 		a.ruleFormChanged(d)
 	}
 	row := ui.Row().Key(key+"-row").Style(style.Gap(10), style.Dynamic(func() style.Attr {
-		if a.isPhone() {
+		if a.IsPhone() {
 			return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6))
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 	}))
 	if f.ShowWhen != nil {
 		if f.Key == "mode" || f.Key == "on_empty" {
-			row.Style(a.revealMotion())
+			row.Style(a.RevealMotion())
 		} else {
 			row.Style(style.MinHeight(32))
-			if a.PageMotion {
+			if a.PageMotion() {
 				c := ui.Current()
 				row.Style(style.Dynamic(func() style.Attr {
-					_ = a.sig.revTune.Get()
+					_ = a.RevTune().Get()
 					if c.Preferences().ReduceMotion {
 						return style.Attr{}
 					}
-					return a.scaledAttr(uikit.StageBlurEnterFadeAttr, uikit.StageSwitchEnterTransition, uikit.FadeEnter, style.Exit(uikit.SearchExitBlur))
+					return a.ScaledAttr(uikit.StageBlurEnterFadeAttr, uikit.StageSwitchEnterTransition, uikit.FadeEnter, style.Exit(uikit.SearchExitBlur))
 				}))
 			}
 		}
@@ -657,8 +658,8 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 		case string(outputrule.FieldMultiChoice):
 			ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
 				for _, tok := range f.Choices {
-					choiceChip(key+"-"+tok, ruleChoiceLabel(f.Key, tok), func() bool {
-						_ = a.sig.revRuleForm.Get()
+					ChoiceChip(key+"-"+tok, ruleChoiceLabel(f.Key, tok), func() bool {
+						_ = a.RevRuleForm().Get()
 						return multiChoiceHas(params[f.Key], tok)
 					}, func() { update(multiChoiceToggle(params[f.Key], f.Choices, tok)) })
 				}
@@ -687,16 +688,16 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Grow(1), style.MinWidth(0)).Children(func() {
 				box, in := uikit.FieldBoxLabeled(key, title, v, f.Placeholder, true)
 				box.Style(style.MinWidth(120), style.Shrink(1), style.When(func() bool {
-					_ = a.sig.revRuleForm.Get()
+					_ = a.RevRuleForm().Get()
 					return d.lastFieldErrs[errKey] != ""
-				}, style.BorderColor(adaptiveInk.Bad)))
+				}, style.BorderColor(uitheme.AdaptiveInk.Bad)))
 				in.OnChange(func() { update(v.Peek()) })
 				if f.Key == "template" {
-					ruleVariables(key, in, d.actions[index])
+					ruleVariables(key, in, d.Actions[index])
 				}
 				if p.ID == outputrule.ProcessorJoin && f.Key == "separator" && !d.joinLimitExpanded(index) {
-					button(buttonPlain, locales.RuleLimitItems(), nil).Key(prefix + "-limit-items").OnClick(func() {
-						d.actionMeta[index].joinExpanded = true
+					uikit.Button(uikit.ButtonPlain, locales.RuleLimitItems(), nil).Key(prefix + "-limit-items").OnClick(func() {
+						d.ActionMeta[index].joinExpanded = true
 						a.rebuildRule(d)
 					})
 				}
@@ -706,7 +707,7 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 }
 
 func ruleVariables(key string, in *ui.TextInputElement, action outputrule.Action) {
-	button(buttonPlain, locales.FieldVariables(), icPlus).Key(key+"-insert").PopoverMenuButton(func(m *ui.Menu) {
+	uikit.Button(uikit.ButtonPlain, locales.FieldVariables(), uitheme.IcPlus).Key(key+"-insert").PopoverMenuButton(func(m *ui.Menu) {
 		add := func(menu *ui.Menu, name string) {
 			token := "{" + name + "}"
 			menu.Item(token).OnClick(func() {
@@ -746,21 +747,21 @@ func ruleSelect(key, title, value string, options []string, name func(string) st
 	currentLabel := func() string { return name(v.Get()) }
 	trigger := sel.Trigger.Key(key).Label(title).Style(
 		style.Height(32), style.Padding(0, 10, 0, 10), style.Gap(8),
-		style.Radius(radiusControl), style.Background(adaptiveInk.Raise2), style.BorderWidth(1),
+		style.Radius(uitheme.RadiusControl), style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1),
 		style.BorderColor(func() style.Color {
 			if sel.Open() {
-				return adaptiveInk.Accent
+				return uitheme.AdaptiveInk.Accent
 			}
-			return adaptiveInk.Line2
+			return uitheme.AdaptiveInk.Line2
 		}),
 		style.Align(style.Center), style.Justify(style.SpaceBetween), style.Cursor(style.CursorPointer))
 	uikit.BindSelectA11y(trigger, title, sel.Open, currentLabel)
 	trigger.Children(func() {
 		ui.Text(currentLabel).Style(style.FontSize(12.5), style.SingleLine(true), style.Shrink(1), style.Ellipsis("…"))
-		ui.Icon(icChevron).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+		ui.Icon(uitheme.IcChevron).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 	})
 	sel.Popup(func(panel ui.Element) {
-		panel.Style(style.MinWidth(210), style.Padding(padControl), style.Gap(1), uikit.PopoverPanelFrame(radiusMenu))
+		panel.Style(style.MinWidth(210), style.Padding(uitheme.PadControl), style.Gap(1), uikit.PopoverPanelFrame(uitheme.RadiusMenu))
 		for _, o := range options {
 			uikit.StyleSelectItem(sel.Item(o), name(o), func() bool { return v.Get() == o })
 		}

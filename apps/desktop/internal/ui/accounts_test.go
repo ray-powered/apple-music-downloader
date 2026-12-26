@@ -106,7 +106,7 @@ func TestRemovingAnAccountAsksWithItsConsequence(t *testing.T) {
 	if !tt.HasText("Remove b@icloud.com · Japan?") || !tt.HasText("The account is logged out. Downloaded files stay.") {
 		t.Errorf("no confirmation: %q", tt.Texts())
 	}
-	if a.set.edit.confirm == nil || !a.set.edit.confirm.danger {
+	if a.set.edit.confirm == nil || !a.set.edit.confirm.Danger {
 		t.Errorf("the removal is not a destructive confirmation: %+v", a.set.edit.confirm)
 	}
 }
@@ -413,7 +413,7 @@ func TestLibrarySyncShowsEachWatchingAccount(t *testing.T) {
 	if err := tt.Click("Start over a@icloud.com · United States"); err != nil {
 		t.Fatal(err)
 	}
-	if pc := a.set.edit.confirm; pc == nil || !strings.Contains(pc.body, "a@icloud.com · United States") {
+	if pc := a.set.edit.confirm; pc == nil || !strings.Contains(pc.Body, "a@icloud.com · United States") {
 		t.Errorf("start over asks %+v", pc)
 	}
 }

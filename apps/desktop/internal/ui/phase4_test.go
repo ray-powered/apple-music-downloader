@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -93,7 +94,7 @@ func TestConfigSignalHandlesSliceValuesWithoutPanic(t *testing.T) {
 		ui.Column().Children(func() {
 			ui.Text(func() string {
 				qualityRuns++
-				lastQuality = strings.Join(strs(a.configVal("download.quality_priority")), ",")
+				lastQuality = strings.Join(uikit.Strs(a.configVal("download.quality_priority")), ",")
 				return lastQuality
 			})
 			ui.Text(func() string {

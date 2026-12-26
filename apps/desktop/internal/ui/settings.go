@@ -195,8 +195,6 @@ const statusDelay = 250 * time.Millisecond
 // answer in 5–30ms (1–2 frames), well within this cap.
 const settingsWarmCap = 150 * time.Millisecond
 
-var waitedTick = ui.NewSignal(uint64(0))
-
 // waited reports whether the request that is on its way (active) left at
 // since at least statusDelay ago: only then does the screen show its waiting
 // state, grey a control or dim the last results. Until then it schedules a
@@ -205,14 +203,14 @@ func (a *App) waited(active bool, since time.Time) bool {
 	if !active {
 		return false
 	}
-	_ = waitedTick.Get()
+	_ = uikit.WaitedTick.Get()
 	c := a.uiCtx()
 	d := c.Now().Sub(since)
 	if d >= statusDelay {
 		return true
 	}
 	cancel := c.After(statusDelay-d, func() {
-		waitedTick.Set(waitedTick.Peek() + 1)
+		uikit.WaitedTick.Set(uikit.WaitedTick.Peek() + 1)
 	})
 	ui.OnCleanup(cancel)
 	return false

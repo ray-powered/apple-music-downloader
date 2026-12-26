@@ -20,6 +20,7 @@ import (
 	"amdl/apps/desktop/internal/shareext"
 	"amdl/apps/desktop/internal/shell"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/internal/widgets"
@@ -478,23 +479,14 @@ type App struct {
 	sidebarNavEl          map[Screen]ui.Element
 	sidebarFooterEl       ui.Element
 	// Setup/upgrade dialog and rule/hook delete return-focus tracking.
-	setupReturnKey        string
-	setupReturnKeyed      bool
-	setupCloseKeyed       bool
-	pendingReturnKey      string
-	pendingReturnKeyed    bool
-	pendingReturnSeq      uint64
-	ruleAddBtn            ui.Element
-	ruleMoreBtns          map[string]ui.Element
-	pendingRuleDeleteID   string
-	pendingRuleFocus      []string
-	pendingRuleFocusKeyed bool
-	hookAddBtn            ui.Element
-	hookToggleBtn         ui.Element
-	hookMoreBtns          map[string]ui.Element
-	pendingHookDeleteName string
-	pendingHookFocus      []string
-	pendingHookFocusKeyed bool
+	setupReturnKey     string
+	setupReturnKeyed   bool
+	setupCloseKeyed    bool
+	pendingReturnKey   string
+	pendingReturnKeyed bool
+	pendingReturnSeq   uint64
+
+	ruleshooks.EditorState
 	// searchWidth is the results container's last laid-out width, in DIPs,
 	// so 2D grid navigation uses the exact rendered column count.
 	searchWidth float32
@@ -548,10 +540,6 @@ type App struct {
 	routeJobPending bool
 	routeJobEpoch   uint64
 	routeResolveSeq uint64
-	// hookAsk is the hook sheet that is up, or nil.
-	hookAsk *hookSheet
-	// ruleAsk is the processing-rule sheet that is up, or nil.
-	ruleAsk *ruleSheet
 	// updateNotesOpen shows the in-app structured release notes dialog.
 	updateNotesOpen bool
 	wrapperConnect  *wrapperConnectState

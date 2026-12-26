@@ -97,7 +97,9 @@ const bannerSurface = uikit.BannerSurface
 func inputRowBox(key any, extra ...style.Attr) ui.Element { return uikit.InputRowBox(key, extra...) }
 
 const inputFrameBorderHitSlop = uikit.InputFrameBorderHitSlop
-const editorFrameHitSlop = uikit.EditorFrameHitSlop
+
+type pendingChange = uikit.PendingChange
+
 const revealInDuration = uikit.RevealInDuration
 const revealOutDuration = uikit.RevealOutDuration
 

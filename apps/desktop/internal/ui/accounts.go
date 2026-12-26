@@ -409,12 +409,12 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 					name := accountSnapLabel(acc)
 					appleID := acc.Name
 					a.openConfirm(&pendingChange{
-						open:   true,
-						danger: true,
-						verb:   locales.AccountResetConfirmVerb(),
-						title:  locales.AccountResetLockedTitle(name),
-						body:   locales.AccountResetLockedBody(),
-						apply: func() {
+						Open:   true,
+						Danger: true,
+						Verb:   locales.AccountResetConfirmVerb(),
+						Title:  locales.AccountResetLockedTitle(name),
+						Body:   locales.AccountResetLockedBody(),
+						Apply: func() {
 							a.Act.ResetLockedAccount(id, func(errText string) {
 								if errText != "" {
 									a.Store.AccountNotice(errText, true)
@@ -553,12 +553,12 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				if a.canManageLocalCredentials() {
 					m.Item(locales.AccountExportCredentialsEllipsis()).OnClick(func() {
 						a.openConfirm(&pendingChange{
-							open:   true,
-							danger: true,
-							verb:   locales.ActionExport(),
-							title:  locales.AccountExportTitle(name),
-							body:   locales.AccountExportBody(),
-							apply: func() {
+							Open:   true,
+							Danger: true,
+							Verb:   locales.ActionExport(),
+							Title:  locales.AccountExportTitle(name),
+							Body:   locales.AccountExportBody(),
+							Apply: func() {
 								a.Act.ExportAccountBundle(id, acc.Name, func(savedName, errText string) {
 									switch {
 									case errText != "":
@@ -576,10 +576,10 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			if !acc.Locked {
 				m.Separator()
 				m.Item(locales.AccountRemoveEllipsis()).OnClick(func() {
-					a.openConfirm(&pendingChange{open: true, danger: true, verb: locales.ActionRemove(),
-						title: locales.AccountRemoveTitle(name),
-						body:  locales.AccountRemoveBody(),
-						apply: func() { s.DeleteAccount(id, name) },
+					a.openConfirm(&pendingChange{Open: true, Danger: true, Verb: locales.ActionRemove(),
+						Title: locales.AccountRemoveTitle(name),
+						Body:  locales.AccountRemoveBody(),
+						Apply: func() { s.DeleteAccount(id, name) },
 					})
 				})
 			}
@@ -723,10 +723,10 @@ func (a *App) syncAccounts() {
 			if len(shown) > 1 {
 				body = locales.AccountSyncResetAccountBody(syncLabel(e))
 			}
-			a.openConfirm(&pendingChange{open: true,
-				title: locales.AccountSyncResetTitle(), verb: locales.ActionStartOver(), danger: true,
-				body:  body,
-				apply: func() { a.Store.ResetLibrarySync(id) },
+			a.openConfirm(&pendingChange{Open: true,
+				Title: locales.AccountSyncResetTitle(), Verb: locales.ActionStartOver(), Danger: true,
+				Body:  body,
+				Apply: func() { a.Store.ResetLibrarySync(id) },
 			})
 		}
 		if len(shown) == 0 {

@@ -409,11 +409,11 @@ func TestDRMDeleteConfirmation(t *testing.T) {
 	}
 	tt.Frame()
 	pc := a.set.edit.confirm
-	if pc == nil || !pc.open || !pc.danger {
+	if pc == nil || !pc.Open || !pc.Danger {
 		t.Fatalf("expected open danger confirm dialog, got %+v", pc)
 	}
-	if pc.title != locales.DrmDeleteTitle("EXPRESSLUCK M53") {
-		t.Fatalf("confirm title = %q, want %q", pc.title, locales.DrmDeleteTitle("EXPRESSLUCK M53"))
+	if pc.Title != locales.DrmDeleteTitle("EXPRESSLUCK M53") {
+		t.Fatalf("confirm title = %q, want %q", pc.Title, locales.DrmDeleteTitle("EXPRESSLUCK M53"))
 	}
 	if !tt.HasText(locales.DrmDeleteTitle("EXPRESSLUCK M53")) || !tt.HasText(locales.DrmDeleteBody()) {
 		t.Fatal("confirm dialog title/body not visible")

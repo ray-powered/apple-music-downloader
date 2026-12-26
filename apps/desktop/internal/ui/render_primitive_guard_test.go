@@ -81,7 +81,8 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"widgets/backdrop.go", "Element.Cache"}:   2, // static opaque radial glow layer (invalidated only on palette change)
 
 		// --- fadeEdges / scrollArea / scrollPane (non-solid scroll FBO audit) ---
-		{"ui/hooks.go", "fadeEdges"}:             1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
+		{"ui/ruleshooks_bridge.go", "fadeEdges"}: 1, // Host forwards the call below to App
+		{"ui/ruleshooks/hooks.go", "fadeEdges"}:  1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
 		{"ui/player_queue.go", "fadeEdges"}:      1, // miniQueue over translucent sidebar card (tiny 180px height)
 		{"ui/setup.go", "fadeEdges"}:             1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
 		{"ui/home.go", "scrollArea"}:             2, // home-body links/too-long (edgeFade skipped on js flights)
@@ -219,7 +220,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 						}
 						found[siteKey{rel, "Element.Effect"}]++
 					}
-				case "fadeEdges":
+				case "fadeEdges", "FadeEdges":
 					found[siteKey{rel, "fadeEdges"}]++
 				case "scrollArea":
 					found[siteKey{rel, "scrollArea"}]++

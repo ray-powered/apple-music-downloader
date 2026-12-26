@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -193,7 +194,7 @@ func TestProcessingRulesSmallWindowZeroJitterAndRenameLabels(t *testing.T) {
 	}
 
 	// Mutate pattern from non-matching to matching; fixed-height preview keeps Add Y steady.
-	a.ruleAsk.actions[0].Params["pattern"] = " - Single"
+	a.RuleAsk.Actions[0].Params["pattern"] = " - Single"
 	a.Sync()
 	tt.Frame()
 	addAfter, ok := tt.Find("Add")
@@ -290,7 +291,7 @@ func TestRuleSwitchTargetAndStage(t *testing.T) {
 	clickRule(t, tt, "Tag key")
 	tt.Type("CREDITS")
 	tt.Frame()
-	check, err := a.ruleAsk.check()
+	check, err := a.RuleAsk.Check()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,12 +300,12 @@ func TestRuleSwitchTargetAndStage(t *testing.T) {
 		t.Fatalf("wrong tag action after switching targets: %+v", check.Document.Actions)
 	}
 	clickRule(t, tt, "In place")
-	check, err = a.ruleAsk.check()
+	check, err = a.RuleAsk.Check()
 	if err != nil || check.Document.Actions[1].Params["tag_key"] != "" || check.Document.Actions[1].Params["targets"] != "artist,album_artist" {
 		t.Fatalf("switching back left inactive parameters: %+v %v", check.Document.Actions, err)
 	}
 	clickRule(t, tt, "Named tag")
-	check, err = a.ruleAsk.check()
+	check, err = a.RuleAsk.Check()
 	if err != nil || check.Document.Actions[1].Params["tag_key"] != "CREDITS" {
 		t.Fatalf("switching targets lost the tag draft: %+v %v", check.Document.Actions, err)
 	}
@@ -323,14 +324,14 @@ func TestRuleTargetKeepsSeparatorAndIncompleteDraftLocal(t *testing.T) {
 	if after, ok := tt.Find("Separator"); !ok || before != after {
 		t.Fatalf("separator moved when switching destinations: %v -> %v", before, after)
 	}
-	v := a.ruleAsk.validate()
-	if !v.empty || v.summary.detail != "" || v.result.Verified {
-		t.Fatalf("unfinished form was submitted for checking: %+v", v.summary)
+	v := a.RuleAsk.Validate()
+	if !v.Empty || v.Summary.Detail != "" || v.Result.Verified {
+		t.Fatalf("unfinished form was submitted for checking: %+v", v.Summary)
 	}
 	clickRule(t, tt, "JSON")
-	v = a.ruleAsk.validate()
-	if !v.summary.invalid || !strings.Contains(v.summary.detail, "/actions/0/params/tag_key") {
-		t.Fatalf("JSON editor lost the error position: %+v", v.summary)
+	v = a.RuleAsk.Validate()
+	if !v.Summary.Invalid || !strings.Contains(v.Summary.Detail, "/actions/0/params/tag_key") {
+		t.Fatalf("JSON editor lost the error position: %+v", v.Summary)
 	}
 }
 
@@ -345,7 +346,7 @@ func TestRuleTemplateInsertionAndPreview(t *testing.T) {
 	tt.Type("{album} - ")
 	tt.Frame()
 	clickRule(t, tt, "Insert variable", "{release_year}")
-	pattern := a.ruleAsk.actions[0].Params["template"]
+	pattern := a.RuleAsk.Actions[0].Params["template"]
 	if pattern != "{album} - {release_year}" {
 		t.Fatalf("insertion lost existing pattern: %q", pattern)
 	}
@@ -388,25 +389,25 @@ func TestRuleJSONImportAndCheck(t *testing.T) {
 	clickRule(t, tt, "Add rule", "Import JSON")
 	pasteRule(t, tt, "{")
 	clickRule(t, tt, "Visual", "Add")
-	if d := a.ruleAsk; d == nil || d.busy || !d.jsonMode || d.text.Peek() != "{" || d.err == "" {
+	if d := a.RuleAsk; d == nil || d.Busy || !d.JsonMode || d.Text.Peek() != "{" || d.Err == "" {
 		t.Fatalf("invalid document lost on visual switch: %+v", d)
 	}
 	pasteRule(t, tt, strings.Replace(duoRuleJSON, "A; B", "A | B", 1))
 	if !tt.HasText("Tests failed · 0/1") {
-		t.Fatalf("missing failed result, text %q, summary %+v", a.ruleAsk.text.Peek(), summarizeRuleCheck(a.ruleAsk.check()))
+		t.Fatalf("missing failed result, text %q, summary %+v", a.RuleAsk.Text.Peek(), ruleshooks.SummarizeRuleCheck(a.RuleAsk.Check()))
 	}
 	clickRule(t, tt, "Copy differences", "Add")
-	if d := a.ruleAsk; d == nil || d.busy || len(a.Store.Server.Rules.Rules) != 0 || !strings.Contains(tt.Clipboard(), "A; B") || !strings.Contains(tt.Clipboard(), "A | B") {
+	if d := a.RuleAsk; d == nil || d.Busy || len(a.Store.Server.Rules.Rules) != 0 || !strings.Contains(tt.Clipboard(), "A; B") || !strings.Contains(tt.Clipboard(), "A | B") {
 		t.Fatalf("failed test submitted or incomplete diff: %q", tt.Clipboard())
 	}
 	fenced := "```json\n" + duoRuleJSON + "\n```"
 	pasteRule(t, tt, fenced)
 	if !tt.HasText("Tests passed · 1/1") {
-		t.Fatalf("missing verified result: %+v", summarizeRuleCheck(a.ruleAsk.check()))
+		t.Fatalf("missing verified result: %+v", ruleshooks.SummarizeRuleCheck(a.RuleAsk.Check()))
 	}
 	tt.FailClipboard(errors.New("clipboard blocked"))
 	clickRule(t, tt, "Copy JSON")
-	if d := a.ruleAsk; d.err != "clipboard blocked" || d.text.Peek() != fenced {
+	if d := a.RuleAsk; d.Err != "clipboard blocked" || d.Text.Peek() != fenced {
 		t.Fatalf("clipboard error did not preserve source: %+v", d)
 	}
 	tt.FailClipboard(nil)
@@ -415,7 +416,7 @@ func TestRuleJSONImportAndCheck(t *testing.T) {
 		t.Fatalf("copy from JSON draft retained code fence or dropped tests: %q", tt.Clipboard())
 	}
 	clickRule(t, tt, "Visual", "JSON")
-	if d := a.ruleAsk; !d.jsonMode || len(d.tests) != 1 || len(d.actions) != 1 || d.actions[0].Params["separator"] != "; " || !strings.Contains(d.text.Peek(), `"tests"`) {
+	if d := a.RuleAsk; !d.JsonMode || len(d.Tests) != 1 || len(d.Actions) != 1 || d.Actions[0].Params["separator"] != "; " || !strings.Contains(d.Text.Peek(), `"tests"`) {
 		t.Fatalf("lost test or separator on roundtrip: %+v", d)
 	}
 	clickRule(t, tt, "Add")
@@ -467,7 +468,7 @@ func TestRuleShareAndDuplicate(t *testing.T) {
 	pasteRule(t, tt, duoRuleJSON)
 	tt.SetClipboard("")
 	clickRule(t, tt, "Copy AI prompt")
-	if tt.Clipboard() != prompt || a.ruleAsk.text.Peek() != duoRuleJSON {
+	if tt.Clipboard() != prompt || a.RuleAsk.Text.Peek() != duoRuleJSON {
 		t.Fatal("copying the prompt in the editor changed the draft or clipboard content")
 	}
 	clickRule(t, tt, "Cancel")
@@ -492,7 +493,7 @@ func TestRuleShareAndDuplicate(t *testing.T) {
 		t.Fatalf("unexpected export: %q, %q", filename, data)
 	}
 	clickRule(t, tt, "More actions for Duo", "Duplicate rule")
-	if d := a.ruleAsk; d.editing != "" || len(d.tests) != 1 || len(a.Store.Server.Rules.Rules) != 1 {
+	if d := a.RuleAsk; d.Editing != "" || len(d.Tests) != 1 || len(a.Store.Server.Rules.Rules) != 1 {
 		t.Fatal("duplicate saved prematurely or lost tests")
 	}
 	clickRule(t, tt, "Add")
@@ -504,7 +505,7 @@ func TestRuleShareAndDuplicate(t *testing.T) {
 	a.EditRuleJSON("rule")
 	tt.Frame()
 	clickRule(t, tt, "Visual")
-	if a.ruleAsk.jsonMode {
+	if a.RuleAsk.JsonMode {
 		t.Fatal("opening JSON directly left the wrong segment selected")
 	}
 	clickRule(t, tt, "JSON")
@@ -536,8 +537,8 @@ func TestRuleImportCompactPaste(t *testing.T) {
 	if !found || after.Y != before.Y || after.Y+after.H > 570 {
 		t.Fatalf("paste moved or clipped save button: %+v -> %+v", before, after)
 	}
-	if a.ruleAsk.text.Peek() != text || !tt.HasText("Valid format · No tests") || tt.HasText("Tests passed") {
-		t.Fatalf("import focus or no-test status lost: %+v", a.ruleAsk)
+	if a.RuleAsk.Text.Peek() != text || !tt.HasText("Valid format · No tests") || tt.HasText("Tests passed") {
+		t.Fatalf("import focus or no-test status lost: %+v", a.RuleAsk)
 	}
 	box, found := tt.Find("Paste one rule or a JSON code block")
 	end, active := tt.TextCaret()
@@ -566,7 +567,7 @@ func TestRuleTypedConditionOperatorsAndListSerialization(t *testing.T) {
 	// Switch condition field from album (text/contains) to Compilation (bool):
 	// operator must reset to first bool op ("not_empty") and only expose bool ops.
 	clickRule(t, tt, "Field", "Compilation")
-	if got := a.ruleAsk.conditions[0]; got.Field != "is_compilation" || got.Op != "not_empty" || got.Value != "" || len(got.Values) != 0 {
+	if got := a.RuleAsk.Conditions[0]; got.Field != "is_compilation" || got.Op != "not_empty" || got.Value != "" || len(got.Values) != 0 {
 		t.Fatalf("unexpected bool condition reset: %+v", got)
 	}
 	// Open Match mode popup and verify non-bool operators are absent.
@@ -576,46 +577,46 @@ func TestRuleTypedConditionOperatorsAndListSerialization(t *testing.T) {
 	}
 	// Choosing Equals on a bool field locks Value to read-only "true".
 	clickRule(t, tt, "Equals")
-	if got := a.ruleAsk.conditions[0]; got.Op != "eq" || got.Value != "true" {
+	if got := a.RuleAsk.Conditions[0]; got.Op != "eq" || got.Value != "true" {
 		t.Fatalf("bool eq did not lock true: %+v", got)
 	}
 	clickRule(t, tt, "Value")
 	tt.Type("false")
 	tt.Frame()
-	if got := a.ruleAsk.draft().Conditions[0]; got.Op != "eq" || got.Value != "true" {
+	if got := a.RuleAsk.Draft().Conditions[0]; got.Op != "eq" || got.Value != "true" {
 		t.Fatalf("read-only bool value was mutated: %+v", got)
 	}
 
 	// Switch to list field (Genres): op resets to "in", value clears, and
 	// semicolon-separated input trims/deduplicates while preserving trailing text.
 	clickRule(t, tt, "Field", "Genres")
-	if got := a.ruleAsk.conditions[0]; got.Field != "genres" || got.Op != "in" || got.Value != "" {
+	if got := a.RuleAsk.Conditions[0]; got.Field != "genres" || got.Op != "in" || got.Value != "" {
 		t.Fatalf("list field did not reset to in: %+v", got)
 	}
 	clickRule(t, tt, "Value")
 	tt.Type("Pop; J-Pop; Pop; ")
 	tt.Frame()
-	if raw := a.ruleAsk.condListText[0]; raw != "Pop; J-Pop; Pop; " {
+	if raw := a.RuleAsk.CondListText[0]; raw != "Pop; J-Pop; Pop; " {
 		t.Fatalf("raw list input lost trailing separator/space: %q", raw)
 	}
-	if got := a.ruleAsk.draft().Conditions[0]; got.Value != "" || !slices.Equal(got.Values, []string{"Pop", "J-Pop"}) {
+	if got := a.RuleAsk.Draft().Conditions[0]; got.Value != "" || !slices.Equal(got.Values, []string{"Pop", "J-Pop"}) {
 		t.Fatalf("list condition serialized wrong values: %+v", got)
 	}
 
 	// Switch to number field (Track number): supports ge ("At least") / le ("At most")
 	// and clears Values when leaving in/not_in.
 	clickRule(t, tt, "Field", "Track number")
-	if got := a.ruleAsk.conditions[0]; got.Field != "track_number" || got.Op != "in" || got.Value != "" {
+	if got := a.RuleAsk.Conditions[0]; got.Field != "track_number" || got.Op != "in" || got.Value != "" {
 		t.Fatalf("number field should keep in op when valid: %+v", got)
 	}
 	clickRule(t, tt, "Match mode", "At least")
-	if got := a.ruleAsk.conditions[0]; got.Op != "ge" || len(got.Values) != 0 {
+	if got := a.RuleAsk.Conditions[0]; got.Op != "ge" || len(got.Values) != 0 {
 		t.Fatalf("leaving in did not clear Values: %+v", got)
 	}
 	clickRule(t, tt, "Value")
 	tt.Type("1")
 	tt.Frame()
-	check, err := a.ruleAsk.check()
+	check, err := a.RuleAsk.Check()
 	if err != nil {
 		t.Fatalf("number ge condition failed check: %v", err)
 	}
@@ -623,7 +624,7 @@ func TestRuleTypedConditionOperatorsAndListSerialization(t *testing.T) {
 		t.Fatalf("unexpected checked number condition: %+v", got)
 	}
 	clickRule(t, tt, "Match mode", "At most")
-	if got := a.ruleAsk.draft().Conditions[0]; got.Op != "le" || got.Value != "1" {
+	if got := a.RuleAsk.Draft().Conditions[0]; got.Op != "le" || got.Value != "1" {
 		t.Fatalf("switching ge -> le did not preserve value: %+v", got)
 	}
 }
@@ -638,7 +639,7 @@ func TestRuleMapJoinLimitExtractNormalize(t *testing.T) {
 	if !tt.HasText("Limit items") || tt.HasText("Max items") || tt.HasText("Overflow suffix") {
 		t.Fatalf("join limit controls should be collapsed by default: %q", tt.Texts())
 	}
-	if params := a.ruleAsk.draft().Actions[0].Params; params["max_items"] != "" || params["overflow"] != "" {
+	if params := a.RuleAsk.Draft().Actions[0].Params; params["max_items"] != "" || params["overflow"] != "" {
 		t.Fatalf("draft leaked empty join limit params: %+v", params)
 	}
 	clickRule(t, tt, "Limit items")
@@ -670,14 +671,14 @@ func TestRuleMapJoinLimitExtractNormalize(t *testing.T) {
 
 	// 2. Map values inline editor: empty/half-filled validation, live preview, save & draft isolation.
 	clickRule(t, tt, "Add rule", "Custom rule", "Add action", "Map values")
-	if v := a.ruleAsk.validate(); !v.empty || v.summary.detail != "" {
-		t.Fatalf("empty map should stay local incomplete, got %+v", v.summary)
+	if v := a.RuleAsk.Validate(); !v.Empty || v.Summary.Detail != "" {
+		t.Fatalf("empty map should stay local incomplete, got %+v", v.Summary)
 	}
 	clickRule(t, tt, "From")
 	tt.Type("Pop")
 	tt.Frame()
-	if v := a.ruleAsk.validate(); !v.empty || v.summary.detail != "" {
-		t.Fatalf("half-filled map entry should stay local incomplete, got %+v", v.summary)
+	if v := a.RuleAsk.Validate(); !v.Empty || v.Summary.Detail != "" {
+		t.Fatalf("half-filled map entry should stay local incomplete, got %+v", v.Summary)
 	}
 	clickRule(t, tt, "To")
 	tt.Type("Synthpop")
@@ -686,8 +687,8 @@ func TestRuleMapJoinLimitExtractNormalize(t *testing.T) {
 		t.Fatalf("map preview missing mapped value: %q", tt.Texts())
 	}
 	clickRule(t, tt, "Add entry")
-	if len(a.ruleAsk.actionMeta[0].entries) != 2 {
-		t.Fatalf("Add entry did not append a row: %+v", a.ruleAsk.actionMeta[0].entries)
+	if len(a.RuleAsk.ActionMeta[0].Entries) != 2 {
+		t.Fatalf("Add entry did not append a row: %+v", a.RuleAsk.ActionMeta[0].Entries)
 	}
 	clickRule(t, tt, "Add")
 	run(func() bool { _, ok := ruleByIDInStore(a, "rule"); return ok })
@@ -702,8 +703,8 @@ func TestRuleMapJoinLimitExtractNormalize(t *testing.T) {
 	// Editing a saved map rule must not mutate savedMap.Actions[0].Entries.
 	a.EditRule("rule")
 	tt.Frame()
-	a.ruleAsk.actionMeta[0].entries[0].To = "Dance"
-	_ = a.ruleAsk.draft()
+	a.RuleAsk.ActionMeta[0].Entries[0].To = "Dance"
+	_ = a.RuleAsk.Draft()
 	if savedMap.Actions[0].Entries["Pop"] != "Synthpop" {
 		t.Fatal("editing map draft mutated saved rule")
 	}
@@ -748,14 +749,14 @@ func TestRulePreviewLibrarySampleSwitcher(t *testing.T) {
 	a, tt, run := rulesApp(t)
 
 	clickRule(t, tt, "Add rule", "Remove - Single / - EP from albums")
-	run(func() bool { return a.ruleAsk != nil && len(a.ruleAsk.samples) > 0 })
+	run(func() bool { return a.RuleAsk != nil && len(a.RuleAsk.Samples) > 0 })
 	tt.Frame()
 
 	// Default sample is still the built-in example track.
 	if !tt.HasText("Artist Name/Midnight") || !tt.HasText("Sample track") {
 		t.Fatalf("default sample preview or selector missing: %q", tt.Texts())
 	}
-	firstLabel := a.ruleAsk.samples[0].Label
+	firstLabel := a.RuleAsk.Samples[0].Label
 	clickRule(t, tt, "Preview sample", firstLabel)
 	if !tt.HasText("Haruka/東の空") || !tt.HasText("Haruka/東の空 [81001]") {
 		t.Fatalf("preview did not update for library sample %q: %q", firstLabel, tt.Texts())
@@ -802,7 +803,7 @@ func TestRuleBundleImportAndExportAll(t *testing.T) {
 	}
 
 	clickRule(t, tt, "Add rule", "Import JSON")
-	run(func() bool { return a.ruleAsk != nil && len(a.ruleAsk.samples) > 0 })
+	run(func() bool { return a.RuleAsk != nil && len(a.RuleAsk.Samples) > 0 })
 	tt.Frame()
 
 	pasteRule(t, tt, sampleBundleJSON)
@@ -815,7 +816,7 @@ func TestRuleBundleImportAndExportAll(t *testing.T) {
 
 	// Visual mode is blocked for bundles with a concise single-line message.
 	clickRule(t, tt, "Visual")
-	if d := a.ruleAsk; d == nil || !d.jsonMode || d.err != locales.RuleBundleJSONOnly() {
+	if d := a.RuleAsk; d == nil || !d.JsonMode || d.Err != locales.RuleBundleJSONOnly() {
 		t.Fatalf("bundle switch to visual was not blocked cleanly: %+v", d)
 	}
 
@@ -832,7 +833,7 @@ func TestRuleBundleImportAndExportAll(t *testing.T) {
 		return rs != nil && len(rs.Rules) == 2
 	})
 	tt.Frame()
-	if a.ruleAsk != nil {
+	if a.RuleAsk != nil {
 		t.Fatal("rule sheet did not close after bundle import")
 	}
 	if a.Store.Notice.Text != "Imported 2 rules" || a.Store.Notice.Error {
@@ -854,11 +855,11 @@ func TestRuleBundleImportAndExportAll(t *testing.T) {
 	a.EditRuleJSON(a.Store.Server.Rules.Rules[0].ID)
 	tt.Frame()
 	pasteRule(t, tt, sampleBundleJSON)
-	if v := a.ruleAsk.validate(); !v.summary.failed || v.summary.status != locales.RuleBundleEditBlocked() {
-		t.Fatalf("editing an existing rule did not block bundle save: %+v", v.summary)
+	if v := a.RuleAsk.Validate(); !v.Summary.Failed || v.Summary.Status != locales.RuleBundleEditBlocked() {
+		t.Fatalf("editing an existing rule did not block bundle save: %+v", v.Summary)
 	}
 	clickRule(t, tt, "Save")
-	if len(a.Store.Server.Rules.Rules) != 2 || a.ruleAsk == nil {
+	if len(a.Store.Server.Rules.Rules) != 2 || a.RuleAsk == nil {
 		t.Fatal("editing an existing rule unexpectedly saved a bundle")
 	}
 	clickRule(t, tt, "Cancel")
@@ -922,7 +923,7 @@ func TestRuleVisualLosslessListsAndDuplicateMapKeys(t *testing.T) {
 	}
 	a.openRuleSheet(&lossy, "")
 	tt.Frame()
-	if got := a.ruleAsk.draft().Conditions[0].Values; !slices.Equal(got, []string{"A;B", "  C "}) {
+	if got := a.RuleAsk.Draft().Conditions[0].Values; !slices.Equal(got, []string{"A;B", "  C "}) {
 		t.Fatalf("visual roundtrip corrupted condition values: %q", got)
 	}
 	// Unmatched conditional preview must not repeat "No changes on sample track".
@@ -931,19 +932,19 @@ func TestRuleVisualLosslessListsAndDuplicateMapKeys(t *testing.T) {
 	}
 
 	// Duplicate case-insensitive map keys must be caught locally before submit.
-	a.ruleAsk.actionMeta[0].entries = []ruleMapEntry{
+	a.RuleAsk.ActionMeta[0].Entries = []ruleMapEntry{
 		{From: "Pop", To: "流行"},
 		{From: "pop", To: "流行2"},
 	}
 	a.Sync()
 	tt.Frame()
-	if v := a.ruleAsk.validate(); !v.empty || v.summary.status != locales.RuleDuplicateEntry("1", "pop") {
-		t.Fatalf("duplicate map key was not blocked locally: %+v", v.summary)
+	if v := a.RuleAsk.Validate(); !v.Empty || v.Summary.Status != locales.RuleDuplicateEntry("1", "pop") {
+		t.Fatalf("duplicate map key was not blocked locally: %+v", v.Summary)
 	}
 	// Switching to JSON while duplicate keys exist must be blocked so row 1 is never dropped.
 	clickRule(t, tt, "JSON")
-	if a.ruleAsk.jsonMode || a.ruleAsk.err != locales.RuleDuplicateEntry("1", "pop") || len(a.ruleAsk.actionMeta[0].entries) != 2 {
-		t.Fatalf("duplicate map key bypassed via JSON switch: json=%v err=%q rows=%+v", a.ruleAsk.jsonMode, a.ruleAsk.err, a.ruleAsk.actionMeta[0].entries)
+	if a.RuleAsk.JsonMode || a.RuleAsk.Err != locales.RuleDuplicateEntry("1", "pop") || len(a.RuleAsk.ActionMeta[0].Entries) != 2 {
+		t.Fatalf("duplicate map key bypassed via JSON switch: json=%v err=%q rows=%+v", a.RuleAsk.JsonMode, a.RuleAsk.Err, a.RuleAsk.ActionMeta[0].Entries)
 	}
 	clickRule(t, tt, "Cancel")
 }
@@ -956,9 +957,9 @@ func TestRuleSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		a, tt, _ := rulesApp(t)
 		defer tt.Close()
 
-		a.openRuleSheet(nil, rulePresets()[0].ID)
-		a.ruleAsk.name = "Keep My Draft"
-		a.ruleAsk.nameSig.Set("Keep My Draft")
+		a.openRuleSheet(nil, ruleshooks.RulePresets()[0].ID)
+		a.RuleAsk.Name = "Keep My Draft"
+		a.RuleAsk.NameSig.Set("Keep My Draft")
 		a.Sync()
 		tt.Frame()
 
@@ -968,25 +969,25 @@ func TestRuleSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		tt.Frame()
 
 		// Clicking Save button must be disabled offline, and programmatic saveRule must not enter busy.
-		a.saveRule(a.ruleAsk)
+		a.saveRule(a.RuleAsk)
 		tt.Frame()
-		if a.ruleAsk == nil || a.ruleAsk.busy {
-			t.Fatalf("offline saveRule entered busy state: %+v", a.ruleAsk)
+		if a.RuleAsk == nil || a.RuleAsk.Busy {
+			t.Fatalf("offline saveRule entered busy state: %+v", a.RuleAsk)
 		}
-		if a.ruleAsk.err != locales.StoreNotConnected() {
-			t.Fatalf("offline saveRule err = %q, want %q", a.ruleAsk.err, locales.StoreNotConnected())
+		if a.RuleAsk.Err != locales.StoreNotConnected() {
+			t.Fatalf("offline saveRule err = %q, want %q", a.RuleAsk.Err, locales.StoreNotConnected())
 		}
-		if a.ruleAsk.name != "Keep My Draft" {
-			t.Fatalf("offline saveRule lost draft name = %q", a.ruleAsk.name)
+		if a.RuleAsk.Name != "Keep My Draft" {
+			t.Fatalf("offline saveRule lost draft name = %q", a.RuleAsk.Name)
 		}
 
 		// Bundle import offline must likewise fail cleanly without trapping busy.
-		a.ruleAsk.jsonMode = true
-		a.ruleAsk.text.Set(`{"version":1,"rules":[{"version":1,"name":"B1","actions":[{"processor":"remove_tag","params":{"tag_key":"COMPOSER"}}]}]}`)
-		a.saveRule(a.ruleAsk)
+		a.RuleAsk.JsonMode = true
+		a.RuleAsk.Text.Set(`{"version":1,"rules":[{"version":1,"name":"B1","actions":[{"processor":"remove_tag","params":{"tag_key":"COMPOSER"}}]}]}`)
+		a.saveRule(a.RuleAsk)
 		tt.Frame()
-		if a.ruleAsk.busy || a.ruleAsk.err != locales.StoreNotConnected() {
-			t.Fatalf("offline bundle saveRule = (busy=%v err=%q), want (false, %q)", a.ruleAsk.busy, a.ruleAsk.err, locales.StoreNotConnected())
+		if a.RuleAsk.Busy || a.RuleAsk.Err != locales.StoreNotConnected() {
+			t.Fatalf("offline bundle saveRule = (busy=%v err=%q), want (false, %q)", a.RuleAsk.Busy, a.RuleAsk.Err, locales.StoreNotConnected())
 		}
 
 		tt.Key(0, ui.KeyEscape)
@@ -1026,15 +1027,15 @@ func TestRuleSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 			tt.Frame()
 		}
 
-		a.openRuleSheet(nil, rulePresets()[0].ID)
-		a.ruleAsk.name = "Unsaved Rule Draft"
-		a.ruleAsk.nameSig.Set("Unsaved Rule Draft")
+		a.openRuleSheet(nil, ruleshooks.RulePresets()[0].ID)
+		a.RuleAsk.Name = "Unsaved Rule Draft"
+		a.RuleAsk.NameSig.Set("Unsaved Rule Draft")
 		a.Sync()
 		tt.Frame()
 
 		// Duplicate save attempts must send only 1 PUT.
-		a.saveRule(a.ruleAsk)
-		a.saveRule(a.ruleAsk)
+		a.saveRule(a.RuleAsk)
+		a.saveRule(a.RuleAsk)
 		testkit.Await(t, putStarted)
 		tt.Frame()
 		if got := putCalls.Load(); got != 1 {
@@ -1045,14 +1046,14 @@ func TestRuleSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		a.Store.Connect(nil)
 		a.SyncStore()
 		tt.Frame()
-		if a.ruleAsk == nil || a.ruleAsk.busy {
-			t.Fatalf("disconnect did not release busy rule sheet: %+v", a.ruleAsk)
+		if a.RuleAsk == nil || a.RuleAsk.Busy {
+			t.Fatalf("disconnect did not release busy rule sheet: %+v", a.RuleAsk)
 		}
-		if a.ruleAsk.err != locales.StoreNotConnected() {
-			t.Fatalf("disconnect err = %q, want %q", a.ruleAsk.err, locales.StoreNotConnected())
+		if a.RuleAsk.Err != locales.StoreNotConnected() {
+			t.Fatalf("disconnect err = %q, want %q", a.RuleAsk.Err, locales.StoreNotConnected())
 		}
-		if a.ruleAsk.name != "Unsaved Rule Draft" {
-			t.Fatalf("disconnect lost draft name = %q", a.ruleAsk.name)
+		if a.RuleAsk.Name != "Unsaved Rule Draft" {
+			t.Fatalf("disconnect lost draft name = %q", a.RuleAsk.Name)
 		}
 		tt.Key(0, ui.KeyEscape)
 		tt.Frame()
@@ -1064,16 +1065,16 @@ func TestRuleSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		_, freshClient := testkit.Demo(t, time.Now)
 		a.Store.Connect(freshClient)
 		a.SyncStore()
-		a.openRuleSheet(nil, rulePresets()[0].ID)
-		newSheet := a.ruleAsk
-		newSheet.name = "New Rule Sheet"
-		newSheet.nameSig.Set("New Rule Sheet")
+		a.openRuleSheet(nil, ruleshooks.RulePresets()[0].ID)
+		newSheet := a.RuleAsk
+		newSheet.Name = "New Rule Sheet"
+		newSheet.NameSig.Set("New Rule Sheet")
 		a.Sync()
 		tt.Frame()
 
 		releaseOnce.Do(func() { close(releasePut) })
 		tt.Frame()
-		if a.ruleAsk != newSheet || !a.sig.ruleOpen.Peek() || newSheet.name != "New Rule Sheet" || newSheet.err != "" {
+		if a.RuleAsk != newSheet || !a.sig.ruleOpen.Peek() || newSheet.Name != "New Rule Sheet" || newSheet.Err != "" {
 			t.Fatalf("stale reply mutated new rule sheet: open=%v sheet=%+v", a.sig.ruleOpen.Peek(), newSheet)
 		}
 	})

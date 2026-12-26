@@ -305,12 +305,12 @@ func (a *App) confirmDiscardThemeDraft(onDiscard func()) {
 		return
 	}
 	a.openConfirm(&pendingChange{
-		open:   true,
-		danger: true,
-		verb:   locales.ActionDiscard(),
-		title:  locales.SettingsThemeDiscardTitle(),
-		body:   locales.SettingsThemeDiscardBody(),
-		apply:  onDiscard,
+		Open:   true,
+		Danger: true,
+		Verb:   locales.ActionDiscard(),
+		Title:  locales.SettingsThemeDiscardTitle(),
+		Body:   locales.SettingsThemeDiscardBody(),
+		Apply:  onDiscard,
 	})
 }
 
@@ -1108,12 +1108,12 @@ func (a *App) themeStudio(c *ui.Context) {
 						name = id
 					}
 					a.openConfirm(&pendingChange{
-						open:   true,
-						danger: true,
-						verb:   locales.ActionDelete(),
-						title:  locales.SettingsThemeDeleteTitle(name),
-						body:   locales.SettingsThemeDeleteBody(),
-						apply: func() {
+						Open:   true,
+						Danger: true,
+						Verb:   locales.ActionDelete(),
+						Title:  locales.SettingsThemeDeleteTitle(name),
+						Body:   locales.SettingsThemeDeleteBody(),
+						Apply: func() {
 							a.closeThemeEditor()
 							if a.Store != nil {
 								a.Store.DeleteCustomTheme(id, func(err error) {

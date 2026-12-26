@@ -23,6 +23,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -80,9 +81,9 @@ func TestNewWebhookDoesNotAutoEnableDisabledMasterSwitch(t *testing.T) {
 
 	a.openHookSheet(nil, "ntfy")
 	tt.Frame()
-	a.hookAsk.fieldSigs["url"].Set("https://ntfy.sh/test-topic")
-	a.saveHook(a.hookAsk)
-	run(func() bool { return hookPutCount.Load() == 1 && (a.hookAsk == nil || !a.hookAsk.open) })
+	a.HookAsk.FieldSigs["url"].Set("https://ntfy.sh/test-topic")
+	a.saveHook(a.HookAsk)
+	run(func() bool { return hookPutCount.Load() == 1 && (a.HookAsk == nil || !a.HookAsk.Open) })
 	tt.Frame()
 
 	if masterPutCount.Load() != 0 {
@@ -161,56 +162,56 @@ func TestRuleAndHookPreSaveFetchBlocksStaleOverwriteAndResurrectionWithoutSSE(t 
 	a.openRuleSheet(&origRule, "")
 	tt.Frame()
 	ruleGetMode.Store(1)
-	a.saveRule(a.ruleAsk)
-	run(func() bool { return !a.ruleAsk.busy })
-	if rulePuts.Load() != 0 || a.ruleAsk.conflictKind != "changed" {
-		t.Fatalf("rule pre-save conflict check failed: puts=%d conflict=%q err=%q", rulePuts.Load(), a.ruleAsk.conflictKind, a.ruleAsk.err)
+	a.saveRule(a.RuleAsk)
+	run(func() bool { return !a.RuleAsk.Busy })
+	if rulePuts.Load() != 0 || a.RuleAsk.ConflictKind != "changed" {
+		t.Fatalf("rule pre-save conflict check failed: puts=%d conflict=%q err=%q", rulePuts.Load(), a.RuleAsk.ConflictKind, a.RuleAsk.Err)
 	}
 
 	// 2. Rule deleted externally without SSE: pre-save fetch must block resurrection.
-	a.ruleAsk = nil
+	a.RuleAsk = nil
 	a.Store.Server.Rules = &client.Rules{Rules: []client.Rule{origRule}}
 	a.openRuleSheet(&origRule, "")
 	tt.Frame()
 	ruleGetMode.Store(2)
-	a.saveRule(a.ruleAsk)
-	run(func() bool { return !a.ruleAsk.busy })
-	if rulePuts.Load() != 0 || a.ruleAsk.conflictKind != "deleted" {
-		t.Fatalf("rule pre-save delete check failed: puts=%d conflict=%q", rulePuts.Load(), a.ruleAsk.conflictKind)
+	a.saveRule(a.RuleAsk)
+	run(func() bool { return !a.RuleAsk.Busy })
+	if rulePuts.Load() != 0 || a.RuleAsk.ConflictKind != "deleted" {
+		t.Fatalf("rule pre-save delete check failed: puts=%d conflict=%q", rulePuts.Load(), a.RuleAsk.ConflictKind)
 	}
 
 	// 3. Rule pre-save fetch error must abort write and surface error.
-	a.ruleAsk = nil
+	a.RuleAsk = nil
 	a.Store.Server.Rules = &client.Rules{Rules: []client.Rule{origRule}}
 	a.openRuleSheet(&origRule, "")
 	tt.Frame()
 	ruleGetMode.Store(3)
-	a.saveRule(a.ruleAsk)
-	run(func() bool { return !a.ruleAsk.busy })
-	if rulePuts.Load() != 0 || a.ruleAsk.err == "" {
-		t.Fatalf("rule pre-save fetch error must abort write: puts=%d err=%q", rulePuts.Load(), a.ruleAsk.err)
+	a.saveRule(a.RuleAsk)
+	run(func() bool { return !a.RuleAsk.Busy })
+	if rulePuts.Load() != 0 || a.RuleAsk.Err == "" {
+		t.Fatalf("rule pre-save fetch error must abort write: puts=%d err=%q", rulePuts.Load(), a.RuleAsk.Err)
 	}
 
 	// 4. Hook edited externally without SSE: pre-save fetch must block PUT and enter conflict.
 	a.openHookSheet(&origHook, "")
 	tt.Frame()
 	hookGetMode.Store(1)
-	a.saveHook(a.hookAsk)
-	run(func() bool { return !a.hookAsk.busy })
-	if hookPuts.Load() != 0 || a.hookAsk.conflictKind != "changed" {
-		t.Fatalf("hook pre-save conflict check failed: puts=%d conflict=%q err=%q", hookPuts.Load(), a.hookAsk.conflictKind, a.hookAsk.err)
+	a.saveHook(a.HookAsk)
+	run(func() bool { return !a.HookAsk.Busy })
+	if hookPuts.Load() != 0 || a.HookAsk.ConflictKind != "changed" {
+		t.Fatalf("hook pre-save conflict check failed: puts=%d conflict=%q err=%q", hookPuts.Load(), a.HookAsk.ConflictKind, a.HookAsk.Err)
 	}
 
 	// 5. Hook deleted externally without SSE: pre-save fetch must block PUT and mark deleted.
-	a.hookAsk = nil
+	a.HookAsk = nil
 	a.Store.Server.Hooks = &client.Hooks{Enabled: true, Entries: []client.HookEntry{origHook}}
 	a.openHookSheet(&origHook, "")
 	tt.Frame()
 	hookGetMode.Store(2)
-	a.saveHook(a.hookAsk)
-	run(func() bool { return !a.hookAsk.busy })
-	if hookPuts.Load() != 0 || a.hookAsk.conflictKind != "deleted" {
-		t.Fatalf("hook pre-save delete check failed: puts=%d conflict=%q", hookPuts.Load(), a.hookAsk.conflictKind)
+	a.saveHook(a.HookAsk)
+	run(func() bool { return !a.HookAsk.Busy })
+	if hookPuts.Load() != 0 || a.HookAsk.ConflictKind != "deleted" {
+		t.Fatalf("hook pre-save delete check failed: puts=%d conflict=%q", hookPuts.Load(), a.HookAsk.ConflictKind)
 	}
 }
 
@@ -246,8 +247,8 @@ func TestDeletedHookRecreateEntersServiceConfigKeepingEvents(t *testing.T) {
 	bumpSignal(a.sig.revHooks)
 	a.Sync()
 	tt.Frame()
-	if a.hookAsk.conflictKind != "deleted" {
-		t.Fatalf("expected deleted conflict, got %q", a.hookAsk.conflictKind)
+	if a.HookAsk.ConflictKind != "deleted" {
+		t.Fatalf("expected deleted conflict, got %q", a.HookAsk.ConflictKind)
 	}
 
 	if err := tt.Click(locales.ActionRecreate()); err != nil {
@@ -258,14 +259,14 @@ func TestDeletedHookRecreateEntersServiceConfigKeepingEvents(t *testing.T) {
 	if puts.Load() != 0 {
 		t.Fatalf("Recreate sent premature PUT without service credentials (%d puts)", puts.Load())
 	}
-	d := a.hookAsk
-	if d == nil || d.editing != "" || d.preset != "ntfy" || d.name != "alerts" {
+	d := a.HookAsk
+	if d == nil || d.Editing != "" || d.Preset != "ntfy" || d.Name != "alerts" {
 		t.Fatalf("Recreate did not enter fresh service config for alerts/ntfy: %+v", d)
 	}
-	if !d.events["job_finished"] || !d.events["job_failed"] || !d.types["album"] {
-		t.Fatalf("Recreate dropped events/types: events=%v types=%v", d.events, d.types)
+	if !d.Events["job_finished"] || !d.Events["job_failed"] || !d.Types["album"] {
+		t.Fatalf("Recreate dropped events/types: events=%v types=%v", d.Events, d.Types)
 	}
-	if _, ok := d.fieldSigs["url"]; !ok {
+	if _, ok := d.FieldSigs["url"]; !ok {
 		t.Fatalf("Recreate did not initialize service fields for entering URL/credentials")
 	}
 }
@@ -395,46 +396,6 @@ func TestWallpaperPathValidationAndUploadGenRaceGuard(t *testing.T) {
 	tt.Frame()
 	if ed.draft.Background.ImageURL != "https://example.com/manual.png" || ed.draft.Background.AssetID != "" {
 		t.Fatalf("late upload overwrote newer manual URL: %+v", ed.draft.Background)
-	}
-}
-
-func TestLocalizeRuleErrorWithRealOutputruleCheckTextAndCJKColumns(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-
-	// 1. Real outputrule.CheckText Go unmarshal type errors must never leak Go types.
-	for _, raw := range []string{
-		`{"version":"bad","name":"x","actions":[{"processor":"trim"}]}`,
-		`{"version":1,"name":"x","conditions":"not-an-array","actions":[{"processor":"trim"}]}`,
-		`{"version":1,"name":"x","actions":[{"processor":123}]}`,
-	} {
-		_, err := outputrule.CheckText(raw)
-		if err == nil {
-			t.Fatalf("expected error from outputrule.CheckText(%s)", raw)
-		}
-		msg, _ := localizeRuleError(err, raw)
-		lower := strings.ToLower(msg)
-		for _, leaked := range []string{"cannot unmarshal", "into go", "outputrule.", "struct field"} {
-			if strings.Contains(lower, leaked) {
-				t.Fatalf("localizeRuleError leaked %q in %q (raw err=%v)", leaked, msg, err)
-			}
-		}
-		if !strings.Contains(msg, locales.RuleErrInvalidFieldType()) {
-			t.Fatalf("localizeRuleError(%s) = %q, want %q", raw, msg, locales.RuleErrInvalidFieldType())
-		}
-	}
-
-	// 2. Chinese JSON syntax error must compute 1-based column by Unicode rune, not UTF-8 bytes.
-	cjkBad := "{\"name\":\"中文名称\", bad}"
-	_, err := outputrule.CheckText(cjkBad)
-	if err == nil {
-		t.Fatal("expected syntax error on CJK JSON")
-	}
-	msg, _ := localizeRuleError(err, cjkBad)
-	// Characters before 'b': { " n a m e " : " 中 文 名 称 " , space -> 16 runes -> col 17 (bytes would be 25!).
-	want := locales.RuleErrSyntaxAt("1", "17")
-	if msg != want {
-		t.Fatalf("CJK JSON syntax location = %q, want rune-based %q (raw err=%v)", msg, want, err)
 	}
 }
 
@@ -674,17 +635,17 @@ func TestDeletedHookRecreatePreSaveDetectsExternalSameNameCollision(t *testing.T
 	}
 	tt.Frame()
 
-	d := a.hookAsk
-	d.fieldSigs["url"].Set("https://example.org/new-target")
+	d := a.HookAsk
+	d.FieldSigs["url"].Set("https://example.org/new-target")
 	a.saveHook(d)
-	run(func() bool { return !d.busy })
+	run(func() bool { return !d.Busy })
 	tt.Frame()
 
 	if puts.Load() != 0 {
 		t.Fatalf("Recreate sent %d PUT(s) despite same-name webhook already recreated externally", puts.Load())
 	}
-	if d.conflictKind != "changed" || d.editing != "alerts" {
-		t.Fatalf("expected conflict banner for external same-name collision: conflict=%q editing=%q err=%q", d.conflictKind, d.editing, d.err)
+	if d.ConflictKind != "changed" || d.Editing != "alerts" {
+		t.Fatalf("expected conflict banner for external same-name collision: conflict=%q editing=%q err=%q", d.ConflictKind, d.Editing, d.Err)
 	}
 }
 
@@ -703,14 +664,14 @@ func TestDeletedCustomHookRecreateChoosingPresetPreservesNameEventsAndSkipEmpty(
 	a.openHookSheet(&client.HookEntry{
 		Name: "alerts", Type: "webhook", Events: []string{"job_failed"}, JobTypes: []string{"album"}, SkipEmpty: true,
 	}, "")
-	d := a.hookAsk
+	d := a.HookAsk
 	a.recreateDeletedHook(d)
 	a.choosePreset(d, "ntfy")
 
-	if d.name != "alerts" || !d.events["job_failed"] || d.events["job_finished"] || !d.skipEmpty || !d.types["album"] {
-		t.Fatalf("choosePreset during Recreate clobbered settings: name=%q events=%v skipEmpty=%v types=%v", d.name, d.events, d.skipEmpty, d.types)
+	if d.Name != "alerts" || !d.Events["job_failed"] || d.Events["job_finished"] || !d.SkipEmpty || !d.Types["album"] {
+		t.Fatalf("choosePreset during Recreate clobbered settings: name=%q events=%v skipEmpty=%v types=%v", d.Name, d.Events, d.SkipEmpty, d.Types)
 	}
-	if _, ok := d.fieldSigs["url"]; !ok {
+	if _, ok := d.FieldSigs["url"]; !ok {
 		t.Fatal("choosePreset during Recreate did not initialize service fields")
 	}
 }
@@ -908,18 +869,18 @@ func TestHookCreateTOCTOU409EntersConflictBannerAndExplicitOverwriteSucceeds(t *
 
 	a.openHookSheet(nil, "ntfy")
 	tt.Frame()
-	a.hookAsk.name = "alerts"
-	a.hookAsk.nameSig.Set("alerts")
-	a.hookAsk.fieldSigs["url"].Set("https://a.example/topic")
-	a.saveHook(a.hookAsk)
-	run(func() bool { return !a.hookAsk.busy })
+	a.HookAsk.Name = "alerts"
+	a.HookAsk.NameSig.Set("alerts")
+	a.HookAsk.FieldSigs["url"].Set("https://a.example/topic")
+	a.saveHook(a.HookAsk)
+	run(func() bool { return !a.HookAsk.Busy })
 	tt.Frame()
 
 	if seenIfNone.Load() != 1 {
 		t.Fatalf("create PUT did not send If-None-Match: * (seen=%d)", seenIfNone.Load())
 	}
-	if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.conflictKind != "changed" || a.hookAsk.editing != "alerts" {
-		t.Fatalf("409 hook_exists did not enter conflict banner: %+v", a.hookAsk)
+	if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.ConflictKind != "changed" || a.HookAsk.Editing != "alerts" {
+		t.Fatalf("409 hook_exists did not enter conflict banner: %+v", a.HookAsk)
 	}
 	if !tt.HasText(locales.ActionOverwrite()) || !tt.HasText(locales.ActionReload()) {
 		t.Fatalf("conflict banner missing Overwrite/Reload actions; texts=%v", tt.Texts())
@@ -929,7 +890,7 @@ func TestHookCreateTOCTOU409EntersConflictBannerAndExplicitOverwriteSucceeds(t *
 	if err := tt.Click(locales.ActionOverwrite()); err != nil {
 		t.Fatalf("click Overwrite: %v", err)
 	}
-	run(func() bool { return seenOverwrite.Load() == 1 && !a.hookAsk.open })
+	run(func() bool { return seenOverwrite.Load() == 1 && !a.HookAsk.Open })
 	if putCalls.Load() != 2 || seenIfNone.Load() != 1 || seenOverwrite.Load() != 1 {
 		t.Fatalf("unexpected PUT sequence: total=%d ifNone=%d overwrite=%d", putCalls.Load(), seenIfNone.Load(), seenOverwrite.Load())
 	}
@@ -947,17 +908,17 @@ func TestHookConflictDetectsHasSecretAndAllHookEntryFields(t *testing.T) {
 	withSecret := orig
 	withSecret.HasSecret = true
 
-	if hookEntrySnapshot(orig) == hookEntrySnapshot(withSecret) {
+	if ruleshooks.HookEntrySnapshot(orig) == ruleshooks.HookEntrySnapshot(withSecret) {
 		t.Fatal("hookEntrySnapshot failed to distinguish HasSecret change")
 	}
 	withHeader := orig
 	withHeader.HeaderNames = []string{"Authorization", "X-Title"}
-	if hookEntrySnapshot(orig) == hookEntrySnapshot(withHeader) {
+	if ruleshooks.HookEntrySnapshot(orig) == ruleshooks.HookEntrySnapshot(withHeader) {
 		t.Fatal("hookEntrySnapshot failed to distinguish HeaderNames change")
 	}
 	withTimeout := orig
 	withTimeout.TimeoutSeconds = 60
-	if hookEntrySnapshot(orig) == hookEntrySnapshot(withTimeout) {
+	if ruleshooks.HookEntrySnapshot(orig) == ruleshooks.HookEntrySnapshot(withTimeout) {
 		t.Fatal("hookEntrySnapshot failed to distinguish TimeoutSeconds change")
 	}
 
@@ -984,15 +945,15 @@ func TestHookConflictDetectsHasSecretAndAllHookEntryFields(t *testing.T) {
 
 	// Client A opens existing ntfy and enters Replace while Client B adds a signing secret.
 	a.openHookSheet(&orig, "")
-	a.hookAsk.replace = true
-	a.choosePreset(a.hookAsk, "ntfy")
-	a.hookAsk.fieldSigs["url"].Set("https://ntfy.sh/new")
+	a.HookAsk.Replace = true
+	a.choosePreset(a.HookAsk, "ntfy")
+	a.HookAsk.FieldSigs["url"].Set("https://ntfy.sh/new")
 	tt.Frame()
 
-	a.saveHook(a.hookAsk)
-	run(func() bool { return !a.hookAsk.busy })
-	if puts.Load() != 0 || a.hookAsk.conflictKind != "changed" {
-		t.Fatalf("saving Replace after external HasSecret change was not blocked: puts=%d conflict=%q", puts.Load(), a.hookAsk.conflictKind)
+	a.saveHook(a.HookAsk)
+	run(func() bool { return !a.HookAsk.Busy })
+	if puts.Load() != 0 || a.HookAsk.ConflictKind != "changed" {
+		t.Fatalf("saving Replace after external HasSecret change was not blocked: puts=%d conflict=%q", puts.Load(), a.HookAsk.ConflictKind)
 	}
 }
 
@@ -1028,14 +989,14 @@ func TestHookConflictReloadResetsServicePresetAndLibraryDebounce(t *testing.T) {
 
 	// 1. ntfy Recreate -> external client creates Plex with same name -> click Reload.
 	a.openHookSheet(&origNtfy, "")
-	a.recreateDeletedHook(a.hookAsk)
-	d := a.hookAsk
-	d.editing = "alerts"
-	d.kind = remotePlex.Preset
-	d.baseSnap = "__created_collision__"
-	d.seenRemoteSnap = hookEntrySnapshot(remotePlex)
-	d.conflictKind = "changed"
-	d.replace = true
+	a.recreateDeletedHook(a.HookAsk)
+	d := a.HookAsk
+	d.Editing = "alerts"
+	d.Kind = remotePlex.Preset
+	d.BaseSnap = "__created_collision__"
+	d.SeenRemoteSnap = ruleshooks.HookEntrySnapshot(remotePlex)
+	d.ConflictKind = "changed"
+	d.Replace = true
 	a.Store.Server.Hooks = &client.Hooks{Enabled: true, Entries: []client.HookEntry{remotePlex}}
 	bumpSignal(a.sig.revHooks)
 	a.Sync()
@@ -1045,8 +1006,8 @@ func TestHookConflictReloadResetsServicePresetAndLibraryDebounce(t *testing.T) {
 		t.Fatalf("click Reload (ntfy->plex): %v", err)
 	}
 	tt.Frame()
-	if d.preset != "plex" || d.kind != "plex" || d.replace || !a.hookSheetIsLibrary(d) || d.debounce != "15" {
-		t.Fatalf("Reload ntfy->plex failed: preset=%q kind=%q replace=%v isLib=%v debounce=%q", d.preset, d.kind, d.replace, a.hookSheetIsLibrary(d), d.debounce)
+	if d.Preset != "plex" || d.Kind != "plex" || d.Replace || !a.hookSheetIsLibrary(d) || d.Debounce != "15" {
+		t.Fatalf("Reload ntfy->plex failed: preset=%q kind=%q replace=%v isLib=%v debounce=%q", d.Preset, d.Kind, d.Replace, a.hookSheetIsLibrary(d), d.Debounce)
 	}
 	if !tt.HasText(locales.HookDebounceSeconds()) {
 		t.Fatalf("Reload ntfy->plex did not show Plex debounce control; texts=%v", tt.Texts())
@@ -1061,8 +1022,8 @@ func TestHookConflictReloadResetsServicePresetAndLibraryDebounce(t *testing.T) {
 		t.Fatalf("click Reload (plex->ntfy): %v", err)
 	}
 	tt.Frame()
-	if d.preset != "ntfy" || d.kind != "ntfy" || a.hookSheetIsLibrary(d) || tt.HasText(locales.HookDebounceSeconds()) {
-		t.Fatalf("Reload plex->ntfy failed: preset=%q kind=%q isLib=%v", d.preset, d.kind, a.hookSheetIsLibrary(d))
+	if d.Preset != "ntfy" || d.Kind != "ntfy" || a.hookSheetIsLibrary(d) || tt.HasText(locales.HookDebounceSeconds()) {
+		t.Fatalf("Reload plex->ntfy failed: preset=%q kind=%q isLib=%v", d.Preset, d.Kind, a.hookSheetIsLibrary(d))
 	}
 
 	// 3. ntfy -> custom (empty Preset) Reload sets preset="custom" and kind="".
@@ -1074,8 +1035,8 @@ func TestHookConflictReloadResetsServicePresetAndLibraryDebounce(t *testing.T) {
 		t.Fatalf("click Reload (ntfy->custom): %v", err)
 	}
 	tt.Frame()
-	if d.preset != "custom" || d.kind != "" || a.hookSheetIsLibrary(d) {
-		t.Fatalf("Reload ntfy->custom failed: preset=%q kind=%q isLib=%v", d.preset, d.kind, a.hookSheetIsLibrary(d))
+	if d.Preset != "custom" || d.Kind != "" || a.hookSheetIsLibrary(d) {
+		t.Fatalf("Reload ntfy->custom failed: preset=%q kind=%q isLib=%v", d.Preset, d.Kind, a.hookSheetIsLibrary(d))
 	}
 }
 
@@ -1212,13 +1173,13 @@ func TestHookReplaceTOCTOU409IfMatchPreservesRemoteSecretAndEntersConflict(t *te
 
 	// Client A opens existing ntfy, clicks Replace, enters new topic URL, and saves.
 	a.openHookSheet(&orig, "")
-	a.hookAsk.replace = true
-	a.choosePreset(a.hookAsk, "ntfy")
-	a.hookAsk.fieldSigs["url"].Set("https://ntfy.example/a-replace")
+	a.HookAsk.Replace = true
+	a.choosePreset(a.HookAsk, "ntfy")
+	a.HookAsk.FieldSigs["url"].Set("https://ntfy.example/a-replace")
 	tt.Frame()
 
-	a.saveHook(a.hookAsk)
-	run(func() bool { return !a.hookAsk.busy })
+	a.saveHook(a.HookAsk)
+	run(func() bool { return !a.HookAsk.Busy })
 	tt.Frame()
 
 	if got, _ := seenIfMatch.Load().(string); got != revInitial {
@@ -1227,14 +1188,14 @@ func TestHookReplaceTOCTOU409IfMatchPreservesRemoteSecretAndEntersConflict(t *te
 	if putCalls.Load() != 1 {
 		t.Fatalf("putCalls = %d, want 1", putCalls.Load())
 	}
-	if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.conflictKind != "changed" {
-		t.Fatalf("409 hook_conflict did not enter conflict banner: %+v", a.hookAsk)
+	if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.ConflictKind != "changed" {
+		t.Fatalf("409 hook_conflict did not enter conflict banner: %+v", a.HookAsk)
 	}
 	if got, _ := storedSecret.Load().(string); got != "b-signing-key" {
 		t.Fatalf("Client B signing secret was cleared: got %q", got)
 	}
-	if a.hookAsk.fieldSigs["url"].Peek() != "https://ntfy.example/a-replace" {
-		t.Fatalf("Client A draft URL was lost on conflict: %q", a.hookAsk.fieldSigs["url"].Peek())
+	if a.HookAsk.FieldSigs["url"].Peek() != "https://ntfy.example/a-replace" {
+		t.Fatalf("Client A draft URL was lost on conflict: %q", a.HookAsk.FieldSigs["url"].Peek())
 	}
 	if !tt.HasText(locales.ActionReload()) || !tt.HasText(locales.ActionOverwrite()) {
 		t.Fatalf("conflict banner missing Reload/Overwrite buttons; texts=%v", tt.Texts())
@@ -1286,8 +1247,8 @@ func TestHookConflictConsecutiveSamePresetReloadUpdatesRenderedOrigin(t *testing
 	if !tt.HasText("Plex · plex.local:32400") {
 		t.Fatalf("first Reload did not render plex.local:32400; texts=%v", tt.Texts())
 	}
-	if a.hookAsk.baseRev != "rev-2" {
-		t.Fatalf("first Reload baseRev = %q, want rev-2", a.hookAsk.baseRev)
+	if a.HookAsk.BaseRev != "rev-2" {
+		t.Fatalf("first Reload baseRev = %q, want rev-2", a.HookAsk.BaseRev)
 	}
 
 	// Second external change keeps Preset="plex" and updates Origin to new-server.local:32400.
@@ -1295,8 +1256,8 @@ func TestHookConflictConsecutiveSamePresetReloadUpdatesRenderedOrigin(t *testing
 	bumpSignal(a.sig.revHooks)
 	a.Sync()
 	tt.Frame()
-	if a.hookAsk.conflictKind != "changed" {
-		t.Fatalf("second same-preset external change did not surface conflict: %+v", a.hookAsk)
+	if a.HookAsk.ConflictKind != "changed" {
+		t.Fatalf("second same-preset external change did not surface conflict: %+v", a.HookAsk)
 	}
 
 	if err := tt.Click(locales.ActionReload()); err != nil {
@@ -1309,8 +1270,8 @@ func TestHookConflictConsecutiveSamePresetReloadUpdatesRenderedOrigin(t *testing
 	if tt.HasText("Plex · plex.local:32400") {
 		t.Fatalf("second same-preset Reload left stale plex.local:32400 rendered; texts=%v", tt.Texts())
 	}
-	if a.hookAsk.baseRev != "rev-3" {
-		t.Fatalf("second Reload baseRev = %q, want rev-3", a.hookAsk.baseRev)
+	if a.HookAsk.BaseRev != "rev-3" {
+		t.Fatalf("second Reload baseRev = %q, want rev-3", a.HookAsk.BaseRev)
 	}
 }
 
@@ -1456,20 +1417,20 @@ func TestHookConflict409And404WithFollowUpGET503LocksExactConflictBanner(t *test
 		tt.Frame()
 
 		a.openHookSheet(&orig, "")
-		a.hookAsk.replace = true
-		a.choosePreset(a.hookAsk, "ntfy")
-		a.hookAsk.fieldSigs["url"].Set("https://ntfy.example/a-replace")
+		a.HookAsk.Replace = true
+		a.choosePreset(a.HookAsk, "ntfy")
+		a.HookAsk.FieldSigs["url"].Set("https://ntfy.example/a-replace")
 		tt.Frame()
 
-		a.saveHook(a.hookAsk)
-		run(func() bool { return !a.hookAsk.busy })
+		a.saveHook(a.HookAsk)
+		run(func() bool { return !a.HookAsk.Busy })
 		tt.Frame()
 		// Extra Sync/Frame must NOT wipe the locked conflict banner with stale cache!
 		a.Sync()
 		tt.Frame()
 
-		if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.conflictKind != "changed" || !a.hookAsk.conflictLocked {
-			t.Fatalf("409+503 did not lock changed conflict banner: %+v", a.hookAsk)
+		if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.ConflictKind != "changed" || !a.HookAsk.ConflictLocked {
+			t.Fatalf("409+503 did not lock changed conflict banner: %+v", a.HookAsk)
 		}
 		if !tt.HasText(locales.ActionReload()) || !tt.HasText(locales.ActionOverwrite()) {
 			t.Fatalf("409+503 missing Reload/Overwrite actions; texts=%v", tt.Texts())
@@ -1485,10 +1446,10 @@ func TestHookConflict409And404WithFollowUpGET503LocksExactConflictBanner(t *test
 		if err := tt.Click(locales.ActionReload()); err != nil {
 			t.Fatalf("click Reload after 503 recovery: %v", err)
 		}
-		run(func() bool { return !a.hookAsk.busy && a.hookAsk.conflictKind == "" })
+		run(func() bool { return !a.HookAsk.Busy && a.HookAsk.ConflictKind == "" })
 		tt.Frame()
-		if a.hookAsk.conflictLocked || a.hookAsk.baseRev == created.Revision || a.hookAsk.baseRev == "" {
-			t.Fatalf("Reload after 503 recovery did not refresh revision: locked=%v baseRev=%q old=%q", a.hookAsk.conflictLocked, a.hookAsk.baseRev, created.Revision)
+		if a.HookAsk.ConflictLocked || a.HookAsk.BaseRev == created.Revision || a.HookAsk.BaseRev == "" {
+			t.Fatalf("Reload after 503 recovery did not refresh revision: locked=%v baseRev=%q old=%q", a.HookAsk.ConflictLocked, a.HookAsk.BaseRev, created.Revision)
 		}
 	})
 
@@ -1524,17 +1485,17 @@ func TestHookConflict409And404WithFollowUpGET503LocksExactConflictBanner(t *test
 		tt.Frame()
 
 		a.openHookSheet(&orig, "")
-		a.hookAsk.events["job_failed"] = true
+		a.HookAsk.Events["job_failed"] = true
 		tt.Frame()
 
-		a.saveHook(a.hookAsk)
-		run(func() bool { return !a.hookAsk.busy })
+		a.saveHook(a.HookAsk)
+		run(func() bool { return !a.HookAsk.Busy })
 		tt.Frame()
 		a.Sync()
 		tt.Frame()
 
-		if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.conflictKind != "deleted" || !a.hookAsk.conflictLocked {
-			t.Fatalf("404+503 did not lock deleted conflict banner (must not clear or misreport as changed): %+v", a.hookAsk)
+		if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.ConflictKind != "deleted" || !a.HookAsk.ConflictLocked {
+			t.Fatalf("404+503 did not lock deleted conflict banner (must not clear or misreport as changed): %+v", a.HookAsk)
 		}
 		if !tt.HasText(locales.ActionRecreate()) || !tt.HasText(locales.EditorConflictDeleted()) {
 			t.Fatalf("404+503 missing deleted conflict copy / Recreate button; texts=%v", tt.Texts())
@@ -1572,19 +1533,19 @@ func TestHookConflict409And404WithFollowUpGET503LocksExactConflictBanner(t *test
 		tt.Frame()
 
 		a.openHookSheet(nil, "ntfy")
-		a.hookAsk.name = "alerts"
-		a.hookAsk.nameSig.Set("alerts")
-		a.hookAsk.fieldSigs["url"].Set("https://ntfy.example/client-a")
+		a.HookAsk.Name = "alerts"
+		a.HookAsk.NameSig.Set("alerts")
+		a.HookAsk.FieldSigs["url"].Set("https://ntfy.example/client-a")
 		tt.Frame()
 
-		a.saveHook(a.hookAsk)
-		run(func() bool { return !a.hookAsk.busy })
+		a.saveHook(a.HookAsk)
+		run(func() bool { return !a.HookAsk.Busy })
 		tt.Frame()
 		a.Sync()
 		tt.Frame()
 
-		if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.editing != "alerts" || a.hookAsk.conflictKind != "changed" || !a.hookAsk.conflictLocked {
-			t.Fatalf("409 hook_exists + 503 did not lock conflict banner: %+v", a.hookAsk)
+		if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.Editing != "alerts" || a.HookAsk.ConflictKind != "changed" || !a.HookAsk.ConflictLocked {
+			t.Fatalf("409 hook_exists + 503 did not lock conflict banner: %+v", a.HookAsk)
 		}
 		if !tt.HasText(locales.ActionReload()) || !tt.HasText(locales.ActionOverwrite()) {
 			t.Fatalf("409 hook_exists + 503 missing Reload/Overwrite buttons; texts=%v", tt.Texts())

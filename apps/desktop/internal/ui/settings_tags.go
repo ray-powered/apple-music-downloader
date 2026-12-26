@@ -45,7 +45,7 @@ func withDisabledTag(items []string, tag string, disabled bool) []string {
 }
 
 func (a *App) setEmbeddedTag(tag string, enabled bool) {
-	items := strs(a.Store.Config.Value(disabledTagsConfigKey))
+	items := uikit.Strs(a.Store.Config.Value(disabledTagsConfigKey))
 	a.Store.SetConfig(disabledTagsConfigKey, withDisabledTag(items, tag, !enabled))
 	a.Sync()
 }
@@ -57,7 +57,7 @@ func (a *App) tagSettings(f *configField) {
 			ui.Row().Style(style.Gap(12), style.MinHeight(26), style.Align(style.Center)).Children(func() {
 				uikit.SettingsHelp(f.helpFn).Style(style.Grow(1), style.MinWidth(0))
 				ui.Show(func() bool {
-					return len(strs(a.configVal(f.key))) > 0
+					return len(uikit.Strs(a.configVal(f.key))) > 0
 				}, func() {
 					button(buttonGhost, locales.SettingsTagResetDefaults(), nil).Key("reset-embedded-tags").Disabled(off).Style(style.Height(26), style.NoShrink(true)).OnClick(func() {
 						a.Store.SetConfig(disabledTagsConfigKey, []string{})
@@ -65,7 +65,7 @@ func (a *App) tagSettings(f *configField) {
 					})
 				})
 				ui.Text(func() string {
-					disabled := strs(a.configVal(f.key))
+					disabled := uikit.Strs(a.configVal(f.key))
 					enabled := 0
 					for _, opt := range f.options {
 						if !slices.Contains(disabled, uikit.ValueText(opt.value)) {
@@ -91,7 +91,7 @@ func (a *App) tagField(f *configField, off func() bool) {
 		ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(4)).Children(func() {
 			for _, opt := range f.options {
 				key := uikit.ValueText(opt.value)
-				on := func() bool { return !slices.Contains(strs(a.configVal(f.key)), key) }
+				on := func() bool { return !slices.Contains(uikit.Strs(a.configVal(f.key)), key) }
 				b := ui.ButtonBase().Key(key).Label(key).Checked(on).Disabled(off).Style(style.Height(27), style.Justify(style.Start), style.Align(style.Center), style.Gap(7), uikit.StPointerCursor)
 				b.OnClick(func() {
 					a.setEmbeddedTag(key, !on())

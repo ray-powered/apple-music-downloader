@@ -122,10 +122,10 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("The ZIP contains unencrypted login credentials. Keep it private.") {
 		t.Fatalf("export confirmation missing security warning: %q", tt.Texts())
 	}
-	if a.set.edit.confirm == nil || a.set.edit.confirm.apply == nil {
+	if a.set.edit.confirm == nil || a.set.edit.confirm.Apply == nil {
 		t.Fatal("export confirmation dialog not armed")
 	}
-	a.set.edit.confirm.apply()
+	a.set.edit.confirm.Apply()
 	a.set.edit.confirm = nil
 	a.Sync()
 	tt.Frame()
@@ -153,7 +153,7 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("Overwrite existing account?") {
 		t.Fatalf("missing overwrite confirmation on ErrAccountExists: %q", tt.Texts())
 	}
-	a.set.edit.confirm.apply()
+	a.set.edit.confirm.Apply()
 	a.set.edit.confirm = nil
 	a.Sync()
 	tt.Frame()
@@ -169,7 +169,7 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("Reset credentials for locked@example.com?") {
 		t.Fatalf("missing reset confirmation dialog: %q", tt.Texts())
 	}
-	a.set.edit.confirm.apply()
+	a.set.edit.confirm.Apply()
 	a.set.edit.confirm = nil
 	a.Sync()
 	tt.Frame()
@@ -255,10 +255,10 @@ func TestMigrationsWrapperImportVisibilityOverwriteAndExpiredHint(t *testing.T) 
 	if !tt.HasText("Overwrite existing account?") {
 		t.Fatalf("missing overwrite confirmation dialog: %q", tt.Texts())
 	}
-	if a.set.edit.confirm == nil || a.set.edit.confirm.apply == nil {
+	if a.set.edit.confirm == nil || a.set.edit.confirm.Apply == nil {
 		t.Fatal("overwrite confirm not armed")
 	}
-	a.set.edit.confirm.apply()
+	a.set.edit.confirm.Apply()
 	a.set.edit.confirm = nil
 	a.Sync()
 	tt.Frame()

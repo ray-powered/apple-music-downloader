@@ -136,12 +136,12 @@ func (a *App) startWrapperDirImport() {
 			retry := res.RetryOverwrite
 			a.Sync()
 			a.openConfirm(&pendingChange{
-				open:   true,
-				danger: true,
-				verb:   locales.ActionOverwrite(),
-				title:  locales.AccountImportOverwriteTitle(),
-				body:   locales.AccountImportOverwriteBody(),
-				apply: func() {
+				Open:   true,
+				Danger: true,
+				Verb:   locales.ActionOverwrite(),
+				Title:  locales.AccountImportOverwriteTitle(),
+				Body:   locales.AccountImportOverwriteBody(),
+				Apply: func() {
 					a.set.wrapperImport.busy = true
 					a.set.wrapperImport.errText = ""
 					a.Sync()

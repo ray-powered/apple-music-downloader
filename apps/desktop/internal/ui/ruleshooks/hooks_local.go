@@ -1,4 +1,4 @@
-package ui
+package ruleshooks
 
 import (
 	"slices"
@@ -15,15 +15,15 @@ import (
 
 // Only native App implements this extension of Actions. Commands never
 // travel through client.HookWrite or a web-exposed action.
-type localExecActions interface {
+type LocalExecActions interface {
 	CanEditLocalExecHooks() bool
 	LocalExecHook(string) (hooks.Entry, error)
 	EditLocalExecHook(string, *hooks.Entry, func(error))
 }
 
-func (a *App) localCommands() localExecActions {
-	if a.Settings.Mode == mode.Standalone {
-		if act, ok := a.Act.(localExecActions); ok && act.CanEditLocalExecHooks() {
+func (a View) LocalCommands() LocalExecActions {
+	if a.Settings().Mode == mode.Standalone {
+		if act, ok := a.Actions().(LocalExecActions); ok && act.CanEditLocalExecHooks() {
 			return act
 		}
 	}
@@ -41,16 +41,16 @@ func commandPreset() client.HookPreset {
 	}}
 }
 
-func (a *App) commandChanged(err error) {
+func (a View) commandChanged(err error) {
 	if err != nil {
-		a.Store.LookupError(err)
+		a.Store().LookupError(err)
 	}
-	a.Store.RefreshHooks()
+	a.Store().RefreshHooks()
 	a.Sync()
 }
 
-func (a *App) toggleCommand(name string, on bool) {
-	act := a.localCommands()
+func (a View) ToggleCommand(name string, on bool) {
+	act := a.LocalCommands()
 	if act == nil {
 		return
 	}
@@ -63,8 +63,8 @@ func (a *App) toggleCommand(name string, on bool) {
 	act.EditLocalExecHook(name, &e, a.commandChanged)
 }
 
-func (a *App) loadCommand(d *hookSheet, name string) bool {
-	act := a.localCommands()
+func (a View) loadCommand(d *HookSheet, name string) bool {
+	act := a.LocalCommands()
 	if act == nil {
 		return false
 	}
@@ -73,76 +73,76 @@ func (a *App) loadCommand(d *hookSheet, name string) bool {
 		a.commandChanged(err)
 		return false
 	}
-	a.choosePreset(d, execPresetID)
+	a.ChoosePreset(d, execPresetID)
 	d.command = e
-	d.name = name
-	d.fieldSigs["command"].Set(e.Command)
-	d.fieldSigs["workdir"].Set(e.Workdir)
+	d.Name = name
+	d.FieldSigs["command"].Set(e.Command)
+	d.FieldSigs["workdir"].Set(e.Workdir)
 	if e.TimeoutSeconds > 0 {
-		d.fieldSigs["timeout"].Set(strconv.Itoa(e.TimeoutSeconds))
+		d.FieldSigs["timeout"].Set(strconv.Itoa(e.TimeoutSeconds))
 	}
 	if e.Protocol == hooks.ProtocolJSONL {
-		d.choiceSigs["protocol"].Set(1)
+		d.ChoiceSigs["protocol"].Set(1)
 	}
 	return true
 }
 
-func (a *App) saveCommand(d *hookSheet, name string, w client.HookWrite) {
-	act := a.localCommands()
+func (a View) saveCommand(d *HookSheet, name string, w client.HookWrite) {
+	act := a.LocalCommands()
 	if act == nil {
-		d.err = locales.HookEditedInYAML()
+		d.Err = locales.HookEditedInYAML()
 		a.Sync()
 		return
 	}
 	e := d.command
 	e.Type, e.Name = "exec", name
 	e.Events, e.JobTypes, e.SkipEmpty = w.Events, *w.JobTypes, *w.SkipEmpty
-	e.Command = d.fieldSigs["command"].Peek()
-	e.Workdir = d.fieldSigs["workdir"].Peek()
+	e.Command = d.FieldSigs["command"].Peek()
+	e.Workdir = d.FieldSigs["workdir"].Peek()
 	if strings.TrimSpace(e.Command) == "" {
-		d.err = locales.HookCommandNeeded()
+		d.Err = locales.HookCommandNeeded()
 		a.Sync()
 		return
 	}
 	e.TimeoutSeconds = 0
-	if v := strings.TrimSpace(d.fieldSigs["timeout"].Peek()); v != "" {
+	if v := strings.TrimSpace(d.FieldSigs["timeout"].Peek()); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 3600 {
-			d.err = locales.HookTimeoutError()
+			d.Err = locales.HookTimeoutError()
 			a.Sync()
 			return
 		}
 		e.TimeoutSeconds = n
 	}
-	e.Protocol = uikit.Pick(d.choiceSigs["protocol"].Peek() == 1, hooks.ProtocolJSONL, "")
+	e.Protocol = uikit.Pick(d.ChoiceSigs["protocol"].Peek() == 1, hooks.ProtocolJSONL, "")
 	now := time.Now()
-	if c := a.uiCtx(); c != nil {
+	if c := a.UiCtx(); c != nil {
 		now = c.Now()
 	}
 	sheet := d
-	d.saveSeq++
-	seq := d.saveSeq
-	d.saveConnGen = 0
-	d.busy, d.since, d.err = true, now, ""
+	d.SaveSeq++
+	seq := d.SaveSeq
+	d.SaveConnGen = 0
+	d.Busy, d.Since, d.Err = true, now, ""
 	a.Sync()
-	act.EditLocalExecHook(d.editing, &e, func(err error) {
-		if a.hookAsk != sheet || sheet.saveSeq != seq {
+	act.EditLocalExecHook(d.Editing, &e, func(err error) {
+		if a.Editors().HookAsk != sheet || sheet.SaveSeq != seq {
 			return
 		}
-		sheet.busy = false
+		sheet.Busy = false
 		if err != nil {
-			sheet.err = err.Error()
+			sheet.Err = err.Error()
 		} else {
-			sheet.open = false
-			a.Store.RefreshHooks()
+			sheet.Open = false
+			a.Store().RefreshHooks()
 		}
 		a.Sync()
 	})
 }
 
-func (a *App) presetsForGrid(adding bool) []client.HookPreset {
-	ps := a.Store.Server.HookPresets
-	if adding && a.localCommands() != nil {
+func (a View) presetsForGrid(adding bool) []client.HookPreset {
+	ps := a.Store().Server.HookPresets
+	if adding && a.LocalCommands() != nil {
 		return append(slices.Clone(ps), commandPreset())
 	}
 	return ps

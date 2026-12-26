@@ -29,7 +29,7 @@ func unusedCodecs(options []option, on []string) []string {
 }
 
 func (a *App) savedCodecLists(f *configField) (on, off []string) {
-	saved := strs(a.Store.Config.Value(f.key))
+	saved := uikit.Strs(a.Store.Config.Value(f.key))
 	return saved, unusedCodecs(f.options, saved)
 }
 

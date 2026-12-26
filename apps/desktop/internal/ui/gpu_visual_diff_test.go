@@ -948,8 +948,8 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 			return false
 		}
 		assertRuleEditorOpen := func(a *App, tt *ui.Tester, ctx string) ui.AccessInfo {
-			if a.ruleAsk == nil || !a.ruleAsk.open || a.ruleAsk.picking {
-				t.Fatalf("%s (%s): custom rule editor did not open (ruleAsk=%v)", ctx, gpuDiffLocale(), a.ruleAsk != nil)
+			if a.RuleAsk == nil || !a.RuleAsk.Open || a.RuleAsk.Picking {
+				t.Fatalf("%s (%s): custom rule editor did not open (ruleAsk=%v)", ctx, gpuDiffLocale(), a.RuleAsk != nil)
 			}
 			dlg, ok := tt.AccessByRole(ui.RoleDialog, "")
 			if !ok || dlg.Offscreen || dlg.Bounds.W <= 0 || dlg.Bounds.H <= 0 {
@@ -970,7 +970,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 			return dlg
 		}
 		openCustomRuleEditor := func(a *App, tt *ui.Tester, ctx string, afterClick func()) ui.AccessInfo {
-			if a.ruleAsk == nil || !a.ruleAsk.open || !a.ruleAsk.picking || !hasVisibleDialog(tt) {
+			if a.RuleAsk == nil || !a.RuleAsk.Open || !a.RuleAsk.Picking || !hasVisibleDialog(tt) {
 				t.Fatalf("%s (%s): rule preset picker dialog did not open", ctx, gpuDiffLocale())
 			}
 			btn, ok := tt.AccessByRole(ui.RoleButton, locales.RuleCustom())
@@ -1016,7 +1016,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 			tt.MoveTo(ui.Point{X: 4, Y: 4})
 			tt.Advance(450 * time.Millisecond)
 			gpuDiffSettle(tt, 4)
-			if a.sig.ruleOpen.Peek() || (a.ruleAsk != nil && a.ruleAsk.open) || hasVisibleDialog(tt) {
+			if a.sig.ruleOpen.Peek() || (a.RuleAsk != nil && a.RuleAsk.Open) || hasVisibleDialog(tt) {
 				t.Fatalf("settings-rule-sheet-closed-1280 (%s): rule editor modal stayed open after Escape", gpuDiffLocale())
 			}
 			if fld, ok := tt.AccessByRole(ui.RoleTextField, locales.RuleName()); ok && !fld.Offscreen && fld.Bounds.W > 0 {

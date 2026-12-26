@@ -38,7 +38,6 @@ var icServer = uitheme.IcServer
 var icLaptop = uitheme.IcLaptop
 var icPlus = uitheme.IcPlus
 var icMinus = uitheme.IcMinus
-var icBell = uitheme.IcBell
 var icTerminal = uitheme.IcTerminal
 var icDisk = uitheme.IcDisk
 var icPerson = uitheme.IcPerson

@@ -1,4 +1,4 @@
-package ui
+package ruleshooks
 
 import (
 	"fmt"
@@ -10,18 +10,19 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/outputrule"
 )
 
-// check and preview operate entirely on the current draft. A malformed JSON
+// Check and preview operate entirely on the current draft. A malformed JSON
 // edit can never fall through to the last valid visual version.
-func (d *ruleSheet) check() (outputrule.TextCheckResult, error) {
-	if d.jsonMode {
-		return outputrule.CheckText(d.text.Peek())
+func (d *RuleSheet) Check() (outputrule.TextCheckResult, error) {
+	if d.JsonMode {
+		return outputrule.CheckText(d.Text.Peek())
 	}
-	res, err := outputrule.Check(d.draft().Document())
+	res, err := outputrule.Check(d.Draft().Document())
 	if err != nil {
 		return outputrule.TextCheckResult{}, err
 	}
@@ -34,34 +35,34 @@ func (d *ruleSheet) check() (outputrule.TextCheckResult, error) {
 	}, nil
 }
 
-func (a *App) ruleFeedback(d *ruleSheet, message string, err error) {
-	if d == nil || d != a.ruleAsk {
+func (a View) ruleFeedback(d *RuleSheet, message string, err error) {
+	if d == nil || d != a.Editors().RuleAsk {
 		if err != nil {
 			message = err.Error()
 		}
-		a.Store.RuleNotice(message, err != nil)
+		a.Store().RuleNotice(message, err != nil)
 	} else {
-		d.err, d.notice = "", message
+		d.Err, d.notice = "", message
 		if err != nil {
-			d.err = err.Error()
+			d.Err = err.Error()
 		}
 	}
 	a.Sync()
 }
 
-func (a *App) copyRuleText(s string) {
-	d := a.ruleAsk
+func (a View) copyRuleText(s string) {
+	d := a.Editors().RuleAsk
 	ui.Current().WriteClipboardThen(s, func(err error) { a.ruleFeedback(d, locales.ActionCopied(), err) })
 }
 
-func (a *App) rulePromptButton() {
-	button(buttonPlain, locales.RuleAICopy(), nil).Key("rule-ai").OnClick(func() {
+func (a View) rulePromptButton() {
+	uikit.Button(uikit.ButtonPlain, locales.RuleAICopy(), nil).Key("rule-ai").OnClick(func() {
 		a.copyRuleText(outputrule.AgentPrompt(locales.Current()))
 	})
 }
 
-func (a *App) ruleShareMenu(m *ui.Menu, id string) {
-	r, ok := a.ruleByID(id)
+func (a View) ruleShareMenu(m *ui.Menu, id string) {
+	r, ok := a.RuleByID(id)
 	if !ok {
 		return
 	}
@@ -71,12 +72,12 @@ func (a *App) ruleShareMenu(m *ui.Menu, id string) {
 		suffix := " · " + locales.RuleCopySuffix()
 		name := []rune(ruleDisplayName(duplicate.Name))
 		duplicate.Name = string(name[:min(len(name), 80-utf8.RuneCountInString(suffix))]) + suffix
-		a.openRuleSheet(&duplicate, "")
+		a.OpenRuleEditor(&duplicate, "")
 	})
 	m.Separator()
 	m.Item(locales.RuleCopyJSON()).OnClick(func() { a.copyRuleText(r.Document().JSON()) })
 	m.Item(locales.RuleExport()).OnClick(func() {
-		a.Act.ExportRuleJSON("amdl-"+r.ID+".json", r.Document().JSON(), func(saved bool, err error) {
+		a.Actions().ExportRuleJSON("amdl-"+r.ID+".json", r.Document().JSON(), func(saved bool, err error) {
 			if saved || err != nil {
 				a.ruleFeedback(nil, locales.RuleExported(), err)
 			}
@@ -84,71 +85,71 @@ func (a *App) ruleShareMenu(m *ui.Menu, id string) {
 	})
 }
 
-func (a *App) ruleModeButtons(d *ruleSheet) {
-	mode := ui.NewSignal(uikit.Pick(d.jsonMode, 1, 0))
+func (a View) ruleModeButtons(d *RuleSheet) {
+	mode := ui.NewSignal(uikit.Pick(d.JsonMode, 1, 0))
 	control, _ := uikit.Segmented("rule-mode", mode, []string{locales.RuleVisual(), "JSON"}, nil)
 	control.OnChange(func() {
-		if d.busy {
-			mode.Set(uikit.Pick(d.jsonMode, 1, 0))
+		if d.Busy {
+			mode.Set(uikit.Pick(d.JsonMode, 1, 0))
 			return
 		}
 		if mode.Peek() == 1 {
 			if dupErr := d.duplicateMapEntryError(); dupErr != "" {
 				mode.Set(0)
-				d.err = dupErr
+				d.Err = dupErr
 				a.Sync()
 				return
 			}
-			d.text.Set(d.draft().Document().JSON())
-			d.jsonMode = true
+			d.Text.Set(d.Draft().Document().JSON())
+			d.JsonMode = true
 		} else {
-			raw := d.text.Peek()
-			if (raw != "" || len(d.actions) > 0) && raw != d.draft().Document().JSON() {
+			raw := d.Text.Peek()
+			if (raw != "" || len(d.Actions) > 0) && raw != d.Draft().Document().JSON() {
 				checked, err := outputrule.CheckText(raw)
 				if err != nil {
 					mode.Set(1)
-					d.err = locales.RuleFixJSON()
+					d.Err = locales.RuleFixJSON()
 					a.Sync()
 					return
 				}
 				if checked.Kind == "bundle" || checked.Document == nil {
 					mode.Set(1)
-					d.err = locales.RuleBundleJSONOnly()
+					d.Err = locales.RuleBundleJSONOnly()
 					a.Sync()
 					return
 				}
-				d.load(checked.Document.Rule(d.editing, true))
+				d.load(checked.Document.Rule(d.Editing, true))
 			}
-			d.jsonMode = false
+			d.JsonMode = false
 		}
 		a.rebuildRule(d)
 	})
 	a.rulePromptButton()
 }
 
-func (a *App) ruleJSONEditor(d *ruleSheet) {
+func (a View) ruleJSONEditor(d *RuleSheet) {
 	box := uikit.EditorBox("rule-json-editor", style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0), style.Padding(10))
 	var in *ui.TextAreaElement
 	box.Children(func() {
-		in = ui.TextAreaBase(d.text).Placeholder(locales.RulePasteJSON()).OnChange(func() { a.ruleFormChanged(d) })
-		in.Key("rule-json-text").Label(locales.RulePasteJSON()).FocusRing(false).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Font(MonoFont), style.FontSize(12), uikit.StTextCursor)
+		in = ui.TextAreaBase(d.Text).Placeholder(locales.RulePasteJSON()).OnChange(func() { a.ruleFormChanged(d) })
+		in.Key("rule-json-text").Label(locales.RulePasteJSON()).FocusRing(false).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Font(uitheme.MonoFont), style.FontSize(12), uikit.StTextCursor)
 		if d.focusFirst {
 			d.focusFirst = false
 			in.AutoFocus(ui.FocusOptions{PreventScroll: true})
-		} else if d.text.Peek() == "" {
+		} else if d.Text.Peek() == "" {
 			ui.Current().Post(func() {
-				if d == a.ruleAsk && d.open && d.jsonMode && d.text.Peek() == "" {
+				if d == a.Editors().RuleAsk && d.Open && d.JsonMode && d.Text.Peek() == "" {
 					in.Focus()
 				}
 			})
 		}
 	})
-	uikit.BindInputFocusFrame(box, in.Element, radiusControl, editorFrameHitSlop, in.Focused)
+	uikit.BindInputFocusFrame(box, in.Element, uitheme.RadiusControl, uikit.EditorFrameHitSlop, in.Focused)
 }
 
 type ruleCheckSummary struct {
-	status, detail  string
-	failed, invalid bool
+	Status, Detail  string
+	Failed, Invalid bool
 }
 
 var (
@@ -183,14 +184,14 @@ func offsetToLineCol(src string, offset int) (line, col int) {
 	return line, col
 }
 
-// localizeRuleError strips internal Go/draft wrappers from outputrule errors,
+// LocalizeRuleError strips internal Go/draft wrappers from outputrule errors,
 // computes 1-based line/column coordinates (counting Unicode runes) for JSON
 // syntax offsets, translates known messages into the active locale, and maps
 // JSON pointers back to visual form field keys ("cond:<idx>:<field>",
 // "action:<idx>:<param>").
 // When rawJSON != "" (JSON source editor), JSON pointer paths are preserved
 // alongside the localized message so authors can locate the offending key.
-func localizeRuleError(err error, rawJSON string) (string, map[string]string) {
+func LocalizeRuleError(err error, rawJSON string) (string, map[string]string) {
 	if err == nil {
 		return "", nil
 	}
@@ -271,15 +272,15 @@ func translateRuleErrorBody(body, rawJSON string, isGoUnmarshalType bool) string
 	return trimmed
 }
 
-func summarizeRuleCheck(r outputrule.TextCheckResult, err error) ruleCheckSummary {
+func SummarizeRuleCheck(r outputrule.TextCheckResult, err error) ruleCheckSummary {
 	sum, _ := summarizeRuleCheckWithFields(r, err, "")
 	return sum
 }
 
 func summarizeRuleCheckWithFields(r outputrule.TextCheckResult, err error, rawJSON string) (ruleCheckSummary, map[string]string) {
 	if err != nil {
-		msg, fieldErrs := localizeRuleError(err, rawJSON)
-		return ruleCheckSummary{status: locales.RuleJSONInvalid(), failed: true, invalid: true, detail: msg}, fieldErrs
+		msg, fieldErrs := LocalizeRuleError(err, rawJSON)
+		return ruleCheckSummary{Status: locales.RuleJSONInvalid(), Failed: true, Invalid: true, Detail: msg}, fieldErrs
 	}
 	if r.Kind == "bundle" {
 		ruleCount := len(r.Rules)
@@ -302,17 +303,17 @@ func summarizeRuleCheckWithFields(r outputrule.TextCheckResult, err error, rawJS
 			}
 		}
 		if total == 0 {
-			return ruleCheckSummary{status: locales.RuleBundleValidOnly(ruleCount)}, nil
+			return ruleCheckSummary{Status: locales.RuleBundleValidOnly(ruleCount)}, nil
 		}
 		label := uikit.Pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
 		return ruleCheckSummary{
-			status: fmt.Sprintf("%s · %s · %d/%d", locales.RuleBundleCount(ruleCount), label, passed, total),
-			detail: strings.TrimSpace(r.ErrorText()),
-			failed: !r.Verified,
+			Status: fmt.Sprintf("%s · %s · %d/%d", locales.RuleBundleCount(ruleCount), label, passed, total),
+			Detail: strings.TrimSpace(r.ErrorText()),
+			Failed: !r.Verified,
 		}, nil
 	}
 	if len(r.Results) == 0 {
-		return ruleCheckSummary{status: locales.RuleValidOnly()}, nil
+		return ruleCheckSummary{Status: locales.RuleValidOnly()}, nil
 	}
 	total := len(r.Results)
 	passed := 0
@@ -322,19 +323,19 @@ func summarizeRuleCheckWithFields(r outputrule.TextCheckResult, err error, rawJS
 		}
 	}
 	label := uikit.Pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
-	return ruleCheckSummary{status: fmt.Sprintf("%s · %d/%d", label, passed, total), detail: strings.TrimSpace(r.ErrorText()), failed: !r.Verified}, nil
+	return ruleCheckSummary{Status: fmt.Sprintf("%s · %d/%d", label, passed, total), Detail: strings.TrimSpace(r.ErrorText()), Failed: !r.Verified}, nil
 }
 
-func (d *ruleSheet) duplicateMapEntryError() string {
+func (d *RuleSheet) duplicateMapEntryError() string {
 	d.ensureState()
-	for i, action := range d.actions {
+	for i, action := range d.Actions {
 		p, _ := outputrule.Find(action.Processor)
 		if !p.HasEntries {
 			continue
 		}
-		seen := make(map[string]struct{}, len(d.actionMeta[i].entries))
+		seen := make(map[string]struct{}, len(d.ActionMeta[i].Entries))
 		caseInsensitive := action.Params["case_sensitive"] == "false"
-		for _, row := range d.actionMeta[i].entries {
+		for _, row := range d.ActionMeta[i].Entries {
 			if row.From == "" {
 				continue
 			}
@@ -352,35 +353,35 @@ func (d *ruleSheet) duplicateMapEntryError() string {
 }
 
 // EditRuleJSON opens an existing rule directly in the source editor.
-func (a *App) EditRuleJSON(id string) {
-	if r, ok := a.ruleByID(id); ok {
-		a.openRuleSheet(&r, importRuleChoice)
+func (a View) EditRuleJSON(id string) {
+	if r, ok := a.RuleByID(id); ok {
+		a.OpenRuleEditor(&r, importRuleChoice)
 	}
 }
 
 // Share the check result between the live preview and save button. Checking
 // can run many test cases, so it should only happen once per form edit.
 type ruleValidation struct {
-	result    outputrule.TextCheckResult
-	summary   ruleCheckSummary
+	Result    outputrule.TextCheckResult
+	Summary   ruleCheckSummary
 	fieldErrs map[string]string
-	empty     bool
+	Empty     bool
 }
 
-func (d *ruleSheet) validate() *ruleValidation {
-	if d.picking || (!d.jsonMode && len(d.actions) == 0) {
+func (d *RuleSheet) Validate() *ruleValidation {
+	if d.Picking || (!d.JsonMode && len(d.Actions) == 0) {
 		d.lastFieldErrs = nil
-		return &ruleValidation{empty: true, summary: ruleCheckSummary{status: locales.RuleNoAction()}}
+		return &ruleValidation{Empty: true, Summary: ruleCheckSummary{Status: locales.RuleNoAction()}}
 	}
-	if d.jsonMode && strings.TrimSpace(d.text.Get()) == "" {
+	if d.JsonMode && strings.TrimSpace(d.Text.Get()) == "" {
 		d.lastFieldErrs = nil
-		return &ruleValidation{empty: true, summary: ruleCheckSummary{status: locales.RuleLocalCheck()}}
+		return &ruleValidation{Empty: true, Summary: ruleCheckSummary{Status: locales.RuleLocalCheck()}}
 	}
 	// An incomplete form is still being filled out. Reserve the precise
 	// checker diagnostics and JSON pointers for the source editor.
-	if !d.jsonMode {
+	if !d.JsonMode {
 		d.ensureState()
-		for i, action := range d.actions {
+		for i, action := range d.Actions {
 			p, _ := outputrule.Find(action.Processor)
 			for _, f := range p.Fields {
 				if f.Optional || !f.ShowWhen.Visible(action.Params) {
@@ -394,21 +395,21 @@ func (d *ruleSheet) validate() *ruleValidation {
 					msg := locales.RuleMissingParameter(fmt.Sprint(i+1), ruleFieldLabel(f.Key, f.Label))
 					fe := map[string]string{fmt.Sprintf("action:%d:%s", i, f.Key): msg}
 					d.lastFieldErrs = fe
-					return &ruleValidation{empty: true, fieldErrs: fe, summary: ruleCheckSummary{status: msg}}
+					return &ruleValidation{Empty: true, fieldErrs: fe, Summary: ruleCheckSummary{Status: msg}}
 				}
 			}
 			if p.HasEntries {
 				nonEmpty := 0
-				seen := make(map[string]struct{}, len(d.actionMeta[i].entries))
+				seen := make(map[string]struct{}, len(d.ActionMeta[i].Entries))
 				caseInsensitive := action.Params["case_sensitive"] == "false"
-				for _, row := range d.actionMeta[i].entries {
+				for _, row := range d.ActionMeta[i].Entries {
 					if row.From == "" && row.To == "" {
 						continue
 					}
 					nonEmpty++
 					if row.From == "" || row.To == "" {
 						d.lastFieldErrs = nil
-						return &ruleValidation{empty: true, summary: ruleCheckSummary{status: locales.RuleIncompleteEntry(fmt.Sprint(i + 1))}}
+						return &ruleValidation{Empty: true, Summary: ruleCheckSummary{Status: locales.RuleIncompleteEntry(fmt.Sprint(i + 1))}}
 					}
 					key := row.From
 					if caseInsensitive {
@@ -416,27 +417,27 @@ func (d *ruleSheet) validate() *ruleValidation {
 					}
 					if _, dup := seen[key]; dup {
 						d.lastFieldErrs = nil
-						return &ruleValidation{empty: true, summary: ruleCheckSummary{status: locales.RuleDuplicateEntry(fmt.Sprint(i+1), row.From)}}
+						return &ruleValidation{Empty: true, Summary: ruleCheckSummary{Status: locales.RuleDuplicateEntry(fmt.Sprint(i+1), row.From)}}
 					}
 					seen[key] = struct{}{}
 				}
 				if nonEmpty == 0 {
 					d.lastFieldErrs = nil
-					return &ruleValidation{empty: true, summary: ruleCheckSummary{status: locales.RuleMissingEntries(fmt.Sprint(i + 1))}}
+					return &ruleValidation{Empty: true, Summary: ruleCheckSummary{Status: locales.RuleMissingEntries(fmt.Sprint(i + 1))}}
 				}
 			}
 		}
 	}
 	rawJSON := ""
-	if d.jsonMode {
-		rawJSON = d.text.Peek()
+	if d.JsonMode {
+		rawJSON = d.Text.Peek()
 	}
-	result, err := d.check()
+	result, err := d.Check()
 	summary, fieldErrs := summarizeRuleCheckWithFields(result, err, rawJSON)
-	if err == nil && result.Kind == "bundle" && d.editing != "" {
-		summary.failed = true
-		summary.status = locales.RuleBundleEditBlocked()
+	if err == nil && result.Kind == "bundle" && d.Editing != "" {
+		summary.Failed = true
+		summary.Status = locales.RuleBundleEditBlocked()
 	}
 	d.lastFieldErrs = fieldErrs
-	return &ruleValidation{result: result, summary: summary, fieldErrs: fieldErrs}
+	return &ruleValidation{Result: result, Summary: summary, fieldErrs: fieldErrs}
 }

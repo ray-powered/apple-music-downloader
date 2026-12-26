@@ -435,7 +435,7 @@ func (a *App) workersCard(sv *store.Server, span int) ui.Element {
 
 func (a *App) downloadedCard(sv *store.Server, span int) ui.Element {
 	firstCodecMemo := ui.NewMemo(func() string {
-		if first := strs(a.configVal("download.quality_priority")); len(first) > 0 {
+		if first := uikit.Strs(a.configVal("download.quality_priority")); len(first) > 0 {
 			return locales.StatusCodecFirst(codecName(first[0]))
 		}
 		return ""

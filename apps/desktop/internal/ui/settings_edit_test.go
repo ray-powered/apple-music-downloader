@@ -314,9 +314,9 @@ func TestRuleAndHookDialogsBusyLock(t *testing.T) {
 			if tc.name == "rule" {
 				a, tt, _ = rulesApp(t)
 				clickRule(t, tt, locales.RuleAddRule(), locales.RulePresetStripAlbumSuffix())
-				setBusy = func(b bool) { a.ruleAsk.busy, a.ruleAsk.since = b, a.uiCtx().Now(); a.Sync() }
-				stillEditing = func() bool { return a.sig.ruleOpen.Peek() && a.ruleAsk != nil && a.ruleAsk.open && !a.ruleAsk.picking }
-				backOK = func() bool { return a.ruleAsk != nil && a.ruleAsk.picking }
+				setBusy = func(b bool) { a.RuleAsk.Busy, a.RuleAsk.Since = b, a.uiCtx().Now(); a.Sync() }
+				stillEditing = func() bool { return a.sig.ruleOpen.Peek() && a.RuleAsk != nil && a.RuleAsk.Open && !a.RuleAsk.Picking }
+				backOK = func() bool { return a.RuleAsk != nil && a.RuleAsk.Picking }
 			} else {
 				a, tt, _ = hooksApp(t)
 				if tc.hasBack {
@@ -324,11 +324,11 @@ func TestRuleAndHookDialogsBusyLock(t *testing.T) {
 				} else {
 					clickRule(t, tt, "More actions for jellyfin", "Edit…")
 				}
-				setBusy = func(b bool) { a.hookAsk.busy, a.hookAsk.since = b, a.uiCtx().Now(); a.Sync() }
+				setBusy = func(b bool) { a.HookAsk.Busy, a.HookAsk.Since = b, a.uiCtx().Now(); a.Sync() }
 				stillEditing = func() bool {
-					return a.sig.hookOpen.Peek() && a.hookAsk != nil && a.hookAsk.open && !a.hookAsk.replace && (!tc.hasBack || a.hookAsk.preset == "ntfy")
+					return a.sig.hookOpen.Peek() && a.HookAsk != nil && a.HookAsk.Open && !a.HookAsk.Replace && (!tc.hasBack || a.HookAsk.Preset == "ntfy")
 				}
-				backOK = func() bool { return a.hookAsk != nil && a.hookAsk.preset == "" }
+				backOK = func() bool { return a.HookAsk != nil && a.HookAsk.Preset == "" }
 			}
 			defer tt.Close()
 

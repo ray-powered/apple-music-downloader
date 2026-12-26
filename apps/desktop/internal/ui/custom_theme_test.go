@@ -1564,7 +1564,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm == nil || !a.set.edit.confirm.open {
+	if a.set.edit.confirm == nil || !a.set.edit.confirm.Open {
 		t.Fatal("dirty draft preset click should open discard confirmation dialog")
 	}
 	if !tt.HasText(locales.SettingsThemeDiscardTitle()) || !tt.HasText(locales.SettingsThemeDiscardBody()) {
@@ -1620,7 +1620,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm == nil || !a.set.edit.confirm.open || !a.themeEd.open {
+	if a.set.edit.confirm == nil || !a.set.edit.confirm.Open || !a.themeEd.open {
 		t.Fatalf("dirty Cancel should open discard dialog while keeping editor open: confirm=%+v open=%v", a.set.edit.confirm, a.themeEd.open)
 	}
 	if err := tt.Click(locales.ActionDiscard()); err != nil {
@@ -1652,11 +1652,11 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 	}
 	tt.Frame()
 	pc := a.set.edit.confirm
-	if pc == nil || !pc.open || !pc.danger {
+	if pc == nil || !pc.Open || !pc.Danger {
 		t.Fatalf("expected open danger confirm dialog for theme delete, got %+v", pc)
 	}
-	if pc.title != locales.SettingsThemeDeleteTitle("Midnight Studio") {
-		t.Fatalf("delete confirm title = %q, want %q", pc.title, locales.SettingsThemeDeleteTitle("Midnight Studio"))
+	if pc.Title != locales.SettingsThemeDeleteTitle("Midnight Studio") {
+		t.Fatalf("delete confirm title = %q, want %q", pc.Title, locales.SettingsThemeDeleteTitle("Midnight Studio"))
 	}
 	if !a.themeEd.open {
 		t.Fatal("Theme Studio closed before confirming delete")

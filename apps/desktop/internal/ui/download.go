@@ -73,7 +73,7 @@ func (a *App) downloadWith(h client.SearchHit, forceAgain bool) {
 		a.Sync()
 		return
 	}
-	priority := strs(s.Config.Value("download.quality_priority"))
+	priority := uikit.Strs(s.Config.Value("download.quality_priority"))
 	var codecs []string
 	if h.Type != "music-video" {
 		codecs = format.QualityChoices(h.AudioTraits, priority)

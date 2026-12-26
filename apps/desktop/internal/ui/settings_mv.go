@@ -680,12 +680,12 @@ func (a *App) drmOrderField() {
 				if !delOff() {
 					name := credOf(id).Name
 					a.openConfirm(&pendingChange{
-						open:   true,
-						danger: true,
-						verb:   locales.ActionDelete(),
-						title:  locales.DrmDeleteTitle(name),
-						body:   locales.DrmDeleteBody(),
-						apply: func() {
+						Open:   true,
+						Danger: true,
+						Verb:   locales.ActionDelete(),
+						Title:  locales.DrmDeleteTitle(name),
+						Body:   locales.DrmDeleteBody(),
+						Apply: func() {
 							a.Store.DeleteDRMCredential(id)
 							a.Sync()
 						},

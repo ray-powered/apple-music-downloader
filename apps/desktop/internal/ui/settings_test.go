@@ -1242,7 +1242,7 @@ func TestSettingsLyricsFileOverrides(t *testing.T) {
 	click(locales.FieldLyricsExtras())
 	click("None")
 	saved("lyrics_file_extras", "none")
-	if a.Store.Config.Value("download.lyrics_timing") != "line" || len(strs(a.Store.Config.Value("download.lyrics_extras"))) != 2 {
+	if a.Store.Config.Value("download.lyrics_timing") != "line" || len(uikit.Strs(a.Store.Config.Value("download.lyrics_extras"))) != 2 {
 		t.Fatal("changing the file changed the defaults")
 	}
 	if after := positions(true); !slices.Equal(before, after[:len(before)]) {
@@ -1350,7 +1350,7 @@ func TestSettingsEmbeddedTags(t *testing.T) {
 		tt.Frame()
 		until(func() bool { return len(a.Store.Config.Saving) == 0 })
 		tt.Frame()
-		if got := strs(a.Store.Config.Value(key)); !slices.Equal(got, want) {
+		if got := uikit.Strs(a.Store.Config.Value(key)); !slices.Equal(got, want) {
 			t.Fatalf("after %s: disabled %v, want %v", name, got, want)
 		}
 	}
@@ -1943,7 +1943,7 @@ func TestSettingsCoverRowsFollowOutputs(t *testing.T) {
 	// server Lyrics & artwork -> Motion, not client-local This app -> General.
 	control(ui.RoleSwitch, locales.FieldMotionArtworkLabel())
 	change(locales.FieldMotionArtworkLabel(), "catalog.motion_artwork_enabled", "false")
-	if !slices.Equal(strs(a.Store.Config.Value("download.motion_cover_files")), []string{"tall"}) {
+	if !slices.Equal(uikit.Strs(a.Store.Config.Value("download.motion_cover_files")), []string{"tall"}) {
 		t.Fatal("motion artwork switch changed the saved video selection")
 	}
 	a.GoSettings("appearance")
