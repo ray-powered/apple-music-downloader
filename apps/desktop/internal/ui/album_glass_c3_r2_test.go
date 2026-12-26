@@ -19,6 +19,7 @@ import (
 
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/listening"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/themes"
 )
 
@@ -126,8 +127,8 @@ func TestAstraR2_1_Non16x10CoverCropSidebarContrast(t *testing.T) {
 			a.Theme = tc.themeMode
 			a.FlatBackdrop = true
 			a.EdgeFades = false
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes(tc.wallURL, buf.Bytes()); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes(tc.wallURL, buf.Bytes()); err != nil {
 				t.Fatal(err)
 			}
 			blur0 := float32(0)
@@ -231,11 +232,11 @@ func TestAstraR2_2_WallpaperSwitchRetainsSidebarProtection(t *testing.T) {
 			a.PageMotion = true
 			a.FlatBackdrop = true
 			a.EdgeFades = false
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes(patchURL, patchBuf.Bytes()); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes(patchURL, patchBuf.Bytes()); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := a.wallpapers.putBytes(plainURL, plainBuf.Bytes()); err != nil {
+			if _, err := a.wallpapers.PutBytes(plainURL, plainBuf.Bytes()); err != nil {
 				t.Fatal(err)
 			}
 
@@ -351,7 +352,7 @@ func TestAstraR2_3_ThirdCoverInterruptNoColorJump(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
+			a.wallpapers = wallpaperui.NewCache()
 			for _, item := range []struct {
 				u string
 				b []byte
@@ -360,12 +361,12 @@ func TestAstraR2_3_ThirdCoverInterruptNoColorJump(t *testing.T) {
 				{urlB, greenBPNG},
 				{urlC, blueCPNG},
 			} {
-				if _, err := a.wallpapers.putBytes("album:"+item.u, item.b); err != nil {
+				if _, err := a.wallpapers.PutBytes("album:"+item.u, item.b); err != nil {
 					t.Fatal(err)
 				}
 				if blur > 0 {
-					if ent, _ := a.wallpapers.getCached("album:" + item.u); ent != nil {
-						a.wallpapers.blurPair(ent, blur)
+					if ent, _ := a.wallpapers.GetCached("album:" + item.u); ent != nil {
+						a.wallpapers.BlurPair(ent, blur)
 					}
 				}
 			}
@@ -556,8 +557,8 @@ func TestAstraR2_4_RevisitWhileBlocked503DoesNotStickStaleCover(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(greenPNG)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes("album:"+urlB, greenPNG); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes("album:"+urlB, greenPNG); err != nil {
 				t.Fatal(err)
 			}
 
@@ -632,7 +633,7 @@ func TestAstraR2_4_RevisitWhileBlocked503DoesNotStickStaleCover(t *testing.T) {
 			finalPx := testPixel(t, tt, 620, 380)
 			if tc.retrySucceeds {
 				if int(finalPx.B)-int(finalPx.G) < 12 {
-					ent, errText := a.wallpapers.getCached("album:" + urlA)
+					ent, errText := a.wallpapers.GetCached("album:" + urlA)
 					t.Fatalf("revisited A stuck after blocked 503: px=%v attemptsA=%d hasEnt=%v err=%q", finalPx, attemptsA.Load(), ent != nil, errText)
 				}
 			} else {
@@ -658,13 +659,13 @@ func TestAstraR2_5_WallpaperCacheBoundedAuxiliaryMaps(t *testing.T) {
 	t.Parallel()
 
 	raw := encodeSolidPNG(t, color.RGBA{40, 120, 220, 255})
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 
 	for i := range 256 {
 		key := fmt.Sprintf("album:https://example.invalid/r2-5-ok-%d.png", i)
-		wc.clearError(key)
+		wc.ClearError(key)
 		done := make(chan struct{}, 1)
-		ent, _ := wc.getEntry(key, func(context.Context, string) ([]byte, error) {
+		ent, _ := wc.GetEntry(key, func(context.Context, string) ([]byte, error) {
 			return raw, nil
 		}, key, false, func() {
 			select {
@@ -683,8 +684,8 @@ func TestAstraR2_5_WallpaperCacheBoundedAuxiliaryMaps(t *testing.T) {
 
 	assertBoundedMaps := func(phase string) {
 		t.Helper()
-		wc.mu.Lock()
-		defer wc.mu.Unlock()
+		wc.Mu.Lock()
+		defer wc.Mu.Unlock()
 		rv := reflect.ValueOf(wc).Elem()
 		rt := rv.Type()
 		for i := range rt.NumField() {
@@ -700,7 +701,7 @@ func TestAstraR2_5_WallpaperCacheBoundedAuxiliaryMaps(t *testing.T) {
 	for i := range 256 {
 		key := fmt.Sprintf("album:https://example.invalid/r2-5-err-%d.png", i)
 		done := make(chan struct{}, 1)
-		ent, _ := wc.getEntry(key, func(context.Context, string) ([]byte, error) {
+		ent, _ := wc.GetEntry(key, func(context.Context, string) ([]byte, error) {
 			return nil, context.DeadlineExceeded
 		}, key, false, func() {
 			select {

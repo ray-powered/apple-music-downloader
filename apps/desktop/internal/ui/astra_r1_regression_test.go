@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -339,19 +340,19 @@ func TestAstraR3Wallpaper2DStratifiedLuminanceNoColumnAliasing(t *testing.T) {
 	}
 
 	a, _ := newTestApp(remoteSettings())
-	a.wallpapers = newWallpaperCache()
+	a.wallpapers = wallpaperui.NewCache()
 	const wallURL = "https://example.invalid/split-256.png"
-	if _, err := a.wallpapers.putBytes(wallURL, buf.Bytes()); err != nil {
+	if _, err := a.wallpapers.PutBytes(wallURL, buf.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	a.wallpapers.mu.Lock()
-	ent := a.wallpapers.entries[wallURL]
-	hasStats := ent != nil && ent.hasStats
+	a.wallpapers.Mu.Lock()
+	ent := a.wallpapers.Entries[wallURL]
+	hasStats := ent != nil && ent.HasStats
 	bright := style.Color{}
 	if ent != nil {
-		bright = ent.brightColor
+		bright = ent.BrightColor
 	}
-	a.wallpapers.mu.Unlock()
+	a.wallpapers.Mu.Unlock()
 	if !hasStats {
 		t.Fatal("expected wallpaper stats populated")
 	}

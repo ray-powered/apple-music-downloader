@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -215,7 +216,7 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 		{"data:image/png;base64,AAAA", false},
 		{"not-a-url", false},
 	} {
-		if got := isValidWallpaperURL(tc.raw); got != tc.want {
+		if got := wallpaperui.IsValidWallpaperURL(tc.raw); got != tc.want {
 			t.Fatalf("isValidWallpaperURL(%q) = %v, want %v", tc.raw, got, tc.want)
 		}
 	}

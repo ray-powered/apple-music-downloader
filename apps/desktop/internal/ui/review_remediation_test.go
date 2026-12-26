@@ -23,6 +23,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/db"
@@ -295,15 +296,15 @@ func TestWallpaperCacheMultiSubscriberAndRetryAfterFailure(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	url := srv.URL + "/bg.png"
 	sub1 := make(chan struct{}, 1)
 	sub2 := make(chan struct{}, 1)
 
-	wc.getEntry(url, nil, url, true, func() { sub1 <- struct{}{} })
+	wc.GetEntry(url, nil, url, true, func() { sub1 <- struct{}{} })
 	<-started
 	// Second mount subscribes while first fetch is still in flight.
-	wc.getEntry(url, nil, url, true, func() { sub2 <- struct{}{} })
+	wc.GetEntry(url, nil, url, true, func() { sub2 <- struct{}{} })
 	close(release)
 
 	for i, ch := range []chan struct{}{sub1, sub2} {
@@ -313,21 +314,21 @@ func TestWallpaperCacheMultiSubscriberAndRetryAfterFailure(t *testing.T) {
 			t.Fatalf("subscriber %d never notified for in-flight wallpaper fetch", i+1)
 		}
 	}
-	if ent, errText := wc.getCached(url); ent != nil || errText == "" {
+	if ent, errText := wc.GetCached(url); ent != nil || errText == "" {
 		t.Fatalf("expected failed fetch error recorded without caching entry: ent=%v err=%q", ent, errText)
 	}
 
 	// Clearing error (user re-entering/retrying URL) must retry and succeed!
-	wc.clearError(url)
+	wc.ClearError(url)
 	sub3 := make(chan struct{}, 1)
-	wc.getEntry(url, nil, url, true, func() { sub3 <- struct{}{} })
+	wc.GetEntry(url, nil, url, true, func() { sub3 <- struct{}{} })
 	select {
 	case <-sub3:
 	case <-time.After(3 * time.Second):
 		t.Fatal("retry fetch never completed")
 	}
-	if ent, errText := wc.getCached(url); !wc.hasImage(ent) || errText != "" {
-		t.Fatalf("expected retry to decode wallpaper cleanly: hasImage=%v err=%q", wc.hasImage(ent), errText)
+	if ent, errText := wc.GetCached(url); !wc.HasImage(ent) || errText != "" {
+		t.Fatalf("expected retry to decode wallpaper cleanly: hasImage=%v err=%q", wc.HasImage(ent), errText)
 	}
 }
 
@@ -349,7 +350,7 @@ func TestWallpaperPathValidationAndUploadGenRaceGuard(t *testing.T) {
 		{"/api/v1/themes/assets/../secret", false},
 		{"/api/v1/themes/assets/a?x=1", false},
 	} {
-		if got := isValidWallpaperURL(tc.raw); got != tc.want {
+		if got := wallpaperui.IsValidWallpaperURL(tc.raw); got != tc.want {
 			t.Fatalf("isValidWallpaperURL(%q) = %v, want %v", tc.raw, got, tc.want)
 		}
 	}
@@ -716,24 +717,24 @@ func TestDeletedCustomHookRecreateChoosingPresetPreservesNameEventsAndSkipEmpty(
 
 func TestWallpaperCacheAbandonedInFlightFailureDoesNotBlockRetry(t *testing.T) {
 	t.Parallel()
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	done := make(chan struct{})
 	release := make(chan struct{})
 	key := "https://example.org/image.png"
 
-	wc.getEntry(key, func(context.Context, string) ([]byte, error) {
+	wc.GetEntry(key, func(context.Context, string) ([]byte, error) {
 		<-release
 		return nil, context.DeadlineExceeded
 	}, key, false, func() { close(done) })
 
 	// User switches away while request is in flight -> clearError bumps errGen.
-	wc.clearError(key)
+	wc.ClearError(key)
 	close(release)
 	<-done
 
 	// Returning to the URL must not see a stale cached failure and must retry.
 	retried := make(chan struct{})
-	_, msg := wc.getEntry(key, func(context.Context, string) ([]byte, error) {
+	_, msg := wc.GetEntry(key, func(context.Context, string) ([]byte, error) {
 		close(retried)
 		return nil, nil
 	}, key, false, nil)

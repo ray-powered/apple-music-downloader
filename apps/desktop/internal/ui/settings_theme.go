@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/themes"
 )
@@ -856,7 +857,7 @@ func (a *App) themeStudio(c *ui.Context) {
 						// Re-validate preserved draft input when returning to Image
 						// mode so an invalid URL never lingers without its inline
 						// validation error while keeping typed text editable.
-						if u := strings.TrimSpace(ed.bgURLSig.Peek()); u != "" && !isValidWallpaperURL(u) {
+						if u := strings.TrimSpace(ed.bgURLSig.Peek()); u != "" && !wallpaperui.IsValidWallpaperURL(u) {
 							ed.bgURLErr = locales.SettingsThemeInvalidURL()
 							bg.ImageURL = ""
 						}
@@ -886,7 +887,7 @@ func (a *App) themeStudio(c *ui.Context) {
 									ed.uploading = false
 									bg := ed.ensureBackground()
 									if prev := bg.ImageURL; prev != "" && a.wallpapers != nil {
-										a.wallpapers.clearError(prev)
+										a.wallpapers.ClearError(prev)
 									}
 									bg.AssetID = ""
 									bg.ImageURL = ""
@@ -922,16 +923,16 @@ func (a *App) themeStudio(c *ui.Context) {
 								u := strings.TrimSpace(ed.bgURLSig.Peek())
 								if a.wallpapers != nil {
 									if bg.ImageURL != "" {
-										a.wallpapers.clearError(bg.ImageURL)
+										a.wallpapers.ClearError(bg.ImageURL)
 									}
 									if u != "" {
-										a.wallpapers.clearError(u)
+										a.wallpapers.ClearError(u)
 										if strings.HasPrefix(u, "/api/v1/themes/assets/") && a.Store != nil && a.Store.Client() != nil {
-											a.wallpapers.clearError(strings.TrimRight(a.Store.Client().Base(), "/") + u)
+											a.wallpapers.ClearError(strings.TrimRight(a.Store.Client().Base(), "/") + u)
 										}
 									}
 								}
-								if u != "" && !isValidWallpaperURL(u) {
+								if u != "" && !wallpaperui.IsValidWallpaperURL(u) {
 									ed.bgURLErr = locales.SettingsThemeInvalidURL()
 									bg.ImageURL = ""
 									bg.AssetID = ""
@@ -1192,9 +1193,9 @@ func (a *App) chooseAndUploadWallpaper(c *ui.Context) {
 			ed.bgURLSig.Set("")
 			a.setWallpaperErr("", "")
 			if a.wallpapers == nil {
-				a.wallpapers = newWallpaperCache()
+				a.wallpapers = wallpaperui.NewCache()
 			}
-			a.wallpapers.getEntryFromBytes(a.Store.ThemeAssetURL(meta.AssetID), data, ThemeBackgroundBlurFor(&ed.draft, targetDark) <= 0, func() {
+			a.wallpapers.GetEntryFromBytes(a.Store.ThemeAssetURL(meta.AssetID), data, ThemeBackgroundBlurFor(&ed.draft, targetDark) <= 0, func() {
 				c.Post(func() { bumpSignal(a.sig.revWallpaper) })
 			})
 			bumpSignal(a.sig.revThemeDraft)
@@ -1206,7 +1207,7 @@ func (a *App) chooseAndUploadWallpaper(c *ui.Context) {
 func (a *App) saveThemeEditorDraft() {
 	ed := a.ensureThemeEditor()
 	if curBG := ed.draft.BackgroundFor(ed.previewSide != "light"); curBG != nil && curBG.Mode == "image" {
-		if u := strings.TrimSpace(ed.bgURLSig.Peek()); u != "" && !isValidWallpaperURL(u) {
+		if u := strings.TrimSpace(ed.bgURLSig.Peek()); u != "" && !wallpaperui.IsValidWallpaperURL(u) {
 			ed.bgURLErr = locales.SettingsThemeInvalidURL()
 			ed.statusMsg = locales.SettingsThemeInvalidURL()
 			ed.statusErr = true

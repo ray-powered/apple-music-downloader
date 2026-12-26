@@ -17,20 +17,6 @@ import (
 // shortcutLabel names the field's shortcut as the platform writes it.
 var shortcutLabel = map[bool]string{true: "⌘L", false: "Ctrl L"}[runtime.GOOS == "darwin"]
 
-// The main window's columns, in DIPs.
-const (
-	// sidebarWidth is the sidebar's width.
-	sidebarWidth = 232
-	// compactContent is the page width below which the pages use their
-	// compact layout (the 820×560 board with the sidebar open).
-	compactContent = 768
-	// sidebarFits is the narrowest window the sidebar stays open in by
-	// itself; a narrower one closes it until the user opens it there.
-	sidebarFits = sidebarWidth + compactContent
-	// sidebarSlide is how long the sidebar takes to open or close.
-	sidebarSlide = 200 * time.Millisecond
-)
-
 // WatchChrome runs fn whenever theme, sidebar visibility, setup containment, or
 // UI locale changes so the host window can sync native appearance and menus.
 func (a *App) WatchChrome(fn func()) {

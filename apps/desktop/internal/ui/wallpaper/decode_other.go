@@ -1,10 +1,12 @@
 //go:build !js
 
-package ui
+package wallpaper
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+)
 
-func decodeWallpaperEntry(raw []byte, needFull bool) (*wallpaperEntry, error) {
+func DecodeWallpaperEntry(raw []byte, needFull bool) (*Entry, error) {
 	return decodeWallpaperEntryGo(raw, needFull)
 }
 

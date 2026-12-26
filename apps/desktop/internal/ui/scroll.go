@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -231,27 +232,27 @@ func (a *App) glassTintSurface(el ui.Element, tint func() s.Color) {
 			active = true
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
 				ws := a.wallpaperPresented
-				if ws.ready && ws.settled {
+				if ws.Ready && ws.Settled {
 					rootRect := c.Root().LayoutBounds()
 					if rootRect.W <= 0 || rootRect.H <= 0 {
 						rootRect = r
 					}
-					texMap := coverTexMap(rootRect, ws.hi)
+					texMap := wallpaperui.CoverTexMap(rootRect, ws.Hi)
 					panelTint := curTint
 					if th := p.Theme(); th != nil {
 						panelTint = th.Resolve(curTint)
 					}
 					isSharp := float32(0)
-					imgs := [4]*ui.Bitmap{ws.hi, ws.lo}
-					if ws.isSharp {
+					imgs := [4]*ui.Bitmap{ws.Hi, ws.Lo}
+					if ws.IsSharp {
 						isSharp = 1
-						imgs = [4]*ui.Bitmap{ws.hi}
+						imgs = [4]*ui.Bitmap{ws.Hi}
 					}
 					directVals.
 						Vec2(wefStripOrigin, r.X-rootRect.X, r.Y-rootRect.Y).
 						Vec4(wefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
-						Color(wefGround, ws.ground).
-						Color(wefVeil, ws.veil).
+						Color(wefGround, ws.Ground).
+						Color(wefVeil, ws.Veil).
 						Color(wefPanelTint, panelTint).
 						Float(wefIsSharp, isSharp).
 						Float(wefIsBottom, -1).
@@ -551,12 +552,12 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 		}
 		if isWall && !ui.Untrack(c.PreparingGPU) {
 			ws := a.wallpaperPresented
-			if ws.ready && ws.settled {
+			if ws.Ready && ws.Settled {
 				rootRect := c.Root().LayoutBounds()
 				if rootRect.W <= 0 || rootRect.H <= 0 {
 					rootRect = r
 				}
-				texMap := coverTexMap(rootRect, ws.hi)
+				texMap := wallpaperui.CoverTexMap(rootRect, ws.Hi)
 				var panelTint s.Color
 				if inPanel {
 					if th := p.Theme(); th != nil {
@@ -566,10 +567,10 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 					}
 				}
 				isSharp := float32(0)
-				imgs := [4]*ui.Bitmap{ws.hi, ws.lo}
-				if ws.isSharp {
+				imgs := [4]*ui.Bitmap{ws.Hi, ws.Lo}
+				if ws.IsSharp {
 					isSharp = 1
-					imgs = [4]*ui.Bitmap{ws.hi}
+					imgs = [4]*ui.Bitmap{ws.Hi}
 				}
 				drawStrip := func(vals **shader.Values, strip ui.Rect, isBottom float32) {
 					if *vals == nil {
@@ -578,8 +579,8 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 					(*vals).
 						Vec2(wefStripOrigin, strip.X-rootRect.X, strip.Y-rootRect.Y).
 						Vec4(wefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
-						Color(wefGround, ws.ground).
-						Color(wefVeil, ws.veil).
+						Color(wefGround, ws.Ground).
+						Color(wefVeil, ws.Veil).
 						Color(wefPanelTint, panelTint).
 						Float(wefIsSharp, isSharp).
 						Float(wefIsBottom, isBottom).
@@ -646,7 +647,7 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 		if wall {
 			presRev = a.sig.revWallpaperPresented.Get()
 			rsz = rootSize.Get()
-			wallSettled = a.wallpaperPresented.settled
+			wallSettled = a.wallpaperPresented.Settled
 			usingGlass = a.scrollUsesWallpaperGlass(c, cards)
 			if opacity == nil {
 				_ = a.sig.fly.Get()
@@ -668,7 +669,7 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 		dark := ui.Untrack(func() bool { return a.isDark(c) })
 		wall := ThemeHasWallpaperFor(a.activeThemeDef(), dark)
 		flying := wall && opacity == nil && (a.fly.moving || a.artistFly.moving)
-		wallSettled := wall && a.wallpaperPresented.settled
+		wallSettled := wall && a.wallpaperPresented.Settled
 		usingGlass := wall && ui.Untrack(func() bool { return a.scrollUsesWallpaperGlass(c, cards) })
 		canShow := a.sig.edgeFades.Peek() && ((wall && wallSettled && !flying && !usingGlass) || (!wall && solidOK))
 		var nextBG s.Color
@@ -717,7 +718,7 @@ func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid,
 		dark := ui.Untrack(func() bool { return a.isDark(c) })
 		wall := ThemeHasWallpaperFor(a.activeThemeDef(), dark)
 		flying := flyingMemo()
-		wallSettled := wall && a.wallpaperPresented.settled
+		wallSettled := wall && a.wallpaperPresented.Settled
 		overlayHandles := hasOverlay && ((wall && wallSettled) || (!wall && solid))
 		skipEdgeFade := overlayHandles || ((runtime.GOOS == "js" || wall) && flying)
 		var fx *shader.Shader

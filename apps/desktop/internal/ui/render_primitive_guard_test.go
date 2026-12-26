@@ -74,9 +74,9 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"widgets/cover.go", "Element.Effect"}:    1, // host-supplied coverClip pass-through
 
 		// --- Element.Cache (retained GPU offscreen bitmap) ---
-		{"ui/player_motion.go", "Element.Cache"}: 1, // queuePane ClearType consistency at rest
-		{"ui/wallpaper.go", "Element.Cache"}:     2, // settled blurred wallpaper only (fades draw direct float32 shader)
-		{"widgets/backdrop.go", "Element.Cache"}: 2, // static opaque radial glow layer (invalidated only on palette change)
+		{"ui/player_motion.go", "Element.Cache"}:   1, // queuePane ClearType consistency at rest
+		{"ui/wallpaper/layer.go", "Element.Cache"}: 2, // settled blurred wallpaper only (fades draw direct float32 shader)
+		{"widgets/backdrop.go", "Element.Cache"}:   2, // static opaque radial glow layer (invalidated only on palette change)
 
 		// --- fadeEdges / scrollArea / scrollPane (non-solid scroll FBO audit) ---
 		{"ui/hooks.go", "fadeEdges"}:        1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
@@ -91,18 +91,33 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		// --- MustCompileBackdrop (backdrop-sampling fragment shaders) ---
 		{"ui/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
 		{"ui/scroll.go", "MustCompileBackdrop"}:          2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
-		{"ui/wallpaper.go", "MustCompileBackdrop"}:       1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
+		{"ui/wallpaper/layer.go", "MustCompileBackdrop"}: 1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
 		{"widgets/glow.go", "MustCompileBackdrop"}:       2, // glowOverBackdrop & feather (wallpaper ambient glow)
 		{"widgets/prism_glow.go", "MustCompileBackdrop"}: 1, // setup wizard prism backdrop (one-time onboarding)
 		{"widgets/shadow.go", "MustCompileBackdrop"}:     1, // softShadowBackdrop (wallpaper/radial-glow only; solid themes use 0-FBO softShadowSolid)
 	}
 
-	dirs := []struct {
+	type sourceDir struct {
 		prefix string
 		path   string
-	}{
-		{"ui", "."},
-		{"widgets", filepath.Join("..", "widgets")},
+	}
+	dirs := []sourceDir{{"widgets", filepath.Join("..", "widgets")}}
+	// Analyze each package separately. Native guard names are package-local.
+	err := filepath.WalkDir(".", func(path string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !e.IsDir() {
+			return nil
+		}
+		if e.Name() == "fonts" || e.Name() == "testdata" {
+			return filepath.SkipDir
+		}
+		dirs = append(dirs, sourceDir{filepath.ToSlash(filepath.Join("ui", path)), path})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	found := map[siteKey]int{}

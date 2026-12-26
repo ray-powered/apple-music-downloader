@@ -17,6 +17,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/themes"
@@ -49,14 +50,14 @@ func TestCommit2LightAlbumGlassAndWallpaperCanvasContrast(t *testing.T) {
 	ag := BuiltinThemeByID("album-glass")
 	tokLight := CompileTokens(ag, false, s.Color{})
 	blackEnt := &wallpaperEntry{
-		hasStats:    true,
-		avgColor:    s.RGB(8, 8, 10),
-		darkColor:   s.RGB(4, 4, 6),
-		brightColor: s.RGB(18, 18, 22),
+		HasStats:    true,
+		AvgColor:    s.RGB(8, 8, 10),
+		DarkColor:   s.RGB(4, 4, 6),
+		BrightColor: s.RGB(18, 18, 22),
 	}
 	baseDim := ThemeBackgroundDim(ag, false)
-	effDim := adaptiveAlbumVeilDim(baseDim, blackEnt, &tokLight)
-	effCanvas := blackEnt.darkColor.Mix(tokLight.Ground.Alpha(1), effDim)
+	effDim := wallpaperui.AdaptiveAlbumVeilDim(baseDim, blackEnt, &tokLight)
+	effCanvas := blackEnt.DarkColor.Mix(tokLight.Ground.Alpha(1), effDim)
 	if ratio := Contrast(tokLight.Fg, effCanvas); ratio < 4.5 {
 		t.Fatalf("light album-glass over dark cover contrast = %.2f < 4.5 (dim=%.2f)", ratio, effDim)
 	}
@@ -64,7 +65,7 @@ func TestCommit2LightAlbumGlassAndWallpaperCanvasContrast(t *testing.T) {
 	// Theme Studio contrast calculation must reflect actual wallpaper luminance
 	// and veil dim rather than ignoring the wallpaper and reporting 16.4:1.
 	a, _ := newTestApp(remoteSettings())
-	a.wallpapers = newWallpaperCache()
+	a.wallpapers = wallpaperui.NewCache()
 	whiteImg := image.NewRGBA(image.Rect(0, 0, 16, 16))
 	for y := range 16 {
 		for x := range 16 {
@@ -76,7 +77,7 @@ func TestCommit2LightAlbumGlassAndWallpaperCanvasContrast(t *testing.T) {
 		t.Fatal(err)
 	}
 	const wallURL = "https://example.invalid/white-wall.png"
-	if _, err := a.wallpapers.putBytes(wallURL, buf.Bytes()); err != nil {
+	if _, err := a.wallpapers.PutBytes(wallURL, buf.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 

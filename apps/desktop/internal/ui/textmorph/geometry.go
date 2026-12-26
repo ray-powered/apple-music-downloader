@@ -13,7 +13,7 @@ type FlightPart int
 // or a cover's corner radius; a text's or a tag's color, a text's widest
 // line, and build, which builds it again (flightCopies); whether a tag is
 // gilt, and whether it is a tile's glass hint rather than a tag; a cover's
-// Tone (widgets.Cover's Color), dim and how much of a hero cover's shadow
+// tone (widgets.Cover's Color), dim and how much of a hero cover's shadow
 // it drops, which the page's cover takes on its way (flySourceCover).
 type FlightSrc struct {
 	Box        ui.Rect

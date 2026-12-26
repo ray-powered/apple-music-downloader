@@ -22,6 +22,7 @@ import (
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -108,9 +109,9 @@ func TestCustomThemeLiveSwitchAndWallpaperRender(t *testing.T) {
 		Dim:     &dim,
 	}
 	if a.wallpapers == nil {
-		a.wallpapers = newWallpaperCache()
+		a.wallpapers = wallpaperui.NewCache()
 	}
-	if _, err := a.wallpapers.putBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
+	if _, err := a.wallpapers.PutBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
 		t.Fatalf("putBytes: %v", err)
 	}
 	bumpSignal(a.sig.revThemeDraft)
@@ -167,8 +168,8 @@ func TestCustomWallpaperPreservedAcrossAlbumGrowHeroFlightAndAlbumGlass(t *testi
 	if assetID == "" {
 		t.Fatal("UploadThemeAsset returned empty assetID")
 	}
-	a.wallpapers = newWallpaperCache()
-	if _, err := a.wallpapers.putBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
+	a.wallpapers = wallpaperui.NewCache()
+	if _, err := a.wallpapers.PutBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
 		t.Fatalf("putBytes: %v", err)
 	}
 
@@ -346,10 +347,10 @@ func TestCustomWallpaperPreservedAcrossAlbumGrowHeroFlightAndAlbumGlass(t *testi
 		t.Helper()
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
-			a.wallpapers.mu.Lock()
-			ent := a.wallpapers.entries[key]
-			a.wallpapers.mu.Unlock()
-			if ent != nil && ent.loaded {
+			a.wallpapers.Mu.Lock()
+			ent := a.wallpapers.Entries[key]
+			a.wallpapers.Mu.Unlock()
+			if ent != nil && ent.Loaded {
 				return
 			}
 			time.Sleep(5 * time.Millisecond)
@@ -460,21 +461,21 @@ func TestBlurredWallpaperPreservesFractionalLevels(t *testing.T) {
 			src[o], src[o+1], src[o+2] = v*0.7, v*0.95, v
 		}
 	}
-	pair := buildBlur16(src, gw, gh, 26)
+	pair := wallpaperui.BuildBlur16(src, gw, gh, 26)
 	veil := s.Hex("#0e1017").Alpha(0.56)
-	vals := wallpaperBlur16Shader.NewValues().
-		Color(wallpaperBlur16Veil, veil).
-		Float(wallpaperBlur16PrevWeight, 0).
-		Float(wallpaperBlur16CurrWeight, 1)
+	vals := wallpaperui.WallpaperBlur16Shader.NewValues().
+		Color(wallpaperui.WallpaperBlur16Veil, veil).
+		Float(wallpaperui.WallpaperBlur16PrevWeight, 0).
+		Float(wallpaperui.WallpaperBlur16CurrWeight, 1)
 
 	tt := ui.NewTester(func() {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
-			m := coverTexMap(r, pair.hi)
-			vals.Vec4(wallpaperBlur16PrevMap, m[0], m[1], m[2], m[3]).
-				Vec4(wallpaperBlur16CurrMap, m[0], m[1], m[2], m[3])
-			wallpaperBlur16Shader.Draw(p, r, shader.Options{
+			m := wallpaperui.CoverTexMap(r, pair.Hi)
+			vals.Vec4(wallpaperui.WallpaperBlur16PrevMap, m[0], m[1], m[2], m[3]).
+				Vec4(wallpaperui.WallpaperBlur16CurrMap, m[0], m[1], m[2], m[3])
+			wallpaperui.WallpaperBlur16Shader.Draw(p, r, shader.Options{
 				Values: vals,
-				Images: [4]*ui.Bitmap{pair.hi, pair.lo, pair.hi, pair.lo},
+				Images: [4]*ui.Bitmap{pair.Hi, pair.Lo, pair.Hi, pair.Lo},
 			})
 		})
 	}, 400, 128)
@@ -571,9 +572,9 @@ func TestWallpaperLazyFullDecodeOnZeroBlur(t *testing.T) {
 	}
 	raw := buf.Bytes()
 
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	readyCh := make(chan struct{}, 2)
-	_, _ = wc.getEntry("lazy-wall", func(_ context.Context, _ string) ([]byte, error) {
+	_, _ = wc.GetEntry("lazy-wall", func(_ context.Context, _ string) ([]byte, error) {
 		return raw, nil
 	}, "lazy-wall", false, func() { readyCh <- struct{}{} })
 	select {
@@ -582,30 +583,30 @@ func TestWallpaperLazyFullDecodeOnZeroBlur(t *testing.T) {
 		t.Fatal("timed out waiting for lazy wallpaper thumbnail decode")
 	}
 
-	ent, errMsg := wc.getEntry("lazy-wall", nil, "lazy-wall", false, nil)
-	if errMsg != "" || !wc.hasImage(ent) {
+	ent, errMsg := wc.GetEntry("lazy-wall", nil, "lazy-wall", false, nil)
+	if errMsg != "" || !wc.HasImage(ent) {
 		t.Fatalf("expected thumbnail-ready entry, got ent=%v err=%q", ent, errMsg)
 	}
-	if wc.entryBitmap(ent) != nil {
+	if wc.EntryBitmap(ent) != nil {
 		t.Fatal("expected bmp to stay nil until blur == 0 requests full-res decode")
 	}
-	if pair := wc.blurPair(ent, 8); pair == nil || pair.hi == nil || pair.lo == nil {
+	if pair := wc.BlurPair(ent, 8); pair == nil || pair.Hi == nil || pair.Lo == nil {
 		t.Fatal("expected blurPair to build from compact float thumbnail")
 	}
 
 	fullCh := make(chan struct{}, 1)
-	wc.ensureFull(ent, func() { fullCh <- struct{}{} })
+	wc.EnsureFull(ent, func() { fullCh <- struct{}{} })
 	select {
 	case <-fullCh:
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for lazy full-res bitmap decode")
 	}
-	if wc.entryBitmap(ent) == nil {
+	if wc.EntryBitmap(ent) == nil {
 		t.Fatal("expected full-res bmp after ensureFull")
 	}
-	wc.mu.Lock()
-	rawCleared := len(ent.raw) == 0
-	wc.mu.Unlock()
+	wc.Mu.Lock()
+	rawCleared := len(ent.Raw) == 0
+	wc.Mu.Unlock()
 	if !rawCleared {
 		t.Fatal("expected raw bytes to be released after full-res decode")
 	}
@@ -1294,8 +1295,8 @@ func TestSharpWallpaperDimTransmission(t *testing.T) {
 			src.SetRGBA(x, y, color.RGBA{50, 52, uint8(56 + x/64), 255})
 		}
 	}
-	a.wallpapers = newWallpaperCache()
-	a.wallpapers.entries[th.Background.ImageURL] = &wallpaperEntry{bmp: ui.NewBitmap(src), loaded: true}
+	a.wallpapers = wallpaperui.NewCache()
+	a.wallpapers.Entries[th.Background.ImageURL] = &wallpaperEntry{Bmp: ui.NewBitmap(src), Loaded: true}
 	tt := ui.NewTester(a.wallpaperLayer, 128, 48)
 	t.Cleanup(tt.Close)
 	tt.Frame()

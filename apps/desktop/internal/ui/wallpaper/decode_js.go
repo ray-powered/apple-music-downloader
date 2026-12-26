@@ -1,6 +1,6 @@
 //go:build js
 
-package ui
+package wallpaper
 
 import (
 	"crypto/sha256"
@@ -14,7 +14,7 @@ const wallpaperMaxSideJS = 1920
 
 // Keep only a thumbnail while blur is on. If the user later lowers blur to 0,
 // ensureFull re-fetches the image on demand instead of pinning raw bytes in RAM.
-func decodeWallpaperEntry(raw []byte, needFull bool) (*wallpaperEntry, error) {
+func DecodeWallpaperEntry(raw []byte, needFull bool) (*Entry, error) {
 	if err := validateWallpaperDimensions(raw); err != nil {
 		return nil, err
 	}
@@ -32,13 +32,13 @@ func decodeWallpaperEntry(raw []byte, needFull bool) (*wallpaperEntry, error) {
 		return decodeWallpaperEntryGo(raw, needFull)
 	}
 	sw, sh := small.Rect.Dx(), small.Rect.Dy()
-	entry := &wallpaperEntry{
-		small:     rgbaBytesToFloatRGB(small.Pix, sw, sh),
-		sw:        sw,
-		sh:        sh,
+	entry := &Entry{
+		Small:     rgbaBytesToFloatRGB(small.Pix, sw, sh),
+		Sw:        sw,
+		Sh:        sh,
 		rawDigest: sha256.Sum256(raw),
 		hasDigest: true,
-		loaded:    true,
+		Loaded:    true,
 	}
 	populateWallpaperStats(entry)
 	if needFull {
@@ -46,7 +46,7 @@ func decodeWallpaperEntry(raw []byte, needFull bool) (*wallpaperEntry, error) {
 		if err != nil {
 			return decodeWallpaperEntryGo(raw, true)
 		}
-		entry.bmp = ui.NewBitmap(full)
+		entry.Bmp = ui.NewBitmap(full)
 	}
 	return entry, nil
 }

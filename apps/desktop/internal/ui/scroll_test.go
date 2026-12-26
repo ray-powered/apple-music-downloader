@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/mode"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/client"
 	"amdl/internal/testwait"
 	"amdl/internal/themes"
@@ -304,23 +305,23 @@ func colorDeltaMax(a, b color.RGBA) int {
 // ensureFull concurrently rebuilds ent.small and ent.blurred under -race.
 func TestWallpaperPeekBlurConcurrentWithEnsureFull(t *testing.T) {
 	t.Parallel()
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	raw := solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255})
 	const u = "https://example.invalid/race.png"
 	for range 120 {
-		e := &wallpaperEntry{small: []float32{1, 0, 0}, sw: 1, sh: 1, loaded: true, raw: raw}
-		wc.mu.Lock()
-		wc.putLocked(u, e)
-		wc.mu.Unlock()
+		e := &wallpaperEntry{Small: []float32{1, 0, 0}, Sw: 1, Sh: 1, Loaded: true, Raw: raw}
+		wc.Mu.Lock()
+		wc.PutLocked(u, e)
+		wc.Mu.Unlock()
 		done := make(chan struct{})
-		wc.ensureFull(e, func() { close(done) })
+		wc.EnsureFull(e, func() { close(done) })
 		for {
 			select {
 			case <-done:
 				goto next
 			default:
-				_ = wc.hasSmall(e)
-				_ = wc.peekBlur(e, 12)
+				_ = wc.HasSmall(e)
+				_ = wc.PeekBlur(e, 12)
 				runtime.Gosched()
 			}
 		}
@@ -354,19 +355,19 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft = BuiltinThemeByID("album-glass").Clone()
 		a.Store.Search.Album.Album.ArtworkURL = urlA
 		a.sig.screen.Set(ScreenAlbum)
-		a.wallpapers = newWallpaperCache()
+		a.wallpapers = wallpaperui.NewCache()
 		norm, _ := artKey(urlA, 600)
 		cacheKey := "album:" + urlA
 		if norm != "" {
 			cacheKey = "album:" + norm
 		}
 		raw := solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255})
-		ent, err := decodeWallpaperEntry(raw, true)
+		ent, err := wallpaperui.DecodeWallpaperEntry(raw, true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.wallpapers.putLocked(cacheKey, ent)
-		a.wallpapers.blurPair(ent, ThemeBackgroundBlur(&ed.draft))
+		a.wallpapers.PutLocked(cacheKey, ent)
+		a.wallpapers.BlurPair(ent, ThemeBackgroundBlur(&ed.draft))
 		a.sig.edgeFades.Set(true)
 
 		tt := ui.NewTester(func() {
@@ -387,7 +388,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		for range 5 {
 			tt.Advance(30 * time.Millisecond)
 		}
-		if !a.wallpaperPresented.ready || !a.wallpaperPresented.settled {
+		if !a.wallpaperPresented.Ready || !a.wallpaperPresented.Settled {
 			t.Fatalf("expected authoritative presentedWallpaper ready & settled for Album Glass, got %+v", a.wallpaperPresented)
 		}
 		// Trigger active scroll so scrollPane hands off to zero-FBO wallpaperEdgeFade strip.
@@ -415,7 +416,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
-		a.wallpapers = newWallpaperCache()
+		a.wallpapers = wallpaperui.NewCache()
 		for _, pair := range []struct {
 			u string
 			c color.RGBA
@@ -423,11 +424,11 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			{urlA, color.RGBA{0, 0, 255, 255}},
 			{urlB, color.RGBA{255, 0, 0, 255}},
 		} {
-			ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, pair.c), true)
+			ent, err := wallpaperui.DecodeWallpaperEntry(solidTestWallpaperPNG(t, pair.c), true)
 			if err != nil {
 				t.Fatal(err)
 			}
-			a.wallpapers.putLocked(pair.u, ent)
+			a.wallpapers.PutLocked(pair.u, ent)
 		}
 		a.sig.edgeFades.Set(true)
 
@@ -451,7 +452,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		bumpSignal(a.sig.revThemeDraft)
 		tt.Frame()
 		tt.Advance(60 * time.Millisecond)
-		if a.wallpaperPresented.settled {
+		if a.wallpaperPresented.Settled {
 			t.Fatal("expected wallpaperPresented.settled == false mid-crossfade")
 		}
 		mid := testImage(t, tt)
@@ -460,7 +461,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			t.Fatalf("mid-crossfade edge %v diverged from live blended wallpaper %v (delta=%d)", edgeMid, outMid, d)
 		}
 		tt.Advance(time.Second)
-		if !a.wallpaperPresented.settled || !a.wallpaperPresented.ready {
+		if !a.wallpaperPresented.Settled || !a.wallpaperPresented.Ready {
 			t.Fatalf("expected settled & ready after crossfade, got %+v", a.wallpaperPresented)
 		}
 		settled := testImage(t, tt)
@@ -484,12 +485,12 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
-		a.wallpapers = newWallpaperCache()
-		ent, err := decodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
+		a.wallpapers = wallpaperui.NewCache()
+		ent, err := wallpaperui.DecodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.wallpapers.putLocked(urlA, ent)
+		a.wallpapers.PutLocked(urlA, ent)
 		a.sig.edgeFades.Set(true)
 
 		st := ui.NewScrollState()
@@ -515,7 +516,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			tt.Advance(20 * time.Millisecond)
 			return a.wallpaperPresented
 		}, func(ws presentedWallpaper) bool {
-			return ws.ready && !ws.isSharp
+			return ws.Ready && !ws.IsSharp
 		})
 		im := testImage(t, tt)
 		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(105, 99)
@@ -537,12 +538,12 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
-		a.wallpapers = newWallpaperCache()
-		ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{}), true)
+		a.wallpapers = wallpaperui.NewCache()
+		ent, err := wallpaperui.DecodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{}), true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.wallpapers.putLocked(urlA, ent)
+		a.wallpapers.PutLocked(urlA, ent)
 		a.sig.edgeFades.Set(true)
 
 		st := ui.NewScrollState()
@@ -581,12 +582,12 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
-		a.wallpapers = newWallpaperCache()
-		ent, err := decodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}), true)
+		a.wallpapers = wallpaperui.NewCache()
+		ent, err := wallpaperui.DecodeWallpaperEntry(solidTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}), true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.wallpapers.putLocked(urlA, ent)
+		a.wallpapers.PutLocked(urlA, ent)
 		a.sig.edgeFades.Set(true)
 
 		st := ui.NewScrollState()
@@ -625,12 +626,12 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		ed.draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
-		a.wallpapers = newWallpaperCache()
-		ent, err := decodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
+		a.wallpapers = wallpaperui.NewCache()
+		ent, err := wallpaperui.DecodeWallpaperEntry(splitTestWallpaperPNG(t, color.RGBA{0, 0, 255, 255}, color.RGBA{255, 0, 0, 255}), true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.wallpapers.putLocked(urlA, ent)
+		a.wallpapers.PutLocked(urlA, ent)
 		a.sig.edgeFades.Set(true)
 
 		st := ui.NewScrollState()

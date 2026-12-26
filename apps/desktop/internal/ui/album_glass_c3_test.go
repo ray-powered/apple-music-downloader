@@ -14,6 +14,7 @@ import (
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 	"amdl/internal/themes"
@@ -70,7 +71,7 @@ func TestAlbumGlassPlaybackPriorityAndClearFadeOut(t *testing.T) {
 				Body:       io.NopCloser(bytes.NewReader(body)),
 			}, nil
 		}))
-		a.wallpapers = newWallpaperCache()
+		a.wallpapers = wallpaperui.NewCache()
 		for _, pair := range []struct {
 			u string
 			b []byte
@@ -79,7 +80,7 @@ func TestAlbumGlassPlaybackPriorityAndClearFadeOut(t *testing.T) {
 			{blueURL, bluePNG},
 			{greenURL, greenPNG},
 		} {
-			if _, err := a.wallpapers.putBytes("album:"+pair.u, pair.b); err != nil {
+			if _, err := a.wallpapers.PutBytes("album:"+pair.u, pair.b); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -286,15 +287,15 @@ func TestAlbumGlassLightFrostedSidebarAndDarkBrightCoverProtection(t *testing.T)
 			t.Fatalf("%s: base SidebarBg opacity = %.3f, want airy frosted range [%.2f, %.2f]", tc.name, baseOp, tc.minOp, tc.maxOp)
 		}
 		ent := &wallpaperEntry{
-			hasStats:    true,
-			avgColor:    tc.worstCover,
-			topAvgColor: tc.worstCover,
-			brightColor: tc.worstCover,
-			darkColor:   tc.worstCover,
+			HasStats:    true,
+			AvgColor:    tc.worstCover,
+			TopAvgColor: tc.worstCover,
+			BrightColor: tc.worstCover,
+			DarkColor:   tc.worstCover,
 		}
 		baseDim := ThemeBackgroundDim(ag, tc.dark)
-		effDim := adaptiveAlbumVeilDim(baseDim, ent, &tok)
-		ground := opaqueColor(tok.Ground)
+		effDim := wallpaperui.AdaptiveAlbumVeilDim(baseDim, ent, &tok)
+		ground := wallpaperui.OpaqueColor(tok.Ground)
 		canvas := tc.worstCover.Mix(ground, effDim)
 
 		// Verify canvas primary/muted text, wash cards, and status badges meet >= 4.5:1.
@@ -312,21 +313,21 @@ func TestAlbumGlassLightFrostedSidebarAndDarkBrightCoverProtection(t *testing.T)
 			{"Accent@AccentSoft", tok.Accent, tok.AccentSoft},
 		}
 		for _, cp := range canvasPairs {
-			if Contrast(opaqueColor(cp.fg), compositeOver(ground, cp.overlay)) < 4.5 {
+			if Contrast(wallpaperui.OpaqueColor(cp.fg), wallpaperui.CompositeOver(ground, cp.overlay)) < 4.5 {
 				continue
 			}
-			if ratio := Contrast(opaqueColor(cp.fg), compositeOver(canvas, cp.overlay)); ratio < 4.5 {
+			if ratio := Contrast(wallpaperui.OpaqueColor(cp.fg), wallpaperui.CompositeOver(canvas, cp.overlay)); ratio < 4.5 {
 				t.Errorf("%s (%s): canvas %s contrast = %.2f < 4.5 (effDim=%.3f, canvas=%v)", tc.name, tc.coverLabel, cp.label, ratio, effDim, canvas)
 			}
 		}
 
 		// Verify main sidebar keeps airy frosted opacity and passes >= 4.5:1 for
 		// nav text, selected pill (Track), mini-player / server card (Wash), and status pills.
-		sbOp := adaptiveSidebarGlassOpacity(baseOp, ent, effDim, &tok)
+		sbOp := wallpaperui.AdaptiveSidebarGlassOpacity(baseOp, ent, effDim, &tok)
 		if sbOp > baseOp+0.02 {
 			t.Errorf("%s: Album Glass sidebar unexpectedly thickened from %.3f to %.3f", tc.name, baseOp, sbOp)
 		}
-		sbOpaque := opaqueColor(tok.SidebarBg)
+		sbOpaque := wallpaperui.OpaqueColor(tok.SidebarBg)
 		sbComp := canvas.Mix(sbOpaque, sbOp)
 		for _, sp := range []struct {
 			label   string
@@ -341,10 +342,10 @@ func TestAlbumGlassLightFrostedSidebarAndDarkBrightCoverProtection(t *testing.T)
 			{"Warn@Wash", tok.Warn, tok.Wash},
 			{"Bad@Wash", tok.Bad, tok.Wash},
 		} {
-			if Contrast(opaqueColor(sp.fg), compositeOver(sbOpaque, sp.overlay)) < 4.5 {
+			if Contrast(wallpaperui.OpaqueColor(sp.fg), wallpaperui.CompositeOver(sbOpaque, sp.overlay)) < 4.5 {
 				continue
 			}
-			if ratio := Contrast(opaqueColor(sp.fg), compositeOver(sbComp, sp.overlay)); ratio < 4.5 {
+			if ratio := Contrast(wallpaperui.OpaqueColor(sp.fg), wallpaperui.CompositeOver(sbComp, sp.overlay)); ratio < 4.5 {
 				t.Errorf("%s (%s): sidebar %s contrast = %.2f < 4.5 (sbOp=%.3f, sbComp=%v)", tc.name, tc.coverLabel, sp.label, ratio, sbOp, sbComp)
 			}
 		}
@@ -356,10 +357,10 @@ func TestAlbumGlassLightFrostedSidebarAndDarkBrightCoverProtection(t *testing.T)
 	a.Theme = "dark"
 	a.FlatBackdrop = true
 	a.EdgeFades = false
-	a.wallpapers = newWallpaperCache()
+	a.wallpapers = wallpaperui.NewCache()
 	whitePNG := encodeSolidPNG(t, color.RGBA{255, 255, 255, 255})
 	const whiteURL = "https://example.invalid/extreme-white-sidebar.png"
-	if _, err := a.wallpapers.putBytes(whiteURL, whitePNG); err != nil {
+	if _, err := a.wallpapers.PutBytes(whiteURL, whitePNG); err != nil {
 		t.Fatal(err)
 	}
 	blur0 := float32(0)

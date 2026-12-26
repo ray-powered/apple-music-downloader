@@ -62,6 +62,11 @@ var icRecognize = uitheme.IcRecognize
 var icMic = uitheme.IcMic
 var icShield = uitheme.IcShield
 
+const sidebarWidth = uitheme.SidebarWidth
+const compactContent = uitheme.CompactContent
+const sidebarFits = uitheme.SidebarFits
+const sidebarSlide = uitheme.SidebarSlide
+
 func isCJK() bool                                        { return uitheme.IsCJK() }
 func hasCJK(s string) bool                               { return uitheme.HasCJK(s) }
 func displayTextStyle(size float32, cjk bool) style.Attr { return uitheme.DisplayTextStyle(size, cjk) }

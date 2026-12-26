@@ -14,6 +14,7 @@ import (
 
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/listening"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 )
 
 // TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache reproduces R4-1:
@@ -28,14 +29,14 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 	bluePNG := encodeSolidPNG(t, color.RGBA{0, 0, 255, 255})
 
 	t.Run("network_fetch", func(t *testing.T) {
-		wc := newWallpaperCache()
+		wc := wallpaperui.NewCache()
 		key0 := "album:https://example.invalid/r4-1-key-0.png"
 		releaseOld := make(chan struct{})
 		oldStarted := make(chan struct{})
 		oldDone := make(chan struct{}, 1)
 
 		// 1. Start stale request for key 0 that ignores ctx cancel and returns red when unblocked.
-		wc.getEntry(key0, func(_ context.Context, _ string) ([]byte, error) {
+		wc.GetEntry(key0, func(_ context.Context, _ string) ([]byte, error) {
 			close(oldStarted)
 			<-releaseOld
 			return redPNG, nil
@@ -48,15 +49,15 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		<-oldStarted
 
 		// 2. Abandon key 0 and flood 32 other blocked keys so key 0's stale request is evicted & canceled.
-		wc.clearError(key0)
+		wc.ClearError(key0)
 		releaseFlood := make(chan struct{})
 		t.Cleanup(func() { close(releaseFlood) })
 		for i := 1; i <= wallpaperCacheKeep*2; i++ {
 			k := fmt.Sprintf("album:https://example.invalid/r4-1-flood-%d.png", i)
 			if i > 1 {
-				wc.clearError(fmt.Sprintf("album:https://example.invalid/r4-1-flood-%d.png", i-1))
+				wc.ClearError(fmt.Sprintf("album:https://example.invalid/r4-1-flood-%d.png", i-1))
 			}
-			wc.getEntry(k, func(ctx context.Context, _ string) ([]byte, error) {
+			wc.GetEntry(k, func(ctx context.Context, _ string) ([]byte, error) {
 				select {
 				case <-ctx.Done():
 					return nil, ctx.Err()
@@ -68,7 +69,7 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 
 		// 3. Re-fetch key 0 cleanly -> returns blue PNG and populates cache.
 		newDone := make(chan struct{}, 1)
-		wc.getEntry(key0, func(context.Context, string) ([]byte, error) {
+		wc.GetEntry(key0, func(context.Context, string) ([]byte, error) {
 			return bluePNG, nil
 		}, key0, false, func() {
 			select {
@@ -81,12 +82,12 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		case <-time.After(3 * time.Second):
 			t.Fatal("fresh blue fetch timed out")
 		}
-		entBlue, errText := wc.getCached(key0)
+		entBlue, errText := wc.GetCached(key0)
 		if entBlue == nil || errText != "" {
 			t.Fatalf("expected blue entry cached, got ent=%v err=%q", entBlue, errText)
 		}
-		if stats := wc.entryStats(entBlue); stats.avgColor.B < 200 || stats.avgColor.R > 30 {
-			t.Fatalf("expected blue avgColor before stale release, got %v", stats.avgColor)
+		if stats := wc.EntryStats(entBlue); stats.AvgColor.B < 200 || stats.AvgColor.R > 30 {
+			t.Fatalf("expected blue avgColor before stale release, got %v", stats.AvgColor)
 		}
 
 		// 4. Release stale red request -> MUST NOT overwrite cached blue entry.
@@ -96,17 +97,17 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		case <-time.After(3 * time.Second):
 			t.Fatal("stale red request callback did not fire")
 		}
-		entAfter, _ := wc.getCached(key0)
+		entAfter, _ := wc.GetCached(key0)
 		if entAfter == nil {
 			t.Fatal("blue cache entry disappeared after stale red completion")
 		}
-		if stats := wc.entryStats(entAfter); stats.avgColor.B < 200 || stats.avgColor.R > 30 {
-			t.Fatalf("stale canceled red request overwrote cached blue entry: avgColor=%v", stats.avgColor)
+		if stats := wc.EntryStats(entAfter); stats.AvgColor.B < 200 || stats.AvgColor.R > 30 {
+			t.Fatalf("stale canceled red request overwrote cached blue entry: avgColor=%v", stats.AvgColor)
 		}
 	})
 
 	t.Run("from_bytes", func(t *testing.T) {
-		wc := newWallpaperCache()
+		wc := wallpaperui.NewCache()
 		key0 := "album:https://example.invalid/r4-1-bytes-0.png"
 
 		// Force a stale inflight entry for key0 that gets evicted, while a
@@ -115,7 +116,7 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		releaseOld := make(chan struct{})
 		oldStarted := make(chan struct{})
 		oldDone := make(chan struct{}, 1)
-		wc.getEntry(key0, func(_ context.Context, _ string) ([]byte, error) {
+		wc.GetEntry(key0, func(_ context.Context, _ string) ([]byte, error) {
 			close(oldStarted)
 			<-releaseOld
 			return redPNG, nil
@@ -128,7 +129,7 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		<-oldStarted
 
 		// Directly overwrite key0 with blue bytes (simulating putBytes / fresh decode).
-		if _, err := wc.putBytes(key0, bluePNG); err != nil {
+		if _, err := wc.PutBytes(key0, bluePNG); err != nil {
 			t.Fatal(err)
 		}
 		close(releaseOld)
@@ -137,18 +138,18 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		case <-time.After(3 * time.Second):
 			t.Fatal("stale request did not finish")
 		}
-		entAfter, _ := wc.getCached(key0)
+		entAfter, _ := wc.GetCached(key0)
 		if entAfter == nil {
 			t.Fatal("expected blue entry to stay cached")
 		}
-		if stats := wc.entryStats(entAfter); stats.avgColor.B < 200 || stats.avgColor.R > 30 {
-			t.Fatalf("stale completion overwrote putBytes blue entry: avgColor=%v", stats.avgColor)
+		if stats := wc.EntryStats(entAfter); stats.AvgColor.B < 200 || stats.AvgColor.R > 30 {
+			t.Fatalf("stale completion overwrote putBytes blue entry: avgColor=%v", stats.AvgColor)
 		}
 
 		// Also verify an evicted getEntryFromBytes attempt cannot overwrite a newer entry.
 		key1 := "album:https://example.invalid/r4-1-bytes-1.png"
 		doneRed := make(chan struct{}, 1)
-		wc.getEntryFromBytes(key1, redPNG, false, func() {
+		wc.GetEntryFromBytes(key1, redPNG, false, func() {
 			select {
 			case doneRed <- struct{}{}:
 			default:
@@ -157,12 +158,12 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		// Immediately replace key1 with blue before red decode finishes (or right after):
 		// test deterministic eviction by checking that an already-evicted inflight req
 		// cannot write back.
-		wc.mu.Lock()
-		if wc.inflight[key1] != nil {
-			wc.removeInflightLocked(key1)
+		wc.Mu.Lock()
+		if wc.Inflight[key1] != nil {
+			wc.RemoveInflightLocked(key1)
 		}
-		wc.mu.Unlock()
-		if _, err := wc.putBytes(key1, bluePNG); err != nil {
+		wc.Mu.Unlock()
+		if _, err := wc.PutBytes(key1, bluePNG); err != nil {
 			t.Fatal(err)
 		}
 		select {
@@ -170,12 +171,12 @@ func TestAstraR4_1_CanceledOrEvictedInflightDoesNotOverwriteNewCache(t *testing.
 		case <-time.After(3 * time.Second):
 			t.Fatal("evicted getEntryFromBytes did not finish")
 		}
-		ent1, _ := wc.getCached(key1)
+		ent1, _ := wc.GetCached(key1)
 		if ent1 == nil {
 			t.Fatal("expected blue entry for key1")
 		}
-		if stats := wc.entryStats(ent1); stats.avgColor.B < 200 || stats.avgColor.R > 30 {
-			t.Fatalf("evicted getEntryFromBytes overwrote blue entry: avgColor=%v", stats.avgColor)
+		if stats := wc.EntryStats(ent1); stats.AvgColor.B < 200 || stats.AvgColor.R > 30 {
+			t.Fatalf("evicted getEntryFromBytes overwrote blue entry: avgColor=%v", stats.AvgColor)
 		}
 	})
 }
@@ -228,18 +229,18 @@ func TestAstraR4_2_FiveCoverInterruptReentryZeroJump(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
+			a.wallpapers = wallpaperui.NewCache()
 			for i, u := range urls {
 				raw := bluePNG
 				if i == 1 {
 					raw = greenPNG
 				}
-				if _, err := a.wallpapers.putBytes("album:"+u, raw); err != nil {
+				if _, err := a.wallpapers.PutBytes("album:"+u, raw); err != nil {
 					t.Fatal(err)
 				}
 				if blur > 0 {
-					if ent, _ := a.wallpapers.getCached("album:" + u); ent != nil {
-						a.wallpapers.blurPair(ent, blur)
+					if ent, _ := a.wallpapers.GetCached("album:" + u); ent != nil {
+						a.wallpapers.BlurPair(ent, blur)
 					}
 				}
 			}

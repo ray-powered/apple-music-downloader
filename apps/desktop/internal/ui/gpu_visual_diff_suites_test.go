@@ -598,7 +598,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		for time.Now().Before(deadline) {
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
-			if ent, _ := a.wallpapers.getCached(wpURL); ent != nil && a.wallpapers.hasImage(ent) && a.wallpapers.blurPair(ent, 12) != nil {
+			if ent, _ := a.wallpapers.GetCached(wpURL); ent != nil && a.wallpapers.HasImage(ent) && a.wallpapers.BlurPair(ent, 12) != nil {
 				break
 			}
 		}
@@ -614,10 +614,10 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		for time.Now().Before(deadline) {
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
-			if ent, _ := a.wallpapers.getCached(wpURL); ent != nil {
-				a.wallpapers.mu.Lock()
-				hasFull := ent.bmp != nil
-				a.wallpapers.mu.Unlock()
+			if ent, _ := a.wallpapers.GetCached(wpURL); ent != nil {
+				a.wallpapers.Mu.Lock()
+				hasFull := ent.Bmp != nil
+				a.wallpapers.Mu.Unlock()
 				if hasFull {
 					break
 				}

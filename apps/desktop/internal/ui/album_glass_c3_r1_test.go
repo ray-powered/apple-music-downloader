@@ -18,6 +18,7 @@ import (
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/testkit"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/themes"
 )
 
@@ -79,8 +80,8 @@ func TestAstraR1_1_LocalizedSidebarBrightSpotContrast(t *testing.T) {
 			a.Theme = tc.themeMode
 			a.FlatBackdrop = true
 			a.EdgeFades = false
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes(tc.wallURL, buf.Bytes()); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes(tc.wallURL, buf.Bytes()); err != nil {
 				t.Fatal(err)
 			}
 			blur0 := float32(0)
@@ -152,8 +153,8 @@ func TestAstraR1_2_SharpReplayRetainsAdaptiveVeil(t *testing.T) {
 			Body:       io.NopCloser(bytes.NewReader(whitePNG)),
 		}, nil
 	}))
-	a.wallpapers = newWallpaperCache()
-	if _, err := a.wallpapers.putBytes("album:"+whiteURL, whitePNG); err != nil {
+	a.wallpapers = wallpaperui.NewCache()
+	if _, err := a.wallpapers.PutBytes("album:"+whiteURL, whitePNG); err != nil {
 		t.Fatal(err)
 	}
 
@@ -262,11 +263,11 @@ func TestAstraR1_3_BrightToDarkCrossfadeNoBrightFlash(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes("album:"+whiteURL, whitePNG); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes("album:"+whiteURL, whitePNG); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := a.wallpapers.putBytes("album:"+blackURL, blackPNG); err != nil {
+			if _, err := a.wallpapers.PutBytes("album:"+blackURL, blackPNG); err != nil {
 				t.Fatal(err)
 			}
 
@@ -383,20 +384,20 @@ func TestAstraR1_4_InterruptedFadeContinuity(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes("album:"+blueURL, bluePNG); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes("album:"+blueURL, bluePNG); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := a.wallpapers.putBytes("album:"+greenURL, greenPNG); err != nil {
+			if _, err := a.wallpapers.PutBytes("album:"+greenURL, greenPNG); err != nil {
 				t.Fatal(err)
 			}
 			// Pre-warm blur pairs so async blur build never delays reveal/crossfade start.
 			if blur > 0 {
-				if ent, _ := a.wallpapers.getCached("album:" + blueURL); ent != nil {
-					a.wallpapers.blurPair(ent, blur)
+				if ent, _ := a.wallpapers.GetCached("album:" + blueURL); ent != nil {
+					a.wallpapers.BlurPair(ent, blur)
 				}
-				if ent, _ := a.wallpapers.getCached("album:" + greenURL); ent != nil {
-					a.wallpapers.blurPair(ent, blur)
+				if ent, _ := a.wallpapers.GetCached("album:" + greenURL); ent != nil {
+					a.wallpapers.BlurPair(ent, blur)
 				}
 			}
 
@@ -558,8 +559,8 @@ func TestAstraR1_5_AlbumCoverFetch404FadesToGroundAndRecovers(t *testing.T) {
 			Body:       io.NopCloser(bytes.NewReader(greenPNG)),
 		}, nil
 	}))
-	a.wallpapers = newWallpaperCache()
-	if _, err := a.wallpapers.putBytes("album:"+greenURL, greenPNG); err != nil {
+	a.wallpapers = wallpaperui.NewCache()
+	if _, err := a.wallpapers.PutBytes("album:"+greenURL, greenPNG); err != nil {
 		t.Fatal(err)
 	}
 
@@ -656,7 +657,7 @@ func TestAstraR1_5_AlbumCover503RetryAfterRevisitNoRepaintStorm(t *testing.T) {
 	a.Art = artwork.NewWith(func(func()) {}, rt)
 	a.Store.SetActiveTheme(themes.Selection{ThemeID: "album-glass"})
 	a.Sync()
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	a.wallpapers = wc
 	tt := ui.NewTester(a.wallpaperLayer, 128, 96)
 	t.Cleanup(tt.Close)
@@ -670,11 +671,11 @@ func TestAstraR1_5_AlbumCover503RetryAfterRevisitNoRepaintStorm(t *testing.T) {
 		var good bool
 		for range 500 {
 			tt.Frame()
-			wc.mu.Lock()
-			ent := wc.entries[key]
-			_, pending := wc.inflight[key]
-			wc.mu.Unlock()
-			good = ent != nil && ent.err == ""
+			wc.Mu.Lock()
+			ent := wc.Entries[key]
+			_, pending := wc.Inflight[key]
+			wc.Mu.Unlock()
+			good = ent != nil && ent.Err == ""
 			if !pending && (good || (i == 0 && attempts.Load() > 0)) {
 				break
 			}
