@@ -14,7 +14,7 @@ const { AccountPanel } = await import('../static/js/views/settings-account.js');
 const { HookSheet } = await import('../static/js/views/settings-hook-sheet.js');
 const { RulesPanel } = await import('../static/js/views/settings-rules.js');
 const { SectionBody } = await import('../static/js/views/settings-section.js');
-const { CloudTransferDialog, CloudTracksDialog } = await import('../static/js/views/cloud-library-dialog.js');
+const { CloudTransferDialog, CloudTracksDialog, CloudUploadDialog } = await import('../static/js/views/cloud-library-dialog.js');
 const { AskDialog } = await import('../static/js/views/download-ask.js');
 const { MigrationsPanel } = await import('../static/js/views/settings-migrations.js');
 const { WasmConsoleCompatDialog } = await import('../static/js/ui/wasm-console.js');
@@ -623,6 +623,30 @@ test('A rejected bulk submit resumes preview for the new filter after reconnecti
     pending.resolve(jsonRes({}));
     m.unmount();
   }
+});
+
+test('an upload opened with a file keeps its account when the library target resolves late', async (t) => {
+  const [a, b] = sessionAccounts;
+  const file = new File(['synthetic'], 'draft.flac');
+  const checks = [], uploads = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/uploads/check')) checks.push(JSON.parse(init.body).account_id);
+    if (path.endsWith('/uploads/file')) uploads.push([init.body.get('account_id'), init.body.get('file').name]);
+    return jsonRes({ total: 1, duplicates: [] });
+  });
+  const draft = (initialId) => html`<${CloudUploadDialog} accounts=${sessionAccounts} initialFile=${file}
+    initialId=${initialId} onClose=${() => {}} />`;
+  const m = mount(draft(''));
+  t.after(() => m.unmount());
+  await waitFor(() => checks.length);
+  m.draw(draft(b.id));
+  await flush();
+  const submit = await waitFor(() => m.host.querySelector('[data-dialog="cloud-upload"] .btn-primary:not([disabled])'));
+  submit.click();
+  await waitFor(() => uploads.length);
+  assert.deepEqual(uploads, [[a.id, file.name]]);
+  assert.deepEqual(checks, [a.id]);
 });
 
 for (const { scenario, pickB, removeA, expected } of [
