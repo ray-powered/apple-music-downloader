@@ -881,6 +881,9 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 		return out
 	})
 	statSize, statLineH := l0.statMetrics()
+	// Reserve the unit's baseline offset even for loading dashes. Otherwise
+	// the bottom-aligned band jumps up when the duration gains its unit.
+	statRowH := l0.statRowHeight(a.uiCtx())
 	type statValKey struct {
 		key  string
 		unit string
@@ -986,9 +989,10 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 					style.MaxWidth(style.Fill),
 					style.Dynamic(func() style.Attr {
 						if toggleMemo.Get() {
+							// Keep the date button fitted to the text itself.
 							return style.AlignSelf(style.Start)
 						}
-						return style.Width(style.Fill)
+						return style.Of(style.Width(style.Fill), style.MinHeight(statRowH))
 					}),
 				).Children(func() {
 					box := ui.Box().Key("val").Style(

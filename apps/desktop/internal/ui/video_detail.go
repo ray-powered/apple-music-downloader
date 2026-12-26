@@ -686,14 +686,15 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 		s.Width(s.Fill), s.MinHeight(44), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(20),
 	).Children(func() {
 		ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Wrap(true), s.Align(s.Start), s.Gap(28)).Children(func() {
-			const figLineH float32 = 22
+			const figSize, unitSize, figLineH = 16, 12, 22
+			rowH := figureRowHeight(c, figSize, unitSize, figLineH)
 			addFig := func(name, val, unit string, gold bool) {
 				if val == "" {
 					return
 				}
 				ui.Column().Style(s.Gap(3)).Children(func() {
 					uikit.Label(name)
-					ui.Row().Style(s.Align(s.Baseline), s.MinHeight(figLineH), s.Gap(3)).Children(func() {
+					ui.Row().Style(s.Align(s.Baseline), s.MinHeight(rowH), s.Gap(3)).Children(func() {
 						valCol := func() s.Color {
 							if gold {
 								if a.isDark(c) {
@@ -703,9 +704,9 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 							}
 							return adaptiveInk.Fg
 						}
-						uikit.MetaText(val, 16).Style(s.FixedLineHeight(figLineH), s.FontWeight(600), s.TextColor(valCol), s.SingleLine(true))
+						uikit.MetaText(val, figSize).Style(s.FixedLineHeight(figLineH), s.FontWeight(600), s.TextColor(valCol), s.SingleLine(true))
 						if unit != "" {
-							uikit.MetaText(unit, 12).Style(s.FixedLineHeight(figLineH), s.TextColor(adaptiveInk.Muted), s.SingleLine(true))
+							uikit.MetaText(unit, unitSize).Style(s.FixedLineHeight(figLineH), s.TextColor(adaptiveInk.Muted), s.SingleLine(true))
 						}
 					})
 				})

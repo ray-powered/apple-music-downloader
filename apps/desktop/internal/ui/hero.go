@@ -100,13 +100,17 @@ func (l heroLayout) statMetrics() (size, lineHeight float32) {
 	return size, size * 1.32
 }
 
-// pageBand aligns the value and its smaller unit by baseline. Even with
-// equal line heights, the offset between their boxes adds to the row height.
 func (l heroLayout) statRowHeight(c *ui.Context) float32 {
 	size, lineH := l.statMetrics()
+	return figureRowHeight(c, size, statUnitSize, lineH)
+}
+
+// Reserve the baseline offset even before the smaller unit arrives. Equal
+// line heights alone don't give the two text boxes the same baseline.
+func figureRowHeight(c *ui.Context, size, unitSize, lineH float32) float32 {
 	fixed := style.FixedLineHeight(lineH)
 	value := c.ShapeText("1.1", style.Of(uikit.MetaStyle(size), style.FontWeight(600), fixed), 0)
-	unit := c.ShapeText(" GB", style.Of(uikit.MetaStyle(statUnitSize), fixed), 0)
+	unit := c.ShapeText(" GB", style.Of(uikit.MetaStyle(unitSize), fixed), 0)
 	if len(value.Lines) == 0 || len(unit.Lines) == 0 {
 		return lineH
 	}
