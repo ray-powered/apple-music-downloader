@@ -470,15 +470,12 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 		}
 	})
 
-	ui.DynamicOn(keyMemo.Get, func(k ovKey) {
+	render := func(k ovKey) {
 		if k.errText != "" {
 			ui.Row().Key("overwrite-error").Style(
 				style.Width(style.Fill),
-				style.Padding(12, 0),
 				style.Gap(10),
 				style.Align(style.Center),
-				style.BorderWidth(1, 0, 1, 0),
-				style.BorderColor(adaptiveInk.Line),
 			).Children(func() {
 				ui.Icon(icWarn).Style(style.FontSize(13), style.TextColor(adaptiveInk.Bad), style.NoShrink(true))
 				ui.Text(locales.DownloadSheetCheckFailed()).Tooltip(k.errText).Style(
@@ -494,11 +491,8 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 		if !k.loaded {
 			ui.Row().Key("overwrite-loading").Style(
 				style.Width(style.Fill),
-				style.Padding(12, 0),
 				style.Gap(8),
 				style.Align(style.Center),
-				style.BorderWidth(1, 0, 1, 0),
-				style.BorderColor(adaptiveInk.Line),
 			).Children(func() {
 				ui.Spinner().Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted))
 				ui.Text(locales.DownloadSheetCheckingFiles()).Style(
@@ -515,11 +509,8 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 			}
 			ui.Row().Key("overwrite-conflict").Style(
 				style.Width(style.Fill),
-				style.Padding(12, 0),
 				style.Gap(8),
 				style.Align(style.Center),
-				style.BorderWidth(1, 0, 1, 0),
-				style.BorderColor(adaptiveInk.Line),
 			).Children(func() {
 				ui.Icon(icWarn).Style(style.FontSize(13), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
 				ui.Text(locales.DownloadSheetQualityConflict(codecLabel)).Style(
@@ -545,11 +536,7 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 			return
 		}
 		ui.Column().Key("overwrite-summary").Style(
-			style.Width(style.Fill),
-			style.Padding(12, 0),
-			style.Gap(8),
-			style.BorderWidth(1, 0, 1, 0),
-			style.BorderColor(adaptiveInk.Line),
+			style.Width(style.Fill), style.Gap(8), a.fadeMotion(uikit.FadeEnter),
 		).Children(func() {
 			ui.Row().Style(style.Align(style.Center), style.Gap(7), style.MinWidth(0)).Children(func() {
 				ui.Icon(icWarn).Style(style.FontSize(13), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
@@ -619,6 +606,22 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 				})
 			}
 		})
+	}
+
+	// As in account settings, measure the content at its natural height.
+	// Anchor the dividers to the animated edges, outside the clipped text.
+	var presence style.Attr
+	if d.again == store.MarkPartial {
+		presence = a.settingsReveal()
+	}
+	ui.Column().Style(
+		presence, style.Width(style.Fill), style.Padding(12, 0),
+		style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
+	).Children(func() {
+		a.revealDrawer("overwrite-details", a.sig.downloadOpen.Get,
+			uikit.SettingsRevealTransition.Animation, uikit.DrawerFadeAnim, style.Attr{}, func(_ func() float32) {
+				ui.DynamicOn(keyMemo.Get, render)
+			})
 	})
 }
 

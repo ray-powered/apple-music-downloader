@@ -1274,3 +1274,67 @@ func TestRedownloadOverwriteSlotConflictBlocksConfirmUntilResolved(t *testing.T)
 		return resets == 3
 	})
 }
+
+func TestOverwriteCheckFollowsContentHeight(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+
+	// Use the non-animated layout as the target. The trajectory should not
+	// depend on the easing curve, on a particular frame or on a guessed height.
+	measure := func(motion bool) []float32 {
+		a, _ := newTestApp(remoteSettings())
+		a.PageMotion = motion
+		info := ui.NewSignalFunc(store.OverwriteInfo{}, store.OverwriteInfoEqual)
+		a.asking = &downloadAsk{open: true, hit: client.SearchHit{Type: "album", ID: "1", Name: "Album"},
+			again: store.MarkDone, overwriteSig: info}
+		a.Sync()
+		tt := ui.NewTester(a.View, 1280, 800)
+		defer tt.Close()
+		tt.SetScale(2)
+		sample := func() float32 {
+			t.Helper()
+			tt.Frame()
+			cancel, ok := tt.Find(locales.ActionCancel())
+			confirm, found := tt.Find(locales.ActionDownloadAgain())
+			if !ok || !found || cancel.Y != confirm.Y {
+				t.Fatalf("misaligned actions: %+v, %+v", cancel, confirm)
+			}
+			return cancel.Y
+		}
+		tt.Advance(time.Second)
+		ys := []float32{sample()}
+		for _, state := range []store.OverwriteInfo{
+			{Loaded: true, Files: 9, Samples: []string{"01.m4a", "02.m4a"}, Codecs: []string{"alac"}},
+			{}, {Err: "offline"}, {}, {Loaded: true, Files: 1, Samples: []string{"01.m4a"}, Codecs: []string{"alac"}},
+		} {
+			info.Set(state)
+			// Observe a full second per change, including the settled tail.
+			for elapsed := time.Duration(0); elapsed < time.Second; elapsed += 16 * time.Millisecond {
+				ys = append(ys, sample())
+			}
+		}
+		return ys
+	}
+	want, got := measure(false), measure(true)
+	if got[0] != want[0] || want[1] <= want[0] {
+		t.Fatalf("loading must start compact: got %v, natural %v, expanded %v", got[0], want[0], want[1])
+	}
+	var travel float32
+	for i := 1; i < len(got); i++ {
+		if want[i] != want[i-1] {
+			if abs32(got[i-1]-want[i-1]) > 0.01 {
+				t.Fatalf("did not settle before next change: got %v, want %v", got[i-1], want[i-1])
+			}
+			travel = abs32(want[i] - want[i-1])
+		}
+		// Bound every step, including the first. A tiny following step must
+		// never excuse a jump that covered most of the distance at once.
+		if abs32(got[i]-got[i-1]) > travel/3+0.25 ||
+			got[i] < min(got[i-1], want[i])-0.01 || got[i] > max(got[i-1], want[i])+0.01 {
+			t.Fatalf("abrupt or reversed step %v -> %v toward %v", got[i-1], got[i], want[i])
+		}
+	}
+	if abs32(got[len(got)-1]-want[len(want)-1]) > 0.01 {
+		t.Fatal("sheet never settled at the measured height")
+	}
+}
