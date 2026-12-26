@@ -400,8 +400,8 @@ func (a *App) mobileTabBar() {
 						_ = a.sig.revServer.Get()
 						_ = a.sig.revUpdater.Get()
 						_ = a.sig.appRuntime.Get()
-						if st := a.serverState(); st.tone != toneOK {
-							return st.fg, true
+						if st := a.serverState(); st.Tone != toneOK {
+							return st.Fg, true
 						}
 						if u := a.Updater; u != nil && u.HasPrompt() {
 							if u.IsBreakingUpdate() {

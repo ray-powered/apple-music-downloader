@@ -850,8 +850,8 @@ func TestWelcome28QuickSetupShareExtAndQualitySettings(t *testing.T) {
 		t.Fatalf("click Open Quality settings: %v", err)
 	}
 	tt.Frame()
-	if a.Screen != ScreenSettings || a.set.page != "quality" {
-		t.Fatalf("expected ScreenSettings(quality), got screen=%v page=%q", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "quality" {
+		t.Fatalf("expected ScreenSettings(quality), got screen=%v page=%q", a.Screen, a.set.Page)
 	}
 	if act.applied == nil || act.applied.LastSeenVersion != "2.8" {
 		t.Fatalf("expected LastSeenVersion=2.8 after opening Quality settings, got %+v", act.applied)

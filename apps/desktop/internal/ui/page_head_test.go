@@ -821,7 +821,7 @@ func TestReleaseDateFormatToggleAndPersistence(t *testing.T) {
 	cfg := mode.DefaultSettings()
 	cfg.Mode = mode.Standalone
 	a, act := newTestApp(cfg)
-	a.set.draft.RemoteURL = "http://pending.invalid"
+	a.set.Draft.RemoteURL = "http://pending.invalid"
 
 	openAlbumWithDate := func(id, releaseDate string) {
 		h := client.SearchHit{
@@ -869,11 +869,11 @@ func TestReleaseDateFormatToggleAndPersistence(t *testing.T) {
 	if got := valueUnder(t, tt, "RELEASED"); got != "2023.05.10" {
 		t.Fatalf("expanded Released value = %q, want 2023.05.10", got)
 	}
-	if !a.Settings.ReleaseDateFull || !a.set.draft.ReleaseDateFull || act.applied == nil || !act.applied.ReleaseDateFull {
-		t.Fatalf("full-date preference not persisted: settings=%v draft=%v applied=%+v", a.Settings.ReleaseDateFull, a.set.draft.ReleaseDateFull, act.applied)
+	if !a.Settings.ReleaseDateFull || !a.set.Draft.ReleaseDateFull || act.applied == nil || !act.applied.ReleaseDateFull {
+		t.Fatalf("full-date preference not persisted: settings=%v draft=%v applied=%+v", a.Settings.ReleaseDateFull, a.set.Draft.ReleaseDateFull, act.applied)
 	}
-	if a.set.draft.RemoteURL != "http://pending.invalid" {
-		t.Fatalf("toggle clobbered unrelated pending draft: %q", a.set.draft.RemoteURL)
+	if a.set.Draft.RemoteURL != "http://pending.invalid" {
+		t.Fatalf("toggle clobbered unrelated pending draft: %q", a.set.Draft.RemoteURL)
 	}
 	if node, ok := tt.AccessNamed("2023.05.10"); !ok || node.Role != ui.RoleButton {
 		t.Fatalf("expected interactive button for 2023.05.10 after expand, got ok=%v node=%+v", ok, node)
@@ -929,8 +929,8 @@ func TestReleaseDateFormatToggleAndPersistence(t *testing.T) {
 	if got := valueUnder(t, tt, "RELEASED"); got != "2025" {
 		t.Fatalf("collapsed Released value = %q, want 2025", got)
 	}
-	if a.Settings.ReleaseDateFull || a.set.draft.ReleaseDateFull || act.applied.ReleaseDateFull {
-		t.Fatalf("year-only preference not persisted: settings=%v draft=%v applied=%+v", a.Settings.ReleaseDateFull, a.set.draft.ReleaseDateFull, act.applied)
+	if a.Settings.ReleaseDateFull || a.set.Draft.ReleaseDateFull || act.applied.ReleaseDateFull {
+		t.Fatalf("year-only preference not persisted: settings=%v draft=%v applied=%+v", a.Settings.ReleaseDateFull, a.set.Draft.ReleaseDateFull, act.applied)
 	}
 
 	// Edge formats (with ReleaseDateFull=true so full forms are shown): timestamped ISO date, year-month, year-only (non-interactive), and empty.

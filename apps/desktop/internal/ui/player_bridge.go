@@ -82,7 +82,7 @@ func (h playerHost) EffectiveSafeArea() ui.Insets { return h.App.effectiveSafeAr
 
 func (h playerHost) EffectiveUIFont() string { return h.App.effectiveUIFont() }
 
-func (h playerHost) EnsureSettingsSignals() { h.App.set.ensureSignals() }
+func (h playerHost) EnsureSettingsSignals() { h.App.set.EnsureSignals() }
 
 func (h playerHost) EnsureSignals() { h.App.ensureSignals() }
 
@@ -118,11 +118,11 @@ func (h playerHost) LastInputMods() ui.Modifiers { return h.App.lastInputMods }
 
 func (h playerHost) LocalAccountMissing() bool { return h.App.localAccountMissing() }
 
-func (h playerHost) LyricSizeDirty() *ui.Signal[bool] { return h.App.set.lyricSizeDirty }
+func (h playerHost) LyricSizeDirty() *ui.Signal[bool] { return h.App.set.LyricSizeDirty }
 
-func (h playerHost) LyricSizeDraft() *ui.Signal[string] { return h.App.set.lyricSizeDraft }
+func (h playerHost) LyricSizeDraft() *ui.Signal[string] { return h.App.set.LyricSizeDraft }
 
-func (h playerHost) LyricSizeInvalid() *ui.Signal[bool] { return h.App.set.lyricSizeInvalid }
+func (h playerHost) LyricSizeInvalid() *ui.Signal[bool] { return h.App.set.LyricSizeInvalid }
 
 func (h playerHost) MobilePlayerVisible() bool { return h.App.mobilePlayerVisible() }
 
@@ -188,9 +188,9 @@ func (h playerHost) SettingsChildren(visible func() bool, rows func()) {
 	h.App.settingsChildren(visible, rows)
 }
 
-func (h playerHost) SettingsDraft() *mode.Settings { return &h.App.set.draft }
+func (h playerHost) SettingsDraft() *mode.Settings { return &h.App.set.Draft }
 
-func (h playerHost) SettingsPage() *ui.Signal[string] { return h.App.set.pageSig }
+func (h playerHost) SettingsPage() *ui.Signal[string] { return h.App.set.PageSig }
 
 func (h playerHost) Slowed(a ui.Animation) ui.Animation { return h.App.tune.slowed(a) }
 

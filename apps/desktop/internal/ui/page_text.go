@@ -14,6 +14,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	playerui "amdl/apps/desktop/internal/ui/player"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
@@ -396,27 +397,27 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		}
 	}
 	for _, g := range settingsNav {
-		if g.title != nil {
-			labels = append(labels, pageLabel{g.title(), single(11.5, 600), muted})
+		if g.Title != nil {
+			labels = append(labels, pageLabel{g.Title(), single(11.5, 600), muted})
 		}
-		for _, p := range g.pages {
-			if p.id == "" || !a.showSettingsPage(p) {
+		for _, p := range g.Pages {
+			if p.Id == "" || !a.showSettingsPage(p) {
 				continue
 			}
-			labels = append(labels, pageLabel{p.label(), page, muted})
-			if slices.Contains(statusBoardOrder, p.id) {
-				labels = append(labels, pageLabel{p.label(), card, fg})
+			labels = append(labels, pageLabel{p.Label(), page, muted})
+			if slices.Contains(statusBoardOrder, p.Id) {
+				labels = append(labels, pageLabel{p.Label(), card, fg})
 			}
-			switch p.id {
+			switch p.Id {
 			case "account", "library_sync", "quality":
-				labels = append(labels, pageLabel{p.label(), heading(20), fg})
-				for _, f := range fieldsOf(p.id) {
+				labels = append(labels, pageLabel{p.Label(), heading(20), fg})
+				for _, f := range settingsui.FieldsOf(p.Id) {
 					labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), uikit.StRowSub, muted})
 				}
 			case "files":
 				if c.Size().Peek().Height >= 950 || runtime.GOOS == "js" {
-					labels = append(labels, pageLabel{p.label(), heading(20), fg})
-					for _, f := range fieldsOf(p.id) {
+					labels = append(labels, pageLabel{p.Label(), heading(20), fg})
+					for _, f := range settingsui.FieldsOf(p.Id) {
 						labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), uikit.StRowSub, muted})
 					}
 				}
@@ -424,7 +425,7 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 				if runtime.GOOS == "js" {
 					// Prewarm lower Settings section headings on Canvas2D so
 					// scrolling past the first viewport never hits cold CJK faces.
-					labels = append(labels, pageLabel{p.label(), heading(20), fg})
+					labels = append(labels, pageLabel{p.Label(), heading(20), fg})
 				}
 			}
 		}

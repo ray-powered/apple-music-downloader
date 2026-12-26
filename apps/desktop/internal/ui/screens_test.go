@@ -236,8 +236,8 @@ func TestStatusBoardTilesOpenTheirSections(t *testing.T) {
 			t.Fatalf("no visible %q tile heading", tile.label)
 		}
 		tt.ClickAt(heading.Bounds.Center())
-		if a.set.page != tile.section {
-			t.Errorf("the %q tile opened %q, want %q", tile.label, a.set.page, tile.section)
+		if a.set.Page != tile.section {
+			t.Errorf("the %q tile opened %q, want %q", tile.label, a.set.Page, tile.section)
 		}
 	}
 }

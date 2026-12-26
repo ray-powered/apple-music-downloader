@@ -16,6 +16,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -29,10 +30,10 @@ func TestMediaCDNAutoStatusPreservesManualField(t *testing.T) {
 	}
 	tt := stillTester(func() {
 		ui.Column().Style(style.Width(680)).Children(func() {
-			for _, f := range fieldsOf("network") {
-				if f.key == mediaCDNAutoKey {
+			for _, f := range settingsui.FieldsOf("network") {
+				if f.Key == mediaCDNAutoKey {
 					a.mediaCDNAutoRow(f)
-				} else if f.key == mediaCDNConfigKey {
+				} else if f.Key == mediaCDNConfigKey {
 					a.fieldRow(f)
 				}
 			}
@@ -45,7 +46,7 @@ func TestMediaCDNAutoStatusPreservesManualField(t *testing.T) {
 		t.Fatal("missing manual benchmark")
 	}
 	const draft = "192.0.2.8"
-	a.set.edit.text[mediaCDNConfigKey] = draft
+	a.set.Edit.Text[mediaCDNConfigKey] = draft
 	for _, state := range []string{"pending", "testing", "ready", "unavailable", "standby"} {
 		a.Store.Config.MediaCDNStatus = store.MediaCDNStatus{
 			State: state, EffectiveValue: strings.Repeat("2001:db8:1234:abcd::1, ", 15) + "2001:db8::1",
@@ -279,7 +280,7 @@ func TestMediaCDNVisibleNetworkRetest(t *testing.T) {
 	})
 	a.ensureSignals()
 	a.set.CdnOptOpen = true
-	a.set.edit.text = map[string]string{mediaCDNConfigKey: "192.0.2.19"}
+	a.set.Edit.Text = map[string]string{mediaCDNConfigKey: "192.0.2.19"}
 	m := &a.Store.Config.MediaCDNOptimize
 	now := time.Now()
 	m.Snapshot = client.MediaCDNOptimizeSnapshot{State: "completed", MeasuredAt: &now, Presets: []client.MediaCDNPreset{{ID: "dns", Recommended: true}}}
@@ -342,8 +343,8 @@ func TestMediaCDNOptimizerCollapseLockstepAtHiDPI(t *testing.T) {
 	}
 
 	var networkFields []*configField
-	for _, f := range fieldsOf("network") {
-		if f.key == mediaCDNConfigKey || f.key == "catalog.proxy" {
+	for _, f := range settingsui.FieldsOf("network") {
+		if f.Key == mediaCDNConfigKey || f.Key == "catalog.proxy" {
 			networkFields = append(networkFields, f)
 		}
 	}

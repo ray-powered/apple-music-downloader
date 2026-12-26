@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"fmt"
@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/orderlist"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/drm"
@@ -17,22 +18,22 @@ import (
 // Fixed-step row geometry for the unified DRM credential pool, reusing
 // orderfield.go's shared dual-section sortable drag engine.
 const (
-	drmOrderRow  = 50
+	DrmOrderRow  = 50
 	drmOrderGap  = 4
 	drmOrderHead = 30
 )
 
-var drmOrderMetrics = orderMetrics{Row: drmOrderRow, Gap: drmOrderGap, Head: drmOrderHead}
+var DrmOrderMetrics = orderlist.Metrics{Row: DrmOrderRow, Gap: drmOrderGap, Head: drmOrderHead}
 
 type drmCredDrag string
 
-func (a *App) savedDRMLists() (on, off []string) {
-	return a.Store.DRM.EnabledIDs(), a.Store.DRM.DisabledIDs()
+func (a View) savedDRMLists() (on, off []string) {
+	return a.Store().DRM.EnabledIDs(), a.Store().DRM.DisabledIDs()
 }
 
-func (a *App) canonicalUnusedDRMIDs(on []string) []string {
+func (a View) canonicalUnusedDRMIDs(on []string) []string {
 	var rest []string
-	for _, c := range a.Store.DRM.Credentials {
+	for _, c := range a.Store().DRM.Credentials {
 		if !slices.Contains(on, c.ID) {
 			rest = append(rest, c.ID)
 		}
@@ -40,21 +41,21 @@ func (a *App) canonicalUnusedDRMIDs(on []string) []string {
 	return rest
 }
 
-func (a *App) bumpDRMDrag() {
-	if a.sig.revDRMDrag != nil {
-		bumpSignal(a.sig.revDRMDrag)
+func (a View) bumpDRMDrag() {
+	if a.RevDRMDrag() != nil {
+		uikit.BumpSignal(a.RevDRMDrag())
 	}
 }
 
-// musicVideoSettings renders the Settings -> Music videos section: video
+// MusicVideoSettings renders the Settings -> Music videos section: video
 // quality controls (built-in FairPlay unlocks 1080p HEVC/HDR/multi-audio; 4K
 // requires an enabled SL3000/L1 key) followed by the unified PlayReady/Widevine
 // credential pool.
-func (a *App) musicVideoSettings() {
-	a.ensureSignals()
-	cf := &a.Store.Config
+func (a View) MusicVideoSettings() {
+	a.EnsureSignals()
+	cf := &a.Store().Config
 	ui.DynamicOn(func() struct{ loaded, hasErr bool } {
-		_ = a.sig.revConfig.Get()
+		_ = a.RevConfig().Get()
 		return struct{ loaded, hasErr bool }{
 			loaded: cf.Values != nil,
 			hasErr: cf.Err != "",
@@ -63,26 +64,26 @@ func (a *App) musicVideoSettings() {
 		if !st.loaded {
 			if st.hasErr {
 				ui.Text(func() string {
-					_ = a.sig.revConfig.Get()
+					_ = a.RevConfig().Get()
 					return locales.SettingsCouldNotRead(cf.Err)
-				}).Style(s.FontSize(12.5), s.TextColor(adaptiveInk.Bad))
+				}).Style(s.FontSize(12.5), s.TextColor(uitheme.AdaptiveInk.Bad))
 				return
 			}
-			uikit.SkeletonCard().Style(s.Radius(radiusTile), s.Gap(12)).Children(func() {
-				pulse := a.settingsSkeletonPulse("music_video")
+			uikit.SkeletonCard().Style(s.Radius(uitheme.RadiusTile), s.Gap(12)).Children(func() {
+				pulse := a.SettingsSkeletonPulse("music_video")
 				for i := range 4 {
 					ui.Box().Key(i).Style(
 						s.Height(14), s.Width(s.Percent(float32(42+9*(i%3)))),
-						s.Radius(radiusInner), s.Background(adaptiveInk.Track),
+						s.Radius(uitheme.RadiusInner), s.Background(uitheme.AdaptiveInk.Track),
 						pulse,
 					)
 				}
 			})
 			return
 		}
-		a.sectionAccountNotice("mv-local-account-notice", a.mvMissing)
+		a.SectionAccountNotice("mv-local-account-notice", a.mvMissing)
 		a.mvQualityGroup()
-		a.set.opening.afterGroup("music_video", func() {
+		a.Form().Opening.AfterGroup("music_video", func() {
 			a.mvSubtitlesGroup()
 			a.drmKeyPoolGroup()
 			a.mvFilePathGroup()
@@ -90,72 +91,72 @@ func (a *App) musicVideoSettings() {
 	})
 }
 
-func (a *App) mvQualityGroup() {
-	all := fieldsOf("music_video")
-	byKey := fieldsByKey(all)
+func (a View) mvQualityGroup() {
+	all := FieldsOf("music_video")
+	byKey := FieldsByKey(all)
 	qField := byKey["download.music_video_quality"]
 	cField := byKey["download.music_video_codec"]
 	rField := byKey["download.music_video_dynamic_range"]
 	aField := byKey["download.music_video_audio"]
-	qualityFields := []*configField{qField, cField, rField, aField}
+	qualityFields := []*ConfigField{qField, cField, rField, aField}
 
 	ui.Column().Key("group-VideoQuality").Style(s.Gap(8)).Children(func() {
-		a.groupHeading(fieldGroupLabel("VideoQuality"), qualityFields)
+		a.GroupHeading(FieldGroupLabel("VideoQuality"), qualityFields)
 		uikit.SettingsGroupCard("fields-VideoQuality").Children(func() {
 			uikit.SettingsRows(func() {
 				a.mvFieldRow(qField, false, a.mvQualityHelp)
 				a.mvFieldRow(cField, false, a.mvCodecHelp)
 			})
-			a.settingsChildren(func() bool {
-				_ = a.sig.revConfig.Get()
-				_ = a.sig.revDRM.Get()
-				return a.mvEffectiveCodec() != "h264"
+			a.SettingsChildren(func() bool {
+				_ = a.RevConfig().Get()
+				_ = a.RevDRM().Get()
+				return a.MvEffectiveCodec() != "h264"
 			}, func() {
 				a.mvFieldRow(rField, true, a.mvRangeHelp)
 			})
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(adaptiveInk.Line))
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(uitheme.AdaptiveInk.Line))
 			a.mvFieldRow(aField, false, a.mvAudioHelp)
 		})
 	})
 }
 
-func (a *App) mvSubtitlesGroup() {
-	byKey := fieldsByKey(fieldsOf("music_video"))
+func (a View) mvSubtitlesGroup() {
+	byKey := FieldsByKey(FieldsOf("music_video"))
 	embedField := byKey["download.music_video_embed_subtitles"]
 	filesField := byKey["download.music_video_subtitle_files"]
 	if embedField == nil || filesField == nil {
 		return
 	}
-	subFields := []*configField{embedField, filesField}
+	subFields := []*ConfigField{embedField, filesField}
 	ui.Column().Key("group-MVSubtitles").Style(s.Gap(8)).Children(func() {
-		a.groupHeading(fieldGroupLabel("MVSubtitles"), subFields)
+		a.GroupHeading(FieldGroupLabel("MVSubtitles"), subFields)
 		uikit.SettingsGroupCard("fields-MVSubtitles").Children(func() {
 			uikit.SettingsRows(func() {
-				a.fieldRow(embedField)
-				a.fieldRow(filesField)
+				a.FieldRow(embedField)
+				a.FieldRow(filesField)
 			})
 		})
 	})
 }
 
-func (a *App) mvFilePathGroup() {
-	byKey := fieldsByKey(fieldsOf("music_video"))
+func (a View) mvFilePathGroup() {
+	byKey := FieldsByKey(FieldsOf("music_video"))
 	pField := byKey["download.music_video_path_format"]
 	if pField == nil {
 		return
 	}
 	ui.Column().Key("group-MVFileNames").Style(s.Gap(8)).Children(func() {
-		a.groupHeading(fieldGroupLabel("File names"), []*configField{pField})
+		a.GroupHeading(FieldGroupLabel("File names"), []*ConfigField{pField})
 		uikit.SettingsGroupCard("fields-MVFileNames").Children(func() {
-			a.fieldRow(pField)
+			a.FieldRow(pField)
 		})
 	})
 }
 
-func (a *App) mvEffectiveQuality() string {
-	raw := strings.ToLower(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_quality"))))
+func (a View) MvEffectiveQuality() string {
+	raw := strings.ToLower(strings.TrimSpace(uikit.ValueText(a.ConfigVal("download.music_video_quality"))))
 	if raw == "" || raw == "best" || raw == "4k" || raw == "2160p" {
-		if _, can4K := a.effectiveDRMCaps(); can4K {
+		if _, can4K := a.EffectiveDRMCaps(); can4K {
 			return "2160p"
 		}
 		return "1080p"
@@ -163,20 +164,20 @@ func (a *App) mvEffectiveQuality() string {
 	return raw
 }
 
-func (a *App) mvEffectiveCodec() string {
-	if a.mvEffectiveQuality() == "2160p" {
+func (a View) MvEffectiveCodec() string {
+	if a.MvEffectiveQuality() == "2160p" {
 		return "hevc"
 	}
-	if strings.EqualFold(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_codec"))), "h264") {
+	if strings.EqualFold(strings.TrimSpace(uikit.ValueText(a.ConfigVal("download.music_video_codec"))), "h264") {
 		return "h264"
 	}
 	return "hevc"
 }
 
-func (a *App) mvQualityHelp() (string, bool) {
-	_ = a.sig.revConfig.Get()
-	_ = a.sig.revDRM.Get()
-	hasEnabled, can4K := a.effectiveDRMCaps()
+func (a View) mvQualityHelp() (string, bool) {
+	_ = a.RevConfig().Get()
+	_ = a.RevDRM().Get()
+	hasEnabled, can4K := a.EffectiveDRMCaps()
 	if !hasEnabled {
 		return locales.FieldMVQualityHelpNoKey(), false
 	}
@@ -186,22 +187,22 @@ func (a *App) mvQualityHelp() (string, bool) {
 	return locales.FieldMVQualityHelp(), false
 }
 
-func (a *App) mvCodecHelp() (string, bool) {
-	_ = a.sig.revConfig.Get()
-	_ = a.sig.revDRM.Get()
-	if a.mvEffectiveQuality() == "2160p" {
+func (a View) mvCodecHelp() (string, bool) {
+	_ = a.RevConfig().Get()
+	_ = a.RevDRM().Get()
+	if a.MvEffectiveQuality() == "2160p" {
 		return locales.FieldMVCodecHelp4K(), false
 	}
-	if a.mvEffectiveCodec() == "h264" {
+	if a.MvEffectiveCodec() == "h264" {
 		return locales.FieldMVCodecHelpH264(), false
 	}
 	return locales.FieldMVCodecHelpHEVC(), false
 }
 
-func (a *App) mvRangeHelp() (string, bool) {
-	_ = a.sig.revConfig.Get()
-	_ = a.sig.revDRM.Get()
-	switch strings.ToLower(uikit.ValueText(a.configVal("download.music_video_dynamic_range"))) {
+func (a View) mvRangeHelp() (string, bool) {
+	_ = a.RevConfig().Get()
+	_ = a.RevDRM().Get()
+	switch strings.ToLower(uikit.ValueText(a.ConfigVal("download.music_video_dynamic_range"))) {
 	case "dv":
 		return locales.FieldMVRangeHelpDV(), false
 	case "sdr":
@@ -211,10 +212,10 @@ func (a *App) mvRangeHelp() (string, bool) {
 	}
 }
 
-func (a *App) mvAudioHelp() (string, bool) {
-	_ = a.sig.revConfig.Get()
-	_ = a.sig.revDRM.Get()
-	switch strings.ToLower(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_audio")))) {
+func (a View) mvAudioHelp() (string, bool) {
+	_ = a.RevConfig().Get()
+	_ = a.RevDRM().Get()
+	switch strings.ToLower(strings.TrimSpace(uikit.ValueText(a.ConfigVal("download.music_video_audio")))) {
 	case "atmos":
 		return locales.FieldMVAudioHelpAtmos(), false
 	case "ac3":
@@ -226,21 +227,21 @@ func (a *App) mvAudioHelp() (string, bool) {
 
 // mvFieldRow renders one music-video setting row with fixed height (zero
 // vertical jitter when keys are enabled/disabled) and dynamic help copy.
-func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool)) {
+func (a View) mvFieldRow(f *ConfigField, child bool, helpFn func() (string, bool)) {
 	if f == nil {
 		return
 	}
 	c := ui.Current()
-	a.set.edit.init()
-	cf := &a.Store.Config
+	a.Form().Edit.Init()
+	cf := &a.Store().Config
 	lockedBy := func() string {
-		_ = a.sig.revConfig.Get()
-		return cf.LockedBy(f.key)
+		_ = a.RevConfig().Get()
+		return cf.LockedBy(f.Key)
 	}
 	off := a.controlOff(f)
 
-	ui.Column().Key(f.key).Style(
-		s.Gap(6), s.Padding(8, 0), s.MinHeight(settingsHelpHeight), s.Justify(s.Center),
+	ui.Column().Key(f.Key).Style(
+		s.Gap(6), s.Padding(8, 0), s.MinHeight(uikit.SettingsHelpHeight), s.Justify(s.Center),
 	).Children(func() {
 		ui.Row().Style(s.Dynamic(func() s.Attr {
 			if uikit.SettingsRowStacked() {
@@ -260,14 +261,14 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 						}
 					})
 					ui.Show(func() bool {
-						_ = a.sig.revConfig.Get()
-						since, ok := cf.SavingFor(f.key, c.Now())
+						_ = a.RevConfig().Get()
+						since, ok := cf.SavingFor(f.Key, c.Now())
 						if !ok {
 							return false
 						}
-						return a.waited(true, c.Now().Add(-since))
+						return a.Waited(true, c.Now().Add(-since))
 					}, func() {
-						ui.Text(locales.FieldSaving()).Style(s.FontSize(11.5), s.TextColor(adaptiveInk.Faint), s.NoShrink(true))
+						ui.Text(locales.FieldSaving()).Style(s.FontSize(11.5), s.TextColor(uitheme.AdaptiveInk.Faint), s.NoShrink(true))
 					})
 				})
 				ui.Show(func() bool {
@@ -282,9 +283,9 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 						s.TextColor(func() s.Color {
 							_, warn := helpFn()
 							if warn {
-								return adaptiveInk.Warn
+								return uitheme.AdaptiveInk.Warn
 							}
-							return adaptiveInk.Muted
+							return uitheme.AdaptiveInk.Muted
 						}),
 					)
 				})
@@ -292,16 +293,16 @@ func (a *App) mvFieldRow(f *configField, child bool, helpFn func() (string, bool
 			a.fieldControl(f, off)
 		})
 		errMsg := func() string {
-			_ = a.sig.revConfig.Get()
-			return cf.Failed[f.key]
+			_ = a.RevConfig().Get()
+			return cf.Failed[f.Key]
 		}
 		ui.Show(func() bool { return errMsg() != "" }, func() {
-			ui.Text(errMsg).Style(s.FontSize(12), s.TextColor(adaptiveInk.Bad), s.LineHeight(1.45), a.revealMotion())
+			ui.Text(errMsg).Style(s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Bad), s.LineHeight(1.45), a.RevealMotion())
 		})
 	})
 }
 
-func (a *App) drmKeyPoolGroup() {
+func (a View) drmKeyPoolGroup() {
 	ui.Column().Key("group-DRMKeys").Style(s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Dynamic(func() s.Attr {
 			if uikit.SettingsRowStacked() {
@@ -312,19 +313,19 @@ func (a *App) drmKeyPoolGroup() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				uikit.SettingsHeading(locales.FieldGroupDRMKeys()).Style(s.NoShrink(true))
 				ui.Text(func() string {
-					_ = a.sig.revDRM.Get()
-					capMax := a.Store.DRM.MaxCredentials
+					_ = a.RevDRM().Get()
+					capMax := a.Store().DRM.MaxCredentials
 					if capMax <= 0 {
 						capMax = drm.MaxCredentials
 					}
-					return fmt.Sprintf("%d/%d", len(a.Store.DRM.Credentials), capMax)
-				}).Style(s.Font(MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(adaptiveInk.Faint), s.NoShrink(true))
+					return fmt.Sprintf("%d/%d", len(a.Store().DRM.Credentials), capMax)
+				}).Style(s.Font(uitheme.MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(uitheme.AdaptiveInk.Faint), s.NoShrink(true))
 			})
 			ui.Show(func() bool { return !uikit.SettingsRowStacked() }, func() {
 				ui.Box().Style(s.Grow(1))
 			})
 			ui.Text(locales.DrmPoolPrivacyHint()).TooltipTruncated().Style(
-				s.FontSize(11.5), s.TextColor(adaptiveInk.Faint),
+				s.FontSize(11.5), s.TextColor(uitheme.AdaptiveInk.Faint),
 				s.Shrink(1), s.MinWidth(0),
 				s.Dynamic(func() s.Attr {
 					if uikit.SettingsRowStacked() {
@@ -335,42 +336,42 @@ func (a *App) drmKeyPoolGroup() {
 			)
 		})
 
-		uikit.SettingsGroupCard("fields-drm-pool").Style(s.Padding(12, padCard, 14, padCard), s.Gap(10)).Children(func() {
-			ui.Show(func() bool { return a.mvSupported() && !a.drmPoolSupported() }, func() {
+		uikit.SettingsGroupCard("fields-drm-pool").Style(s.Padding(12, uitheme.PadCard, 14, uitheme.PadCard), s.Gap(10)).Children(func() {
+			ui.Show(func() bool { return a.MvSupported() && !a.DrmPoolSupported() }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.DrmPoolNeedsLicenseBackend()).TooltipTruncated().Style(
-						s.FontSize(11.5), s.TextColor(adaptiveInk.Muted),
+						s.FontSize(11.5), s.TextColor(uitheme.AdaptiveInk.Muted),
 						s.MinWidth(0), uikit.SettingsHelpTextStyle(),
 					)
-					ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(adaptiveInk.Line))
+					ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(uitheme.AdaptiveInk.Line))
 				})
 			})
 			ui.DynamicOn(func() bool {
-				_ = a.sig.revDRM.Get()
-				return len(a.Store.DRM.Credentials) > 0
+				_ = a.RevDRM().Get()
+				return len(a.Store().DRM.Credentials) > 0
 			}, func(hasAny bool) {
 				if !hasAny {
 					a.drmPoolEmptyRow()
 					ui.Show(func() bool {
-						_ = a.sig.revDRM.Get()
-						return a.Store.DRM.Err != ""
+						_ = a.RevDRM().Get()
+						return a.Store().DRM.Err != ""
 					}, func() {
 						ui.Text(func() string {
-							_ = a.sig.revDRM.Get()
-							return a.Store.DRM.Err
-						}).Style(s.FontSize(12), s.TextColor(adaptiveInk.Bad), s.LineHeight(1.45), a.revealMotion())
+							_ = a.RevDRM().Get()
+							return a.Store().DRM.Err
+						}).Style(s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Bad), s.LineHeight(1.45), a.RevealMotion())
 					})
 					return
 				}
 				a.drmPoolHeaderRow()
 				ui.Show(func() bool {
-					_ = a.sig.revDRM.Get()
-					return a.Store.DRM.Err != ""
+					_ = a.RevDRM().Get()
+					return a.Store().DRM.Err != ""
 				}, func() {
 					ui.Text(func() string {
-						_ = a.sig.revDRM.Get()
-						return a.Store.DRM.Err
-					}).Style(s.FontSize(12), s.TextColor(adaptiveInk.Bad), s.LineHeight(1.45), a.revealMotion())
+						_ = a.RevDRM().Get()
+						return a.Store().DRM.Err
+					}).Style(s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Bad), s.LineHeight(1.45), a.RevealMotion())
 				})
 				a.drmOrderField()
 			})
@@ -378,7 +379,7 @@ func (a *App) drmKeyPoolGroup() {
 	})
 }
 
-func (a *App) drmPoolHeaderRow() {
+func (a View) drmPoolHeaderRow() {
 	type headKey struct {
 		count     int
 		maxCount  int
@@ -389,18 +390,18 @@ func (a *App) drmPoolHeaderRow() {
 		stacked   bool
 	}
 	ui.DynamicOn(func() headKey {
-		_ = a.sig.revDRM.Get()
-		maxN := a.Store.DRM.MaxCredentials
+		_ = a.RevDRM().Get()
+		maxN := a.Store().DRM.MaxCredentials
 		if maxN <= 0 {
 			maxN = drm.MaxCredentials
 		}
 		return headKey{
-			count:     len(a.Store.DRM.Credentials),
+			count:     len(a.Store().DRM.Credentials),
 			maxCount:  maxN,
-			importing: a.Store.DRM.Importing,
-			verifying: a.Store.DRM.VerifyingAll,
-			canPick:   a.PickDRMFile != nil,
-			locked:    !a.drmPoolSupported(),
+			importing: a.Store().DRM.Importing,
+			verifying: a.Store().DRM.VerifyingAll,
+			canPick:   a.PickDRMFile() != nil,
+			locked:    !a.DrmPoolSupported(),
 			stacked:   uikit.SettingsRowStacked(),
 		}
 	}, func(hk headKey) {
@@ -413,7 +414,7 @@ func (a *App) drmPoolHeaderRow() {
 		importOff := hk.importing || hk.count >= hk.maxCount || !hk.canPick || hk.locked
 		verifyOff := hk.verifying || hk.locked
 		renderImport := func() {
-			uikit.ButtonRooms(buttonPlain, importLbl, icPlus, importOff,
+			uikit.ButtonRooms(uikit.ButtonPlain, importLbl, uitheme.IcPlus, importOff,
 				locales.DrmPoolImport(), locales.DrmPoolImporting(), locales.DrmPoolLimitReached(),
 			).Key("drm-import-btn").Style(s.Height(30)).OnClick(func() {
 				if importOff {
@@ -427,11 +428,11 @@ func (a *App) drmPoolHeaderRow() {
 			if hk.verifying {
 				verLbl = locales.DrmPoolVerifying()
 			}
-			uikit.ButtonRooms(buttonGhost, verLbl, nil, verifyOff,
+			uikit.ButtonRooms(uikit.ButtonGhost, verLbl, nil, verifyOff,
 				locales.DrmPoolVerifyAll(), locales.DrmPoolVerifying(),
 			).Key("drm-verify-all-btn").Style(s.Height(30)).OnClick(func() {
 				if !verifyOff {
-					a.Store.VerifyAllDRMCredentials()
+					a.Store().VerifyAllDRMCredentials()
 					a.Sync()
 				}
 			})
@@ -446,7 +447,7 @@ func (a *App) drmPoolHeaderRow() {
 				})
 				if hk.count > 0 {
 					ui.Text(locales.DrmPoolOrderHint()).TooltipTruncated().Style(
-						s.FontSize(12), s.TextColor(adaptiveInk.Muted),
+						s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Muted),
 						s.SingleLine(false), s.LineHeight(1.4),
 						uikit.SettingsLabelOpacity(a.drmPoolMissing),
 					)
@@ -458,7 +459,7 @@ func (a *App) drmPoolHeaderRow() {
 			renderImport()
 			if hk.count > 0 {
 				ui.Text(locales.DrmPoolOrderHint()).TooltipTruncated().Style(
-					s.FontSize(12), s.TextColor(adaptiveInk.Muted),
+					s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Muted),
 					s.Grow(1), s.Shrink(1), s.MinWidth(0), uikit.SettingsHelpTextStyle(),
 					uikit.SettingsLabelOpacity(a.drmPoolMissing),
 				)
@@ -468,7 +469,7 @@ func (a *App) drmPoolHeaderRow() {
 	})
 }
 
-func (a *App) drmPoolEmptyRow() {
+func (a View) drmPoolEmptyRow() {
 	type emptyKey struct {
 		importing bool
 		canPick   bool
@@ -483,15 +484,15 @@ func (a *App) drmPoolEmptyRow() {
 		ui.Column().Style(s.MinWidth(0), s.Gap(2), uikit.SettingsLabelOpacity(a.drmPoolMissing), uikit.SettingsRowLabelColStyle()).Children(func() {
 			ui.Text(locales.DrmPoolEmptyTitle()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
 			ui.Text(locales.DrmPoolEmptyHelp()).TooltipTruncated().Style(
-				s.FontSize(12), s.TextColor(adaptiveInk.Muted), uikit.SettingsHelpTextStyle(),
+				s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Muted), uikit.SettingsHelpTextStyle(),
 			)
 		})
 		ui.DynamicOn(func() emptyKey {
-			_ = a.sig.revDRM.Get()
+			_ = a.RevDRM().Get()
 			return emptyKey{
-				importing: a.Store.DRM.Importing,
-				canPick:   a.PickDRMFile != nil,
-				locked:    !a.drmPoolSupported(),
+				importing: a.Store().DRM.Importing,
+				canPick:   a.PickDRMFile() != nil,
+				locked:    !a.DrmPoolSupported(),
 			}
 		}, func(ek emptyKey) {
 			lbl := locales.DrmPoolImport()
@@ -499,7 +500,7 @@ func (a *App) drmPoolEmptyRow() {
 				lbl = locales.DrmPoolImporting()
 			}
 			off := ek.importing || !ek.canPick || ek.locked
-			uikit.ButtonRooms(buttonPlain, lbl, icPlus, off,
+			uikit.ButtonRooms(uikit.ButtonPlain, lbl, uitheme.IcPlus, off,
 				locales.DrmPoolImport(), locales.DrmPoolImporting(),
 			).Key("drm-import-empty-btn").Style(s.Height(30), s.NoShrink(true)).OnClick(func() {
 				if !off {
@@ -510,20 +511,20 @@ func (a *App) drmPoolEmptyRow() {
 	})
 }
 
-func (a *App) pickAndImportDRM() {
-	if a.PickDRMFile == nil {
+func (a View) pickAndImportDRM() {
+	if a.PickDRMFile() == nil {
 		return
 	}
-	a.PickDRMFile(func(name string, data []byte, errMsg string) {
+	a.PickDRMFile()(func(name string, data []byte, errMsg string) {
 		if errMsg != "" {
-			a.Store.DRM.Err = errMsg
+			a.Store().DRM.Err = errMsg
 			a.Sync()
 			return
 		}
 		if len(data) == 0 {
 			return
 		}
-		a.Store.ImportDRMCredential(name, data, true, nil)
+		a.Store().ImportDRMCredential(name, data, true, nil)
 		a.Sync()
 	})
 }
@@ -531,42 +532,42 @@ func (a *App) pickAndImportDRM() {
 // drmOrderField renders the unified PlayReady/Widevine credential list in two
 // blocks (Enabled / In use above, Not used below) via orderfield.go's shared
 // dual-section sortable drag engine.
-func (a *App) drmOrderField() {
+func (a View) drmOrderField() {
 	credOf := func(id string) drm.Credential {
-		_ = a.sig.revDRM.Get()
-		if cr := a.Store.DRM.ByID(id); cr != nil {
+		_ = a.RevDRM().Get()
+		if cr := a.Store().DRM.ByID(id); cr != nil {
 			return *cr
 		}
 		return drm.Credential{ID: id}
 	}
 
 	orderlist.Render(orderlist.Config[drmCredDrag]{
-		IsTouch:      a.isTouch,
-		IsPhone:      a.isPhone,
+		IsTouch:      a.IsTouch,
+		IsPhone:      a.IsPhone,
 		BoxKey:       "drm-pool-order",
 		KeyPrefix:    "drm-",
 		RowKeyPrefix: "drm-row-",
 		UnusedKey:    "drm-unused-empty",
 		RowPadX:      12,
-		Metrics:      drmOrderMetrics,
+		Metrics:      DrmOrderMetrics,
 		Min:          0,
-		State:        &a.set.drmOrder,
+		State:        &a.Form().DrmOrder,
 		Locked:       a.drmPoolMissing,
 		Watch: func() {
-			_ = a.sig.revDRM.Get()
-			_ = a.sig.revDRMDrag.Get()
+			_ = a.RevDRM().Get()
+			_ = a.RevDRMDrag().Get()
 		},
 		Saved:        a.savedDRMLists,
 		CanonicalOff: a.canonicalUnusedDRMIDs,
-		Commit:       a.Store.SetDRMOrder,
+		Commit:       a.Store().SetDRMOrder,
 		NotifyDrag:   a.bumpDRMDrag,
 		NotifyCommit: a.Sync,
 		MountRows: func(renderRow func(id string)) {
 			// Keep every credential row mounted by its stable ID across reorders.
 			ui.For(func() []string {
-				_ = a.sig.revDRM.Get()
-				ids := make([]string, len(a.Store.DRM.Credentials))
-				for i, cred := range a.Store.DRM.Credentials {
+				_ = a.RevDRM().Get()
+				ids := make([]string, len(a.Store().DRM.Credentials))
+				for i, cred := range a.Store().DRM.Credentials {
 					ids[i] = cred.ID
 				}
 				// Deterministic mount order so MyGo never remounts rows on reorder.
@@ -576,7 +577,7 @@ func (a *App) drmOrderField() {
 		},
 		RowLabel: func(id string) string { return credOf(id).Name },
 		RowOpacity: func(string, func() (bool, int, []string, []string)) float32 {
-			if !a.drmPoolSupported() {
+			if !a.DrmPoolSupported() {
 				return 0.6
 			}
 			return 1
@@ -596,43 +597,43 @@ func (a *App) drmOrderField() {
 						s.FontSize(12.5), s.FontWeight(550),
 						s.TextColor(func() s.Color {
 							if use, _, _, _ := pos(); use && credOf(id).Status != drm.StatusRejected {
-								return adaptiveInk.Fg
+								return uitheme.AdaptiveInk.Fg
 							}
-							return adaptiveInk.Muted
+							return uitheme.AdaptiveInk.Muted
 						}),
 						s.Shrink(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"),
 					)
 					ui.Show(func() bool { return !uikit.SettingsRowStacked() }, func() {
 						ui.Text(func() string {
-							return drmKindTag(credOf(id))
+							return DrmKindTag(credOf(id))
 						}).Style(
-							s.Font(MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"),
-							s.TextColor(adaptiveInk.Faint), s.NoShrink(true), s.SingleLine(true),
+							s.Font(uitheme.MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"),
+							s.TextColor(uitheme.AdaptiveInk.Faint), s.NoShrink(true), s.SingleLine(true),
 						)
 					})
 				})
 				ui.Text(func() string {
-					sub := drmSubtitle(credOf(id), a.isDRMVerifying(id))
+					sub := DrmSubtitle(credOf(id), a.isDRMVerifying(id))
 					if uikit.SettingsRowStacked() {
-						return drmKindTag(credOf(id)) + " · " + sub
+						return DrmKindTag(credOf(id)) + " · " + sub
 					}
 					return sub
 				}).TooltipTruncated().Style(
 					s.FontSize(11.5), s.SingleLine(true), s.Ellipsis("…"),
 					s.TextColor(func() s.Color {
 						if cr := credOf(id); cr.Status == drm.StatusRejected && !cr.VerifyIncomplete && !a.isDRMVerifying(id) {
-							return adaptiveInk.Bad
+							return uitheme.AdaptiveInk.Bad
 						}
-						return adaptiveInk.Faint
+						return uitheme.AdaptiveInk.Faint
 					}),
 				)
 			})
 		},
 		BeforeToggle: func(id string) {
-			verOff := func() bool { return a.isDRMVerifying(id) || !a.drmPoolSupported() }
+			verOff := func() bool { return a.isDRMVerifying(id) || !a.DrmPoolSupported() }
 			verLbl := func() string { return locales.DrmActionVerify(credOf(id).Name) }
 			verBtn := ui.ButtonBase().Key("drm-verify-"+id).Label(verLbl).Tooltip(verLbl).Disabled(verOff).DimDisabled(false).Style(
-				s.Width(22), s.Height(22), s.Radius(radiusInner),
+				s.Width(22), s.Height(22), s.Radius(uitheme.RadiusInner),
 				s.Align(s.Center), s.Justify(s.Center),
 				ui.LiveOpacity(func() float32 {
 					if verOff() {
@@ -644,24 +645,24 @@ func (a *App) drmOrderField() {
 					if verOff() {
 						return s.Of()
 					}
-					return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(adaptiveInk.Track)))
+					return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(uitheme.AdaptiveInk.Track)))
 				}),
 			)
 			verBtn.OnClick(func() {
 				if !verOff() {
-					a.Store.VerifyDRMCredential(id)
+					a.Store().VerifyDRMCredential(id)
 					a.Sync()
 				}
 			})
 			verBtn.Children(func() {
-				ui.Icon(icSync).Style(s.FontSize(12), s.TextColor(adaptiveInk.Muted))
+				ui.Icon(uitheme.IcSync).Style(s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Muted))
 			})
 		},
 		AfterToggle: func(id string) {
 			delOff := a.drmPoolMissing
 			delLbl := func() string { return locales.DrmActionRemove(credOf(id).Name) }
 			del := ui.ButtonBase().Key("drm-remove-"+id).Label(delLbl).Tooltip(delLbl).Disabled(delOff).DimDisabled(false).Style(
-				s.Width(22), s.Height(22), s.Radius(radiusInner),
+				s.Width(22), s.Height(22), s.Radius(uitheme.RadiusInner),
 				s.Align(s.Center), s.Justify(s.Center),
 				ui.LiveOpacity(func() float32 {
 					if delOff() {
@@ -673,48 +674,48 @@ func (a *App) drmOrderField() {
 					if delOff() {
 						return s.Of()
 					}
-					return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(adaptiveInk.Track)))
+					return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(uitheme.AdaptiveInk.Track)))
 				}),
 			)
 			del.OnClick(func() {
 				if !delOff() {
 					name := credOf(id).Name
-					a.openConfirm(&pendingChange{
+					a.OpenConfirm(&uikit.PendingChange{
 						Open:   true,
 						Danger: true,
 						Verb:   locales.ActionDelete(),
 						Title:  locales.DrmDeleteTitle(name),
 						Body:   locales.DrmDeleteBody(),
 						Apply: func() {
-							a.Store.DeleteDRMCredential(id)
+							a.Store().DeleteDRMCredential(id)
 							a.Sync()
 						},
 					})
 				}
 			})
 			del.Children(func() {
-				ui.Icon(icTrash).Style(s.FontSize(12), s.TextColor(adaptiveInk.Muted))
+				ui.Icon(uitheme.IcTrash).Style(s.FontSize(12), s.TextColor(uitheme.AdaptiveInk.Muted))
 			})
 		},
 	})
 }
 
-func (a *App) bindDRMOrderRoot(root ui.Element) {
-	orderlist.BindRoot[drmCredDrag](root, &a.set.drmOrder, a.savedDRMLists, a.bumpDRMDrag)
+func (a View) BindDRMOrderRoot(root ui.Element) {
+	orderlist.BindRoot[drmCredDrag](root, &a.Form().DrmOrder, a.savedDRMLists, a.bumpDRMDrag)
 }
 
-func (a *App) drmDragGhost() {
-	d := &a.set.drmOrder
+func (a View) DrmDragGhost() {
+	d := &a.Form().DrmOrder
 	watch := func() {
-		_ = a.sig.revDRM.Get()
-		_ = a.sig.revDRMDrag.Get()
+		_ = a.RevDRM().Get()
+		_ = a.RevDRMDrag().Get()
 	}
-	orderlist.RenderGhost("drm-drag-ghost", d, drmOrderMetrics, watch, func() bool {
+	orderlist.RenderGhost("drm-drag-ghost", d, DrmOrderMetrics, watch, func() bool {
 		return d.Item != ""
 	}, func(_ func() (string, bool, int, []string)) {
 		credOf := func() drm.Credential {
 			watch()
-			if cr := a.Store.DRM.ByID(d.Item); cr != nil {
+			if cr := a.Store().DRM.ByID(d.Item); cr != nil {
 				return *cr
 			}
 			return drm.Credential{ID: d.Item, Name: d.Item}
@@ -722,27 +723,27 @@ func (a *App) drmDragGhost() {
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return credOf().Name }).Style(
-					s.FontSize(12.5), s.FontWeight(550), s.TextColor(adaptiveInk.Fg),
+					s.FontSize(12.5), s.FontWeight(550), s.TextColor(uitheme.AdaptiveInk.Fg),
 					s.Shrink(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"),
 				)
-				ui.Text(func() string { return drmKindTag(credOf()) }).Style(
-					s.Font(MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"),
-					s.TextColor(adaptiveInk.Faint), s.NoShrink(true),
+				ui.Text(func() string { return DrmKindTag(credOf()) }).Style(
+					s.Font(uitheme.MonoFont), s.FontSize(11.5), s.FontFeatures("tnum"),
+					s.TextColor(uitheme.AdaptiveInk.Faint), s.NoShrink(true),
 				)
 			})
-			ui.Text(func() string { return drmSubtitle(credOf(), false) }).Style(
-				s.FontSize(11.5), s.TextColor(adaptiveInk.Faint), s.SingleLine(true), s.Ellipsis("…"),
+			ui.Text(func() string { return DrmSubtitle(credOf(), false) }).Style(
+				s.FontSize(11.5), s.TextColor(uitheme.AdaptiveInk.Faint), s.SingleLine(true), s.Ellipsis("…"),
 			)
 		})
 	})
 }
 
-func (a *App) isDRMVerifying(id string) bool {
-	_ = a.sig.revDRM.Get()
-	return a.Store.DRM.VerifyingAll || a.Store.DRM.Verifying[id]
+func (a View) isDRMVerifying(id string) bool {
+	_ = a.RevDRM().Get()
+	return a.Store().DRM.VerifyingAll || a.Store().DRM.Verifying[id]
 }
 
-func drmKindTag(c drm.Credential) string {
+func DrmKindTag(c drm.Credential) string {
 	kind := "Widevine"
 	if c.Kind == drm.KindPlayReady {
 		kind = "PlayReady"
@@ -755,24 +756,24 @@ func drmKindTag(c drm.Credential) string {
 
 func drmStatusColor(c drm.Credential, verifying bool) s.Color {
 	if verifying {
-		return adaptiveInk.Muted
+		return uitheme.AdaptiveInk.Muted
 	}
 	if c.VerifyIncomplete {
-		return adaptiveInk.Warn
+		return uitheme.AdaptiveInk.Warn
 	}
 	switch c.Status {
 	case drm.StatusVerified:
-		return adaptiveInk.OK
+		return uitheme.AdaptiveInk.OK
 	case drm.StatusRejected:
-		return adaptiveInk.Bad
+		return uitheme.AdaptiveInk.Bad
 	case drm.StatusError:
-		return adaptiveInk.Warn
+		return uitheme.AdaptiveInk.Warn
 	default:
-		return adaptiveInk.Warn
+		return uitheme.AdaptiveInk.Warn
 	}
 }
 
-func drmSubtitle(c drm.Credential, verifying bool) string {
+func DrmSubtitle(c drm.Credential, verifying bool) string {
 	if verifying {
 		return locales.DrmPoolVerifying()
 	}

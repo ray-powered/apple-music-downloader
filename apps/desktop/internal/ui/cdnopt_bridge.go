@@ -17,9 +17,9 @@ func (h cdnoptHost) CDNState() *cdnopt.State { return &h.App.set.State }
 
 func (h cdnoptHost) ConfigVal(key string) any { return h.App.configVal(key) }
 
-func (h cdnoptHost) Drafts() map[string]string { return h.App.set.edit.text }
+func (h cdnoptHost) Drafts() map[string]string { return h.App.set.Edit.Text }
 
-func (h cdnoptHost) Errors() map[string]string { return h.App.set.edit.errs }
+func (h cdnoptHost) Errors() map[string]string { return h.App.set.Edit.Errs }
 
 func (h cdnoptHost) FadePresence() style.Attr { return h.App.fadePresence() }
 

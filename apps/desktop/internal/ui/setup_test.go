@@ -465,26 +465,26 @@ func TestConnectionSettingsSyncAfterSetupAndCancel(t *testing.T) {
 	assertConn("standalone->remote", "https://srv1.example.com", true)
 
 	// 2. Remote(srv1) -> Setup checks -> Remote(srv2) replaces URL and clears stale checks.
-	a.set.checks = []mode.Check{{OK: true, Text: "old"}}
-	a.set.testing, a.set.tested = true, "https://srv1.example.com"
+	a.set.Checks = []mode.Check{{OK: true, Text: "old"}}
+	a.set.Testing, a.set.Tested = true, "https://srv1.example.com"
 	if err := tt.Click(locales.SettingsSetupChecks()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	applyRemote("https://srv2.example.com")
 	inCenter := assertConn("remote switch", "https://srv2.example.com", true)
-	if len(a.set.checks) != 0 || a.set.testing {
-		t.Fatalf("stale test kept after switch: checks=%v testing=%v", a.set.checks, a.set.testing)
+	if len(a.set.Checks) != 0 || a.set.Testing {
+		t.Fatalf("stale test kept after switch: checks=%v testing=%v", a.set.Checks, a.set.Testing)
 	}
 
 	// 3. Editing URL invalidates in-flight test, and Escape from Setup preserves unsaved draft.
-	a.set.testing, a.set.tested = true, "https://srv2.example.com"
+	a.set.Testing, a.set.Tested = true, "https://srv2.example.com"
 	tt.ClickAt(inCenter)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("https://draft.example.com")
 	tt.Frame()
-	if a.set.testing || a.set.tested != "" {
-		t.Fatalf("edit kept in-flight test: testing=%v tested=%q", a.set.testing, a.set.tested)
+	if a.set.Testing || a.set.Tested != "" {
+		t.Fatalf("edit kept in-flight test: testing=%v tested=%q", a.set.Testing, a.set.Tested)
 	}
 	if err := tt.Click(locales.SidebarThisComputer()); err != nil {
 		t.Fatal(err)

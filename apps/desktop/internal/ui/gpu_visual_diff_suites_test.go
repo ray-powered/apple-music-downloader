@@ -592,7 +592,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		a.openThemeEditor(BuiltinThemeByID("default"), false, a.uiCtx())
 		blur := float32(12)
 		wpURL := srv.URL + "/wallpaper.png"
-		a.ensureThemeEditor().draft.Background = &themes.Background{Mode: "image", ImageURL: wpURL, Blur: &blur}
+		a.ensureThemeEditor().Draft.Background = &themes.Background{Mode: "image", ImageURL: wpURL, Blur: &blur}
 		bumpSignal(a.sig.revThemeDraft)
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {

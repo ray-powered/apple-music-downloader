@@ -145,26 +145,6 @@ type Actions interface {
 	RedeemWrapperTicket(server, ticket string, done func(WrapperRedeemResult))
 }
 
-// LocalBackendState describes this computer's local backend on disk without
-// creating or mutating any files.
-type LocalBackendState struct {
-	Initialized  bool
-	DownloadsDir string
-}
-
-// AccountImportResult reports the outcome of an in-process account credential
-// bundle import.
-type AccountImportResult struct {
-	Cancelled      bool
-	Exists         bool
-	AccountID      string
-	AccountName    string
-	Region         string
-	Warnings       []string
-	Err            string
-	RetryOverwrite func(done func(AccountImportResult))
-}
-
 // App is the main window's view and the state of its screens. Use it on the
 // UI thread.
 type App struct {
@@ -557,8 +537,8 @@ func (a *App) localDownloadsDir() string {
 }
 
 func (a *App) effectiveAppearanceMode() string {
-	if a.themeEd != nil && a.themeEd.open && (a.themeEd.previewSide == "light" || a.themeEd.previewSide == "dark") {
-		return a.themeEd.previewSide
+	if a.themeEd != nil && a.themeEd.Open && (a.themeEd.PreviewSide == "light" || a.themeEd.PreviewSide == "dark") {
+		return a.themeEd.PreviewSide
 	}
 	return a.effectiveTheme()
 }
@@ -588,8 +568,8 @@ func (a *App) themeByID(id string) *themes.Theme {
 
 // activeThemeDefFor returns a read-only view for this render.
 func (a *App) activeThemeDefFor(dark bool) *themes.Theme {
-	if a.themeEd != nil && a.themeEd.open {
-		return &a.themeEd.draft
+	if a.themeEd != nil && a.themeEd.Open {
+		return &a.themeEd.Draft
 	}
 	sel := a.activeThemeSelection()
 	id := sel.ThemeID
@@ -702,7 +682,7 @@ func (a *App) goScreenAllowed(s Screen, focusHome bool) {
 		if a.Screen == ScreenRecognize || a.micStop != nil {
 			a.endRecognition(true)
 		}
-		if a.Settings.Mode == "" && !a.set.pinSet {
+		if a.Settings.Mode == "" && !a.set.PinSet {
 			a.showSection("connection")
 		}
 		a.beginSettingsWarm()
@@ -732,15 +712,15 @@ func (a *App) dismissScreenDialogs(prev, next Screen) {
 			a.Store.DismissMediaCDNCheck()
 		}
 		a.set.DismissSyncGuide()
-		a.set.edit.closeConfirm()
+		a.set.Edit.CloseConfirm()
 		a.dismissAccountSectionDialogs()
 	}
 }
 
 func (a *App) dismissAccountSectionDialogs() {
-	a.set.login.LogoutOpen = false
-	if a.set.login.LogoutOpenSig != nil && a.set.login.LogoutOpenSig.Peek() {
-		a.set.login.LogoutOpenSig.Set(false)
+	a.set.Login.LogoutOpen = false
+	if a.set.Login.LogoutOpenSig != nil && a.set.Login.LogoutOpenSig.Peek() {
+		a.set.Login.LogoutOpenSig.Set(false)
 	}
 	if a.Store != nil && a.Store.DeviceSlots.Open {
 		a.Store.CloseDeviceSlots()
@@ -838,7 +818,7 @@ func (a *App) enterScreenNow(s Screen, focusHome bool) {
 	} else if s == ScreenHome {
 		a.focusField = false
 	}
-	if s == ScreenSettings && a.Settings.Mode == "" && !a.set.pinSet {
+	if s == ScreenSettings && a.Settings.Mode == "" && !a.set.PinSet {
 		// With nothing set up, Connection is where Settings opens; once
 		// there, the page scrolls freely.
 		a.showSection("connection")

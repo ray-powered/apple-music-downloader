@@ -230,12 +230,12 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 	a.Store.Server.Read = time.Now()
 	a.Store.Server.Health = &client.Health{Status: "ok"}
 	ed := a.ensureThemeEditor()
-	ed.open = true
-	ed.bgModeSig.Set(1) // Custom image
-	bg := ed.ensureBackground()
+	ed.Open = true
+	ed.BgModeSig.Set(1) // Custom image
+	bg := ed.EnsureBackground()
 	bg.Mode = "image"
 	bg.ImageURL = "http://127.0.0.1:1/old.jpg"
-	ed.bgURLSig.Set("")
+	ed.BgURLSig.Set("")
 
 	tt := stillTester(a.View, 1280, 920)
 	defer tt.Close()
@@ -250,7 +250,7 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 	}
 	tt.Type("/etc/passwd")
 	tt.Frame()
-	if got := ed.draft.Background.ImageURL; got != "" {
+	if got := ed.Draft.Background.ImageURL; got != "" {
 		t.Fatalf("stale ImageURL was not cleared on invalid input: got %q, want empty", got)
 	}
 	if !tt.HasText(locales.SettingsThemeInvalidURL()) {

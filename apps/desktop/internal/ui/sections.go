@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
@@ -39,24 +40,8 @@ func (a *App) backendSection(id string) {
 	case "logging":
 		a.logExportRow()
 	case "server":
-		a.set.opening.afterGroup(id, a.configFile)
+		a.set.Opening.AfterGroup(id, a.configFile)
 	}
-}
-
-// pendingLabels are the labels of the keys in pending, in its order; a key
-// with no label keeps its dotted name.
-func pendingLabels(pending []string) []string {
-	out := make([]string, 0, len(pending))
-	for _, key := range pending {
-		label := key
-		for i := range configFields {
-			if configFields[i].key == key {
-				label = configFields[i].Label()
-			}
-		}
-		out = append(out, label)
-	}
-	return out
 }
 
 type sectionFieldsKey struct {
@@ -132,7 +117,7 @@ func sectionStageIndex(id string) int {
 func (a *App) sectionFields(id string) {
 	c := ui.Current()
 	cf := &a.Store.Config
-	allFields := fieldsOf(id)
+	allFields := settingsui.FieldsOf(id)
 	if len(allFields) == 0 {
 		return
 	}
@@ -162,8 +147,8 @@ func (a *App) sectionFields(id string) {
 				return
 			}
 			curPage := ""
-			if a.set.pageSig != nil {
-				curPage = a.set.pageSig.Peek()
+			if a.set.PageSig != nil {
+				curPage = a.set.PageSig.Peek()
 			}
 			if !a.PageMotion || curPage == id || curPage == "" {
 				readySig.Set(true)
@@ -232,23 +217,23 @@ func (a *App) sectionFields(id string) {
 		}
 		var groups []string
 		for _, f := range fields {
-			if f.group != "" && !containsString(groups, f.group) {
-				groups = append(groups, f.group)
+			if f.Group != "" && !containsString(groups, f.Group) {
+				groups = append(groups, f.Group)
 			}
 		}
 		if id == "library_sync" {
 			a.localAccountSectionNotice("sync-local-account-notice")
 		}
 		build := func(g string, in []*configField) {
-			a.set.edit.init()
+			a.set.Edit.Init()
 			ui.Column().Key("group-" + g).Style(style.Gap(8)).Children(func() {
-				if len(in) == 1 && in[0].kind == fieldTags {
+				if len(in) == 1 && in[0].Kind == fieldTags {
 					a.groupHeading(in[0].Label(), in)
 					a.tagSettings(in[0])
 					return
 				}
 				if g != "" && g != "Lyrics" {
-					uikit.SettingsHeading(fieldGroupLabel(g))
+					uikit.SettingsHeading(settingsui.FieldGroupLabel(g))
 				}
 				switch g {
 				case "Lyrics":
@@ -276,7 +261,7 @@ func (a *App) sectionFields(id string) {
 							return
 						}
 						for _, f := range in {
-							if f.key == mediaCDNAutoKey {
+							if f.Key == mediaCDNAutoKey {
 								a.mediaCDNAutoRow(f)
 							} else {
 								a.fieldRow(f)
@@ -295,7 +280,7 @@ func (a *App) sectionFields(id string) {
 		for _, g := range append([]string{""}, groups...) {
 			var in []*configField
 			for _, f := range fields {
-				if f.group == g {
+				if f.Group == g {
 					in = append(in, f)
 				}
 			}
@@ -306,7 +291,7 @@ func (a *App) sectionFields(id string) {
 				build(g, in)
 				first = false
 			} else {
-				a.set.opening.afterGroup(id, func() { build(g, in) })
+				a.set.Opening.AfterGroup(id, func() { build(g, in) })
 			}
 		}
 	})
@@ -336,7 +321,7 @@ func (a *App) remoteWrapperFields(fields []*configField) {
 			ui.Show(configured, uikit.SettingsChildGuide)
 			uikit.SettingsRows(func() {
 				for _, f := range fields {
-					switch f.key {
+					switch f.Key {
 					case "wrapper.enabled":
 						continue
 					case "wrapper.max_requests_per_second":
@@ -393,10 +378,10 @@ func (a *App) remoteWrapperStatusRow() {
 		}
 		var capTokens []string
 		if r.Ready && r.Capabilities != nil {
-			if r.Capabilities.WebPlayback && (r.Capabilities.MVFairPlayKey || remoteCapsSupportsLicense(r.Capabilities)) {
+			if r.Capabilities.WebPlayback && (r.Capabilities.MVFairPlayKey || settingsui.RemoteCapsSupportsLicense(r.Capabilities)) {
 				capTokens = append(capTokens, "MV")
 			}
-			if r.Capabilities.WebPlayback && remoteCapsSupportsLicense(r.Capabilities) {
+			if r.Capabilities.WebPlayback && settingsui.RemoteCapsSupportsLicense(r.Capabilities) {
 				capTokens = append(capTokens, "DRM")
 			}
 			if r.Capabilities.Classic {
@@ -558,7 +543,7 @@ func (a *App) remoteWrapperStatusRow() {
 					sw.Tooltip(func() string {
 						_ = a.sig.revConfig.Get()
 						if src := cf.LockedBy("wrapper.enabled"); src != "" {
-							return lockTooltip(src)
+							return settingsui.LockTooltip(src)
 						}
 						return ""
 					})
@@ -918,12 +903,12 @@ func (a *App) logExportRow() {
 		_ = a.sig.appRuntime.Get()
 		isBrowser := a.isBrowserHost()
 		return exportKey{
-			wait:      a.waited(f.exporting, f.exportSince),
-			exporting: f.exporting,
-			savedPath: f.exportPath,
-			errText:   f.exportErr,
-			canCopy:   !isBrowser && f.exportPath != "",
-			canReveal: !isBrowser && !a.Demo && f.exportPath != "",
+			wait:      a.waited(f.Exporting, f.ExportSince),
+			exporting: f.Exporting,
+			savedPath: f.ExportPath,
+			errText:   f.ExportErr,
+			canCopy:   !isBrowser && f.ExportPath != "",
+			canReveal: !isBrowser && !a.Demo && f.ExportPath != "",
 		}
 	}, func(ek exportKey) {
 		uikit.SettingsCard().Key("log-export").Children(func() {
@@ -942,22 +927,22 @@ func (a *App) logExportRow() {
 					verb, room = room, locales.ActionExportLogs()
 				}
 				uikit.ButtonRoom(buttonPlain, verb, room, nil, ek.wait || ek.exporting).Style(style.NoShrink(true)).OnClick(func() {
-					if f.exporting || a.Act == nil {
+					if f.Exporting || a.Act == nil {
 						return
 					}
-					f.exporting = true
-					f.exportSince = a.uiCtx().Now()
-					f.exportErr = ""
+					f.Exporting = true
+					f.ExportSince = a.uiCtx().Now()
+					f.ExportErr = ""
 					a.Sync()
 					a.Act.ExportDiagnostics(func(savedPath, errText string) {
-						f.exporting = false
+						f.Exporting = false
 						if errText != "" {
-							f.exportErr = errText
+							f.ExportErr = errText
 						} else if savedPath != "" {
-							f.exportPath = savedPath
-							f.exportErr = ""
-							f.exportCopiedPath = ""
-							f.exportCopiedAt = time.Time{}
+							f.ExportPath = savedPath
+							f.ExportErr = ""
+							f.ExportCopiedPath = ""
+							f.ExportCopiedAt = time.Time{}
 						}
 						a.Sync()
 					})
@@ -980,9 +965,9 @@ func (a *App) logExportRow() {
 								// revealMotion wrapper.
 								ui.DynamicOn(func() bool {
 									_ = a.sig.revSettingsForm.Get()
-									return f.exportCopiedPath == savedPath &&
-										!f.exportCopiedAt.IsZero() &&
-										a.uiCtx().Now().Sub(f.exportCopiedAt) < 1500*time.Millisecond
+									return f.ExportCopiedPath == savedPath &&
+										!f.ExportCopiedAt.IsZero() &&
+										a.uiCtx().Now().Sub(f.ExportCopiedAt) < 1500*time.Millisecond
 								}, func(copied bool) {
 									copyVerb := locales.ActionCopyPath()
 									if copied {
@@ -998,13 +983,13 @@ func (a *App) logExportRow() {
 											c := a.uiCtx()
 											a.Act.CopyText(savedPath)
 											now := c.Now()
-											f.exportCopiedPath = savedPath
-											f.exportCopiedAt = now
+											f.ExportCopiedPath = savedPath
+											f.ExportCopiedAt = now
 											a.Sync()
 											c.After(1500*time.Millisecond, func() {
-												if f.exportCopiedPath == savedPath && f.exportCopiedAt.Equal(now) {
-													f.exportCopiedPath = ""
-													f.exportCopiedAt = time.Time{}
+												if f.ExportCopiedPath == savedPath && f.ExportCopiedAt.Equal(now) {
+													f.ExportCopiedPath = ""
+													f.ExportCopiedAt = time.Time{}
 													a.Sync()
 												}
 											})
@@ -1131,11 +1116,11 @@ func (a *App) portableConfigRow() {
 		_ = a.sig.revSettingsForm.Get()
 		_ = a.sig.appRuntime.Get()
 		return portableKey{
-			exportWait: a.waited(f.cfgExporting, f.cfgExportSince),
-			importWait: a.waited(f.cfgImporting, f.cfgImportSince),
-			busy:       f.cfgExporting || f.cfgImporting,
-			feedback:   f.cfgFeedback,
-			tone:       f.cfgFeedbackTone,
+			exportWait: a.waited(f.CfgExporting, f.CfgExportSince),
+			importWait: a.waited(f.CfgImporting, f.CfgImportSince),
+			busy:       f.CfgExporting || f.CfgImporting,
+			feedback:   f.CfgFeedback,
+			tone:       f.CfgFeedbackTone,
 		}
 	}, func(pk portableKey) {
 		sub := locales.SettingsPortableConfigHelp()
@@ -1177,23 +1162,23 @@ func (a *App) portableConfigRow() {
 				uikit.ButtonRooms(buttonPlain, expLabel, nil, pk.exportWait, locales.ActionExportConfig(), locales.ActionExportingConfig()).
 					Disabled(pk.busy || a.Act == nil).
 					OnClick(func() {
-						if f.cfgExporting || f.cfgImporting || a.Act == nil {
+						if f.CfgExporting || f.CfgImporting || a.Act == nil {
 							return
 						}
-						f.cfgExporting = true
-						f.cfgExportSince = a.uiCtx().Now()
-						f.cfgFeedback = ""
-						f.cfgFeedbackTone = cfgToneNone
+						f.CfgExporting = true
+						f.CfgExportSince = a.uiCtx().Now()
+						f.CfgFeedback = ""
+						f.CfgFeedbackTone = cfgToneNone
 						a.Sync()
 						a.Act.ExportPortableConfig(func(savedName, errText string) {
-							f.cfgExporting = false
+							f.CfgExporting = false
 							switch {
 							case errText != "":
-								f.cfgFeedback = errText
-								f.cfgFeedbackTone = cfgToneBad
+								f.CfgFeedback = errText
+								f.CfgFeedbackTone = cfgToneBad
 							case savedName != "":
-								f.cfgFeedback = locales.SettingsConfigExported(savedName)
-								f.cfgFeedbackTone = cfgToneOK
+								f.CfgFeedback = locales.SettingsConfigExported(savedName)
+								f.CfgFeedbackTone = cfgToneOK
 							}
 							a.Sync()
 						})
@@ -1206,22 +1191,22 @@ func (a *App) portableConfigRow() {
 				uikit.ButtonRooms(buttonPlain, impLabel, nil, pk.importWait, locales.ActionImportConfig(), locales.ActionImportingConfig()).
 					Disabled(pk.busy || a.Act == nil).
 					OnClick(func() {
-						if f.cfgExporting || f.cfgImporting || a.Act == nil {
+						if f.CfgExporting || f.CfgImporting || a.Act == nil {
 							return
 						}
-						f.cfgImporting = true
-						f.cfgImportSince = a.uiCtx().Now()
-						f.cfgFeedback = ""
-						f.cfgFeedbackTone = cfgToneNone
+						f.CfgImporting = true
+						f.CfgImportSince = a.uiCtx().Now()
+						f.CfgFeedback = ""
+						f.CfgFeedbackTone = cfgToneNone
 						a.Sync()
 						a.Act.ImportPortableConfig(func(res client.ConfigImportResult, cancelled bool, errText string) {
-							f.cfgImporting = false
+							f.CfgImporting = false
 							switch {
 							case errText != "":
-								f.cfgFeedback = errText
-								f.cfgFeedbackTone = cfgToneBad
+								f.CfgFeedback = errText
+								f.CfgFeedbackTone = cfgToneBad
 							case !cancelled:
-								f.cfgFeedback, f.cfgFeedbackTone = formatPortableImportFeedback(res)
+								f.CfgFeedback, f.CfgFeedbackTone = formatPortableImportFeedback(res)
 							}
 							a.Sync()
 						})

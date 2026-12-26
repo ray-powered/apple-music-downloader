@@ -28,8 +28,8 @@ func (a *App) settingsSkeletonPulse(sectionID string) style.Attr {
 		if a.sig.screen.Get() != ScreenSettings || a.playerExpanded() {
 			return false
 		}
-		if a.set.pageSig != nil {
-			cur := a.set.pageSig.Get()
+		if a.set.PageSig != nil {
+			cur := a.set.PageSig.Get()
 			return cur == sectionID
 		}
 		return false
@@ -91,7 +91,7 @@ func (a *App) loadingState() {
 func (a *App) offlineBanner() {
 	c := ui.Current()
 	s := a.Store
-	where := hostOf(a.Settings.RemoteURL)
+	where := uikit.HostOf(a.Settings.RemoteURL)
 	heading := locales.StateCantReachServer()
 	if a.Settings.Mode == mode.Standalone {
 		heading, where = locales.StateCantReachBackend(), locales.StateThisComputerLower()

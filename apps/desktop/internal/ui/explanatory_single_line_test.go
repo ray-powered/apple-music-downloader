@@ -388,7 +388,7 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 			// --- 2. Settings screens (Migrations + all configField helps) ---
 			sa, saAct := newTestApp(remoteSettings())
 			saAct.localCreds = true
-			sa.set.wrapperImport.warning = locales.MigrationWrapperExpiredHint()
+			sa.set.WrapperImport.Warning = locales.MigrationWrapperExpiredHint()
 			sa.Store.Server.Read = time.Now()
 			sa.Store.Server.Wrapper = &client.WrapperStatus{
 				Ready:    true,
@@ -432,7 +432,7 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 				},
 			}
 			sa.GoSettings("quality")
-			sa.set.flacMigratePrompt = true
+			sa.set.FlacMigratePrompt = true
 			stt := stillTester(sa.View, stdW, 5600)
 			t.Cleanup(func() {
 				stt.SetLocale("")
@@ -482,10 +482,10 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 					continue
 				}
 				if help := f.Help(); help != "" {
-					assertOneLine(stt, sa.uiCtx(), "settings-field-help:"+f.key, help, 12, 1.45)
+					assertOneLine(stt, sa.uiCtx(), "settings-field-help:"+f.Key, help, 12, 1.45)
 				}
-				if f.helpValFn != nil {
-					switch f.key {
+				if f.HelpValFn != nil {
+					switch f.Key {
 					case "download.alac_escape_repair":
 						dl := sa.Store.Config.Values["download"].(map[string]any)
 						prevRemote := dl["alac_repair_remote_enabled"]
@@ -494,8 +494,8 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 							dl["alac_escape_repair"] = modeVal
 							sa.Sync()
 							stt.Frame()
-							if help := f.helpValFn(modeVal); help != "" {
-								assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.key+"="+modeVal, help, 12, 1.45)
+							if help := f.HelpValFn(modeVal); help != "" {
+								assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.Key+"="+modeVal, help, 12, 1.45)
 							}
 						}
 						dl["alac_repair_remote_enabled"] = prevRemote
@@ -507,13 +507,13 @@ func TestExplanatoryTextSingleLine(t *testing.T) {
 							dl["replaygain"] = modeVal
 							sa.Sync()
 							stt.Frame()
-							if help := f.helpValFn(modeVal); help != "" {
-								assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.key+"="+modeVal, help, 12, 1.45)
+							if help := f.HelpValFn(modeVal); help != "" {
+								assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.Key+"="+modeVal, help, 12, 1.45)
 							}
 						}
 					default:
-						if help := f.helpValFn(sa.configVal(f.key)); help != "" {
-							assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.key, help, 12, 1.45)
+						if help := f.HelpValFn(sa.configVal(f.Key)); help != "" {
+							assertOneLine(stt, sa.uiCtx(), "settings-field-valhelp:"+f.Key, help, 12, 1.45)
 						}
 					}
 				}

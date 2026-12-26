@@ -14,7 +14,6 @@ var icQueue = uitheme.IcQueue
 var icSettings = uitheme.IcSettings
 var icSidebar = uitheme.IcSidebar
 var icLibrary = uitheme.IcLibrary
-var icSystem = uitheme.IcSystem
 var icLink = uitheme.IcLink
 var icHome = uitheme.IcHome
 var icShelf = uitheme.IcShelf
@@ -22,7 +21,6 @@ var icSearch = uitheme.IcSearch
 var icBack = uitheme.IcBack
 var icForward = uitheme.IcForward
 var icMore = uitheme.IcMore
-var icGrip = uitheme.IcGrip
 var icChevron = uitheme.IcChevron
 var icChevronUp = uitheme.IcChevronUp
 var icUpload = uitheme.IcUpload
@@ -32,8 +30,6 @@ var icClock = uitheme.IcClock
 var icCheck = uitheme.IcCheck
 var icCross = uitheme.IcCross
 var icWarn = uitheme.IcWarn
-var icGlobe = uitheme.IcGlobe
-var icHeadset = uitheme.IcHeadset
 var icServer = uitheme.IcServer
 var icLaptop = uitheme.IcLaptop
 var icPlus = uitheme.IcPlus
@@ -50,13 +46,10 @@ var icBolt = uitheme.IcBolt
 var icTrash = uitheme.IcTrash
 var icEye = uitheme.IcEye
 var icSliders = uitheme.IcSliders
-var icPalette = uitheme.IcPalette
-var icImage = uitheme.IcImage
 var icCopy = uitheme.IcCopy
 var icFolder = uitheme.IcFolder
 var icRecognize = uitheme.IcRecognize
 var icMic = uitheme.IcMic
-var icShield = uitheme.IcShield
 var icPlayerPlay = uitheme.IcPlayerPlay
 var icPlayerPause = uitheme.IcPlayerPause
 
@@ -128,9 +121,6 @@ func CompileTokens(th *themes.Theme, dark bool, osAccent style.Color) Tokens {
 func ThemeHasWallpaperFor(th *themes.Theme, dark bool) bool {
 	return uitheme.ThemeHasWallpaperFor(th, dark)
 }
-func ThemeBackgroundBlurFor(th *themes.Theme, dark bool) float32 {
-	return uitheme.ThemeBackgroundBlurFor(th, dark)
-}
 func ThemeBackgroundBlur(th *themes.Theme) float32 { return uitheme.ThemeBackgroundBlur(th) }
 func ThemeBackgroundDim(th *themes.Theme, dark bool) float32 {
 	return uitheme.ThemeBackgroundDim(th, dark)
@@ -138,11 +128,7 @@ func ThemeBackgroundDim(th *themes.Theme, dark bool) float32 {
 func ThemeBackgroundCardOpacityFor(th *themes.Theme, dark bool) float32 {
 	return uitheme.ThemeBackgroundCardOpacityFor(th, dark)
 }
-func PreviewTheme(th *themes.Theme, dark bool, osAccent style.Color) *ui.Theme {
-	return uitheme.PreviewTheme(th, dark, osAccent)
-}
-func FormatHex(c style.Color) string { return uitheme.FormatHex(c) }
-func ptrFloat32(v float32) *float32  { return uitheme.PtrFloat32(v) }
+func ptrFloat32(v float32) *float32 { return uitheme.PtrFloat32(v) }
 
 const scrollThumb = uitheme.ScrollThumb
 const scrollGutter = uitheme.ScrollGutter

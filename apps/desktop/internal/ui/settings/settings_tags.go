@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/config"
@@ -14,7 +15,7 @@ import (
 
 const (
 	disabledTagsConfigKey = "download.disabled_tags"
-	alacBrokenTagName     = "ALACBROKEN"
+	AlacBrokenTagName     = "ALACBROKEN"
 )
 
 func withDisabledTag(items []string, tag string, disabled bool) []string {
@@ -44,28 +45,28 @@ func withDisabledTag(items []string, tag string, disabled bool) []string {
 	return next
 }
 
-func (a *App) setEmbeddedTag(tag string, enabled bool) {
-	items := uikit.Strs(a.Store.Config.Value(disabledTagsConfigKey))
-	a.Store.SetConfig(disabledTagsConfigKey, withDisabledTag(items, tag, !enabled))
+func (a View) setEmbeddedTag(tag string, enabled bool) {
+	items := uikit.Strs(a.Store().Config.Value(disabledTagsConfigKey))
+	a.Store().SetConfig(disabledTagsConfigKey, withDisabledTag(items, tag, !enabled))
 	a.Sync()
 }
 
-func (a *App) tagSettings(f *configField) {
+func (a View) TagSettings(f *ConfigField) {
 	off := a.controlOff(f)
-	uikit.SettingsGroup("fields-"+f.group, func() {
+	uikit.SettingsGroup("fields-"+f.Group, func() {
 		ui.Column().Style(style.Padding(10, 0), style.Gap(8)).Children(func() {
 			ui.Row().Style(style.Gap(12), style.MinHeight(26), style.Align(style.Center)).Children(func() {
 				uikit.SettingsHelp(f.helpFn).Style(style.Grow(1), style.MinWidth(0))
 				ui.Show(func() bool {
-					return len(uikit.Strs(a.configVal(f.key))) > 0
+					return len(uikit.Strs(a.ConfigVal(f.Key))) > 0
 				}, func() {
-					button(buttonGhost, locales.SettingsTagResetDefaults(), nil).Key("reset-embedded-tags").Disabled(off).Style(style.Height(26), style.NoShrink(true)).OnClick(func() {
-						a.Store.SetConfig(disabledTagsConfigKey, []string{})
+					uikit.Button(uikit.ButtonGhost, locales.SettingsTagResetDefaults(), nil).Key("reset-embedded-tags").Disabled(off).Style(style.Height(26), style.NoShrink(true)).OnClick(func() {
+						a.Store().SetConfig(disabledTagsConfigKey, []string{})
 						a.Sync()
 					})
 				})
 				ui.Text(func() string {
-					disabled := uikit.Strs(a.configVal(f.key))
+					disabled := uikit.Strs(a.ConfigVal(f.Key))
 					enabled := 0
 					for _, opt := range f.options {
 						if !slices.Contains(disabled, uikit.ValueText(opt.value)) {
@@ -73,33 +74,33 @@ func (a *App) tagSettings(f *configField) {
 						}
 					}
 					return fmt.Sprintf("%d / %d", enabled, len(f.options))
-				}).Style(uikit.MonoStyle(12), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+				}).Style(uikit.MonoStyle(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.NoShrink(true))
 			})
 			a.tagField(f, off)
-			a.groupFieldStatus([]*configField{f})
+			a.groupFieldStatus([]*ConfigField{f})
 		})
 	})
 }
 
 // tagField keeps every tag in a stable cell, including when unchecked.
 // The on-disk list stores exclusions so new tags are enabled by default.
-func (a *App) tagField(f *configField, off func() bool) {
+func (a View) tagField(f *ConfigField, off func() bool) {
 	ui.DynamicOn(func() int {
-		width := a.settingsWidth() - 2*padCard
+		width := a.SettingsWidth() - 2*uitheme.PadCard
 		return max(1, min(5, int(width/148)))
 	}, func(cols int) {
 		ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(4)).Children(func() {
 			for _, opt := range f.options {
 				key := uikit.ValueText(opt.value)
-				on := func() bool { return !slices.Contains(uikit.Strs(a.configVal(f.key)), key) }
+				on := func() bool { return !slices.Contains(uikit.Strs(a.ConfigVal(f.Key)), key) }
 				b := ui.ButtonBase().Key(key).Label(key).Checked(on).Disabled(off).Style(style.Height(27), style.Justify(style.Start), style.Align(style.Center), style.Gap(7), uikit.StPointerCursor)
 				b.OnClick(func() {
 					a.setEmbeddedTag(key, !on())
 				})
 				b.Children(func() {
-					ui.Box().Style(style.Width(15), style.Height(15), style.Radius(radiusInner), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
+					ui.Box().Style(style.Width(15), style.Height(15), style.Radius(uitheme.RadiusInner), style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line2),
 						style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						ui.Icon(icCheck).Style(style.FontSize(12), style.TextColor(adaptiveInk.Accent), ui.LiveOpacity(func() float32 {
+						ui.Icon(uitheme.IcCheck).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Accent), ui.LiveOpacity(func() float32 {
 							if on() {
 								return 1
 							}

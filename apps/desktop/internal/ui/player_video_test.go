@@ -816,8 +816,8 @@ func TestVideoPreviewNoticeAndQualityMenuSignIn(t *testing.T) {
 	if p.Expanded.Peek() {
 		t.Fatal("clicking Sign in did not collapse video player")
 	}
-	if a.Screen != ScreenSettings || a.set.page != "account" {
-		t.Fatalf("navigation target = screen:%v settings:%q, want ScreenSettings/account", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "account" {
+		t.Fatalf("navigation target = screen:%v settings:%q, want ScreenSettings/account", a.Screen, a.set.Page)
 	}
 
 	// Browser MSE fallback shows browser copy without a Sign in CTA.

@@ -376,9 +376,9 @@ func TestWallpaperPathValidationAndUploadGenRaceGuard(t *testing.T) {
 	}
 
 	ed := a.ensureThemeEditor()
-	ed.open = true
-	ed.bgModeSig.Set(1)
-	ed.bgURLErr = locales.SettingsThemeInvalidURL()
+	ed.Open = true
+	ed.BgModeSig.Set(1)
+	ed.BgURLErr = locales.SettingsThemeInvalidURL()
 	tt := stillTester(a.View, 1280, 920)
 	defer tt.Close()
 	a.GoSettings("appearance")
@@ -389,13 +389,13 @@ func TestWallpaperPathValidationAndUploadGenRaceGuard(t *testing.T) {
 	if releasePick == nil {
 		t.Fatal("PickImageFile not invoked")
 	}
-	ed.bgURLSig.Set("https://example.com/manual.png")
-	ed.uploadGen++ // simulated source change / urlIn.OnChange
-	ed.ensureBackground().ImageURL = "https://example.com/manual.png"
+	ed.BgURLSig.Set("https://example.com/manual.png")
+	ed.UploadGen++ // simulated source change / urlIn.OnChange
+	ed.EnsureBackground().ImageURL = "https://example.com/manual.png"
 	releasePick("late.png", "image/png", []byte{1, 2, 3}, "")
 	tt.Frame()
-	if ed.draft.Background.ImageURL != "https://example.com/manual.png" || ed.draft.Background.AssetID != "" {
-		t.Fatalf("late upload overwrote newer manual URL: %+v", ed.draft.Background)
+	if ed.Draft.Background.ImageURL != "https://example.com/manual.png" || ed.Draft.Background.AssetID != "" {
+		t.Fatalf("late upload overwrote newer manual URL: %+v", ed.Draft.Background)
 	}
 }
 
@@ -424,8 +424,8 @@ func TestConnectionApplyBlocksInFlightAndRevertedFailedURLAllowsSignedOutAMDL(t 
 	tt.Frame()
 
 	// 1. Start testing a new URL: while in flight, Apply must be disabled and blocked.
-	a.set.remoteURLSig.Set("http://bad-host:9999/")
-	a.set.draft.RemoteURL = "http://bad-host:9999/"
+	a.set.RemoteURLSig.Set("http://bad-host:9999/")
+	a.set.Draft.RemoteURL = "http://bad-host:9999/"
 	a.runTest("http://bad-host:9999/", time.Now())
 	tt.Frame()
 	if btn, ok := tt.AccessByRole(ui.RoleButton, locales.ActionApply()); !ok || !btn.Disabled {
@@ -435,12 +435,12 @@ func TestConnectionApplyBlocksInFlightAndRevertedFailedURLAllowsSignedOutAMDL(t 
 	// 2. Test fails as non-AMDL: Apply stays disabled even after editing away and reverting with different trailing slash/case.
 	finishTest([]mode.Check{{OK: false, Text: locales.ConnNotAMDLServer()}})
 	tt.Frame()
-	a.set.remoteURLSig.Set("http://other:1234")
-	a.set.draft.RemoteURL = "http://other:1234"
+	a.set.RemoteURLSig.Set("http://other:1234")
+	a.set.Draft.RemoteURL = "http://other:1234"
 	a.Sync()
 	tt.Frame()
-	a.set.remoteURLSig.Set("http://BAD-HOST:9999")
-	a.set.draft.RemoteURL = "http://BAD-HOST:9999"
+	a.set.RemoteURLSig.Set("http://BAD-HOST:9999")
+	a.set.Draft.RemoteURL = "http://BAD-HOST:9999"
 	a.Sync()
 	tt.Frame()
 	if btn, ok := tt.AccessByRole(ui.RoleButton, locales.ActionApply()); !ok || !btn.Disabled {
@@ -451,8 +451,8 @@ func TestConnectionApplyBlocksInFlightAndRevertedFailedURLAllowsSignedOutAMDL(t 
 	}
 
 	// 3. Valid AMDL server that is simply signed out (Advisory: true) MUST allow Apply!
-	a.set.remoteURLSig.Set("http://valid-amdl:18570")
-	a.set.draft.RemoteURL = "http://valid-amdl:18570"
+	a.set.RemoteURLSig.Set("http://valid-amdl:18570")
+	a.set.Draft.RemoteURL = "http://valid-amdl:18570"
 	a.runTest("http://valid-amdl:18570", time.Now())
 	finishTest([]mode.Check{
 		{OK: true, Text: locales.ConnReachedServer()},
@@ -530,8 +530,8 @@ func TestSignedOutSearchAndSubmitShowSignInCTAUsingErrKindAccount(t *testing.T) 
 	}
 	run(func() bool { return a.Screen == ScreenSettings })
 	tt.Frame()
-	if a.Screen != ScreenSettings || a.set.page != "account" {
-		t.Fatalf("Log in CTA routed to screen=%v page=%q, want Settings/account", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "account" {
+		t.Fatalf("Log in CTA routed to screen=%v page=%q, want Settings/account", a.Screen, a.set.Page)
 	}
 
 	// 2. Submit failure with engine-not-ready sets structured ErrKindAccount on Notice and renders toast Log in CTA.
@@ -545,8 +545,8 @@ func TestSignedOutSearchAndSubmitShowSignInCTAUsingErrKindAccount(t *testing.T) 
 	}
 	run(func() bool { return a.Screen == ScreenSettings })
 	tt.Frame()
-	if a.Screen != ScreenSettings || a.set.page != "account" {
-		t.Fatalf("toast Log in CTA routed to screen=%v page=%q, want Settings/account", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "account" {
+		t.Fatalf("toast Log in CTA routed to screen=%v page=%q, want Settings/account", a.Screen, a.set.Page)
 	}
 }
 
@@ -750,7 +750,7 @@ func TestThemeEditorCloseAndReopenClearsStaleInvalidURLError(t *testing.T) {
 	a.Sync()
 	tt.Frame()
 	if tt.HasText(locales.SettingsThemeInvalidURL()) {
-		t.Fatalf("stale invalid URL error leaked into newly opened theme editor: bgURLErr=%q url=%q", a.themeEd.bgURLErr, a.themeEd.bgURLSig.Peek())
+		t.Fatalf("stale invalid URL error leaked into newly opened theme editor: bgURLErr=%q url=%q", a.themeEd.BgURLErr, a.themeEd.BgURLSig.Peek())
 	}
 }
 
@@ -778,8 +778,8 @@ func TestConnectionInFlightEquivalentTrailingSlashKeepsTestAndBlocksApply(t *tes
 	a.GoSettings("connection")
 	tt.Frame()
 
-	a.set.remoteURLSig.Set("http://bad-host:9999")
-	a.set.draft.RemoteURL = "http://bad-host:9999"
+	a.set.RemoteURLSig.Set("http://bad-host:9999")
+	a.set.Draft.RemoteURL = "http://bad-host:9999"
 	a.runTest("http://bad-host:9999", time.Now())
 	tt.Frame()
 
@@ -794,7 +794,7 @@ func TestConnectionInFlightEquivalentTrailingSlashKeepsTestAndBlocksApply(t *tes
 	tt.Frame()
 
 	// Must remain testing (Apply still disabled).
-	if !a.set.testing {
+	if !a.set.Testing {
 		t.Fatal("appending equivalent trailing slash cancelled in-flight connection test")
 	}
 	if btn, ok := tt.AccessByRole(ui.RoleButton, locales.ActionApply()); !ok || !btn.Disabled {
@@ -1064,8 +1064,8 @@ func TestConnectionEditAwayAndBackKeepsInFlightTestAndBlocksApply(t *testing.T) 
 	a.GoSettings("connection")
 	tt.Frame()
 
-	a.set.remoteURLSig.Set("http://bad-host:9999")
-	a.set.draft.RemoteURL = "http://bad-host:9999"
+	a.set.RemoteURLSig.Set("http://bad-host:9999")
+	a.set.Draft.RemoteURL = "http://bad-host:9999"
 	a.runTest("http://bad-host:9999", time.Now())
 	tt.Frame()
 

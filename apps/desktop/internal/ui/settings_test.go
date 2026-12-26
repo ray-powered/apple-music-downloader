@@ -10,83 +10,15 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"gopkg.in/yaml.v3"
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shell"
 	"amdl/apps/desktop/internal/testkit"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
-	"amdl/internal/api"
 	"amdl/internal/client"
 )
-
-func TestSettingsFieldsCoverRuntimeConfig(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	type schema struct {
-		Properties map[string]schema `yaml:"properties"`
-	}
-	var doc struct {
-		Components struct {
-			Schemas map[string]schema `yaml:"schemas"`
-		} `yaml:"components"`
-	}
-	if err := yaml.Unmarshal(api.OpenAPI, &doc); err != nil {
-		t.Fatal(err)
-	}
-	api := map[string]bool{}
-	for section, body := range doc.Components.Schemas["RuntimeConfig"].Properties {
-		for name := range body.Properties {
-			api[section+"."+name] = true
-		}
-	}
-	if len(api) < 30 {
-		t.Fatalf("RuntimeConfig has only %d keys; the schema walk is broken", len(api))
-	}
-	sections := map[string]bool{}
-	for _, group := range settingsNav {
-		for _, p := range group.pages {
-			sections[p.id] = true
-		}
-	}
-	shown := map[string]bool{}
-	for _, f := range configFields {
-		if !api[f.key] {
-			t.Errorf("Settings edits %s, which GET /api/v1/config does not return", f.key)
-		}
-		if !sections[f.section] {
-			t.Errorf("%s is in section %q, which the navigation does not list", f.key, f.section)
-		}
-		shown[f.key] = true
-	}
-	// Former settings managed by processing rules keep a legacy read key.
-	shown["download.artist_separator"] = true
-	// Managed via the 4-option ALAC frame repair mode dropdown in integritySettings.
-	shown["download.alac_repair_remote_enabled"] = true
-	// Internal/developer tuning keys remain configurable in
-	// config.yaml / CLI / API but are intentionally hidden from the UI.
-	for _, hidden := range []string{
-		"wrapper.timeout_seconds",
-		"catalog.token_cache_ttl_hours",
-		"download.alac_repair_remote_timeout_seconds",
-		"download.flac_compression_level",
-		"download.progress_event_interval_ms",
-		"logging.access_log",
-		"logging.console",
-		"logging.buffer_size",
-		"simulate.enabled",
-		"simulate.min_speed_kbps",
-		"simulate.max_speed_kbps",
-	} {
-		shown[hidden] = true
-	}
-	for key := range api {
-		if !shown[key] {
-			t.Errorf("Settings has no field for the runtime key %s", key)
-		}
-	}
-}
 
 // filesApp is Settings' Storage & files section over a saved configuration.
 func filesApp(t *testing.T) (*App, *ui.Tester) {
@@ -150,7 +82,7 @@ func TestFolderAndNameChangesAskFirst(t *testing.T) {
 	if err := tt.Click("Revert"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.HasText("Apply…") || a.set.edit.text["download.downloads_dir"] != "" {
+	if tt.HasText("Apply…") || a.set.Edit.Text["download.downloads_dir"] != "" {
 		t.Errorf("Revert kept the draft: %q", tt.Texts())
 	}
 
@@ -199,8 +131,8 @@ func TestRefusedChangeStaysInItsField(t *testing.T) {
 	tt.Key(0, ui.KeyEnd)
 	tt.Type("x")
 	tt.Frame()
-	if tt.HasText(why) || a.set.edit.text[key] != refused+"x" {
-		t.Errorf("an edit should start from the refused change and drop its reason: draft %q, %q", a.set.edit.text[key], tt.Texts())
+	if tt.HasText(why) || a.set.Edit.Text[key] != refused+"x" {
+		t.Errorf("an edit should start from the refused change and drop its reason: draft %q, %q", a.set.Edit.Text[key], tt.Texts())
 	}
 }
 
@@ -326,16 +258,16 @@ func TestSettingsOpenAtASectionAndScrollFreelyFromThere(t *testing.T) {
 		tt.Frame()
 	}
 	st := a.scrolls["settings"]
-	if st == nil || st.Y() == 0 || a.set.page != "connection" {
-		t.Fatalf("Settings opened at %+v marking %q, want Connection at the top", st, a.set.page)
+	if st == nil || st.Y() == 0 || a.set.Page != "connection" {
+		t.Fatalf("Settings opened at %+v marking %q, want Connection at the top", st, a.set.Page)
 	}
 	// Scrolled back up, the page stays where the user put it.
 	st.ScrollTo(0, 0)
 	for range 5 {
 		tt.Frame()
 	}
-	if st.Y() != 0 || a.set.pin != "" {
-		t.Errorf("the page went back to %v (pin %q) after the user scrolled", st.Y(), a.set.pin)
+	if st.Y() != 0 || a.set.Pin != "" {
+		t.Errorf("the page went back to %v (pin %q) after the user scrolled", st.Y(), a.set.Pin)
 	}
 }
 
@@ -394,7 +326,7 @@ func TestPendingRestartOffersARestart(t *testing.T) {
 	if tt.HasText("Restart to apply Active jobs, Catalog language") {
 		t.Fatal("the app's own backend restarts by itself; no offer")
 	}
-	if got := pendingLabels([]string{"catalog.language", "nope.key"}); len(got) != 2 || got[0] != "Catalog language" || got[1] != "nope.key" {
+	if got := settingsui.PendingLabels([]string{"catalog.language", "nope.key"}); len(got) != 2 || got[0] != "Catalog language" || got[1] != "nope.key" {
 		t.Fatalf("pendingLabels = %q", got)
 	}
 }
@@ -950,7 +882,7 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	}
 
 	// Dismissing the FLAC+PNG warning hides it until a related setting changes again.
-	a.set.flacPNGWarnDismissed = true
+	a.set.FlacPNGWarnDismissed = true
 	a.Sync()
 	tt.Frame()
 	if tt.HasText("Use JPEG") {
@@ -1069,58 +1001,6 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	if tt.HasText("Open migration guide") {
 		t.Fatalf("migration prompt should hide when Probe.Actionable == 0")
-	}
-}
-
-func TestLoginErrorPartsCleansRedundantPrefixes(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name       string
-		code       string
-		reason     string
-		wantDetail string
-	}{
-		{
-			name:       "wrapped store rejection strips boilerplate prefixes",
-			code:       "authentication_failed",
-			reason:     "authentication failed: amcore: authentication failed: auth: store authentication rejected: failure -5000, errorCode -22406",
-			wantDetail: "auth: store authentication rejected: failure -5000, errorCode -22406",
-		},
-		{
-			name:       "bare sentinel produces no redundant detail",
-			code:       "authentication_failed",
-			reason:     "authentication failed: amcore: authentication failed",
-			wantDetail: "",
-		},
-		{
-			name:       "tls or network failure preserved under authentication_failed",
-			code:       "authentication_failed",
-			reason:     "authentication failed: amcore: authentication failed: auth: load bag: dial tcp: no such host",
-			wantDetail: "auth: load bag: dial tcp: no such host",
-		},
-		{
-			name:       "wrapper_unavailable hides generic sentinel and keeps dial detail",
-			code:       "wrapper_unavailable",
-			reason:     "dial tcp 127.0.0.1:20020: connect: connection refused",
-			wantDetail: "dial tcp 127.0.0.1:20020: connect: connection refused",
-		},
-		{
-			name:       "wrapper_unavailable generic sentinel has empty detail",
-			code:       "wrapper_unavailable",
-			reason:     "native Apple Music engine unavailable",
-			wantDetail: "",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			summary, detail := loginErrorParts(tc.code, tc.reason)
-			if summary == "" {
-				t.Fatalf("loginErrorParts(%q, %q) returned empty summary", tc.code, tc.reason)
-			}
-			if detail != tc.wantDetail {
-				t.Errorf("loginErrorParts(%q, %q) detail = %q, want %q", tc.code, tc.reason, detail, tc.wantDetail)
-			}
-		})
 	}
 }
 
@@ -1276,7 +1156,7 @@ func TestTemplateDraftPreviewAndVariableInsertion(t *testing.T) {
 	tt.Type("/{ReleaseDate:YYMMDD} 音乐 ")
 	tt.Frame()
 	if !tt.HasText("playlists/Summer Mix/160820 音乐.flac") {
-		t.Fatalf("missing live preview for draft: %v", a.set.edit.text)
+		t.Fatalf("missing live preview for draft: %v", a.set.Edit.Text)
 	}
 	box, ok := tt.Find("Insert variable · " + locales.FieldPlaylistPathLabel())
 	if !ok {
@@ -1289,8 +1169,8 @@ func TestTemplateDraftPreviewAndVariableInsertion(t *testing.T) {
 		t.Fatalf("%v, menu %v", err, tt.Menu())
 	}
 	tt.Frame()
-	if !tt.HasText("playlists/Summer Mix/160820 音乐 Nikes.flac") || a.set.edit.confirm != nil {
-		t.Fatalf("inserting into draft should only update preview: %v", a.set.edit.text)
+	if !tt.HasText("playlists/Summer Mix/160820 音乐 Nikes.flac") || a.set.Edit.Confirm != nil {
+		t.Fatalf("inserting into draft should only update preview: %v", a.set.Edit.Text)
 	}
 	if err := tt.Click("Revert"); err != nil {
 		t.Fatal(err)
@@ -1298,22 +1178,6 @@ func TestTemplateDraftPreviewAndVariableInsertion(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("playlists/Summer Mix.flac") {
 		t.Fatal("reverting draft did not restore preview")
-	}
-}
-
-func TestTemplatePreviewTagAndCollectionIDs(t *testing.T) {
-	t.Parallel()
-	if got := templatePreview("download.library_path_format", "library/{AlbumArtist}/{AlbumName} {Tag}/{SongNumber:02d}. {SongName} {Tag}", "alac"); got != "library/Frank Ocean/Blonde [M] [E]/01. Nikes [M] [E].m4a" {
-		t.Fatalf("library {Tag} preview = %q", got)
-	}
-	if got := templatePreview("download.playlist_path_format", "playlists/{PlaylistName} ({PlaylistId})/{SongNumber:02d}. {SongName}", "alac"); got != "playlists/Summer Mix (pl.u-sample)/01. Nikes.m4a" {
-		t.Fatalf("playlist {PlaylistId} preview = %q", got)
-	}
-	if got := templatePreview("download.station_path_format", "stations/{StationName} ({StationId})/{SongNumber:02d}. {SongName}", "alac"); got != "stations/Frank Ocean Radio (ra.sample)/01. Nikes.m4a" {
-		t.Fatalf("station {StationId} preview = %q", got)
-	}
-	if got := templatePreview("download.library_path_format", "{UrlArtistName}/{AlbumName}/{SongNumber:02d}. {SongName}", "alac"); got != "{UrlArtistName}/Blonde/01. Nikes.m4a" {
-		t.Fatalf("retired {UrlArtistName} preview = %q", got)
 	}
 }
 
@@ -1638,12 +1502,12 @@ func TestSettingsCoverSizePresetsAndSingleNumberCustom(t *testing.T) {
 	tt.ClickAt(edit().Bounds.Center())
 	tt.Type("0")
 	tt.Key(0, ui.KeyEnter)
-	if a.set.edit.errs[key] == "" || value() != "1200x800" {
-		t.Fatalf("invalid size: %q, errors %v", value(), a.set.edit.errs)
+	if a.set.Edit.Errs[key] == "" || value() != "1200x800" {
+		t.Fatalf("invalid size: %q, errors %v", value(), a.set.Edit.Errs)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(350 * time.Millisecond)
-	if edit().Value != "1200x800" || a.set.edit.errs[key] != "" || value() != "1200x800" {
+	if edit().Value != "1200x800" || a.set.Edit.Errs[key] != "" || value() != "1200x800" {
 		t.Fatalf("Escape kept invalid edit: %+v", edit())
 	}
 	tt.ClickAt(edit().Bounds.Center())
@@ -1967,7 +1831,7 @@ func TestSettingsEditablePresetRestoresLabelAndDraft(t *testing.T) {
 		{"files", "download.disc_folder_format", "CD{DiscNumber:02d}", "Disc-{DiscNumber}"},
 		{"lyrics_artwork", "download.embed_cover_size", "", "1250"},
 	} {
-		f := fieldsByKey(fieldsOf(tc.section))[tc.key]
+		f := settingsui.FieldsByKey(settingsui.FieldsOf(tc.section))[tc.key]
 		tt := stillTester(func() { a.fieldRow(f) }, 680, 360)
 		control := func() ui.AccessInfo { return comboPart(t, tt, ui.RoleComboBox, f.Label()) }
 		original := control()
@@ -2023,7 +1887,7 @@ func TestLocalAccountGatingInRemoteOnlyMode(t *testing.T) {
 
 	byKey := map[string]*configField{}
 	for i := range configFields {
-		byKey[configFields[i].key] = &configFields[i]
+		byKey[configFields[i].Key] = &configFields[i]
 	}
 	for _, key := range []string{
 		"library_sync.enabled",

@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/store"
 	cloudui "amdl/apps/desktop/internal/ui/cloud"
 	"amdl/apps/desktop/internal/ui/ruleshooks"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -149,7 +150,7 @@ func TestCommit1ThemeColorWellAndVeilCopy(t *testing.T) {
 
 	col := ui.NewSignal(style.Hex("#3d58e0"))
 	tt := stillTester(func() {
-		themeColorWell(col, "强调色", nil)
+		settingsui.ThemeColorWell(col, "强调色", nil)
 	}, 400, 480)
 	t.Cleanup(tt.Close)
 	t.Cleanup(func() { tt.SetLocale("") })

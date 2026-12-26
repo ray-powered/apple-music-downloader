@@ -66,10 +66,10 @@ func TestWallpaperEnsureFullFailureDoesNotLoopAndKeepsThumbnail(t *testing.T) {
 	<-seeded
 
 	ed := a.ensureThemeEditor()
-	ed.open = true
-	ed.draft = BuiltinThemeByID("default").Clone()
+	ed.Open = true
+	ed.Draft = BuiltinThemeByID("default").Clone()
 	zero := float32(0)
-	ed.draft.Background = &themes.Background{Mode: "image", ImageURL: u, Blur: &zero}
+	ed.Draft.Background = &themes.Background{Mode: "image", ImageURL: u, Blur: &zero}
 
 	tt := ui.NewTester(a.wallpaperLayer, 320, 240)
 	defer tt.Close()
@@ -185,10 +185,10 @@ func TestWallpaperBlurToggleMidFlightChangeAndError(t *testing.T) {
 			wc.BlurPair(ent, 0)
 
 			ed := a.ensureThemeEditor()
-			ed.open = true
-			ed.draft = BuiltinThemeByID("default").Clone()
+			ed.Open = true
+			ed.Draft = BuiltinThemeByID("default").Clone()
 			blur := float32(12)
-			ed.draft.Background = &themes.Background{Mode: "image", ImageURL: u, Blur: &blur}
+			ed.Draft.Background = &themes.Background{Mode: "image", ImageURL: u, Blur: &blur}
 
 			tt := ui.NewTester(a.wallpaperLayer, 320, 240)
 			defer tt.Close()

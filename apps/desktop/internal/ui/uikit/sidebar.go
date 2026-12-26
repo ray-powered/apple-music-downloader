@@ -1,6 +1,8 @@
 package uikit
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -22,6 +24,27 @@ func ToggleLeft(bar ui.TitleBar) float32 {
 
 // ToggleSize is the sidebar button's side.
 const ToggleSize = 28
+
+// ConnTone is how the connection stands.
+type ConnTone int
+
+// ServerStatus is what the sidebar's connection card shows: where
+// downloads run, whether that place answers, and whether an account must
+// log in again; the rest of the accounts' state is left to Settings.
+type ServerStatus struct {
+	Icon       *ui.SVG
+	Host, Word string
+	Tone       ConnTone
+	Fg, Soft   style.Color
+}
+
+func HostOf(u string) string {
+	u = strings.TrimSpace(u)
+	if i := strings.Index(u, "://"); i >= 0 {
+		u = u[i+3:]
+	}
+	return strings.TrimSuffix(u, "/")
+}
 
 // NowHeight is the height of the card of the job downloading now, and
 // NowGap the room between it and the connection card under it: its slot

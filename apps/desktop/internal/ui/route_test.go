@@ -518,7 +518,7 @@ func TestApplyRouteAsyncJobCancelledBySettingsWarmAndClearField(t *testing.T) {
 		run(func() bool { return a.Store.Job("job_late") != nil })
 		tt.Frame()
 		if a.Screen == ScreenAlbum || a.Store.DetailID != "" {
-			t.Fatalf("late job hijacked Settings warm: screen=%v detail=%q warming=%v", a.Screen, a.Store.DetailID, a.set.warming)
+			t.Fatalf("late job hijacked Settings warm: screen=%v detail=%q warming=%v", a.Screen, a.Store.DetailID, a.set.Warming)
 		}
 	})
 

@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/pathformat"
@@ -73,28 +74,28 @@ func templatePreview(key, pattern, lossless string) string {
 	return strings.Join(parts, "/") + ext
 }
 
-func (a *App) templateExample(f *configField) {
+func (a View) templateExample(f *ConfigField) {
 	preview := func() string {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.revConfig.Get()
-		pattern, ok := a.set.edit.text[f.key]
+		_ = a.RevSettingsForm().Get()
+		_ = a.RevConfig().Get()
+		pattern, ok := a.Form().Edit.Text[f.Key]
 		if !ok {
-			if v, refused := a.Store.Config.Refused[f.key]; refused {
+			if v, refused := a.Store().Config.Refused[f.Key]; refused {
 				pattern = uikit.ValueText(v)
 			} else {
-				pattern = uikit.ValueText(a.configVal(f.key))
+				pattern = uikit.ValueText(a.ConfigVal(f.Key))
 			}
 		}
-		return templatePreview(f.key, pattern, uikit.ValueText(a.configVal("download.lossless_format")))
+		return templatePreview(f.Key, pattern, uikit.ValueText(a.ConfigVal("download.lossless_format")))
 	}
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text(locales.FieldExample()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
-		ui.Text(preview).Key("example-"+f.key).Tooltip(preview).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		ui.Text(locales.FieldExample()).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Faint), style.NoShrink(true))
+		ui.Text(preview).Key("example-"+f.Key).Tooltip(preview).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
 }
 
-func (a *App) templateVariables(f *configField, in *ui.TextInputElement, off func() bool) {
-	b := button(buttonPlain, locales.FieldVariables(), icPlus).Key("variables-" + f.key).Label(locales.FieldVariables() + " · " + f.Label()).Disabled(off).Style(style.Height(32))
+func (a View) templateVariables(f *ConfigField, in *ui.TextInputElement, off func() bool) {
+	b := uikit.Button(uikit.ButtonPlain, locales.FieldVariables(), uitheme.IcPlus).Key("variables-" + f.Key).Label(locales.FieldVariables() + " · " + f.Label()).Disabled(off).Style(style.Height(32))
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		add := func(menu *ui.Menu, names ...string) {
 			for _, name := range names {
@@ -109,10 +110,10 @@ func (a *App) templateVariables(f *configField, in *ui.TextInputElement, off fun
 				})
 			}
 		}
-		if f.key == "download.playlist_path_format" {
+		if f.Key == "download.playlist_path_format" {
 			add(m, "PlaylistName", "PlaylistId")
 		}
-		if f.key == "download.station_path_format" {
+		if f.Key == "download.station_path_format" {
 			add(m, "StationName", "StationId")
 		}
 		add(m, "SongName", "SongNumber:02d", "ArtistName", "AlbumName", "AlbumArtist", "ReleaseYear", "Codec", "Quality", "Tag")

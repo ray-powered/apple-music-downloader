@@ -67,7 +67,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"ui/layout_mode.go", "Element.Material"}:           1, // floating phone Liquid Glass bottom tab capsule (LayoutPhone only, 1 compact 60 DIP bar)
 		{"ui/player/player_bar.go", "Element.Material"}:     1, // floating phone Liquid Glass mini player capsule (LayoutPhone active playback only, 1 compact 56 DIP pill)
 		{"ui/player/player_quality.go", "Element.Material"}: 1, // deckPopoverSurface: guarded runtime.GOOS != "js" (frosted surface on js)
-		{"ui/settings.go", "Element.Material"}:              1, // floating pending-restart bar (rare, 1 instance)
+		{"ui/settings/settings.go", "Element.Material"}:     1, // floating pending-restart bar (rare, 1 instance)
 
 		// --- Element.Effect (non-nil offscreen ColorEffect / shader layer) ---
 		{"ui/flight_clip.go", "Element.Effect"}:          1, // coverClip shader during active cover flight only
@@ -89,8 +89,10 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"ui/setupupgrade/setup.go", "fadeEdges"}:  1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
 		{"ui/home.go", "scrollArea"}:               2, // home-body links/too-long (edgeFade skipped on js flights)
 		{"ui/home_search.go", "scrollArea"}:        2, // home-body search & home-artist (edgeFade skipped on js flights)
-		{"ui/settings.go", "scrollArea"}:           2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
-		{"ui/settings.go", "scrollPane"}:           1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
+		{"ui/settings_bridge.go", "scrollArea"}:    1, // Host forwards the call below to App
+		{"ui/settings/settings.go", "scrollArea"}:  2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
+		{"ui/settings_bridge.go", "scrollPane"}:    1, // Host forwards the call below to App
+		{"ui/settings/settings.go", "scrollPane"}:  1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
 		{"ui/recognize_bridge.go", "scrollPane"}:   1, // Host forwards the call below to App
 		{"ui/recognize/screen.go", "scrollPane"}:   1, // recognize uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
 
@@ -224,7 +226,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 					}
 				case "fadeEdges", "FadeEdges":
 					found[siteKey{rel, "fadeEdges"}]++
-				case "scrollArea":
+				case "scrollArea", "ScrollArea":
 					found[siteKey{rel, "scrollArea"}]++
 				case "scrollPane", "ScrollPane":
 					if rel != "ui/scroll.go" {

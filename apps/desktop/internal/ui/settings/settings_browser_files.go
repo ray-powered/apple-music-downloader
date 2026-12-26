@@ -1,22 +1,24 @@
-package ui
+package settings
 
 import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/setupupgrade"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
-func (a *App) browserFilesStatus() *ui.Signal[BrowserFileStatus] {
-	if a.BrowserFiles != nil && a.BrowserFiles.Status != nil {
-		return a.BrowserFiles.Status
+func (a View) BrowserFilesStatus() *ui.Signal[setupupgrade.BrowserFileStatus] {
+	if a.BrowserFiles() != nil && a.BrowserFiles().Status != nil {
+		return a.BrowserFiles().Status
 	}
-	return a.set.browserFiles
+	return a.Form().BrowserFiles
 }
 
-func (a *App) browserFilesPromptBanner() {
-	files := a.BrowserFiles
+func (a View) BrowserFilesPromptBanner() {
+	files := a.BrowserFiles()
 	if files == nil || files.Watch == nil {
 		return
 	}
@@ -44,44 +46,44 @@ func (a *App) browserFilesPromptBanner() {
 		}
 		dismissBtn := func() {
 			ui.ButtonBase().Key("dismiss-browser-files-prompt").Label(locales.ActionClose()).Style(
-				style.Width(26), style.Height(26), style.Radius(radiusInner),
+				style.Width(26), style.Height(26), style.Radius(uitheme.RadiusInner),
 				style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-				style.Cursor(style.CursorPointer), style.Hover(style.Background(adaptiveInk.Wash)),
+				style.Cursor(style.CursorPointer), style.Hover(style.Background(uitheme.AdaptiveInk.Wash)),
 			).OnClick(func() {
 				dismissed.Set(true)
 			}).Children(func() {
-				ui.Icon(icCross).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+				ui.Icon(uitheme.IcCross).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 			})
 		}
 		ui.Box().Key("browser-files-prompt-wrap").Style(
 			style.Dynamic(func() style.Attr {
-				if a.isPhone() {
+				if a.IsPhone() {
 					return style.Padding(10, 16, 0, 16)
 				}
 				return style.Padding(10, 18, 0, 18)
 			}),
-			a.revealMotion(),
+			a.RevealMotion(),
 		).Children(func() {
-			ui.DynamicOn(a.isPhone, func(phone bool) {
+			ui.DynamicOn(a.IsPhone, func(phone bool) {
 				if phone {
-					uikit.InlineBannerColumn("browser-files-prompt-banner", bannerWarn,
-						style.Radius(radiusTile), style.Padding(12, 14), style.Gap(10),
+					uikit.InlineBannerColumn("browser-files-prompt-banner", uikit.BannerWarn,
+						style.Radius(uitheme.RadiusTile), style.Padding(12, 14), style.Gap(10),
 					).Children(func() {
 						ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.Center)).Children(func() {
-							ui.Icon(icDisk).Style(style.FontSize(15), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
+							ui.Icon(uitheme.IcDisk).Style(style.FontSize(15), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true))
 							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 								ui.Text(func() string { return locales.BrowserFilesPromptBannerTitle(folder()) }).Style(
-									style.FontSize(13), style.FontWeight(600), style.TextColor(adaptiveInk.Fg),
+									style.FontSize(13), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg),
 									style.SingleLine(true), style.Ellipsis("…"),
 								)
 								ui.Text(locales.BrowserFilesPromptBannerBody()).Style(
-									style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.35),
+									style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.35),
 								)
 							})
 							dismissBtn()
 						})
 						ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
-							button(buttonPrimary, locales.BrowserFilesResume(), nil).
+							uikit.Button(uikit.ButtonPrimary, locales.BrowserFilesResume(), nil).
 								Style(style.Height(30), style.Padding(0, 12)).
 								Disabled(busy).
 								OnClick(resume)
@@ -89,22 +91,22 @@ func (a *App) browserFilesPromptBanner() {
 					})
 					return
 				}
-				uikit.InlineBanner("browser-files-prompt-banner", bannerWarn,
-					style.Radius(radiusTile), style.Padding(10, 14), style.Gap(12), style.Align(style.Center),
+				uikit.InlineBanner("browser-files-prompt-banner", uikit.BannerWarn,
+					style.Radius(uitheme.RadiusTile), style.Padding(10, 14), style.Gap(12), style.Align(style.Center),
 				).Children(func() {
-					ui.Icon(icDisk).Style(style.FontSize(15), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
+					ui.Icon(uitheme.IcDisk).Style(style.FontSize(15), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true))
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 						ui.Text(func() string { return locales.BrowserFilesPromptBannerTitle(folder()) }).Style(
-							style.FontSize(13), style.FontWeight(600), style.TextColor(adaptiveInk.Fg),
+							style.FontSize(13), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Fg),
 							style.SingleLine(true), style.Ellipsis("…"),
 						)
 						ui.Text(locales.BrowserFilesPromptBannerBody()).Style(
-							style.FontSize(12), style.TextColor(adaptiveInk.Muted),
+							style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted),
 							style.SingleLine(true), style.Ellipsis("…"),
 						)
 					})
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-						button(buttonPrimary, locales.BrowserFilesResume(), nil).
+						uikit.Button(uikit.ButtonPrimary, locales.BrowserFilesResume(), nil).
 							Style(style.Height(30), style.Padding(0, 12)).
 							Disabled(busy).
 							OnClick(resume)
@@ -116,13 +118,13 @@ func (a *App) browserFilesPromptBanner() {
 	})
 }
 
-func (a *App) browserFilesRow(files *BrowserFiles) {
+func (a View) BrowserFilesRow(files *setupupgrade.BrowserFiles) {
 	if files.Watch == nil {
 		uikit.SettingsRow(locales.BrowserFilesTitle(), locales.BrowserFilesUnavailable, func() {})
 		return
 	}
 	c := ui.Current()
-	status := a.browserFilesStatus()
+	status := a.BrowserFilesStatus()
 	if status == nil {
 		status = files.SharedStatus()
 	}
@@ -136,7 +138,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 	// On narrower screens the controls move below, not over, the folder name.
 	ui.Row().Key("browser-files").Style(style.Padding(10, 0), style.Gap(8), style.Align(style.Center),
 		style.Columns(func() style.TrackList {
-			if a.settingsWidth() < 680 {
+			if a.SettingsWidth() < 680 {
 				return style.Tracks(style.Fr(1))
 			}
 			if !status.Get().Supported {
@@ -152,7 +154,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 						return locales.BrowserFilesCount(count)
 					}
 					return ""
-				}).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+				}).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
 			})
 			help := func() string {
 				if op.Get().Failure != "" {
@@ -174,12 +176,12 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 			}).Style(style.FontSize(12), uikit.SettingsHelpTextStyle(), style.TextColor(func() style.Color {
 				s := status.Get()
 				if op.Get().Failure != "" || s.MirrorError != "" || s.ZipError != "" {
-					return adaptiveInk.Bad
+					return uitheme.AdaptiveInk.Bad
 				}
 				if s.Supported && s.State == "prompt" {
-					return adaptiveInk.Warn
+					return uitheme.AdaptiveInk.Warn
 				}
-				return adaptiveInk.Muted
+				return uitheme.AdaptiveInk.Muted
 			}))
 		})
 		ui.Show(func() bool { return status.Get().Supported }, func() {
@@ -189,8 +191,8 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 					return s.State == "granted" || s.State == "prompt"
 				}
 				ui.Show(selected, func() {
-					button(buttonGhost, locales.BrowserFilesForget(), nil).
-						Style(style.Padding(0, 8), a.fadePresence()).
+					uikit.Button(uikit.ButtonGhost, locales.BrowserFilesForget(), nil).
+						Style(style.Padding(0, 8), a.FadePresence()).
 						Disabled(func() bool { return busy() || status.Get().Pending > 0 }).
 						OnClick(run(files.Forget))
 				})
@@ -199,7 +201,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 					if change {
 						label = locales.FieldConfirmFolderVerb()
 					}
-					uikit.ButtonRooms(buttonPlain, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
+					uikit.ButtonRooms(uikit.ButtonPlain, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
 						Style(style.Padding(0, 8)).
 						Disabled(busy).OnClick(run(files.Pick))
 				})
@@ -207,8 +209,8 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 					s := status.Get()
 					return s.Supported && s.State == "prompt"
 				}, func() {
-					button(buttonPrimary, locales.BrowserFilesResume(), nil).
-						Style(style.Padding(0, 10), a.fadePresence()).
+					uikit.Button(uikit.ButtonPrimary, locales.BrowserFilesResume(), nil).
+						Style(style.Padding(0, 10), a.FadePresence()).
 						Disabled(busy).OnClick(run(files.Resume))
 				})
 			})

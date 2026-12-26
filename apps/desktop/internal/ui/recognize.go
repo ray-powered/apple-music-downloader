@@ -36,7 +36,7 @@ func (a *App) SetRecognizeAutoPlay(on bool) {
 	next := a.Settings
 	next.RecognizeAutoPlay = on
 	a.Settings = next
-	a.set.draft.RecognizeAutoPlay = on
+	a.set.Draft.RecognizeAutoPlay = on
 	if a.Act != nil {
 		a.Act.ApplySettings(next)
 	}

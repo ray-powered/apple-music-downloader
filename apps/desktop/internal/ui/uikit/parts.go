@@ -81,11 +81,11 @@ func BigValue(value, unit string, size float32) ui.Element {
 	})
 }
 
-// PillKind colors a status pill.
-type PillKind int
+// pillKind colors a status pill.
+type pillKind int
 
 const (
-	PillRun PillKind = iota
+	PillRun pillKind = iota
 	PillOK
 	PillBad
 	PillWait
@@ -94,7 +94,7 @@ const (
 
 // Pill is a status: icon, word and color together, never color alone. Its
 // corners are a tag's (radiusInner), as every label's in the app.
-func Pill(kind PillKind, ic *ui.SVG, text string) ui.Element {
+func Pill(kind pillKind, ic *ui.SVG, text string) ui.Element {
 	bg, fg := uitheme.AdaptiveInk.AccentSoft, uitheme.AdaptiveInk.Accent
 	switch kind {
 	case PillOK:

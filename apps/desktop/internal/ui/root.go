@@ -59,7 +59,7 @@ func (a *App) View() {
 
 	ui.Effect(func() {
 		_ = a.sig.revLogin.Get()
-		a.set.login.Settle(a.Store.Login)
+		a.set.Login.Settle(a.Store.Login)
 		a.su.Login.Settle(a.Store.Login)
 	})
 
@@ -95,7 +95,7 @@ func (a *App) View() {
 		_ = a.sig.revConfig.Get()
 		_ = a.sig.revConn.Get()
 		_ = a.sig.appRuntime.Get()
-		return a.set.warming && !a.settingsNeedsWarm()
+		return a.set.Warming && !a.settingsNeedsWarm()
 	}, func(ready, _ bool) {
 		if ready {
 			a.finishSettingsWarm()

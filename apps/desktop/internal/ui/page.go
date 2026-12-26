@@ -1601,7 +1601,7 @@ func (a *App) ToggleReleaseDateFormat() {
 	next := a.Settings
 	next.ReleaseDateFull = !next.ReleaseDateFull
 	a.Settings = next
-	a.set.draft.ReleaseDateFull = next.ReleaseDateFull
+	a.set.Draft.ReleaseDateFull = next.ReleaseDateFull
 	if a.PageMotion {
 		a.beginMotionCapture("Release date", max(260*time.Millisecond, a.tune.scaleDuration(statSuffixTransitionSpec.Animation.Duration)+80*time.Millisecond))
 	}

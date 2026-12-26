@@ -49,8 +49,8 @@ func TestRemoteSwitchToInitializedLocalSkipsWizard(t *testing.T) {
 	if act.applied == nil || act.applied.Mode != mode.Standalone {
 		t.Fatalf("ApplySettings not called with Standalone: %+v", act.applied)
 	}
-	if a.set.draft.Mode != mode.Standalone {
-		t.Fatalf("settings draft mode = %v, want Standalone", a.set.draft.Mode)
+	if a.set.Draft.Mode != mode.Standalone {
+		t.Fatalf("settings draft mode = %v, want Standalone", a.set.Draft.Mode)
 	}
 	if tt.HasText(locales.SetupWelcomeTitle()) {
 		t.Fatalf("welcome wizard flashed on initialized local switch: %q", tt.Texts())

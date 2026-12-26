@@ -131,7 +131,7 @@ func TestSetupContainmentBlocksRoutingDuringFirstRunAndLockedUpgrade(t *testing.
 		if a.Settings.HideSidebar || act.applied != nil {
 			t.Fatalf("%s: sidebar toggle mutated settings during containment", label)
 		}
-		if a.set.pinSet {
+		if a.set.PinSet {
 			t.Fatalf("%s: blocked GoSettings mutated pinned settings section", label)
 		}
 		if a.Store.DetailID != "" {
@@ -245,8 +245,8 @@ func TestSetupAuthorizedExitsRunHooksAndLeaveSetup(t *testing.T) {
 		if a.Screen != ScreenSettings {
 			t.Fatalf("expected ScreenSettings after finishWelcomeToSettings, got %v", a.Screen)
 		}
-		if a.set.pin != "music_video" {
-			t.Fatalf("expected pinned section music_video, got %q", a.set.pin)
+		if a.set.Pin != "music_video" {
+			t.Fatalf("expected pinned section music_video, got %q", a.set.Pin)
 		}
 	})
 

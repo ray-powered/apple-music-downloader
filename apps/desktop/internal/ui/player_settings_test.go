@@ -53,7 +53,7 @@ func TestPlaybackSettingsPreserveConnectionDraftAndApplyToPlayer(t *testing.T) {
 	if len(requests) != 1 || requests[0] != "inspect" {
 		t.Fatalf("expected one device and cache query on opening playback settings, got %v", requests)
 	}
-	a.set.draft.RemoteURL = "http://pending.invalid"
+	a.set.Draft.RemoteURL = "http://pending.invalid"
 	before, ok := tt.Find(locales.PlayerTransition())
 	if !ok {
 		t.Fatal("playback settings did not mount")
@@ -67,11 +67,11 @@ func TestPlaybackSettingsPreserveConnectionDraftAndApplyToPlayer(t *testing.T) {
 		t.Fatal("changing playback settings opted into history")
 	}
 	click(locales.PlayerHistory())
-	if !live.ListeningHistory || !a.Settings.ListeningHistory || !a.set.draft.ListeningHistory {
+	if !live.ListeningHistory || !a.Settings.ListeningHistory || !a.set.Draft.ListeningHistory {
 		t.Fatal("history opt-in did not reach the running player and settings draft")
 	}
 	click(locales.PlayerHistory())
-	if live.ListeningHistory || a.Settings.ListeningHistory || a.set.draft.ListeningHistory {
+	if live.ListeningHistory || a.Settings.ListeningHistory || a.set.Draft.ListeningHistory {
 		t.Fatal("history opt-out did not take effect")
 	}
 	// The device arrives after opening. The menu must stay open, accept
@@ -120,8 +120,8 @@ func TestPlaybackSettingsPreserveConnectionDraftAndApplyToPlayer(t *testing.T) {
 	if live.DeviceID != "out-1" || live.Stream.Level != "lossless" || live.Stream.Policy != "strict" || live.SoundCheck || live.CacheBytes() != 2<<30 {
 		t.Fatalf("changes did not reach audio: %+v", live)
 	}
-	if act.applied == nil || act.applied.AudioPreferences != live || a.set.draft.AudioPreferences != live || act.applied.LyricSize != "108" || a.set.draft.LyricSize != "108" || act.applied.RemoteURL != "" || a.set.draft.RemoteURL != "http://pending.invalid" {
-		t.Fatalf("settings and pending edits diverged: saved=%+v draft=%+v", act.applied, a.set.draft)
+	if act.applied == nil || act.applied.AudioPreferences != live || a.set.Draft.AudioPreferences != live || act.applied.LyricSize != "108" || a.set.Draft.LyricSize != "108" || act.applied.RemoteURL != "" || a.set.Draft.RemoteURL != "http://pending.invalid" {
+		t.Fatalf("settings and pending edits diverged: saved=%+v draft=%+v", act.applied, a.set.Draft)
 	}
 	if after, _ := tt.Find(locales.PlayerTransition()); before != after {
 		t.Fatalf("settings shifted: %v -> %v", before, after)

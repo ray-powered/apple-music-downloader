@@ -16,6 +16,7 @@ type wallVisLayer = wallpaperui.WallVisLayer
 type wallpaperLiveState = wallpaperui.LiveState
 type wallpaperCache = wallpaperui.Cache
 type presentedWallpaper = wallpaperui.Presented
+type wallpaperBackdropPalette = wallpaperui.WallpaperBackdropPalette
 
 type wallpaperHost struct{ *App }
 

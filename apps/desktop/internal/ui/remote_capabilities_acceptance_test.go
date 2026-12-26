@@ -34,7 +34,7 @@ func TestDesktopRemoteCapabilitiesProgressiveUnlockAndCopyUnification(t *testing
 
 		byKey := map[string]*configField{}
 		for i := range configFields {
-			byKey[configFields[i].key] = &configFields[i]
+			byKey[configFields[i].Key] = &configFields[i]
 		}
 
 		a.GoSettings("music_video")

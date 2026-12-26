@@ -18,6 +18,8 @@ func buildSpatialCamera(r ui.Rect, firstPerson bool, camAz float32, camPitch flo
 }
 
 type spatialOrbAnim = spatialui.SpatialOrbAnim
+type spatialStageState = spatialui.SpatialStageState
+type spatialStageCache = spatialui.SpatialStageCache
 type lyricRowBlur = spatialui.LyricRowBlur
 type playerLightSnap = spatialui.PlayerLightSnap
 
@@ -25,6 +27,7 @@ const deckPopoverGlassAuto = spatialui.DeckPopoverGlassAuto
 const deckPopoverGlassWasm = spatialui.DeckPopoverGlassWasm
 
 type deckWasmGlass = spatialui.DeckWasmGlass
+type coverShadowKey = spatialui.CoverShadowKey
 type spatialSpeakerSpec = spatialui.SpatialSpeakerSpec
 
 const spatialSpeakerRadius = spatialui.SpatialSpeakerRadius

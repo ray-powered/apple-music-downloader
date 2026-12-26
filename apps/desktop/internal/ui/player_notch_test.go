@@ -271,8 +271,8 @@ func TestPlaybackSettingsNotchSection(t *testing.T) {
 	}
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
-	if !a.Settings.NotchPlayer || !a.set.draft.NotchPlayer {
-		t.Fatalf("NotchPlayer not saved: settings=%v draft=%v", a.Settings.NotchPlayer, a.set.draft.NotchPlayer)
+	if !a.Settings.NotchPlayer || !a.set.Draft.NotchPlayer {
+		t.Fatalf("NotchPlayer not saved: settings=%v draft=%v", a.Settings.NotchPlayer, a.set.Draft.NotchPlayer)
 	}
 	if !tt.HasText(locales.PlayerNotchActivity()) || !tt.HasText(locales.PlayerNotchVirtual()) {
 		t.Fatal("Notch sub-options did not reveal after enabling NotchPlayer")
@@ -288,8 +288,8 @@ func TestPlaybackSettingsNotchSection(t *testing.T) {
 	if a.Settings.NotchActivity || !a.Settings.NotchVirtual {
 		t.Fatalf("sub-option toggles not persisted: activity=%v virtual=%v", a.Settings.NotchActivity, a.Settings.NotchVirtual)
 	}
-	if !a.Settings.NotchGreeted || !a.set.draft.NotchGreeted {
-		t.Fatalf("manually enabling Notch Player must mark NotchGreeted: settings=%v draft=%v", a.Settings.NotchGreeted, a.set.draft.NotchGreeted)
+	if !a.Settings.NotchGreeted || !a.set.Draft.NotchGreeted {
+		t.Fatalf("manually enabling Notch Player must mark NotchGreeted: settings=%v draft=%v", a.Settings.NotchGreeted, a.set.Draft.NotchGreeted)
 	}
 
 	// Turning it off via Settings and back on externally (e.g. from greeting)
@@ -309,8 +309,8 @@ func TestPlaybackSettingsNotchSection(t *testing.T) {
 	a.Sync()
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
-	if !a.set.draft.NotchPlayer || !tt.HasText(locales.PlayerNotchActivity()) {
-		t.Fatalf("external NotchPlayer enable did not resync Settings draft/sub-options: draft=%v", a.set.draft.NotchPlayer)
+	if !a.set.Draft.NotchPlayer || !tt.HasText(locales.PlayerNotchActivity()) {
+		t.Fatalf("external NotchPlayer enable did not resync Settings draft/sub-options: draft=%v", a.set.Draft.NotchPlayer)
 	}
 }
 

@@ -1337,8 +1337,8 @@ func TestA11yStaleTabDoesNotReFocusOffscreenInputOnEsc(t *testing.T) {
 	settleTester(stt)
 	stt.Type("5")
 	settleTester(stt)
-	if got := uikit.ValueText(sa.Store.Config.Value("download.max_running_jobs")); got != "3" || sa.set.edit.text["download.max_running_jobs"] != "" {
-		t.Fatalf("Settings Active jobs mutated after Language Esc: saved=%q draft=%q", got, sa.set.edit.text["download.max_running_jobs"])
+	if got := uikit.ValueText(sa.Store.Config.Value("download.max_running_jobs")); got != "3" || sa.set.Edit.Text["download.max_running_jobs"] != "" {
+		t.Fatalf("Settings Active jobs mutated after Language Esc: saved=%q draft=%q", got, sa.set.Edit.Text["download.max_running_jobs"])
 	}
 	if cur, ok := focusedAccess(stt); !ok || cur.Role != ui.RolePopUpButton || cur.Name != locales.SettingsLanguageLabel() {
 		t.Fatalf("Settings focus after Language Esc = (%v, %+v), want Language popUpButton", ok, cur)

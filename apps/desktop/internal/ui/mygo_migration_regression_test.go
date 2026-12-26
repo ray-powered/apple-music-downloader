@@ -512,22 +512,22 @@ func TestMyGoMigrationOrderFieldAndQueueOrderDropLanding(t *testing.T) {
 		tt.Frame()
 	}
 
-	genBefore := a.set.order.LandGen
+	genBefore := a.set.Order.LandGen
 	x, y := drag(t, tt, "AAC binaural", "ALAC (lossless)")
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if a.set.order.LandGen <= genBefore {
-		t.Errorf("codec drop did not increment landGen (before=%d after=%d)", genBefore, a.set.order.LandGen)
+	if a.set.Order.LandGen <= genBefore {
+		t.Errorf("codec drop did not increment landGen (before=%d after=%d)", genBefore, a.set.Order.LandGen)
 	}
-	if a.set.order.Landed != "aac-binaural" {
-		t.Errorf("codec drop landed = %q, want aac-binaural", a.set.order.Landed)
+	if a.set.Order.Landed != "aac-binaural" {
+		t.Errorf("codec drop landed = %q, want aac-binaural", a.set.Order.Landed)
 	}
 
 	tt.Advance(orderLanding + time.Second/60)
 	_, aacY := center(t, tt, "AAC binaural")
 	_, alacY := center(t, tt, "ALAC (lossless)")
-	if a.set.order.Landed != "" || aacY >= alacY || !slices.Equal(priority(a), []string{"aac-binaural", "alac", "ec3"}) {
-		t.Errorf("codec did not settle ahead of ALAC: landed=%q y=%v/%v priority=%v", a.set.order.Landed, aacY, alacY, priority(a))
+	if a.set.Order.Landed != "" || aacY >= alacY || !slices.Equal(priority(a), []string{"aac-binaural", "alac", "ec3"}) {
+		t.Errorf("codec did not settle ahead of ALAC: landed=%q y=%v/%v priority=%v", a.set.Order.Landed, aacY, alacY, priority(a))
 	}
 
 	// 2. Queued job drag + Escape cancel computes landing target from committed order.

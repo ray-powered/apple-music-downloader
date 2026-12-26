@@ -223,28 +223,14 @@ func (a *App) wallpaperEffectiveCanvasColor(th *themes.Theme, dark bool, osAccen
 	return effCanvas, effTopCanvas, true
 }
 
-// wallpaperBackdropPalette holds ink and gentle wash colors for bare typography
-// sitting directly over the wallpaper canvas (Settings sub-navigation & bare
-// section headings). When inverted is false, every field resolves to the
-// standard theme token with zero visual difference.
-type wallpaperBackdropPalette struct {
-	inverted bool
-	fg       style.Color
-	muted    style.Color
-	accent   style.Color
-	line     style.Color
-	activeBg style.Color
-	hoverBg  style.Color
-}
-
 func defaultWallpaperBackdropPalette() wallpaperBackdropPalette {
 	return wallpaperBackdropPalette{
-		fg:       adaptiveInk.Fg,
-		muted:    adaptiveInk.Muted,
-		accent:   adaptiveInk.Accent,
-		line:     adaptiveInk.Line,
-		activeBg: adaptiveInk.Raise,
-		hoverBg:  adaptiveInk.Track,
+		Fg:       adaptiveInk.Fg,
+		Muted:    adaptiveInk.Muted,
+		Accent:   adaptiveInk.Accent,
+		Line:     adaptiveInk.Line,
+		ActiveBg: adaptiveInk.Raise,
+		HoverBg:  adaptiveInk.Track,
 	}
 }
 
@@ -306,23 +292,23 @@ func (a *App) wallpaperBackdropPalette(c *ui.Context) wallpaperBackdropPalette {
 	}
 	if toDark {
 		return wallpaperBackdropPalette{
-			inverted: true,
-			fg:       darkInk,
-			muted:    style.RGBA(22, 24, 34, 0.72),
-			accent:   nudgeAccentForContrast(tok.Accent, darkInk, effCanvas, 4.5),
-			line:     style.RGBA(22, 24, 34, 0.14),
-			activeBg: style.RGBA(22, 24, 34, 0.12),
-			hoverBg:  style.RGBA(22, 24, 34, 0.07),
+			Inverted: true,
+			Fg:       darkInk,
+			Muted:    style.RGBA(22, 24, 34, 0.72),
+			Accent:   nudgeAccentForContrast(tok.Accent, darkInk, effCanvas, 4.5),
+			Line:     style.RGBA(22, 24, 34, 0.14),
+			ActiveBg: style.RGBA(22, 24, 34, 0.12),
+			HoverBg:  style.RGBA(22, 24, 34, 0.07),
 		}
 	}
 	return wallpaperBackdropPalette{
-		inverted: true,
-		fg:       lightInk,
-		muted:    style.RGBA(238, 240, 247, 0.76),
-		accent:   nudgeAccentForContrast(tok.Accent, lightInk, effCanvas, 4.5),
-		line:     style.RGBA(238, 240, 247, 0.16),
-		activeBg: style.RGBA(238, 240, 247, 0.14),
-		hoverBg:  style.RGBA(238, 240, 247, 0.08),
+		Inverted: true,
+		Fg:       lightInk,
+		Muted:    style.RGBA(238, 240, 247, 0.76),
+		Accent:   nudgeAccentForContrast(tok.Accent, lightInk, effCanvas, 4.5),
+		Line:     style.RGBA(238, 240, 247, 0.16),
+		ActiveBg: style.RGBA(238, 240, 247, 0.14),
+		HoverBg:  style.RGBA(238, 240, 247, 0.08),
 	}
 }
 

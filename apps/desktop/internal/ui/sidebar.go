@@ -2,13 +2,13 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/internal/widgets"
@@ -186,8 +186,8 @@ func (a *App) sidebarToggle() {
 			_ = a.sig.revServer.Get()
 			_ = a.sig.appRuntime.Get()
 			if !isOpen() {
-				if st := a.serverState(); st.tone != toneOK {
-					return st.host + ": " + st.word
+				if st := a.serverState(); st.Tone != toneOK {
+					return st.Host + ": " + st.Word
 				}
 			}
 			return labelFn()
@@ -218,7 +218,7 @@ func (a *App) sidebarToggle() {
 				_ = a.sig.revConn.Get()
 				_ = a.sig.revServer.Get()
 				_ = a.sig.appRuntime.Get()
-				return !isOpen() && a.serverState().tone != toneOK
+				return !isOpen() && a.serverState().Tone != toneOK
 			}, func() {
 				ui.Box().Style(
 					style.Width(7), style.Height(7), style.Radius(radiusFull),
@@ -226,7 +226,7 @@ func (a *App) sidebarToggle() {
 						_ = a.sig.revConn.Get()
 						_ = a.sig.revServer.Get()
 						_ = a.sig.appRuntime.Get()
-						return a.serverState().fg
+						return a.serverState().Fg
 					}),
 					style.BorderWidth(1.5), style.BorderColor(adaptiveInk.Ground),
 					style.Position(style.Absolute), style.Top(3), style.Right(2),
@@ -325,73 +325,60 @@ func (a *App) navItem(navSel *ui.Selector[Screen], s Screen, ic *ui.SVG, key, na
 	})
 }
 
-// connTone is how the connection stands.
-type connTone int
-
 const (
 	toneOK connTone = iota
 	toneWait
 	toneBad
 )
 
-// serverStatus is what the sidebar's connection card shows: where
-// downloads run, whether that place answers, and whether an account must
-// log in again; the rest of the accounts' state is left to Settings.
-type serverStatus struct {
-	icon       *ui.SVG
-	host, word string
-	tone       connTone
-	fg, soft   style.Color
-}
-
 func (a *App) serverState() serverStatus {
-	st := serverStatus{icon: icServer, word: locales.SidebarLive(), tone: toneOK}
+	st := serverStatus{Icon: icServer, Word: locales.SidebarLive(), Tone: toneOK}
 	switch a.Settings.Mode {
 	case mode.Remote:
-		st.host = hostOf(a.Settings.RemoteURL)
+		st.Host = uikit.HostOf(a.Settings.RemoteURL)
 	case mode.Standalone:
-		st.icon, st.host = icLaptop, locales.SidebarThisComputer()
+		st.Icon, st.Host = icLaptop, locales.SidebarThisComputer()
 		if a.Act.Shared() != "" {
-			st.word = locales.SidebarShared()
+			st.Word = locales.SidebarShared()
 		}
 	default:
-		st.host, st.word, st.tone = locales.SidebarNotConnected(), locales.SidebarSetUp(), toneBad
+		st.Host, st.Word, st.Tone = locales.SidebarNotConnected(), locales.SidebarSetUp(), toneBad
 	}
 	sv := &a.Store.Server
-	issue := activeAccountIssue(sv.Accounts)
-	allDisabled := allLocalAccountsDisabled(sv.Accounts, sv.Wrapper)
+	issue := settingsui.ActiveAccountIssue(sv.Accounts)
+	allDisabled := settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper)
 	signedOut := sv.Wrapper != nil && sv.Wrapper.Ready && !sv.Wrapper.LoggedIn
 	switch {
-	case st.tone == toneBad:
+	case st.Tone == toneBad:
 	case a.Act.StartErr() != "":
-		st.word, st.tone = locales.SidebarDidNotStart(), toneBad
+		st.Word, st.Tone = locales.SidebarDidNotStart(), toneBad
 	case a.Act.Starting():
-		st.word, st.tone = locales.SidebarStarting(), toneWait
+		st.Word, st.Tone = locales.SidebarStarting(), toneWait
 	case a.Store.Conn.Phase == client.Offline:
-		st.word, st.tone = locales.SidebarOffline(), toneBad
+		st.Word, st.Tone = locales.SidebarOffline(), toneBad
 	case a.Store.Conn.Phase == client.Connecting:
-		st.word, st.tone = locales.SidebarConnecting(), toneWait
+		st.Word, st.Tone = locales.SidebarConnecting(), toneWait
 	case sv.Health == nil && sv.HealthErr != "":
-		st.word, st.tone = locales.StatusUnreachable(), toneBad
+		st.Word, st.Tone = locales.StatusUnreachable(), toneBad
 	case issue == accountIssueLocked:
-		st.word, st.tone = locales.SidebarAccountLocked(), toneWait
+		st.Word, st.Tone = locales.SidebarAccountLocked(), toneWait
 	case issue == accountIssueDeviceLimit:
-		st.word, st.tone = locales.SidebarAccountDeviceLimit(), toneWait
+		st.Word, st.Tone = locales.SidebarAccountDeviceLimit(), toneWait
 	case issue == accountIssueNeedsLogin:
-		st.word, st.tone = locales.SidebarAccountNeedsLogin(), toneWait
+		st.Word, st.Tone = locales.SidebarAccountNeedsLogin(), toneWait
 	case allDisabled:
-		st.word, st.tone = locales.SidebarAccountDisabled(), toneWait
+		st.Word, st.Tone = locales.SidebarAccountDisabled(), toneWait
 	case signedOut:
-		st.word, st.tone = locales.StatusSignedOut(), toneWait
+		st.Word, st.Tone = locales.StatusSignedOut(), toneWait
 	case sv.Health != nil && sv.Health.Status != "ok":
-		st.word, st.tone = locales.SidebarCheck(), toneWait
+		st.Word, st.Tone = locales.SidebarCheck(), toneWait
 	}
-	st.fg, st.soft = adaptiveInk.OK, adaptiveInk.OKSoft
-	switch st.tone {
+	st.Fg, st.Soft = adaptiveInk.OK, adaptiveInk.OKSoft
+	switch st.Tone {
 	case toneWait:
-		st.fg, st.soft = adaptiveInk.Warn, adaptiveInk.WarnSoft
+		st.Fg, st.Soft = adaptiveInk.Warn, adaptiveInk.WarnSoft
 	case toneBad:
-		st.fg, st.soft = adaptiveInk.Bad, adaptiveInk.BadSoft
+		st.Fg, st.Soft = adaptiveInk.Bad, adaptiveInk.BadSoft
 	}
 	return st
 }
@@ -495,7 +482,7 @@ func (a *App) updateSlot() {
 }
 
 func (a *App) browserDemoCard() {
-	title := a.BrowserDemo.title()
+	title := a.BrowserDemo.Title()
 	card := ui.ButtonBase().Key("browser-demo").Label(title).Style(
 		style.Height(50), style.Padding(0, 10), style.Gap(10), style.Radius(radiusControl),
 		style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer),
@@ -567,17 +554,17 @@ func (a *App) serverCard() {
 		Label(locales.SidebarConnectionSettings()).
 		Value(func() string {
 			st := stateFn()
-			if st.host == "" {
-				return st.word
+			if st.Host == "" {
+				return st.Word
 			}
-			return st.host + " · " + st.word
+			return st.Host + " · " + st.Word
 		})
 	a.registerSidebarFooterFocus(card)
 	uikit.PaintSideFill(card, adaptiveInk.Wash, adaptiveInk.Track)
 	card.OnClick(func() {
 		sv := &a.Store.Server
-		if activeAccountIssue(sv.Accounts) != accountIssueNone ||
-			allLocalAccountsDisabled(sv.Accounts, sv.Wrapper) ||
+		if settingsui.ActiveAccountIssue(sv.Accounts) != accountIssueNone ||
+			settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper) ||
 			(sv.Wrapper != nil && sv.Wrapper.Ready && !sv.Wrapper.LoggedIn) {
 			a.GoSettings("account")
 			return
@@ -592,21 +579,21 @@ func (a *App) serverCard() {
 	card.Children(func() {
 		ui.Box().Style(
 			style.Width(30), style.Height(30), style.Radius(radiusInner),
-			style.Background(func() style.Color { return stateFn().soft }),
+			style.Background(func() style.Color { return stateFn().Soft }),
 			style.Align(style.Center), style.Justify(style.Center),
 		).Children(func() {
-			ui.Icon(func() *ui.SVG { return stateFn().icon }).Style(
+			ui.Icon(func() *ui.SVG { return stateFn().Icon }).Style(
 				style.FontSize(15),
-				style.TextColor(func() style.Color { return stateFn().fg }),
+				style.TextColor(func() style.Color { return stateFn().Fg }),
 			)
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Text(func() string { return stateFn().host }).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
-			metaTextFn(func() string { return stateFn().word }, 10.5).Style(
+			ui.Text(func() string { return stateFn().Host }).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
+			metaTextFn(func() string { return stateFn().Word }, 10.5).Style(
 				style.TextColor(func() style.Color {
 					st := stateFn()
-					if st.tone != toneOK {
-						return st.fg
+					if st.Tone != toneOK {
+						return st.Fg
 					}
 					return adaptiveInk.Muted
 				}),
@@ -614,14 +601,6 @@ func (a *App) serverCard() {
 			)
 		})
 	})
-}
-
-func hostOf(u string) string {
-	u = strings.TrimSpace(u)
-	if i := strings.Index(u, "://"); i >= 0 {
-		u = u[i+3:]
-	}
-	return strings.TrimSuffix(u, "/")
 }
 
 // sidebarCompact reports when the window is near its 560 DIP minimum height

@@ -137,8 +137,8 @@ func TestSettingsNavigationTracksAvailableSections(t *testing.T) {
 			tt.Frame()
 		}
 		_, nav := tt.AccessByRole(ui.RoleButton, locales.FieldGroupNetwork())
-		if nav != available || a.set.secEls["network"].Valid() != available {
-			t.Errorf("available=%v: network link=%v, section=%v", available, nav, a.set.secEls["network"].Valid())
+		if nav != available || a.set.SecEls["network"].Valid() != available {
+			t.Errorf("available=%v: network link=%v, section=%v", available, nav, a.set.SecEls["network"].Valid())
 		}
 		if _, ok := tt.AccessByRole(ui.RoleButton, locales.SettingsNavAppearance()); !ok {
 			t.Error("local preferences disappeared with server controls")
@@ -177,22 +177,22 @@ func TestSettingsThemeEditorSystemAccent(t *testing.T) {
 	}
 	tt.Frame()
 	ed := a.themeEd
-	if ed == nil || !ed.open {
+	if ed == nil || !ed.Open {
 		t.Fatal("Customize did not open the editor")
 	}
 	label := locales.SettingsThemeFollowOSAccent()
-	other := ed.draft.Light.Accent
+	other := ed.Draft.Light.Accent
 	for range 2 {
 		sw, ok := tt.AccessByRole(ui.RoleSwitch, label)
 		if !ok || sw.Offscreen {
 			t.Fatalf("system accent switch missing or offscreen: %+v", sw.Bounds)
 		}
-		wantSystem := ed.activeColors().Accent != "system"
+		wantSystem := ed.ActiveColors().Accent != "system"
 		tt.ClickAt(sw.Bounds.Center())
 		tt.Frame()
-		got := ed.activeColors().Accent
-		if (got == "system") != wantSystem || got == "" || ed.draft.Light.Accent != other {
-			t.Fatalf("switch to system=%v changed the wrong palette: got %q, other %q", wantSystem, got, ed.draft.Light.Accent)
+		got := ed.ActiveColors().Accent
+		if (got == "system") != wantSystem || got == "" || ed.Draft.Light.Accent != other {
+			t.Fatalf("switch to system=%v changed the wrong palette: got %q, other %q", wantSystem, got, ed.Draft.Light.Accent)
 		}
 	}
 }
@@ -232,7 +232,7 @@ func TestSettingsNavigationSettlesWithoutAPixelJump(t *testing.T) {
 			}
 			last, quiet = y, 0
 		}
-		if last <= start || quiet < 5 || a.set.page != "appearance" {
+		if last <= start || quiet < 5 || a.set.Page != "appearance" {
 			t.Errorf("%gx: navigation did not settle at General (start=%d last=%d quiet=%d)", scale, start, last, quiet)
 		}
 	}
@@ -291,7 +291,7 @@ func TestSettingsThemeEditorCanBeCancelledInPlace(t *testing.T) {
 		}
 		tt.ClickAt(btn.Bounds.Center())
 		tt.Frame()
-		if a.themeEd == nil || !a.themeEd.open {
+		if a.themeEd == nil || !a.themeEd.Open {
 			t.Fatalf("%q did not open the editor", title)
 		}
 		cancel, ok := tt.AccessByRole(ui.RoleButton, locales.ActionCancel())
@@ -300,7 +300,7 @@ func TestSettingsThemeEditorCanBeCancelledInPlace(t *testing.T) {
 		}
 		tt.ClickAt(btn.Bounds.Center())
 		tt.Frame()
-		if a.themeEd.open {
+		if a.themeEd.Open {
 			t.Fatalf("%q did not cancel in place", title)
 		}
 	}
@@ -346,8 +346,8 @@ func TestSettingsNavigationOnReconnect(t *testing.T) {
 			tt.Frame()
 		}
 		item, ok := tt.AccessByRole(ui.RoleButton, locales.SettingsNavAppearance())
-		if !ok || item.Offscreen || item.Bounds.H == 0 || a.set.page != "appearance" {
-			t.Errorf("lost General in the index: page %q, bounds %v", a.set.page, item.Bounds)
+		if !ok || item.Offscreen || item.Bounds.H == 0 || a.set.Page != "appearance" {
+			t.Errorf("lost General in the index: page %q, bounds %v", a.set.Page, item.Bounds)
 		}
 	}
 	check()
@@ -391,7 +391,7 @@ func TestSettingsFLACNotesSettleWithVerification(t *testing.T) {
 	}
 	area := ui.Rect{X: heading.X, Y: heading.Y + 90, W: heading.W, H: 130}
 	download["lossless_format"] = "flac"
-	a.set.flacMigratePrompt = true
+	a.set.FlacMigratePrompt = true
 	a.Sync()
 	last := cloneRGBAForTest(testImage(t, tt))
 	moving, settled := false, false
@@ -581,7 +581,7 @@ func TestSettingsWallpaperInputKeepsItsBoundsAndDraft(t *testing.T) {
 			t.Fatal("no wallpaper should hide the sliders")
 		}
 		changeMode(locales.SettingsThemeBgImage())
-		if input() != before || ed.bgURLSig.Peek() != "art" {
+		if input() != before || ed.BgURLSig.Peek() != "art" {
 			t.Error("switching background mode changed the image source or geometry")
 		}
 		if err := tt.Click(locales.SettingsThemeClearImage()); err != nil {
@@ -670,10 +670,10 @@ func TestSettingsBuildsBelowTheFoldAcrossFrames(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 800)
 	defer tt.Close()
 	f := &a.set
-	if !f.secEls[""].Valid() || f.secEls["about"].Valid() {
-		t.Fatalf("first frame has %d sections, want the status board without the last section", len(f.secEls))
+	if !f.SecEls[""].Valid() || f.SecEls["about"].Valid() {
+		t.Fatalf("first frame has %d sections, want the status board without the last section", len(f.SecEls))
 	}
-	first := f.secEls[""]
+	first := f.SecEls[""]
 	if err := tt.Click(locales.SettingsNavAppearance()); err != nil {
 		t.Fatal(err)
 	}
@@ -681,22 +681,22 @@ func TestSettingsBuildsBelowTheFoldAcrossFrames(t *testing.T) {
 	var last float32
 	for frame := range 55 {
 		tt.Frame()
-		if frame == 2 && (st.Y() == 0 || f.secEls["about"].Valid()) {
-			t.Fatalf("early click waited for all the editors: y %g, %d sections", st.Y(), len(f.secEls))
+		if frame == 2 && (st.Y() == 0 || f.SecEls["about"].Valid()) {
+			t.Fatalf("early click waited for all the editors: y %g, %d sections", st.Y(), len(f.SecEls))
 		}
 		if st.Y() < last-.5 {
 			t.Fatalf("reversed from %g to %g while adding sections", last, st.Y())
 		}
 		last = st.Y()
 	}
-	want := min(f.tops["appearance"], st.MaxY())
-	if f.page != "appearance" || want <= 0 || math.Abs(float64(st.Y()-want)) > .5 || !f.secEls["about"].Valid() {
-		t.Fatalf("early navigation: page %q, y %g, want %g, sections %d", f.page, st.Y(), want, len(f.secEls))
+	want := min(f.Tops["appearance"], st.MaxY())
+	if f.Page != "appearance" || want <= 0 || math.Abs(float64(st.Y()-want)) > .5 || !f.SecEls["about"].Valid() {
+		t.Fatalf("early navigation: page %q, y %g, want %g, sections %d", f.Page, st.Y(), want, len(f.SecEls))
 	}
-	appearance := f.secEls["appearance"]
+	appearance := f.SecEls["appearance"]
 	a.GoSettings("")
 	tt.Advance(time.Second)
-	if st.Y() != 0 || f.secEls[""] != first || f.secEls["appearance"] != appearance {
+	if st.Y() != 0 || f.SecEls[""] != first || f.SecEls["appearance"] != appearance {
 		t.Errorf("returning to Status changed the mounted editors or retained offset %g", st.Y())
 	}
 }
@@ -756,7 +756,7 @@ func TestSettingsInitialViewportAtLargeSizes(t *testing.T) {
 		}
 		tt := ui.NewTester(a.View, 2560, float32(h))
 		initial := map[string]ui.Rect{}
-		for k, el := range a.set.secEls {
+		for k, el := range a.set.SecEls {
 			initial[k] = el.LayoutBounds()
 		}
 		if w := tt.OwnedWrites(); len(w) > 0 {
@@ -766,10 +766,10 @@ func TestSettingsInitialViewportAtLargeSizes(t *testing.T) {
 			t.Errorf("height %d built the end of the form before first paint", h)
 		}
 		tt.Advance(time.Second)
-		if _, ok := a.set.secEls["hooks"]; !ok {
+		if _, ok := a.set.SecEls["hooks"]; !ok {
 			t.Errorf("height %d never finished mounting the form", h)
 		}
-		for k, el := range a.set.secEls {
+		for k, el := range a.set.SecEls {
 			b := el.LayoutBounds()
 			if b.Y >= float32(h) {
 				continue
@@ -796,8 +796,8 @@ func TestSettingsFirstFrameStopsAtHeading(t *testing.T) {
 		a.PageMotion, a.BrowserConsole = true, true
 		a.GoSettings("")
 		tt := ui.NewTester(a.View, size[0], size[1])
-		heading := a.set.secEls["account"].LayoutBounds()
-		if heading.Y+settingsHeadingHeight+settingsBodyGap >= size[1] && a.set.secEls["library_sync"].Valid() {
+		heading := a.set.SecEls["account"].LayoutBounds()
+		if heading.Y+settingsHeadingHeight+settingsBodyGap >= size[1] && a.set.SecEls["library_sync"].Valid() {
 			t.Errorf("at %v the account body below the viewport was built with its heading %v", size, heading)
 		}
 		tt.Close()

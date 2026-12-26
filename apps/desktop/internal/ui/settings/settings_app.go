@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"fmt"
@@ -14,6 +14,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shareext"
 	"amdl/apps/desktop/internal/shell"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
@@ -38,40 +39,40 @@ type BrowserDemo struct {
 	Welcome, Clear                 func()
 }
 
-func (d *BrowserDemo) title() string {
+func (d *BrowserDemo) Title() string {
 	if d != nil && d.SelfHosted {
 		return locales.SidebarWebApp()
 	}
 	return locales.SidebarDemoMode()
 }
 
-func (a *App) demoSettings(d *BrowserDemo) {
-	f := &a.set
+func (a View) demoSettings(d *BrowserDemo) {
+	f := a.Form()
 	if f.demoVersion == nil {
 		f.demoVersion = ui.NewSignal(d.Current)
-		f.demoDatabase = ui.NewSignal(d.Database)
+		f.DemoDatabase = ui.NewSignal(d.Database)
 		f.demoWisp = ui.NewSignal(d.Wisp)
 		f.demoSaveError = ui.NewSignal(false)
 	}
-	choices := make([]settingsChoice, 0, len(d.Versions))
+	choices := make([]uikit.SettingsChoice, 0, len(d.Versions))
 	for _, v := range d.Versions {
-		choices = append(choices, settingsChoice{v.ID, v.Label})
+		choices = append(choices, uikit.SettingsChoice{v.ID, v.Label})
 	}
-	dbChoices := make([]settingsChoice, 0, len(d.Databases))
+	dbChoices := make([]uikit.SettingsChoice, 0, len(d.Databases))
 	for _, db := range d.Databases {
-		dbChoices = append(dbChoices, settingsChoice{db.ID, db.Label})
+		dbChoices = append(dbChoices, uikit.SettingsChoice{db.ID, db.Label})
 	}
 	edited := func() { f.demoSaveError.Set(false) }
 	uikit.SettingsGroup("browser-demo-settings", func() {
 		if d.AvailableUpdate != nil {
 			ui.Show(func() bool {
-				_ = a.sig.revUpdater.Get()
+				_ = a.RevUpdater().Get()
 				upd := d.AvailableUpdate()
 				return upd != nil && upd.Version != ""
 			}, func() {
-				ui.Column().Key("demo-update-wrap").Style(a.revealMotion()).Children(func() {
+				ui.Column().Key("demo-update-wrap").Style(a.RevealMotion()).Children(func() {
 					ui.DynamicOn(func() BrowserDemoUpdate {
-						_ = a.sig.revUpdater.Get()
+						_ = a.RevUpdater().Get()
 						if upd := d.AvailableUpdate(); upd != nil {
 							return *upd
 						}
@@ -85,7 +86,7 @@ func (a *App) demoSettings(d *BrowserDemo) {
 							help = upd.Version
 						}
 						uikit.SettingsRow(locales.SidebarUpdateAvailable(), func() string { return help }, func() {
-							button(buttonPrimary, locales.UpdatesInstall(), nil).OnClick(func() {
+							uikit.Button(uikit.ButtonPrimary, locales.UpdatesInstall(), nil).OnClick(func() {
 								if d.InstallUpdate != nil {
 									f.demoSaveError.Set(!d.InstallUpdate())
 								}
@@ -100,12 +101,12 @@ func (a *App) demoSettings(d *BrowserDemo) {
 		})
 		if len(dbChoices) > 0 {
 			uikit.SettingsRow(locales.DemoDatabase(), nil, func() {
-				uikit.SettingsSelect("demo-database", locales.DemoDatabase(), 250, f.demoDatabase, dbChoices).OnChange(edited)
+				uikit.SettingsSelect("demo-database", locales.DemoDatabase(), 250, f.DemoDatabase, dbChoices).OnChange(edited)
 			})
 		}
 		uikit.SettingsRow(locales.DemoWisp(), nil, func() {
 			ui.Row().Style(style.Dynamic(func() style.Attr {
-				if a.isPhone() {
+				if a.IsPhone() {
 					return style.Of(style.Width(style.Fill))
 				}
 				return style.Of(style.Width(250))
@@ -119,15 +120,15 @@ func (a *App) demoSettings(d *BrowserDemo) {
 			})
 		})
 		ui.Show(f.demoSaveError.Get, func() {
-			ui.Row().Key("demo-save-err").Style(style.Padding(8, 0), style.Align(style.Center), a.revealMotion()).Children(func() {
-				ui.Text(locales.DemoSaveError()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Bad))
+			ui.Row().Key("demo-save-err").Style(style.Padding(8, 0), style.Align(style.Center), a.RevealMotion()).Children(func() {
+				ui.Text(locales.DemoSaveError()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Bad))
 			})
 		})
 		ui.Row().Style(style.Align(style.Center), style.Gap(8), style.Dynamic(func() style.Attr {
-			if a.isPhone() {
-				return style.Of(style.Padding(10, 0), style.MinHeight(settingsRowHeight), style.AlignContent(style.Center), style.Wrap(true))
+			if a.IsPhone() {
+				return style.Of(style.Padding(10, 0), style.MinHeight(uikit.SettingsRowHeight), style.AlignContent(style.Center), style.Wrap(true))
 			}
-			return style.Of(style.Height(settingsRowHeight))
+			return style.Of(style.Height(uikit.SettingsRowHeight))
 		})).Children(func() {
 			welcomeLabel := locales.DemoWelcome()
 			clearLabel := locales.DemoClear()
@@ -135,15 +136,15 @@ func (a *App) demoSettings(d *BrowserDemo) {
 				welcomeLabel = locales.WebAppLauncher()
 				clearLabel = locales.WebAppClear()
 			}
-			button(buttonPlain, welcomeLabel, nil).OnClick(d.Welcome)
-			button(buttonPlain, clearLabel, nil).OnClick(d.Clear)
+			uikit.Button(uikit.ButtonPlain, welcomeLabel, nil).OnClick(d.Welcome)
+			uikit.Button(uikit.ButtonPlain, clearLabel, nil).OnClick(d.Clear)
 			ui.Box().Style(style.Grow(1))
-			button(buttonPrimary, locales.DemoApply(), nil).Disabled(func() bool {
-				return f.demoVersion.Get() == d.Current && f.demoDatabase.Get() == d.Database && f.demoWisp.Get() == d.Wisp
+			uikit.Button(uikit.ButtonPrimary, locales.DemoApply(), nil).Disabled(func() bool {
+				return f.demoVersion.Get() == d.Current && f.DemoDatabase.Get() == d.Database && f.demoWisp.Get() == d.Wisp
 			}).OnClick(func() {
 				var ok bool
 				if d.ApplyDatabase != nil {
-					ok = d.ApplyDatabase(f.demoVersion.Peek(), f.demoWisp.Peek(), f.demoDatabase.Peek())
+					ok = d.ApplyDatabase(f.demoVersion.Peek(), f.demoWisp.Peek(), f.DemoDatabase.Peek())
 				} else if d.Apply != nil {
 					ok = d.Apply(f.demoVersion.Peek(), f.demoWisp.Peek())
 				}
@@ -153,231 +154,231 @@ func (a *App) demoSettings(d *BrowserDemo) {
 	})
 }
 
-// syncConnectionSettings absorbs genuine live connection changes (mode switches
+// SyncConnectionSettings absorbs genuine live connection changes (mode switches
 // or a new active RemoteURL) into the Settings draft and drops stale test state,
 // while keeping unsaved RemoteURL edits across Setup cancel or unrelated updates.
-func (f *settingsForm) syncConnectionSettings(live mode.Settings) {
-	modeChanged := f.draft.Mode != live.Mode
+func (f *SettingsForm) SyncConnectionSettings(live mode.Settings) {
+	modeChanged := f.Draft.Mode != live.Mode
 	urlChanged := f.syncedRemoteURL != live.RemoteURL
 	if !modeChanged && !urlChanged {
 		return
 	}
-	f.draft.Mode = live.Mode
-	f.draft.RemoteURL = live.RemoteURL
+	f.Draft.Mode = live.Mode
+	f.Draft.RemoteURL = live.RemoteURL
 	f.syncedRemoteURL = live.RemoteURL
-	if f.remoteURLSig != nil {
-		f.remoteURLSig.Set(live.RemoteURL)
+	if f.RemoteURLSig != nil {
+		f.RemoteURLSig.Set(live.RemoteURL)
 	}
-	if modeChanged || f.tested != live.RemoteURL {
-		f.checks, f.testing, f.tested = nil, false, ""
+	if modeChanged || f.Tested != live.RemoteURL {
+		f.Checks, f.Testing, f.Tested = nil, false, ""
 		f.testSeq++
 	}
 }
 
-func (a *App) connectionSettings() {
-	if a.BrowserDemo != nil {
-		a.demoSettings(a.BrowserDemo)
+func (a View) connectionSettings() {
+	if a.BrowserDemo() != nil {
+		a.demoSettings(a.BrowserDemo())
 		return
 	}
-	if a.BrowserConsole {
+	if a.BrowserConsole() {
 		uikit.SettingsGroup("browser-connection", func() {
 			uikit.SettingsRow(locales.SettingsModeRemote(), nil, func() {
-				host := hostOf(a.Settings.RemoteURL)
-				uikit.MetaText(host, 12).TooltipTruncated().Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+				host := uikit.HostOf(a.Settings().RemoteURL)
+				uikit.MetaText(host, 12).TooltipTruncated().Style(style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			})
-			if a.SwitchToClassicConsole != nil {
+			if a.SwitchToClassicConsole() != nil {
 				uikit.SettingsRow(locales.SettingsWebConsoleTitle(), locales.SettingsWebConsoleBetaHelp, func() {
-					button(buttonPlain, locales.ActionSwitchClassicConsole(), nil).OnClick(a.SwitchToClassicConsole)
+					uikit.Button(uikit.ButtonPlain, locales.ActionSwitchClassicConsole(), nil).OnClick(a.SwitchToClassicConsole())
 				})
 			}
 		})
 		return
 	}
 	c := ui.Current()
-	f := &a.set
-	d := &f.draft
-	f.syncConnectionSettings(a.Settings)
-	f.ensureSignals()
-	f.remoteURLSig = ui.NewSignal(d.RemoteURL)
+	f := a.Form()
+	d := &f.Draft
+	f.SyncConnectionSettings(a.Settings())
+	f.EnsureSignals()
+	f.RemoteURLSig = ui.NewSignal(d.RemoteURL)
 
 	ui.WatchFunc(func() struct{} {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		return struct{}{}
 	}, func(_, _ struct{}) {
-		f.syncConnectionSettings(a.Settings)
-		f.remoteURLSig.Set(d.RemoteURL)
+		f.SyncConnectionSettings(a.Settings())
+		f.RemoteURLSig.Set(d.RemoteURL)
 	}, nil)
 
 	modeSel := ui.NewSelector(ui.NewMemo(func() mode.Kind {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		return d.Mode
 	}))
 
 	ui.Row().Style(style.Gap(14), style.Dynamic(func() style.Attr {
-		if a.isPhone() {
+		if a.IsPhone() {
 			return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Width(style.Fill))
 		}
 		return style.Of(style.Direction(style.Horizontal), style.Align(style.Stretch))
 	})).Children(func() {
 		modeCard := func(m mode.Kind, ic *ui.SVG, title string) {
-			off := a.Demo && m == mode.Standalone
+			off := a.Demo() && m == mode.Standalone
 			isOn := func() bool {
 				return modeSel.Is(m)
 			}
 			attrs := []style.Attr{
 				style.Dynamic(func() style.Attr {
-					if a.isPhone() {
+					if a.IsPhone() {
 						return style.Of(style.Width(style.Fill), style.Grow(0), style.Basis(style.Auto))
 					}
 					return style.Of(style.Grow(1), style.Basis(0))
 				}),
-				style.Padding(padCard), style.Gap(8),
-				style.Radius(radiusTile), style.BorderWidth(1.5), style.Background(adaptiveInk.Raise),
+				style.Padding(uitheme.PadCard), style.Gap(8),
+				style.Radius(uitheme.RadiusTile), style.BorderWidth(1.5), style.Background(uitheme.AdaptiveInk.Raise),
 				style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.Start),
 				style.BorderColor(style.Transparent),
-				style.When(isOn, style.BorderColor(adaptiveInk.Accent)),
+				style.When(isOn, style.BorderColor(uitheme.AdaptiveInk.Accent)),
 			}
 			if !off {
-				attrs = append(attrs, style.Cursor(style.CursorPointer), style.Hover(style.Background(adaptiveInk.Raise2)))
+				attrs = append(attrs, style.Cursor(style.CursorPointer), style.Hover(style.Background(uitheme.AdaptiveInk.Raise2)))
 			}
 			cardEl := ui.ButtonBase().Key(string(m)).Disabled(off).Label(title).Checked(isOn).Style(attrs...)
-			a.bindReturnFocus("setup-mode-"+string(m), cardEl)
+			a.BindReturnFocus("setup-mode-"+string(m), cardEl)
 			cardEl.OnClick(func() {
 				if d.Mode != m {
-					if m == mode.Standalone && !a.Demo && a.BrowserDemo == nil && a.localBackendState().Initialized {
-						a.startLocal()
+					if m == mode.Standalone && !a.Demo() && a.BrowserDemo() == nil && a.LocalBackendState().Initialized {
+						a.StartLocal()
 						return
 					}
-					a.rememberSetupReturn("setup-mode-"+string(m), cardEl.FocusVisible())
+					a.RememberSetupReturn("setup-mode-"+string(m), cardEl.FocusVisible())
 					a.OpenSetup(m)
 				}
 			})
 			cardEl.Children(func() {
 				ui.Icon(ic).Style(style.AlignSelf(style.Start), style.FontSize(22), style.TextColor(func() style.Color {
 					if isOn() {
-						return adaptiveInk.Accent
+						return uitheme.AdaptiveInk.Accent
 					}
-					return adaptiveInk.Muted
+					return uitheme.AdaptiveInk.Muted
 				}))
 				ui.Text(title).Style(style.FontSize(14), style.FontWeight(650))
 				if off {
-					ui.Text(locales.SetupDemoNoLocal()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+					ui.Text(locales.SetupDemoNoLocal()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 				}
 			})
 		}
-		modeCard(mode.Remote, icServer, locales.SettingsModeRemote())
-		modeCard(mode.Standalone, icLaptop, locales.SidebarThisComputer())
+		modeCard(mode.Remote, uitheme.IcServer, locales.SettingsModeRemote())
+		modeCard(mode.Standalone, uitheme.IcLaptop, locales.SidebarThisComputer())
 	})
 
 	ui.Show(func() bool {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		return d.Mode != ""
 	}, func() {
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			here := d.Mode == mode.Standalone && a.Settings.Mode == mode.Standalone
-			return a.Act.Shared() != "" && here
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			here := d.Mode == mode.Standalone && a.Settings().Mode == mode.Standalone
+			return a.Actions().Shared() != "" && here
 		}, func() {
-			uikit.InlineBanner("", bannerAccent, style.Padding(10, 14), style.Align(style.Start), a.revealMotion()).Children(func() {
-				ui.Icon(icLaptop).Style(style.AlignSelf(style.Start), style.FontSize(16), style.TextColor(adaptiveInk.Accent))
+			uikit.InlineBanner("", uikit.BannerAccent, style.Padding(10, 14), style.Align(style.Start), a.RevealMotion()).Children(func() {
+				ui.Icon(uitheme.IcLaptop).Style(style.AlignSelf(style.Start), style.FontSize(16), style.TextColor(uitheme.AdaptiveInk.Accent))
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.Gap(3)).Children(func() {
 					ui.Text(locales.SettingsUsingSharedTitle()).Style(style.FontSize(12.5), style.FontWeight(650))
 					ui.Text(func() string {
-						_ = a.sig.revSettingsForm.Get()
-						_ = a.sig.appRuntime.Get()
-						return locales.SettingsUsingSharedSub(a.Act.Shared())
-					}).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
+						_ = a.RevSettingsForm().Get()
+						_ = a.RuntimeSettings()
+						return locales.SettingsUsingSharedSub(a.Actions().Shared())
+					}).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.5))
 				})
 			})
 		})
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.revServer.Get()
-			_ = a.sig.appRuntime.Get()
-			if d.Mode != mode.Standalone || a.Settings.Mode != mode.Standalone || a.Demo || a.BrowserDemo != nil || a.BrowserConsole || a.BrowserFiles != nil {
+			_ = a.RevSettingsForm().Get()
+			_ = a.RevServer().Get()
+			_ = a.RuntimeSettings()
+			if d.Mode != mode.Standalone || a.Settings().Mode != mode.Standalone || a.Demo() || a.BrowserDemo() != nil || a.BrowserConsole() || a.BrowserFiles() != nil {
 				return false
 			}
-			if a.Store != nil && a.Store.Server.DownloadsStorage() != nil {
+			if a.Store() != nil && a.Store().Server.DownloadsStorage() != nil {
 				return true
 			}
-			return a.localDownloadsDir() != ""
+			return a.LocalDownloadsDir() != ""
 		}, func() {
-			a.setupFolderCard(a.localApplied)
+			a.SetupFolderCard(a.LocalApplied)
 		})
 		// A test that answers quickly shows no Testing…, no grey button and no
 		// dimmed results: they would only flash.
 		slowFn := func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			return a.waited(f.testing, f.testFrom)
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			return a.Waited(f.Testing, f.testFrom)
 		}
 
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
 			return d.Mode == mode.Remote
 		}, func() {
 			changed := func() bool {
-				_ = a.sig.revSettingsForm.Get()
-				_ = a.sig.appRuntime.Get()
-				return mode.NormalizeServerURL(f.remoteURLSig.Get()) != mode.NormalizeServerURL(a.Settings.RemoteURL)
+				_ = a.RevSettingsForm().Get()
+				_ = a.RuntimeSettings()
+				return mode.NormalizeServerURL(f.RemoteURLSig.Get()) != mode.NormalizeServerURL(a.Settings().RemoteURL)
 			}
 			validAddr := func() bool {
-				return mode.ValidateServerURL(f.remoteURLSig.Get())
+				return mode.ValidateServerURL(f.RemoteURLSig.Get())
 			}
 			testInFlightForAddr := func() bool {
-				_ = a.sig.revSettingsForm.Get()
-				norm := mode.NormalizeServerURL(f.remoteURLSig.Get())
-				return (norm != "" && f.inFlight[norm] > 0) || (f.testing && f.tested == norm)
+				_ = a.RevSettingsForm().Get()
+				norm := mode.NormalizeServerURL(f.RemoteURLSig.Get())
+				return (norm != "" && f.inFlight[norm] > 0) || (f.Testing && f.Tested == norm)
 			}
 			testFailedForAddr := func() bool {
-				_ = a.sig.revSettingsForm.Get()
-				return hasBlockingConnFailure(a.checksForServerAddr(f.remoteURLSig.Get()))
+				_ = a.RevSettingsForm().Get()
+				return hasBlockingConnFailure(a.checksForServerAddr(f.RemoteURLSig.Get()))
 			}
 			uikit.SettingsCard().Children(func() {
 				ui.Column().Style(style.Gap(3)).Children(func() {
 					ui.Text(locales.SettingsServerAddress()).Style(style.FontSize(13), style.FontWeight(600))
-					ui.Text(locales.SettingsApplyNote()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+					ui.Text(locales.SettingsApplyNote()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 				})
 				ui.Row().Style(style.Gap(8), style.Dynamic(func() style.Attr {
-					if a.isPhone() {
+					if a.IsPhone() {
 						return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Width(style.Fill))
 					}
 					return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 				})).Children(func() {
-					in := uikit.FieldLabeled("addr-remote", locales.SettingsServerAddress(), f.remoteURLSig, "https://amdl.example.com", true)
+					in := uikit.FieldLabeled("addr-remote", locales.SettingsServerAddress(), f.RemoteURLSig, "https://amdl.example.com", true)
 					in.OnChange(func() {
-						d.RemoteURL = f.remoteURLSig.Peek()
+						d.RemoteURL = f.RemoteURLSig.Peek()
 						norm := mode.NormalizeServerURL(d.RemoteURL)
 						if norm != "" && f.inFlight[norm] > 0 {
 							// Keep in-flight state active when editing to an
 							// equivalent URL or returning to a URL whose test
 							// has not yet completed.
-							f.testing = true
-							f.tested = norm
-							f.checks = nil
+							f.Testing = true
+							f.Tested = norm
+							f.Checks = nil
 							a.Sync()
 							return
 						}
-						f.testing = false
+						f.Testing = false
 						if norm != "" && f.testedChecks != nil {
 							if cached, ok := f.testedChecks[norm]; ok {
-								f.checks = cached
-								f.tested = norm
+								f.Checks = cached
+								f.Tested = norm
 							} else {
-								f.checks, f.tested = nil, ""
+								f.Checks, f.Tested = nil, ""
 							}
 						} else {
-							f.checks, f.tested = nil, ""
+							f.Checks, f.Tested = nil, ""
 						}
 						a.Sync()
 					})
 					ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Dynamic(func() style.Attr {
-						if a.isPhone() {
+						if a.IsPhone() {
 							return style.Of(style.Justify(style.End))
 						}
 						return style.Of(style.NoShrink(true))
@@ -387,63 +388,63 @@ func (a *App) connectionSettings() {
 							if slow {
 								text = locales.ActionTesting()
 							}
-							uikit.ButtonRooms(buttonPlain, text, nil, false, locales.ActionTestConnection(), locales.ActionTesting()).Disabled(func() bool {
+							uikit.ButtonRooms(uikit.ButtonPlain, text, nil, false, locales.ActionTestConnection(), locales.ActionTesting()).Disabled(func() bool {
 								return slowFn() || !validAddr()
 							}).OnClick(func() {
-								addr := f.remoteURLSig.Peek()
-								if !f.testing && mode.ValidateServerURL(addr) {
-									a.runTest(addr, c.Now())
+								addr := f.RemoteURLSig.Peek()
+								if !f.Testing && mode.ValidateServerURL(addr) {
+									a.RunTest(addr, c.Now())
 								}
 							})
 						})
-						button(buttonPrimary, locales.ActionApply(), nil).Disabled(func() bool {
+						uikit.Button(uikit.ButtonPrimary, locales.ActionApply(), nil).Disabled(func() bool {
 							return !changed() || !validAddr() || testInFlightForAddr() || testFailedForAddr()
 						}).OnClick(func() {
-							addr := f.remoteURLSig.Peek()
+							addr := f.RemoteURLSig.Peek()
 							norm := mode.NormalizeServerURL(addr)
-							if !mode.ValidateServerURL(addr) || f.inFlight[norm] > 0 || (f.testing && f.tested == norm) || hasBlockingConnFailure(a.checksForServerAddr(addr)) {
+							if !mode.ValidateServerURL(addr) || f.inFlight[norm] > 0 || (f.Testing && f.Tested == norm) || hasBlockingConnFailure(a.checksForServerAddr(addr)) {
 								return
 							}
 							d.RemoteURL = addr
-							next := a.Settings
+							next := a.Settings()
 							next.RemoteURL = d.RemoteURL
-							a.Act.ApplySettings(next)
+							a.Actions().ApplySettings(next)
 							a.Sync()
 						})
 					})
 				})
 				ui.Show(func() bool {
-					addr := strings.TrimSpace(f.remoteURLSig.Get())
+					addr := strings.TrimSpace(f.RemoteURLSig.Get())
 					return addr != "" && !mode.ValidateServerURL(addr)
 				}, func() {
-					ui.Text(locales.ConnInvalidAddress()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Bad))
+					ui.Text(locales.ConnInvalidAddress()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Bad))
 				})
 				ui.Show(func() bool {
 					return changed() && validAddr() && testInFlightForAddr()
 				}, func() {
-					ui.Text(locales.ConnTestingHint()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+					ui.Text(locales.ConnTestingHint()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 				})
 				ui.Show(func() bool {
 					return changed() && validAddr() && !testInFlightForAddr() && testFailedForAddr()
 				}, func() {
-					ui.Text(locales.ConnApplyFailedHint()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Bad))
+					ui.Text(locales.ConnApplyFailedHint()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Bad))
 				})
 				ui.Show(func() bool {
-					_ = a.sig.revSettingsForm.Get()
-					_ = a.sig.appRuntime.Get()
-					return len(f.checks) > 0
+					_ = a.RevSettingsForm().Get()
+					_ = a.RuntimeSettings()
+					return len(f.Checks) > 0
 				}, func() {
-					ui.Column().Style(a.revealMotion(), ui.LiveOpacity(func() float32 {
+					ui.Column().Style(a.RevealMotion(), ui.LiveOpacity(func() float32 {
 						if slowFn() {
 							return 0.5
 						}
 						return 1
 					})).Children(func() {
 						ui.Dynamic(func() {
-							_ = a.sig.revSettingsForm.Get()
-							_ = a.sig.appRuntime.Get()
-							if len(f.checks) > 0 {
-								a.checkList(f.checks)
+							_ = a.RevSettingsForm().Get()
+							_ = a.RuntimeSettings()
+							if len(f.Checks) > 0 {
+								a.checkList(f.Checks)
 							}
 						})
 					})
@@ -463,8 +464,8 @@ func hasBlockingConnFailure(checks []mode.Check) bool {
 	return false
 }
 
-func (a *App) checksForServerAddr(raw string) []mode.Check {
-	f := &a.set
+func (a View) checksForServerAddr(raw string) []mode.Check {
+	f := a.Form()
 	norm := mode.NormalizeServerURL(raw)
 	if norm == "" {
 		return nil
@@ -474,14 +475,14 @@ func (a *App) checksForServerAddr(raw string) []mode.Check {
 			return checks
 		}
 	}
-	if mode.NormalizeServerURL(f.tested) == norm {
-		return f.checks
+	if mode.NormalizeServerURL(f.Tested) == norm {
+		return f.Checks
 	}
 	return nil
 }
 
-func (a *App) runTest(addr string, now time.Time) {
-	f := &a.set
+func (a View) RunTest(addr string, now time.Time) {
+	f := a.Form()
 	norm := mode.NormalizeServerURL(addr)
 	if f.inFlight == nil {
 		f.inFlight = map[string]int{}
@@ -489,9 +490,9 @@ func (a *App) runTest(addr string, now time.Time) {
 	f.inFlight[norm]++
 	f.testSeq++
 	seq := f.testSeq
-	f.testing, f.tested, f.testFrom, f.checks = true, norm, now, nil
+	f.Testing, f.Tested, f.testFrom, f.Checks = true, norm, now, nil
 	a.Sync()
-	a.Act.TestServer(addr, func(checks []mode.Check) {
+	a.Actions().TestServer(addr, func(checks []mode.Check) {
 		if f.inFlight != nil {
 			if n := f.inFlight[norm] - 1; n > 0 {
 				f.inFlight[norm] = n
@@ -509,21 +510,21 @@ func (a *App) runTest(addr string, now time.Time) {
 			f.testedSeq[norm] = seq
 			f.testedChecks[norm] = checks
 		}
-		curNorm := mode.NormalizeServerURL(f.remoteURLSig.Peek())
+		curNorm := mode.NormalizeServerURL(f.RemoteURLSig.Peek())
 		if curNorm == norm {
-			f.testing = f.inFlight[norm] > 0
+			f.Testing = f.inFlight[norm] > 0
 			if seq >= f.testedSeq[norm] {
-				f.checks, f.tested = checks, norm
+				f.Checks, f.Tested = checks, norm
 			}
 			a.Sync()
-		} else if f.tested == norm && f.testSeq == seq {
-			f.testing = false
+		} else if f.Tested == norm && f.testSeq == seq {
+			f.Testing = false
 			a.Sync()
 		}
 	})
 }
 
-func (a *App) checkList(checks []mode.Check) {
+func (a View) checkList(checks []mode.Check) {
 	hasErr, hasWarn := false, false
 	for _, ch := range checks {
 		if !ch.OK {
@@ -534,21 +535,21 @@ func (a *App) checkList(checks []mode.Check) {
 			}
 		}
 	}
-	tone := bannerOK
+	tone := uikit.BannerOK
 	if hasErr {
-		tone = bannerBad
+		tone = uikit.BannerBad
 	} else if hasWarn {
-		tone = bannerWarn
+		tone = uikit.BannerWarn
 	}
-	uikit.InlineBannerColumn("", tone, style.Padding(4, 14), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
+	uikit.InlineBannerColumn("", tone, style.Padding(4, 14), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line}).Children(func() {
 		for i, ch := range checks {
 			ui.Row().Key(i).Style(style.Gap(10), style.Padding(7, 0, 7, 0), style.Align(style.Center)).Children(func() {
-				ic, col := icCheck, adaptiveInk.OK
+				ic, col := uitheme.IcCheck, uitheme.AdaptiveInk.OK
 				if !ch.OK {
 					if ch.Advisory {
-						ic, col = icWarn, adaptiveInk.Warn
+						ic, col = uitheme.IcWarn, uitheme.AdaptiveInk.Warn
 					} else {
-						ic, col = icCross, adaptiveInk.Bad
+						ic, col = uitheme.IcCross, uitheme.AdaptiveInk.Bad
 					}
 				}
 				ui.Icon(ic).Style(style.FontSize(14), style.TextColor(col))
@@ -560,20 +561,20 @@ func (a *App) checkList(checks []mode.Check) {
 					}
 					note += fmt.Sprintf("%d ms", ch.Taken.Round(time.Millisecond).Milliseconds())
 				}
-				uikit.MetaText(note, 11).Style(style.TextColor(adaptiveInk.Faint))
+				uikit.MetaText(note, 11).Style(style.TextColor(uitheme.AdaptiveInk.Faint))
 			})
 		}
 	})
 }
 
-func (a *App) appearanceSettings() {
-	f := &a.set
-	f.ensureSignals()
+func (a View) AppearanceSettings() {
+	f := a.Form()
+	f.EnsureSignals()
 	ui.Watch(func() int {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		for i, n := range themeNames {
-			if n == a.Settings.Theme {
+			if n == a.Settings().Theme {
 				return i
 			}
 		}
@@ -589,49 +590,49 @@ func (a *App) appearanceSettings() {
 				track.OnChange(func() {
 					idx := f.themeSig.Peek()
 					f.theme = idx
-					next := a.Settings
+					next := a.Settings()
 					next.Theme = themeNames[idx]
-					f.draft.Theme = next.Theme
-					a.Act.ApplySettings(next)
+					f.Draft.Theme = next.Theme
+					a.Actions().ApplySettings(next)
 					a.Sync()
 				})
 			})
-			a.settingsChildren(a.showThemePairing, a.themePairingRow)
+			a.SettingsChildren(a.showThemePairing, a.ThemePairingRow)
 		})
 		a.themeSettingsBlock()
 	})
 	a.themeEditorSection()
-	a.set.opening.afterGroup("appearance", a.appearancePreferences)
+	a.Form().Opening.AfterGroup("appearance", a.AppearancePreferences)
 }
 
-func (a *App) appearancePreferences() {
+func (a View) AppearancePreferences() {
 	uikit.SettingsGroup("preferences", func() {
 		a.languageSettingRow()
-		a.fontSettingRow()
+		a.FontSettingRow()
 		a.notifySettingRow()
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			return a.BrowserFiles == nil && a.Settings.Mode == mode.Standalone
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			return a.BrowserFiles() == nil && a.Settings().Mode == mode.Standalone
 		}, func() {
-			awakeSig := ui.NewSignal(a.Settings.KeepAwake)
+			awakeSig := ui.NewSignal(a.Settings().KeepAwake)
 			ui.Watch(func() bool {
-				_ = a.sig.revSettingsForm.Get()
-				_ = a.sig.appRuntime.Get()
-				return a.Settings.KeepAwake
+				_ = a.RevSettingsForm().Get()
+				_ = a.RuntimeSettings()
+				return a.Settings().KeepAwake
 			}, func(v, _ bool) {
 				awakeSig.Set(v)
 			})
 			uikit.SettingsSwitch("awake", awakeSig, locales.SettingsKeepAwakeTitle(), locales.SettingsKeepAwakeHelp()).OnChange(func() {
-				next := a.Settings
+				next := a.Settings()
 				next.KeepAwake = awakeSig.Peek()
-				a.Act.ApplySettings(next)
+				a.Actions().ApplySettings(next)
 				a.Sync()
 			})
 		})
-		if !a.isBrowserHost() {
-			a.cliSettingRow()
-			a.shareExtensionSettingRow()
+		if !a.IsBrowserHost() {
+			a.CliSettingRow()
+			a.ShareExtensionSettingRow()
 		}
 	})
 }
@@ -675,7 +676,7 @@ func fontPackHelpCopy(st fontpack.Status) string {
 	}
 }
 
-func (a *App) fontSettingRow() {
+func (a View) FontSettingRow() {
 	type fontRowKey struct {
 		state           fontpack.State
 		format          fontpack.Format
@@ -685,12 +686,12 @@ func (a *App) fontSettingRow() {
 		fontPref        string
 	}
 	readStatus := func() fontpack.Status {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
-		if a.Act == nil {
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
+		if a.Actions() == nil {
 			return fontpack.Status{State: fontpack.StateUnavailable}
 		}
-		return a.Act.FontPackStatus()
+		return a.Actions().FontPackStatus()
 	}
 	readKey := func() fontRowKey {
 		st := readStatus()
@@ -700,7 +701,7 @@ func (a *App) fontSettingRow() {
 			systemInstalled: st.SystemInstalled,
 			totalBytes:      st.TotalBytes,
 			installedBytes:  st.InstalledBytes,
-			fontPref:        a.Settings.Font,
+			fontPref:        a.Settings().Font,
 		}
 	}
 
@@ -709,9 +710,9 @@ func (a *App) fontSettingRow() {
 	}, func() {
 		fontSig := ui.NewSignal(0)
 		ui.Watch(func() int {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			if a.Settings.Font == "plex" {
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			if a.Settings().Font == "plex" {
 				return 1
 			}
 			return 0
@@ -734,19 +735,19 @@ func (a *App) fontSettingRow() {
 							track := uikit.SettingsSegments("ui-font", fontSig, []string{locales.SettingsFontSystem(), locales.SettingsFontPlex()})
 							track.OnChange(func() {
 								idx := fontSig.Peek()
-								next := a.Settings
+								next := a.Settings()
 								if idx == 1 {
 									next.Font = "plex"
 								} else {
 									next.Font = ""
 								}
-								a.Act.ApplySettings(next)
+								a.Actions().ApplySettings(next)
 								a.Sync()
 							})
 							if !k.systemInstalled {
-								button(buttonPlain, locales.ActionRemove(), nil).OnClick(func() {
-									if a.Act != nil {
-										a.Act.UninstallFontPack()
+								uikit.Button(uikit.ButtonPlain, locales.ActionRemove(), nil).OnClick(func() {
+									if a.Actions() != nil {
+										a.Actions().UninstallFontPack()
 									}
 								})
 							}
@@ -761,13 +762,13 @@ func (a *App) fontSettingRow() {
 							btnLabel = locales.ActionRetry()
 						}
 						uikit.ButtonRooms(
-							buttonPlain, btnLabel, nil, downloading,
+							uikit.ButtonPlain, btnLabel, nil, downloading,
 							locales.ActionDownload(),
 							locales.SettingsFontDownloading(),
 							locales.ActionRetry(),
 						).Disabled(downloading).OnClick(func() {
-							if a.Act != nil && !downloading {
-								a.Act.InstallFontPack()
+							if a.Actions() != nil && !downloading {
+								a.Actions().InstallFontPack()
 							}
 						})
 					})
@@ -777,29 +778,29 @@ func (a *App) fontSettingRow() {
 				st := readStatus()
 				return st.State == fontpack.StateError && st.Error != ""
 			}, func() {
-				ui.Row().Style(style.Padding(0, 0, 8, 0), a.revealMotion()).Children(func() {
+				ui.Row().Style(style.Padding(0, 0, 8, 0), a.RevealMotion()).Children(func() {
 					ui.Text(func() string {
 						return readStatus().Error
-					}).TooltipTruncated().Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
+					}).TooltipTruncated().Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
 				})
 			})
 		})
 	})
 }
 
-func (a *App) notifySettingRow() {
-	f := &a.set
-	if a.NotifyPermission != nil {
+func (a View) notifySettingRow() {
+	f := a.Form()
+	if a.NotifyPermission() != nil {
 		readPerm := func() shell.NotifyPermission {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			return a.NotifyPermission()
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			return a.NotifyPermission()()
 		}
-		initOn := a.Settings.Notify && a.NotifyPermission() == shell.NotifyPermGranted
+		initOn := a.Settings().Notify && a.NotifyPermission()() == shell.NotifyPermGranted
 		notifySig := ui.NewSignal(initOn)
 		ui.Watch(func() bool {
 			perm := readPerm()
-			return a.Settings.Notify && perm == shell.NotifyPermGranted
+			return a.Settings().Notify && perm == shell.NotifyPermGranted
 		}, func(v, _ bool) {
 			notifySig.Set(v)
 		})
@@ -808,23 +809,23 @@ func (a *App) notifySettingRow() {
 		uikit.SettingsSwitchDynamic("notify", notifySig, locales.SettingsNotifyTitle(), helpFn, disabledFn).OnChange(func() {
 			on := notifySig.Peek()
 			if !on {
-				next := a.Settings
+				next := a.Settings()
 				next.Notify = false
-				f.draft.Notify = false
-				a.Act.ApplySettings(next)
+				f.Draft.Notify = false
+				a.Actions().ApplySettings(next)
 				a.Sync()
 				return
 			}
-			perm := a.NotifyPermission()
+			perm := a.NotifyPermission()()
 			if perm == shell.NotifyPermGranted {
-				next := a.Settings
+				next := a.Settings()
 				next.Notify = true
-				f.draft.Notify = true
-				a.Act.ApplySettings(next)
+				f.Draft.Notify = true
+				a.Actions().ApplySettings(next)
 				a.Sync()
 				return
 			}
-			if perm != shell.NotifyPermPrompt || a.RequestNotifyPermission == nil {
+			if perm != shell.NotifyPermPrompt || a.RequestNotifyPermission() == nil {
 				notifySig.Set(false)
 				a.Sync()
 				return
@@ -832,25 +833,25 @@ func (a *App) notifySettingRow() {
 			// Keep toggle off until the browser grants permission, while
 			// requesting permission synchronously inside this click gesture.
 			notifySig.Set(false)
-			a.RequestNotifyPermission(func(res shell.NotifyPermission) {
+			a.RequestNotifyPermission()(func(res shell.NotifyPermission) {
 				granted := res == shell.NotifyPermGranted
 				notifySig.Set(granted)
 				if granted {
-					next := a.Settings
+					next := a.Settings()
 					next.Notify = true
-					f.draft.Notify = true
-					a.Act.ApplySettings(next)
+					f.Draft.Notify = true
+					a.Actions().ApplySettings(next)
 				}
 				a.Sync()
 			})
 		})
 		return
 	}
-	notifySig := ui.NewSignal(a.Settings.Notify)
+	notifySig := ui.NewSignal(a.Settings().Notify)
 	ui.Watch(func() bool {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
-		return a.Settings.Notify
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
+		return a.Settings().Notify
 	}, func(v, _ bool) {
 		notifySig.Set(v)
 	})
@@ -860,10 +861,10 @@ func (a *App) notifySettingRow() {
 	}
 	uikit.SettingsSwitch("notify", notifySig, locales.SettingsNotifyTitle(), notifyHelp).OnChange(func() {
 		on := notifySig.Peek()
-		next := a.Settings
+		next := a.Settings()
 		next.Notify = on
-		f.draft.Notify = on
-		a.Act.ApplySettings(next)
+		f.Draft.Notify = on
+		a.Actions().ApplySettings(next)
 		a.Sync()
 	})
 }
@@ -883,8 +884,8 @@ func webNotifyHelp(perm shell.NotifyPermission) string {
 	}
 }
 
-func (a *App) languageSettingRow() {
-	choices := []settingsChoice{
+func (a View) languageSettingRow() {
+	choices := []uikit.SettingsChoice{
 		{"", locales.SettingsLanguageSystem()},
 		{"en", "English"},
 		{"zh-Hans", "简体中文"},
@@ -892,12 +893,12 @@ func (a *App) languageSettingRow() {
 		{"ja", "日本語"},
 	}
 	current := func() string {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
-		if a.Act == nil {
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
+		if a.Actions() == nil {
 			return ""
 		}
-		tag := a.Act.ChosenLocale()
+		tag := a.Actions().ChosenLocale()
 		if tag == "" || i18n.IsPseudo(tag) {
 			return tag
 		}
@@ -907,11 +908,11 @@ func (a *App) languageSettingRow() {
 	ui.Watch(current, func(v, _ string) { cur.Set(v) })
 	title := locales.SettingsLanguageLabel()
 	uikit.SettingsRow(title, nil, func() {
-		uikit.SettingsSelect("app-language", title, settingsChoiceWidth, cur, choices).OnChange(func() {
-			if a.Act != nil {
-				a.Act.SetLocale(cur.Peek())
-				if a.Store != nil {
-					a.Store.RefreshActivityLocale()
+		uikit.SettingsSelect("app-language", title, uikit.SettingsChoiceWidth, cur, choices).OnChange(func() {
+			if a.Actions() != nil {
+				a.Actions().SetLocale(cur.Peek())
+				if a.Store() != nil {
+					a.Store().RefreshActivityLocale()
 				}
 				a.Sync()
 			}
@@ -919,9 +920,9 @@ func (a *App) languageSettingRow() {
 	})
 }
 
-func (a *App) cliSettingRow() {
+func (a View) CliSettingRow() {
 	c := ui.Current()
-	f := &a.set
+	f := a.Form()
 	type cliRowKey struct {
 		state      cliinstall.State
 		reason     string
@@ -934,11 +935,11 @@ func (a *App) cliSettingRow() {
 		errMsg     string
 	}
 	readKey := func() cliRowKey {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		var st cliinstall.Status
-		if a.Act != nil {
-			st = a.Act.CLIStatus()
+		if a.Actions() != nil {
+			st = a.Actions().CLIStatus()
 		}
 		copied := !f.cliCopiedAt.IsZero() && c.Now().Sub(f.cliCopiedAt) < 1500*time.Millisecond
 		return cliRowKey{
@@ -957,7 +958,7 @@ func (a *App) cliSettingRow() {
 	ui.Column().Key("cli-install-row").Children(func() {
 		ui.DynamicOn(readKey, func(k cliRowKey) {
 			helpText, warnTone := cliStatusCopy(k.state, k.reason, k.target, k.active, k.pathDir)
-			ui.Row().Style(style.Gap(12), style.MinHeight(settingsHelpHeight), style.Dynamic(func() style.Attr {
+			ui.Row().Style(style.Gap(12), style.MinHeight(uikit.SettingsHelpHeight), style.Dynamic(func() style.Attr {
 				if uikit.SettingsRowStacked() {
 					return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.Gap(8))
 				}
@@ -968,9 +969,9 @@ func (a *App) cliSettingRow() {
 			})).Children(func() {
 				ui.Column().Style(style.MinWidth(0), style.Gap(3), uikit.SettingsRowLabelColStyle()).Children(func() {
 					ui.Text(locales.SettingsCLITitle()).TooltipTruncated().Style(uikit.SettingsRowTitleStyle())
-					helpColor := adaptiveInk.Muted
+					helpColor := uitheme.AdaptiveInk.Muted
 					if warnTone {
-						helpColor = adaptiveInk.Warn
+						helpColor = uitheme.AdaptiveInk.Warn
 					}
 					ui.Text(helpText).Tooltip(helpText).Style(style.FontSize(12), style.TextColor(helpColor), uikit.SettingsHelpTextStyle())
 				})
@@ -985,9 +986,9 @@ func (a *App) cliSettingRow() {
 						if k.copied {
 							copyLabel = locales.ActionCopied()
 						}
-						uikit.ButtonRooms(buttonPlain, copyLabel, nil, false, locales.SettingsCLICopyPath(), locales.ActionCopied()).OnClick(func() {
-							if a.Act != nil {
-								a.Act.CopyText(fmt.Sprintf(`export PATH="%s:$PATH"`, k.pathDir))
+						uikit.ButtonRooms(uikit.ButtonPlain, copyLabel, nil, false, locales.SettingsCLICopyPath(), locales.ActionCopied()).OnClick(func() {
+							if a.Actions() != nil {
+								a.Actions().CopyText(fmt.Sprintf(`export PATH="%s:$PATH"`, k.pathDir))
 							}
 							now := c.Now()
 							f.cliCopiedAt = now
@@ -1001,7 +1002,7 @@ func (a *App) cliSettingRow() {
 						})
 					}
 
-					btnKind := buttonPlain
+					btnKind := uikit.ButtonPlain
 					btnLabel := locales.SettingsCLIInstall()
 					disabled := k.busy || k.state == cliinstall.StateUnavailable
 					switch {
@@ -1023,7 +1024,7 @@ func (a *App) cliSettingRow() {
 						locales.SettingsCLIUninstalling(),
 						locales.SettingsCLIReplace(),
 					).Disabled(disabled).OnClick(func() {
-						if a.Act == nil || f.cliBusy || k.state == cliinstall.StateUnavailable {
+						if a.Actions() == nil || f.cliBusy || k.state == cliinstall.StateUnavailable {
 							return
 						}
 						f.cliBusy = true
@@ -1031,7 +1032,7 @@ func (a *App) cliSettingRow() {
 						if k.state == cliinstall.StateInstalled || k.state == cliinstall.StateNeedsPath || k.state == cliinstall.StateShadowed {
 							f.cliBusyAction = "uninstall"
 							a.Sync()
-							a.Act.UninstallCLI(func(_ cliinstall.Status, errMsg string) {
+							a.Actions().UninstallCLI(func(_ cliinstall.Status, errMsg string) {
 								f.cliBusy = false
 								f.cliBusyAction = ""
 								f.cliErr = errMsg
@@ -1042,7 +1043,7 @@ func (a *App) cliSettingRow() {
 						f.cliBusyAction = "install"
 						force := k.state == cliinstall.StateConflict
 						a.Sync()
-						a.Act.InstallCLI(force, func(_ cliinstall.Status, errMsg string) {
+						a.Actions().InstallCLI(force, func(_ cliinstall.Status, errMsg string) {
 							f.cliBusy = false
 							f.cliBusyAction = ""
 							f.cliErr = errMsg
@@ -1053,14 +1054,14 @@ func (a *App) cliSettingRow() {
 			})
 		})
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
+			_ = a.RevSettingsForm().Get()
 			return f.cliErr != ""
 		}, func() {
-			ui.Row().Style(style.Padding(0, 0, 12, 0), a.revealMotion()).Children(func() {
+			ui.Row().Style(style.Padding(0, 0, 12, 0), a.RevealMotion()).Children(func() {
 				ui.Text(func() string {
-					_ = a.sig.revSettingsForm.Get()
+					_ = a.RevSettingsForm().Get()
 					return f.cliErr
-				}).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
+				}).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
 			})
 		})
 	})
@@ -1090,9 +1091,9 @@ func cliStatusCopy(state cliinstall.State, reason, target, active, pathDir strin
 	}
 }
 
-func (a *App) shareExtensionSettingRow() {
-	a.ensureSignals()
-	f := &a.set
+func (a View) ShareExtensionSettingRow() {
+	a.EnsureSignals()
+	f := a.Form()
 	type shareExtRowKey struct {
 		state      shareext.State
 		busy       bool
@@ -1100,12 +1101,12 @@ func (a *App) shareExtensionSettingRow() {
 		errMsg     string
 	}
 	readStatus := func() shareext.Status {
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
-		if a.Act == nil {
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
+		if a.Actions() == nil {
 			return shareext.Status{State: shareext.StateUnavailable}
 		}
-		return a.Act.ShareExtensionStatus()
+		return a.Actions().ShareExtensionStatus()
 	}
 	readKey := func() shareExtRowKey {
 		st := readStatus()
@@ -1126,23 +1127,23 @@ func (a *App) shareExtensionSettingRow() {
 				if k.state == shareext.StateEnabled {
 					helpText = locales.SettingsShareExtEnabled()
 				}
-				ui.Row().Style(style.Gap(12), style.MinHeight(settingsHelpHeight), style.Dynamic(func() style.Attr {
-					if a.isPhone() {
+				ui.Row().Style(style.Gap(12), style.MinHeight(uikit.SettingsHelpHeight), style.Dynamic(func() style.Attr {
+					if a.IsPhone() {
 						return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(10, 0), style.Gap(8))
 					}
 					return style.Of(style.Direction(style.Horizontal), style.Align(style.Center))
 				})).Children(func() {
 					ui.Column().Style(style.MinWidth(0), style.Gap(3), style.Dynamic(func() style.Attr {
-						if a.isPhone() {
+						if a.IsPhone() {
 							return style.Of(style.Grow(0), style.Shrink(0), style.Width(style.Fill))
 						}
 						return style.Of(style.Grow(1), style.Shrink(1))
 					})).Children(func() {
 						ui.Text(locales.SettingsShareExtTitle()).Style(style.FontSize(13), style.FontWeight(600))
 						ui.Text(helpText).Tooltip(helpText).Style(
-							style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45),
+							style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45),
 							style.Dynamic(func() style.Attr {
-								if a.isPhone() {
+								if a.IsPhone() {
 									return style.Of(style.SingleLine(false))
 								}
 								return style.Of(style.SingleLine(true), style.Ellipsis("…"))
@@ -1150,14 +1151,14 @@ func (a *App) shareExtensionSettingRow() {
 						)
 					})
 					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Dynamic(func() style.Attr {
-						if a.isPhone() {
+						if a.IsPhone() {
 							return style.Of(style.Width(style.Fill))
 						}
 						return style.Of(style.NoShrink(true))
 					})).Children(func() {
-						button(buttonPlain, locales.SettingsShareExtSystemSettings(), nil).OnClick(func() {
-							if a.Act != nil {
-								a.Act.OpenShareExtensionSettings()
+						uikit.Button(uikit.ButtonPlain, locales.SettingsShareExtSystemSettings(), nil).OnClick(func() {
+							if a.Actions() != nil {
+								a.Actions().OpenShareExtensionSettings()
 							}
 						})
 						wantEnable := k.state != shareext.StateEnabled
@@ -1171,20 +1172,20 @@ func (a *App) shareExtensionSettingRow() {
 							btnLabel = locales.SettingsShareExtDisable()
 						}
 						uikit.ButtonRooms(
-							buttonPlain, btnLabel, nil, k.busy,
+							uikit.ButtonPlain, btnLabel, nil, k.busy,
 							locales.SettingsShareExtEnable(),
 							locales.SettingsShareExtEnabling(),
 							locales.SettingsShareExtDisable(),
 							locales.SettingsShareExtDisabling(),
 						).Disabled(k.busy).OnClick(func() {
-							if a.Act == nil || f.shareExtBusy {
+							if a.Actions() == nil || f.shareExtBusy {
 								return
 							}
 							f.shareExtBusy = true
 							f.shareExtBusyEnable = wantEnable
 							f.shareExtErr = ""
 							a.Sync()
-							a.Act.SetShareExtensionEnabled(wantEnable, func(_ shareext.Status, errMsg string) {
+							a.Actions().SetShareExtensionEnabled(wantEnable, func(_ shareext.Status, errMsg string) {
 								f.shareExtBusy = false
 								f.shareExtErr = errMsg
 								a.Sync()
@@ -1194,70 +1195,70 @@ func (a *App) shareExtensionSettingRow() {
 				})
 			})
 			ui.Show(func() bool {
-				_ = a.sig.revSettingsForm.Get()
+				_ = a.RevSettingsForm().Get()
 				return f.shareExtErr != ""
 			}, func() {
-				ui.Row().Style(style.Padding(0, 0, 12, 0), a.revealMotion()).Children(func() {
+				ui.Row().Style(style.Padding(0, 0, 12, 0), a.RevealMotion()).Children(func() {
 					ui.Text(func() string {
-						_ = a.sig.revSettingsForm.Get()
+						_ = a.RevSettingsForm().Get()
 						return f.shareExtErr
-					}).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
+					}).Style(style.FontSize(11.5), style.TextColor(uitheme.AdaptiveInk.Bad), style.LineHeight(1.4), style.SingleLine(true), style.Ellipsis("…"))
 				})
 			})
 		})
 	})
 }
 
-// isBrowserHost reports whether the UI runs inside a browser host rather than
+// IsBrowserHost reports whether the UI runs inside a browser host rather than
 // as a native desktop binary.
-func (a *App) isBrowserHost() bool {
-	return runtime.GOOS == "js" || a.BrowserConsole || a.BrowserFiles != nil || a.BrowserDemo != nil
+func (a View) IsBrowserHost() bool {
+	return runtime.GOOS == "js" || a.BrowserConsole() || a.BrowserFiles() != nil || a.BrowserDemo() != nil
 }
 
-func (a *App) hasLocalDataDir() bool {
-	return a.Dirs.Data != "" && !a.isBrowserHost() && !a.Demo
+func (a View) hasLocalDataDir() bool {
+	return a.Dirs().Data != "" && !a.IsBrowserHost() && !a.Demo()
 }
 
-func (a *App) hasWebConsoleURL() bool {
-	return a.BrowserFiles == nil && a.BrowserDemo == nil && !a.Demo
+func (a View) hasWebConsoleURL() bool {
+	return a.BrowserFiles() == nil && a.BrowserDemo() == nil && !a.Demo()
 }
 
-func (a *App) aboutSettings() {
+func (a View) AboutSettings() {
 	info := buildinfo.Get()
 	ver := updater.DisplayVersion(info.Version)
-	if a.Updater != nil && a.Updater.Current != "" {
-		ver = a.Updater.Current
+	if a.Updater() != nil && a.Updater().Current != "" {
+		ver = a.Updater().Current
 	}
-	if commit := shortCommit(info.Commit); commit != "" {
+	if commit := uikit.ShortCommit(info.Commit); commit != "" {
 		ver += " (" + commit + ")"
 	}
 	uikit.SettingsCard().Style(style.Gap(6)).Children(func() {
 		uikit.Display("AMDL", 28)
-		uikit.Mono(ver, 12).Style(style.TextColor(adaptiveInk.Muted))
-		ui.Text(locales.AboutDesc()).Style(style.TextColor(adaptiveInk.Muted))
-		ui.Text(locales.AboutLicenses()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
-		ui.Text(locales.AboutFontLicense()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+		uikit.Mono(ver, 12).Style(style.TextColor(uitheme.AdaptiveInk.Muted))
+		ui.Text(locales.AboutDesc()).Style(style.TextColor(uitheme.AdaptiveInk.Muted))
+		ui.Text(locales.AboutLicenses()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
+		ui.Text(locales.AboutFontLicense()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 		ui.Show(func() bool {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.appRuntime.Get()
-			return a.Act != nil && a.Act.FontPackStatus().State == fontpack.StateReady
+			_ = a.RevSettingsForm().Get()
+			_ = a.RuntimeSettings()
+			return a.Actions() != nil && a.Actions().FontPackStatus().State == fontpack.StateReady
 		}, func() {
-			ui.Text(locales.AboutPlexFontLicense()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+			ui.Text(locales.AboutPlexFontLicense()).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 		})
 		if a.hasLocalDataDir() {
-			uikit.MetaText(locales.AboutDataDir(a.Dirs.Data), 11.5).Style(style.TextColor(adaptiveInk.Muted))
+			uikit.MetaText(locales.AboutDataDir(a.Dirs().Data), 11.5).Style(style.TextColor(uitheme.AdaptiveInk.Muted))
 		}
 		if a.hasWebConsoleURL() {
 			ui.Text(func() string {
-				_ = a.sig.revSettingsForm.Get()
-				_ = a.sig.revConn.Get()
-				_ = a.sig.appRuntime.Get()
+				_ = a.RevSettingsForm().Get()
+				_ = a.RevConn().Get()
+				_ = a.RuntimeSettings()
 				return locales.AboutWebConsole(a.consoleURL())
 			}).TooltipTruncated().Style(func() style.Attr {
-				if isCJK() {
-					return style.Of(style.FontSize(11.5), style.FontWeight(500), style.FontFeatures("tnum"), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(adaptiveInk.Muted))
+				if uitheme.IsCJK() {
+					return style.Of(style.FontSize(11.5), style.FontWeight(500), style.FontFeatures("tnum"), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(uitheme.AdaptiveInk.Muted))
 				}
-				return style.Of(style.Font(MonoFont), style.FontSize(11.5), style.FontWeight(500), style.FontFeatures("tnum"), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(adaptiveInk.Muted))
+				return style.Of(style.Font(uitheme.MonoFont), style.FontSize(11.5), style.FontWeight(500), style.FontFeatures("tnum"), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(uitheme.AdaptiveInk.Muted))
 			}())
 		}
 	})

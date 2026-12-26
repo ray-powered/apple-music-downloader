@@ -98,8 +98,8 @@ func TestSettingsFieldBlurConfirmAndSecondaryActions(t *testing.T) {
 	t.Run("confirm-revert-nav-and-normal-blur", func(t *testing.T) {
 		a, tt, run, puts := editSettingsApp(t, "files")
 		typeField(t, tt, locales.FieldDownloadsDirLabel(), "/unwanted")
-		if err := tt.Click(locales.ActionRevert()); err != nil || a.set.edit.confirm != nil || a.set.edit.text["download.downloads_dir"] != "" || len(puts()) != 0 {
-			t.Fatalf("focused Revert: err=%v confirm=%v draft=%q puts=%v", err, a.set.edit.confirm, a.set.edit.text["download.downloads_dir"], puts())
+		if err := tt.Click(locales.ActionRevert()); err != nil || a.set.Edit.Confirm != nil || a.set.Edit.Text["download.downloads_dir"] != "" || len(puts()) != 0 {
+			t.Fatalf("focused Revert: err=%v confirm=%v draft=%q puts=%v", err, a.set.Edit.Confirm, a.set.Edit.Text["download.downloads_dir"], puts())
 		}
 		typeField(t, tt, locales.FieldDownloadsDirLabel(), "/draft-leave")
 		tt.Key(0, ui.KeyEnter)
@@ -107,15 +107,15 @@ func TestSettingsFieldBlurConfirmAndSecondaryActions(t *testing.T) {
 		_ = tt.Click(locales.NavHome())
 		_ = tt.Click(locales.NavSettings())
 		tt.Frame()
-		if a.set.edit.confirm != nil || a.set.edit.text["download.downloads_dir"] != "/draft-leave" {
-			t.Fatalf("nav re-enter: confirm=%v draft=%q", a.set.edit.confirm, a.set.edit.text["download.downloads_dir"])
+		if a.set.Edit.Confirm != nil || a.set.Edit.Text["download.downloads_dir"] != "/draft-leave" {
+			t.Fatalf("nav re-enter: confirm=%v draft=%q", a.set.Edit.Confirm, a.set.Edit.Text["download.downloads_dir"])
 		}
 		_ = tt.Click(locales.ActionApplyEllipsis())
 		a.Go(ScreenHome)
 		tt.Frame()
 		a.GoSettings("files")
 		tt.Frame()
-		if a.set.edit.confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
+		if a.set.Edit.Confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
 			t.Fatalf("programmatic leave kept ghost confirm dialog")
 		}
 		typeField(t, tt, locales.FieldTempDirLabel(), "/new-scratch")
@@ -141,8 +141,8 @@ func TestSettingsFieldBlurConfirmAndSecondaryActions(t *testing.T) {
 		defer stt.Close()
 		stt.Frame()
 		typeField(t, stt, locales.FieldDownloadsDirLabel(), "/half")
-		if err := stt.Click(locales.ActionChooseEllipsis()); err != nil || sa.set.edit.confirm != nil || pickedStart != "/half" || pickFn == nil {
-			t.Fatalf("Choose while focused: err=%v confirm=%v start=%q", err, sa.set.edit.confirm, pickedStart)
+		if err := stt.Click(locales.ActionChooseEllipsis()); err != nil || sa.set.Edit.Confirm != nil || pickedStart != "/half" || pickFn == nil {
+			t.Fatalf("Choose while focused: err=%v confirm=%v start=%q", err, sa.set.Edit.Confirm, pickedStart)
 		}
 		pickFn("/chosen")
 		stt.Frame()
@@ -181,8 +181,8 @@ func TestSettingsFieldBlurConfirmAndSecondaryActions(t *testing.T) {
 							t.Fatal("Show did not reveal the edited token")
 						}
 					}
-					if a.Store.Config.Saving[tc.key] || len(puts()) != 0 || a.set.edit.text[tc.key] != tc.draft {
-						t.Fatalf("%s blur-committed: puts=%v draft=%q", tc.name, puts(), a.set.edit.text[tc.key])
+					if a.Store.Config.Saving[tc.key] || len(puts()) != 0 || a.set.Edit.Text[tc.key] != tc.draft {
+						t.Fatalf("%s blur-committed: puts=%v draft=%q", tc.name, puts(), a.set.Edit.Text[tc.key])
 					}
 					return
 				}
@@ -205,16 +205,16 @@ func TestSettingsDisabledTakeoverClearAndNumberRevert(t *testing.T) {
 		}
 		typeField(t, tt, locales.FieldWrapperRateLimitLabel(), "25")
 		setMaxRPS(10)
-		if in, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldWrapperRateLimitLabel()); !in.Disabled || in.Value != "10" || len(puts()) != 0 || a.set.edit.text["wrapper.max_requests_per_second"] != "" {
-			t.Fatalf("focused takeover: dis=%v val=%q puts=%v draft=%q", in.Disabled, in.Value, puts(), a.set.edit.text["wrapper.max_requests_per_second"])
+		if in, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldWrapperRateLimitLabel()); !in.Disabled || in.Value != "10" || len(puts()) != 0 || a.set.Edit.Text["wrapper.max_requests_per_second"] != "" {
+			t.Fatalf("focused takeover: dis=%v val=%q puts=%v draft=%q", in.Disabled, in.Value, puts(), a.set.Edit.Text["wrapper.max_requests_per_second"])
 		}
 		setMaxRPS(0)
-		a.set.edit.text["wrapper.max_requests_per_second"] = "99"
-		a.set.edit.errs["wrapper.max_requests_per_second"] = locales.FieldRangeBetween(0, 1000)
+		a.set.Edit.Text["wrapper.max_requests_per_second"] = "99"
+		a.set.Edit.Errs["wrapper.max_requests_per_second"] = locales.FieldRangeBetween(0, 1000)
 		a.Sync()
 		setMaxRPS(12)
-		if in, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldWrapperRateLimitLabel()); !in.Disabled || in.Value != "12" || a.set.edit.errs["wrapper.max_requests_per_second"] != "" || tt.HasText(locales.FieldRangeBetween(0, 1000)) {
-			t.Fatalf("unfocused takeover: val=%q err=%q", in.Value, a.set.edit.errs["wrapper.max_requests_per_second"])
+		if in, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldWrapperRateLimitLabel()); !in.Disabled || in.Value != "12" || a.set.Edit.Errs["wrapper.max_requests_per_second"] != "" || tt.HasText(locales.FieldRangeBetween(0, 1000)) {
+			t.Fatalf("unfocused takeover: val=%q err=%q", in.Value, a.set.Edit.Errs["wrapper.max_requests_per_second"])
 		}
 		setMaxRPS(0)
 		typeField(t, tt, locales.FieldWrapperRateLimitLabel(), "9999")
@@ -224,15 +224,15 @@ func TestSettingsDisabledTakeoverClearAndNumberRevert(t *testing.T) {
 			t.Fatalf("click Clear: %v", err)
 		}
 		run(func() bool { tt.Frame(); return len(puts()) == 1 && !a.Store.Config.Saving["wrapper.address"] })
-		if got := puts(); len(got) != 1 || got[0]["wrapper"]["address"] != "" || a.set.edit.errs["wrapper.max_requests_per_second"] != "" {
-			t.Fatalf("Clear state: puts=%v err=%q", got, a.set.edit.errs["wrapper.max_requests_per_second"])
+		if got := puts(); len(got) != 1 || got[0]["wrapper"]["address"] != "" || a.set.Edit.Errs["wrapper.max_requests_per_second"] != "" {
+			t.Fatalf("Clear state: puts=%v err=%q", got, a.set.Edit.Errs["wrapper.max_requests_per_second"])
 		}
 		typeField(t, tt, locales.FieldRemoteWrapperTokenLabel(), "tok_locked")
 		a.Store.Config.LockedKeys = map[string]string{"wrapper.token": "env"}
 		a.flushStoreDelta(store.DirtyDelta{Domains: store.DirtyConfig})
 		tt.Frame()
-		if a.set.edit.text["wrapper.token"] != "" || len(puts()) != 1 {
-			t.Fatalf("locked token: draft=%q puts=%v", a.set.edit.text["wrapper.token"], puts())
+		if a.set.Edit.Text["wrapper.token"] != "" || len(puts()) != 1 {
+			t.Fatalf("locked token: draft=%q puts=%v", a.set.Edit.Text["wrapper.token"], puts())
 		}
 		assertZeroDiagnostics(t, tt, "settings-takeover-clear")
 	})
@@ -255,7 +255,7 @@ func TestSettingsDisabledTakeoverClearAndNumberRevert(t *testing.T) {
 			t.Fatalf("read-only speed test disappeared under lock")
 		}
 		a.confirmMoveTempDir("/d/tmp")
-		if a.set.edit.confirm != nil {
+		if a.set.Edit.Confirm != nil {
 			t.Fatalf("confirmMoveTempDir bypassed lock")
 		}
 	})
@@ -272,8 +272,8 @@ func TestSettingsDisabledTakeoverClearAndNumberRevert(t *testing.T) {
 		}
 		_ = tt.Click(locales.ActionRevert())
 		tt.Frame()
-		if cur, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldMaxJobsLabel()); cur.Value != "3" || a.set.edit.errs["download.max_running_jobs"] != "" {
-			t.Fatalf("number Revert: val=%q err=%q", cur.Value, a.set.edit.errs["download.max_running_jobs"])
+		if cur, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldMaxJobsLabel()); cur.Value != "3" || a.set.Edit.Errs["download.max_running_jobs"] != "" {
+			t.Fatalf("number Revert: val=%q err=%q", cur.Value, a.set.Edit.Errs["download.max_running_jobs"])
 		}
 		typeField(t, tt, locales.FieldMaxJobsLabel(), "9999")
 		tt.Key(0, ui.KeyEnter)

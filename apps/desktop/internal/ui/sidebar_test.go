@@ -43,8 +43,8 @@ func TestBrowserDemoSidebarKeepsAppSettings(t *testing.T) {
 	if err := tt.Click(locales.SidebarDemoMode()); err != nil {
 		t.Fatal(err)
 	}
-	if a.Screen != ScreenSettings || a.set.page != "connection" {
-		t.Fatalf("demo click: screen=%v page=%s", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "connection" {
+		t.Fatalf("demo click: screen=%v page=%s", a.Screen, a.set.Page)
 	}
 }
 
@@ -78,8 +78,8 @@ func TestBrowserDemoSidebarUpdatePromptOpensSettingsAndInstalls(t *testing.T) {
 	if err := tt.Click(locales.SidebarUpdateAvailable()); err != nil {
 		t.Fatal(err)
 	}
-	if a.Screen != ScreenSettings || a.set.page != "connection" {
-		t.Fatalf("update prompt click: screen=%v page=%s", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "connection" {
+		t.Fatalf("update prompt click: screen=%v page=%s", a.Screen, a.set.Page)
 	}
 	tt.Frame()
 	if err := tt.Click(locales.UpdatesInstall()); err != nil {
@@ -255,7 +255,7 @@ func TestBrowserDemoSettingsDatabaseSelectorAppliesChoice(t *testing.T) {
 	if !tt.HasText(locales.DemoDatabase()) || !tt.HasText("Default database · v17") {
 		t.Fatalf("expected local database row in demo settings: %q", tt.Texts())
 	}
-	a.set.demoDatabase.Set("__new__")
+	a.set.DemoDatabase.Set("__new__")
 	tt.Frame()
 	if err := tt.Click(locales.DemoApply()); err != nil {
 		t.Fatal(err)

@@ -401,7 +401,7 @@ func TestRemoteWrapperLimitsInputDisabledAndCopySingleLineAllLocales(t *testing.
 
 			var rateField *configField
 			for i := range configFields {
-				if configFields[i].key == "wrapper.max_requests_per_second" {
+				if configFields[i].Key == "wrapper.max_requests_per_second" {
 					rateField = &configFields[i]
 					break
 				}
@@ -674,11 +674,11 @@ func TestWrapperConnectDialogRetryScopingAndStaleCallbacks(t *testing.T) {
 
 	// Seed stale drafts, validation errors, and refusals across all 3 wrapper keys + rwSaving,
 	// then complete the connect with maxRPS == nil and verify everything clears.
-	a.set.edit.init()
+	a.set.Edit.Init()
 	a.su.RwSaving = true
 	for _, k := range []string{"wrapper.address", "wrapper.token", "wrapper.max_requests_per_second"} {
-		a.set.edit.text[k] = "stale"
-		a.set.edit.errs[k] = "stale err"
+		a.set.Edit.Text[k] = "stale"
+		a.set.Edit.Errs[k] = "stale err"
 		st.Config.Refused[k] = "stale"
 		st.Config.Failed[k] = "stale failed"
 	}
@@ -688,10 +688,10 @@ func TestWrapperConnectDialogRetryScopingAndStaleCallbacks(t *testing.T) {
 		t.Fatalf("connect did not close cleanly: open=%v rwSaving=%v", a.wrapperConnect.Open, a.su.RwSaving)
 	}
 	for _, k := range []string{"wrapper.address", "wrapper.token", "wrapper.max_requests_per_second"} {
-		if _, ok := a.set.edit.text[k]; ok {
+		if _, ok := a.set.Edit.Text[k]; ok {
 			t.Fatalf("stale draft remained for %s", k)
 		}
-		if _, ok := a.set.edit.errs[k]; ok {
+		if _, ok := a.set.Edit.Errs[k]; ok {
 			t.Fatalf("stale error remained for %s", k)
 		}
 		if _, ok := st.Config.Refused[k]; ok {

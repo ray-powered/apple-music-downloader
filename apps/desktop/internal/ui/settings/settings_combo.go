@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"math"
@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/config"
@@ -20,30 +21,30 @@ func isNamedCoverSize(s string) bool {
 
 // An empty value is a real preset for some fields (e.g. follow the default).
 // Keep preset identity independent of the translated label and of user text.
-func (f *configField) preset(value string) int {
+func (f *ConfigField) preset(value string) int {
 	return slices.IndexFunc(f.options, func(o option) bool { return uikit.ValueText(o.value) == value })
 }
 
-func (f *configField) parseEdit(s string) (string, bool) {
+func (f *ConfigField) parseEdit(s string) (string, bool) {
 	if s == "" && f.preset("") >= 0 {
 		return "", true
 	}
 	if f.normalize != nil {
 		return f.normalize(s)
 	}
-	if f.key == "catalog.default_storefront" {
+	if f.Key == "catalog.default_storefront" {
 		s = strings.ToLower(s)
 	}
 	return s, f.pattern == nil || f.pattern.MatchString(s)
 }
 
-func (a *App) editableCombo(spec editableComboSpec) {
+func (a View) EditableCombo(spec uikit.EditableComboSpec) {
 	off := spec.Off
 	if off == nil {
 		off = func() bool { return false }
 	}
 	presetIndex := func(v string) int {
-		return slices.IndexFunc(spec.Choices, func(ch settingsChoice) bool { return ch.Value == v })
+		return slices.IndexFunc(spec.Choices, func(ch uikit.SettingsChoice) bool { return ch.Value == v })
 	}
 	choice := func() int { return presetIndex(spec.Saved()) }
 	selected := ui.NewSignal(ui.Untrack(choice))
@@ -61,23 +62,23 @@ func (a *App) editableCombo(spec editableComboSpec) {
 			if uikit.SettingsRowStacked() {
 				return style.Of(style.Width(style.Fill), style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Shrink(1))
 			}
-			return style.Of(style.Width(settingsChoiceWidth), style.NoShrink(true))
+			return style.Of(style.Width(uikit.SettingsChoiceWidth), style.NoShrink(true))
 		}),
 		style.Height(32),
-		style.Align(style.Center), style.Radius(radiusControl),
-		style.Background(adaptiveInk.Raise2), style.BorderWidth(1),
+		style.Align(style.Center), style.Radius(uitheme.RadiusControl),
+		style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1),
 		style.BorderColor(func() style.Color {
 			if open.Get() {
-				return adaptiveInk.Accent
+				return uitheme.AdaptiveInk.Accent
 			}
-			return adaptiveInk.Line2
+			return uitheme.AdaptiveInk.Line2
 		}),
 	)
 	c := ui.Current()
 	box.Children(func() {
 		in = ui.TextInputBase(text).Placeholder(spec.Placeholder)
 		in.Key(spec.Key).Label(spec.Title).Role(ui.RoleComboBox).Expanded(open.Get).HasPopup(ui.PopupListBox).
-			Disabled(off).FocusRing(false).Style(uikit.StSingleLineInput, style.Padding(0, fieldPadX), style.FontSize(12.5))
+			Disabled(off).FocusRing(false).Style(uikit.StSingleLineInput, style.Padding(0, uikit.FieldPadX), style.FontSize(12.5))
 		if spec.Unit != "" {
 			showUnit := spec.ShowUnit
 			if showUnit == nil {
@@ -86,8 +87,8 @@ func (a *App) editableCombo(spec editableComboSpec) {
 			ui.Show(func() bool {
 				return showUnit(in.Focused(), text.Get(), spec.Saved())
 			}, func() {
-				uikit.FieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, fieldUnitGap, 0, 0), func() {
-					ui.Text(spec.Unit).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+				uikit.FieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, uikit.FieldUnitGap, 0, 0), func() {
+					ui.Text(spec.Unit).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true))
 				}).Disabled(off)
 			})
 		}
@@ -95,14 +96,14 @@ func (a *App) editableCombo(spec editableComboSpec) {
 		uikit.BindSelectA11yWith(sel.Trigger, spec.Title, open.Get, shown, in)
 		sel.Trigger.Key(spec.Key+"-presets").Label(spec.Title).KeepFocus().Disabled(off).FocusRing(false).Style(
 			style.Width(32), style.Height(style.Fill), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center),
-			uikit.StPointerCursor, style.Radius(0, radiusControl, radiusControl, 0),
-			style.Hover(style.Background(adaptiveInk.Wash)),
+			uikit.StPointerCursor, style.Radius(0, uitheme.RadiusControl, uitheme.RadiusControl, 0),
+			style.Hover(style.Background(uitheme.AdaptiveInk.Wash)),
 		).Children(func() {
-			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(7), style.Bottom(7), style.Width(1), style.Background(adaptiveInk.Line))
-			ui.Icon(icChevron).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
+			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(7), style.Bottom(7), style.Width(1), style.Background(uitheme.AdaptiveInk.Line))
+			ui.Icon(uitheme.IcChevron).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted))
 		})
 	})
-	uikit.BindInputFocusFrame(box, in.Element, radiusControl, inputFrameBorderHitSlop, func() bool { return in.Focused() || sel.Trigger.FocusVisible() })
+	uikit.BindInputFocusFrame(box, in.Element, uitheme.RadiusControl, uikit.InputFrameBorderHitSlop, func() bool { return in.Focused() || sel.Trigger.FocusVisible() })
 
 	ui.Watch(shown, func(v, _ string) { text.Set(v) })
 
@@ -163,13 +164,13 @@ func (a *App) editableCombo(spec editableComboSpec) {
 		}
 	})
 	sel.Popup(func(panel ui.Element) {
-		panelW := float32(settingsChoiceWidth)
+		panelW := float32(uikit.SettingsChoiceWidth)
 		if bw := box.LayoutBounds().W; bw > 0 {
 			panelW = bw
 		}
 		uikit.SettingsSelectPanel(panel, panelW)
 		// The menu anchors to the arrow inside the one-pixel field border.
-		panel.Style(style.Translate(settingsMenuInset+1, 0))
+		panel.Style(style.Translate(uikit.SettingsMenuInset+1, 0))
 		for i, ch := range spec.Choices {
 			item := sel.Item(i).OnClick(func() {
 				spec.Apply(ch.Value)
@@ -186,24 +187,24 @@ func (a *App) editableCombo(spec editableComboSpec) {
 			})
 		})
 		uikit.SettingsSelectItem(item, locales.FieldCustom(), func() bool { return selected.Get() < 0 })
-	}, ui.Placement{Align: style.End, Offset: 5, EdgeMargin: settingsMenuInset + 1 + 4})
+	}, ui.Placement{Align: style.End, Offset: 5, EdgeMargin: uikit.SettingsMenuInset + 1 + 4})
 }
 
 // editableSelect binds editableCombo to a backend configField.
-func (a *App) editableSelect(f *configField, off func() bool) {
-	e, cf := &a.set.edit, &a.Store.Config
-	key := f.key
-	saved := func() string { return uikit.ValueText(a.configVal(key)) }
-	choices := make([]settingsChoice, len(f.options))
+func (a View) editableSelect(f *ConfigField, off func() bool) {
+	e, cf := &a.Form().Edit, &a.Store().Config
+	key := f.Key
+	saved := func() string { return uikit.ValueText(a.ConfigVal(key)) }
+	choices := make([]uikit.SettingsChoice, len(f.options))
 	for i, o := range f.options {
-		choices[i] = settingsChoice{Value: uikit.ValueText(o.value), Label: o.Label()}
+		choices[i] = uikit.SettingsChoice{Value: uikit.ValueText(o.value), Label: o.Label()}
 	}
 	clearDraft := func() {
-		delete(e.text, key)
-		delete(e.errs, key)
+		delete(e.Text, key)
+		delete(e.Errs, key)
 		cf.ForgetRefusal(key)
 	}
-	a.editableCombo(editableComboSpec{
+	a.EditableCombo(uikit.EditableComboSpec{
 		Key:         key,
 		Title:       f.Label(),
 		Placeholder: f.placeholder,
@@ -212,9 +213,9 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 		Off:         off,
 		Saved:       saved,
 		Shown: func(focused bool) string {
-			_ = a.sig.revSettingsForm.Get()
-			_ = a.sig.revConfig.Get()
-			if draft, ok := e.text[key]; ok {
+			_ = a.RevSettingsForm().Get()
+			_ = a.RevConfig().Get()
+			if draft, ok := e.Text[key]; ok {
 				return draft
 			}
 			if refused, ok := cf.Refused[key]; ok {
@@ -243,11 +244,11 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 			return saved != "" && !isNamedCoverSize(saved)
 		},
 		IsDirty: func() (string, bool) {
-			raw, dirty := e.text[key]
+			raw, dirty := e.Text[key]
 			return raw, dirty
 		},
 		SetDraft: func(v string) {
-			e.text[key] = v
+			e.Text[key] = v
 			a.Sync()
 		},
 		ClearDraft: func() {
@@ -260,13 +261,13 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 			if locales.IsCJK(locales.Current()) {
 				end = "。"
 			}
-			e.errs[key] = f.Hint() + end
+			e.Errs[key] = f.Hint() + end
 			a.Sync()
 		},
 		Apply: func(v string) {
 			clearDraft()
 			if !off() && v != uikit.ValueText(cf.Value(key)) {
-				a.Store.SetConfig(key, v)
+				a.Store().SetConfig(key, v)
 			}
 			a.Sync()
 		},

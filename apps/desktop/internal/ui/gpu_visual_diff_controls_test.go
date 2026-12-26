@@ -225,12 +225,12 @@ func gpuDiffInitUnsafe() {
 func gpuDiffSafeControlKey(role ui.AccessRole, norm string) (string, bool) {
 	for i := range configFields {
 		f := &configFields[i]
-		roleOK := role == 0 || ((f.kind == fieldSwitch || f.kind == fieldALACBroken) && role == ui.RoleSwitch) || (f.kind == fieldSelect && (role == ui.RolePopUpButton || role == ui.RoleComboBox))
+		roleOK := role == 0 || ((f.Kind == fieldSwitch || f.Kind == fieldALACBroken) && role == ui.RoleSwitch) || (f.Kind == fieldSelect && (role == ui.RolePopUpButton || role == ui.RoleComboBox))
 		if roleOK && gpuDiffNormalizeLabel(f.Label()) == norm {
-			if f.kind == fieldALACBroken {
+			if f.Kind == fieldALACBroken {
 				return "download-alac-broken-tag", true
 			}
-			return strings.ReplaceAll(f.key, ".", "-"), true
+			return strings.ReplaceAll(f.Key, ".", "-"), true
 		}
 	}
 	for _, c := range [][2]string{
@@ -389,12 +389,12 @@ func gpuDiffComputeSectionBand(nodes []gpuDiffLiveNode, prefix string, tags []st
 	}
 	targetLabel, navHeadings := "", map[string]bool{}
 	for _, grp := range settingsNav {
-		for _, pg := range grp.pages {
-			id := pg.id
+		for _, pg := range grp.Pages {
+			id := pg.Id
 			if id == "" {
 				id = "status"
 			}
-			lbl := gpuDiffNormalizeLabel(pg.label())
+			lbl := gpuDiffNormalizeLabel(pg.Label())
 			navHeadings[lbl] = lbl != ""
 			if targetLabel == "" && (strings.HasPrefix(prefix, "auto-settings-"+id+"-") || prefix == "auto-settings-"+id || slices.Contains(tags, id)) {
 				targetLabel = lbl

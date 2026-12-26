@@ -101,9 +101,7 @@ const trackStateWidth = uikit.TrackStateWidth
 const trackInset = uikit.TrackInset
 const trackPadY = uikit.TrackPadY
 const bannerNeutral = uikit.BannerNeutral
-const bannerAccent = uikit.BannerAccent
 const bannerWarn = uikit.BannerWarn
-const bannerOK = uikit.BannerOK
 const bannerBad = uikit.BannerBad
 const bannerSurface = uikit.BannerSurface
 
@@ -117,7 +115,6 @@ const revealInDuration = uikit.RevealInDuration
 const revealOutDuration = uikit.RevealOutDuration
 
 type titleClearance = uikit.TitleClearance
-type pillKind = uikit.PillKind
 
 const pillRun = uikit.PillRun
 const pillOK = uikit.PillOK
@@ -136,6 +133,10 @@ func button(kind buttonKind, text string, ic *ui.SVG) ui.Element { return uikit.
 func bumpSignal(sig *ui.Signal[uint64])                          { uikit.BumpSignal(sig) }
 
 const toggleSize = uikit.ToggleSize
+
+type connTone = uikit.ConnTone
+type serverStatus = uikit.ServerStatus
+
 const nowHeight = uikit.NowHeight
 const nowGap = uikit.NowGap
 const settingsChildInset = uikit.SettingsChildInset
@@ -145,11 +146,13 @@ const settingsChoiceWidth = uikit.SettingsChoiceWidth
 
 type settingsChoice = uikit.SettingsChoice
 type settingsRichChoice = uikit.SettingsRichChoice
-
-const settingsMenuInset = uikit.SettingsMenuInset
-
 type editableComboSpec = uikit.EditableComboSpec
+type account = uikit.Account
+type accountSnap = uikit.AccountSnap
 
+const accountSubActive = uikit.AccountSubActive
+const accountSubExpired = uikit.AccountSubExpired
+const accountSubInactive = uikit.AccountSubInactive
 const switchSlideDuration = uikit.SwitchSlideDuration
 const switchSlideCaptureWindow = uikit.SwitchSlideCaptureWindow
 const stageSwitchCaptureWindow = uikit.StageSwitchCaptureWindow
@@ -165,14 +168,12 @@ const stageEnterLeft = uikit.StageEnterLeft
 type switchSlide = uikit.SwitchSlide
 
 const statusDelay = uikit.StatusDelay
-const mobileSettingsPadX = uikit.MobileSettingsPadX
 
 func fieldBox(key string, value *ui.Signal[string], placeholder string, monoFace bool) (box ui.Element, in *ui.TextInputElement) {
 	return uikit.FieldBox(key, value, placeholder, monoFace)
 }
 
 const fieldPadX = uikit.FieldPadX
-const fieldUnitGap = uikit.FieldUnitGap
 const dialogFocusRingBleed = uikit.DialogFocusRingBleed
 
 func dialogScroll(key any, extra ...style.Attr) ui.Element { return uikit.DialogScroll(key, extra...) }

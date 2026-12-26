@@ -442,7 +442,7 @@ var bareSurfaceRatchet = map[string]int{
 	"player/player_video_deck.go": 1, // cinema caption subtitle plate
 	"queueorder.go":               1, // sortable queue drag well
 	"root.go":                     1, // floating bottom pill toast
-	"settings_theme.go":           1, // miniature wireframe theme card illustration
+	"settings/settings_theme.go":  1, // miniature wireframe theme card illustration
 }
 
 // magicRadiusRatchet caps remaining numeric Radius(n >= 4) literals outside
@@ -457,7 +457,7 @@ var magicRadiusRatchet = map[string]int{
 	"player/player_queue.go":         1, // cinema queue active row
 	"player/player_spatial.go":       7, // Spatial 3D Liquid Glass popover/controls
 	"player/player_video_deck.go":    9, // cinema floating video deck & PiP buttons
-	"settings_theme.go":              1, // miniature wireframe theme preview card
+	"settings/settings_theme.go":     1, // miniature wireframe theme preview card
 }
 
 // TestDesktopUIPrimitiveSurfaceGate enforces reusing canonical surface
@@ -1008,7 +1008,7 @@ var bareScrollViewRatchet = map[string]int{
 	"player/player_lyrics.go":              1, // fractional-scroll edge-faded lyrics viewport
 	"player/player_spatial.go":             1, // cinema floating head-model list (focus uses background fill, no outward ring)
 	"player/player_video_deck.go":          1, // cinema floating stream list (focus uses background fill, no outward ring)
-	"settings.go":                          1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
+	"settings/settings.go":                 1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
 	"setupupgrade/setup.go":                1, // setup-scroll full-bleed page scroll with outer padding
 	"setupupgrade/setup_upgrade_review.go": 1, // read-only hairline-divided file list (no focusable controls)
 	"setupupgrade/update_notes_dialog.go":  1, // read-only release notes body with inner Padding(14, padX, 18, padX)
@@ -1127,7 +1127,7 @@ func good() {
 // dropping enter/exit fades and desynchronizing sibling animations.
 var transitionRemountRatchet = map[string]int{
 	"page.go":                    1, // pageBand: valKeyMemo -> suffixMemo statSuffixTransition (scoped to one base value)
-	"settings_mv.go":             1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
+	"settings/settings_mv.go":    1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
 	"setupupgrade/sync_guide.go": 1, // syncGuideDialog: dialog instance pointer -> hasStaleAnchor revealMotion
 }
 

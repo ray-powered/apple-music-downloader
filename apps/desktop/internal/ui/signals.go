@@ -370,7 +370,7 @@ func (a *App) ensureSignals() {
 	a.sig.artistActive = ui.NewSignal(a.Store != nil && a.Store.Search.Artist.ID != "")
 	a.sig.gridFocusReq = ui.NewSignal(uint64(0))
 	a.sig.overviewGlide = ui.NewSignal(false)
-	a.set.order.EnsureSignals()
+	a.set.Order.EnsureSignals()
 	a.qd.ensureSignals()
 }
 
@@ -510,14 +510,14 @@ func (a *App) syncSettingsConnGen() bool {
 		return false
 	}
 	gen := a.Store.ConnGen()
-	e := &a.set.edit
-	if e.connGen == 0 {
-		e.connGen = gen
+	e := &a.set.Edit
+	if e.ConnGen == 0 {
+		e.ConnGen = gen
 		return false
 	}
-	if e.connGen != gen {
-		e.connGen = gen
-		e.resetForConnection()
+	if e.ConnGen != gen {
+		e.ConnGen = gen
+		e.ResetForConnection()
 		a.savedHomeView = nil
 		a.pendingScrolls = nil
 		return true

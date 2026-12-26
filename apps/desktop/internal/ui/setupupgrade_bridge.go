@@ -46,7 +46,6 @@ const flacReviewTabSync = setupupgrade.FlacReviewTabSync
 type syncGuideSource = setupupgrade.SyncGuideSource
 
 const syncGuideFromMaster = setupupgrade.SyncGuideFromMaster
-const syncGuideFromAccount = setupupgrade.SyncGuideFromAccount
 
 type syncGuideState = setupupgrade.SyncGuideState
 
@@ -90,7 +89,7 @@ func (h setupupgradeHost) DialogWidth(desktop float32) style.Attr { return h.App
 
 func (h setupupgradeHost) Dirs() mode.Dirs { return h.App.Dirs }
 
-func (h setupupgradeHost) EnsureSettingsSignals() { h.App.set.ensureSignals() }
+func (h setupupgradeHost) EnsureSettingsSignals() { h.App.set.EnsureSignals() }
 
 func (h setupupgradeHost) EnsureSignals() { h.App.ensureSignals() }
 
@@ -162,7 +161,7 @@ func (h setupupgradeHost) SetScreen(next Screen) { h.App.setScreen(next) }
 
 func (h setupupgradeHost) SetSettings(next mode.Settings) { h.App.Settings = next }
 
-func (h setupupgradeHost) SetSkippedVersion(version string) { h.App.set.draft.SkippedVersion = version }
+func (h setupupgradeHost) SetSkippedVersion(version string) { h.App.set.Draft.SkippedVersion = version }
 
 func (h setupupgradeHost) Settings() mode.Settings { return h.App.Settings }
 
@@ -187,8 +186,8 @@ func (h setupupgradeHost) Store() *store.Store { return h.App.Store }
 func (h setupupgradeHost) SwitchToClassicConsole() func() { return h.App.SwitchToClassicConsole }
 
 func (h setupupgradeHost) SyncConnectionSettings(next mode.Settings) {
-	if h.App.set.loaded {
-		h.App.set.syncConnectionSettings(next)
+	if h.App.set.Loaded {
+		h.App.set.SyncConnectionSettings(next)
 	}
 }
 

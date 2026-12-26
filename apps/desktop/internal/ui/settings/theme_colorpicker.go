@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/locales"
 )
 
@@ -90,20 +91,20 @@ var themePickerSwatches = [...]string{
 	"#6366f1", "#a855f7", "#ec4899", "#92400e", "#71717a", "#000000",
 }
 
-// themeColorWell renders a swatch button that opens a fully localized color
+// ThemeColorWell renders a swatch button that opens a fully localized color
 // picker popover (Hue / Opacity / Hex labels follow AMDL's active locale).
-func themeColorWell(color *ui.Signal[style.Color], label string, onChange func()) ui.Element {
+func ThemeColorWell(color *ui.Signal[style.Color], label string, onChange func()) ui.Element {
 	open := ui.NewSignal(false)
 	b := ui.ButtonBase().Role(ui.RoleColorWell).Label(label).Style(
-		style.Padding(4), style.Radius(radiusInner),
-		style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
+		style.Padding(4), style.Radius(uitheme.RadiusInner),
+		style.Background(uitheme.AdaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line2),
 		style.NoShrink(true), style.Cursor(style.CursorPointer),
-		style.Hover(style.Background(adaptiveInk.Track)),
+		style.Hover(style.Background(uitheme.AdaptiveInk.Track)),
 	)
 	b.Description(func() string { return colorHexString(color.Get()) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
 	b.Children(func() {
-		chip := ui.Box().Style(style.Width(36), style.Height(20), style.Radius(radiusInner), style.Overflow(style.Clip), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		chip := ui.Box().Style(style.Width(36), style.Height(20), style.Radius(uitheme.RadiusInner), style.Overflow(style.Clip), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 			drawCheckers(p, r, 5)
 			p.Fill(r, color.Peek(), 0)
 		})
@@ -111,9 +112,9 @@ func themeColorWell(color *ui.Signal[style.Color], label string, onChange func()
 	})
 	ui.Popover(b, open, func(panel ui.Element) {
 		panel.Style(
-			style.Padding(12), style.Radius(radiusCard),
-			style.Background(adaptiveInk.Dialog),
-			style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
+			style.Padding(12), style.Radius(uitheme.RadiusCard),
+			style.Background(uitheme.AdaptiveInk.Dialog),
+			style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line2),
 		)
 		themeColorPicker(color, onChange)
 	})
@@ -141,7 +142,7 @@ func themeColorPicker(color *ui.Signal[style.Color], onChange func()) {
 	ui.Column().Style(style.Gap(10), style.Width(240), style.NoShrink(true)).Children(func() {
 		// 2D Saturation / Brightness square.
 		sq := ui.Box().Focusable().Role(ui.RoleSlider).Label(locales.SettingsThemeColorHex()).Style(
-			style.Height(160), style.Radius(radiusInner), style.Cursor(style.CursorCrosshair),
+			style.Height(160), style.Radius(uitheme.RadiusInner), style.Cursor(style.CursorCrosshair),
 		)
 		sq.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerCancel || ev.Button != 0 {
@@ -179,7 +180,7 @@ func themeColorPicker(color *ui.Signal[style.Color], onChange func()) {
 		sq.Draw(func(p *ui.Painter, r ui.Rect) {
 			x := hsv.Peek()
 			pure := themeHSVA{x.h, 1, 1, 1}.toColor()
-			p.Clip(r, radiusInner, func() {
+			p.Clip(r, uitheme.RadiusInner, func() {
 				p.Fill(r, pure, 0)
 				p.FillGradient(r, ui.LinearGradient{From: style.RGB(255, 255, 255), To: style.RGBA(255, 255, 255, 0), Angle: 90}, 0)
 				p.FillGradient(r, ui.LinearGradient{From: style.RGBA(0, 0, 0, 0), To: style.RGB(0, 0, 0), Angle: 180}, 0)
@@ -220,8 +221,8 @@ func themeColorPicker(color *ui.Signal[style.Color], onChange func()) {
 		// Hex chip + input.
 		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
 			chip := ui.Box().Style(
-				style.Width(28), style.Height(28), style.Radius(radiusInner),
-				style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2), style.Overflow(style.Clip), style.NoShrink(true),
+				style.Width(28), style.Height(28), style.Radius(uitheme.RadiusInner),
+				style.BorderWidth(1), style.BorderColor(uitheme.AdaptiveInk.Line2), style.Overflow(style.Clip), style.NoShrink(true),
 			).Draw(func(p *ui.Painter, r ui.Rect) {
 				drawCheckers(p, r, 6)
 				p.Fill(r, color.Peek(), 0)
@@ -258,9 +259,9 @@ func themeColorPicker(color *ui.Signal[style.Color], onChange func()) {
 					hex := themePickerSwatches[i]
 					v := style.Hex(hex)
 					ui.ButtonBase().Label(hex).Checked(func() bool { return chosen.Is(v) }).Style(
-						style.Grow(1), style.Height(20), style.Radius(radiusInner),
+						style.Grow(1), style.Height(20), style.Radius(uitheme.RadiusInner),
 						style.Background(v), style.Cursor(style.CursorPointer),
-						style.Checked(style.BorderWidth(2), style.BorderColor(adaptiveInk.Fg)),
+						style.Checked(style.BorderWidth(2), style.BorderColor(uitheme.AdaptiveInk.Fg)),
 					).OnClick(func() {
 						choose(colorToHSVA(v))
 					})

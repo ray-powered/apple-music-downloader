@@ -1,4 +1,4 @@
-package ui
+package settings
 
 import (
 	"strings"
@@ -9,7 +9,9 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/setupupgrade"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -23,24 +25,24 @@ const accountSwitchWidth = 104
 type accountIssue uint8
 
 const (
-	accountIssueNone accountIssue = iota
-	accountIssueNeedsLogin
-	accountIssueDeviceLimit
-	accountIssueLocked
+	AccountIssueNone accountIssue = iota
+	AccountIssueNeedsLogin
+	AccountIssueDeviceLimit
+	AccountIssueLocked
 )
 
-// activeAccountIssue returns the highest-priority warning across active,
+// ActiveAccountIssue returns the highest-priority warning across active,
 // enabled accounts (locked, then device limit, then needs-login), skipping
 // disabled or non-active entries so navigation badges, click routing, and
 // Account settings stay consistent.
-func activeAccountIssue(accounts []client.Account) accountIssue {
+func ActiveAccountIssue(accounts []client.Account) accountIssue {
 	var hasDeviceLimit, hasNeedsLogin bool
 	for _, acc := range accounts {
 		if acc.State != client.AccountActive || !acc.Enabled {
 			continue
 		}
 		if acc.Locked {
-			return accountIssueLocked
+			return AccountIssueLocked
 		}
 		if acc.DeviceLimitReached {
 			hasDeviceLimit = true
@@ -50,58 +52,58 @@ func activeAccountIssue(accounts []client.Account) accountIssue {
 		}
 	}
 	if hasDeviceLimit {
-		return accountIssueDeviceLimit
+		return AccountIssueDeviceLimit
 	}
 	if hasNeedsLogin {
-		return accountIssueNeedsLogin
+		return AccountIssueNeedsLogin
 	}
-	return accountIssueNone
+	return AccountIssueNone
 }
 
-func accountIssueLabel(issue accountIssue) string {
+func AccountIssueLabel(issue accountIssue) string {
 	switch issue {
-	case accountIssueLocked:
+	case AccountIssueLocked:
 		return locales.SidebarAccountLocked()
-	case accountIssueDeviceLimit:
+	case AccountIssueDeviceLimit:
 		return locales.SidebarAccountDeviceLimit()
-	case accountIssueNeedsLogin:
+	case AccountIssueNeedsLogin:
 		return locales.SidebarAccountNeedsLogin()
 	default:
 		return ""
 	}
 }
 
-func accountStatusVisual(state string, enabled, locked, deviceLimitReached, needsLogin bool) (dot style.Color, text string, fg style.Color) {
-	dot, text, fg = adaptiveInk.OK, locales.AccountStatusActive(), adaptiveInk.Fg
+func AccountStatusVisual(state string, enabled, locked, deviceLimitReached, needsLogin bool) (dot style.Color, text string, fg style.Color) {
+	dot, text, fg = uitheme.AdaptiveInk.OK, locales.AccountStatusActive(), uitheme.AdaptiveInk.Fg
 	switch {
 	case state != client.AccountActive:
-		dot, text, fg = adaptiveInk.Faint, locales.AccountStatusMissing(), adaptiveInk.Muted
+		dot, text, fg = uitheme.AdaptiveInk.Faint, locales.AccountStatusMissing(), uitheme.AdaptiveInk.Muted
 	case locked:
-		dot, text = adaptiveInk.Warn, locales.AccountStatusLocked()
+		dot, text = uitheme.AdaptiveInk.Warn, locales.AccountStatusLocked()
 	case !enabled:
-		dot, text, fg = adaptiveInk.Faint, locales.AccountStatusDisabled(), adaptiveInk.Muted
+		dot, text, fg = uitheme.AdaptiveInk.Faint, locales.AccountStatusDisabled(), uitheme.AdaptiveInk.Muted
 	case deviceLimitReached:
-		dot, text = adaptiveInk.Warn, locales.AccountStatusDeviceLimit()
+		dot, text = uitheme.AdaptiveInk.Warn, locales.AccountStatusDeviceLimit()
 	case needsLogin:
-		dot, text = adaptiveInk.Warn, locales.AccountStatusNeedsLogin()
+		dot, text = uitheme.AdaptiveInk.Warn, locales.AccountStatusNeedsLogin()
 	}
 	return dot, text, fg
 }
 
-// openAccountDevicesForJob jumps to Settings → Account and opens the Manage
+// OpenAccountDevicesForJob jumps to Settings → Account and opens the Manage
 // Devices modal for the account implicated by a failed download (when one can
 // be identified), so the user can unbind unused devices or re-authenticate and
 // auto-reopen the device list in one guided flow.
-func (a *App) openAccountDevicesForJob(j *store.Job, acctHint string) {
+func (a View) OpenAccountDevicesForJob(j *store.Job, acctHint string) {
 	a.GoSettings("account")
 	if acc, ok := a.pickAccountForDeviceIssue(j, acctHint); ok {
-		a.Store.OpenDeviceSlots(acc.ID, accountLabel(acc), acc.Name)
+		a.Store().OpenDeviceSlots(acc.ID, uikit.AccountLabel(acc), acc.Name)
 	}
 	a.Sync()
 }
 
-func (a *App) pickAccountForDeviceIssue(j *store.Job, acctHint string) (client.Account, bool) {
-	accts := a.Store.Server.Accounts
+func (a View) pickAccountForDeviceIssue(j *store.Job, acctHint string) (client.Account, bool) {
+	accts := a.Store().Server.Accounts
 	if len(accts) == 0 {
 		return client.Account{}, false
 	}
@@ -155,15 +157,15 @@ func (a *App) pickAccountForDeviceIssue(j *store.Job, acctHint string) (client.A
 // state, its library sync and Apple library switches, and in its menu Make
 // default and Remove. canToggleAdd offers Add account / Cancel sign-in, which
 // smoothly expands or collapses the inline login drawer inside this same card.
-func (a *App) accountList(canToggleAdd func() bool) {
-	f := &a.set.login
-	l := &a.Store.Login
-	sv := &a.Store.Server
+func (a View) accountList(canToggleAdd func() bool) {
+	f := &a.Form().Login
+	l := &a.Store().Login
+	sv := &a.Store().Server
 
 	inlineOpen := func() bool {
-		_ = a.sig.revServer.Get()
-		_ = a.sig.revLogin.Get()
-		_ = a.sig.revSettingsForm.Get()
+		_ = a.RevServer().Get()
+		_ = a.RevLogin().Get()
+		_ = a.RevSettingsForm().Get()
 		w := sv.Wrapper
 		if w == nil {
 			return false
@@ -172,9 +174,9 @@ func (a *App) accountList(canToggleAdd func() bool) {
 		return adding || l.LoginID != "" || l.Err != ""
 	}
 	isAdding := func() bool {
-		_ = a.sig.revServer.Get()
-		_ = a.sig.revLogin.Get()
-		_ = a.sig.revSettingsForm.Get()
+		_ = a.RevServer().Get()
+		_ = a.RevLogin().Get()
+		_ = a.RevSettingsForm().Get()
 		w := sv.Wrapper
 		if w == nil {
 			return false
@@ -183,40 +185,40 @@ func (a *App) accountList(canToggleAdd func() bool) {
 	}
 
 	uikit.SettingsCard().Key("account-list").Style(style.Padding(4, 0), style.Gap(0)).Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Padding(0, padCard)).Children(func() {
-			ui.Column().Key("account-rows").Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(0, uitheme.PadCard)).Children(func() {
+			ui.Column().Key("account-rows").Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: uitheme.AdaptiveInk.Line}).Children(func() {
 				ui.Row().Key("account-head").Style(style.Height(44), style.Gap(12), style.Align(style.Center)).Children(func() {
 					ui.Show(canToggleAdd, func() {
 						addLbl := locales.AccountAdd()
 						cancelLbl := locales.AccountCancelSignIn()
 						ui.DynamicOn(isAdding, func(adding bool) {
 							if adding {
-								uikit.ButtonRoom(buttonPlain, cancelLbl, addLbl, icCross, false).OnClick(func() {
+								uikit.ButtonRoom(uikit.ButtonPlain, cancelLbl, addLbl, uitheme.IcCross, false).OnClick(func() {
 									a.cancelAccountAdd()
 								})
 								return
 							}
-							uikit.ButtonRoom(buttonPlain, addLbl, cancelLbl, icPlus, false).OnClick(func() {
+							uikit.ButtonRoom(uikit.ButtonPlain, addLbl, cancelLbl, uitheme.IcPlus, false).OnClick(func() {
 								a.openAccountLogin("", false)
 							})
 						})
 					})
 					ui.Show(func() bool {
-						_ = a.sig.revServer.Get()
-						_ = a.sig.appRuntime.Get()
+						_ = a.RevServer().Get()
+						_ = a.RuntimeSettings()
 						return a.canManageLocalCredentials()
 					}, func() {
-						button(buttonPlain, locales.AccountImportCredentialsEllipsis(), nil).Key("account-import-btn").OnClick(func() {
+						uikit.Button(uikit.ButtonPlain, locales.AccountImportCredentialsEllipsis(), nil).Key("account-import-btn").OnClick(func() {
 							a.startAccountBundleImport()
 						})
 					})
-					ui.Show(func() bool { return !a.isPhone() }, func() {
+					ui.Show(func() bool { return !a.IsPhone() }, func() {
 						ui.Spacer()
 						for _, h := range []struct{ title, tip string }{
 							{locales.AccountLibrarySync(), locales.AccountLibrarySyncTip()},
 							{locales.AccountAppleLibrary(), locales.AccountAppleLibraryTip()},
 						} {
-							ui.Text(h.title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(adaptiveInk.Faint), style.Width(accountSwitchWidth), style.TextAlign(style.Center), style.SingleLine(true)).Tooltip(h.tip)
+							ui.Text(h.title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(uitheme.AdaptiveInk.Faint), style.Width(accountSwitchWidth), style.TextAlign(style.Center), style.SingleLine(true)).Tooltip(h.tip)
 						}
 						ui.Box().Style(style.Width(28), style.Height(28))
 					})
@@ -224,49 +226,49 @@ func (a *App) accountList(canToggleAdd func() bool) {
 				// Reconcile flat account snapshots into a bounded ui.Store so
 				// toggling LibrarySync/AppleLibrary updates only that row's
 				// switch with ui.Snappy instead of waking sibling rows.
-				ui.ForStore(a.accountsListStore(), func(acc accountSnap) string {
+				ui.ForStore(a.AccountsListStore(), func(acc uikit.AccountSnap) string {
 					return acc.ID
-				}, func(item *ui.Store[accountSnap]) {
+				}, func(item *ui.Store[uikit.AccountSnap]) {
 					a.accountListRow(item, func() bool {
 						return canToggleAdd() && !isAdding()
 					})
 				})
 			})
 			ui.DynamicOn(func() accountIssue {
-				_ = a.sig.revServer.Get()
-				return activeAccountIssue(a.Store.Server.Accounts)
+				_ = a.RevServer().Get()
+				return ActiveAccountIssue(a.Store().Server.Accounts)
 			}, func(kind accountIssue) {
-				if kind == accountIssueNone {
+				if kind == AccountIssueNone {
 					return
 				}
 				msg := locales.AccountNoticeNeedsLogin()
 				switch kind {
-				case accountIssueLocked:
+				case AccountIssueLocked:
 					msg = locales.AccountNoticeLocked()
-				case accountIssueDeviceLimit:
+				case AccountIssueDeviceLimit:
 					msg = locales.AccountNoticeDeviceLimit()
 				}
 				ui.Row().Key("account-issue-hint").Style(
 					style.Width(style.Fill), style.Padding(10, 0), style.Gap(8),
 					style.Align(style.Center),
-					style.BorderColor(adaptiveInk.Line), style.BorderWidth(1, 0, 0, 0),
-					a.revealMotion(),
+					style.BorderColor(uitheme.AdaptiveInk.Line), style.BorderWidth(1, 0, 0, 0),
+					a.RevealMotion(),
 				).Children(func() {
-					ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
-					ui.Text(msg).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+					ui.Icon(uitheme.IcWarn).Style(style.FontSize(14), style.TextColor(uitheme.AdaptiveInk.Warn), style.NoShrink(true))
+					ui.Text(msg).Style(style.FontSize(12), style.TextColor(uitheme.AdaptiveInk.Muted), style.LineHeight(1.45), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				})
 			})
 		})
 		accountHeightAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.SettingsRevealEase}
 		accountFadeAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.RevealEase}
-		a.revealDrawer("account-inline-login", inlineOpen, accountHeightAnim, accountFadeAnim, style.Padding(0, padCard), func(openProg func() float32) {
+		a.RevealDrawer("account-inline-login", inlineOpen, accountHeightAnim, accountFadeAnim, style.Padding(0, uitheme.PadCard), func(openProg func() float32) {
 			// Own the top hairline inside the clipped drawer so it fades
 			// smoothly with openProg rather than lingering at full
 			// opacity near the card's bottom edge and popping on unmount.
 			ui.Box().Key("account-inline-divider").Style(
 				style.Width(style.Fill),
 				style.Height(1),
-				style.Background(adaptiveInk.Line),
+				style.Background(uitheme.AdaptiveInk.Line),
 				ui.LiveOpacity(func() float32 {
 					return textmorph.Smoothstep(0.12, 0.55, openProg())
 				}),
@@ -285,13 +287,13 @@ func (a *App) accountList(canToggleAdd func() bool) {
 	})
 }
 
-func accountSnapLabel(a accountSnap) string { return region.Label(a.Name, a.Region, a.ID) }
+func accountSnapLabel(a uikit.AccountSnap) string { return region.Label(a.Name, a.Region, a.ID) }
 
-func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
-	s := a.Store
+func (a View) accountListRow(item *ui.Store[uikit.AccountSnap], canAdd func() bool) {
+	s := a.Store()
 	initAcc := item.Peek()
 	id := initAcc.ID
-	canCheckSub := func(acc accountSnap) bool {
+	canCheckSub := func(acc uikit.AccountSnap) bool {
 		return acc.State == client.AccountActive && acc.Enabled && !acc.NeedsLogin && !acc.Locked
 	}
 	if canCheckSub(initAcc) {
@@ -299,7 +301,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			s.EnsureAccountSubscription(id, false)
 		})
 	}
-	canSubMemo := item.Select(func(acc *accountSnap) bool { return canCheckSub(*acc) })
+	canSubMemo := item.Select(func(acc *uikit.AccountSnap) bool { return canCheckSub(*acc) })
 	ui.Watch(canSubMemo.Get, func(ready, wasReady bool) {
 		if ready && !wasReady {
 			s.EnsureAccountSubscription(id, false)
@@ -307,17 +309,17 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 	})
 	syncSig := ui.NewSignal(initAcc.Enabled && initAcc.LibrarySync)
 	appleSig := ui.NewSignal(initAcc.Enabled && initAcc.AppleLibrary)
-	switchesMemo := item.Select(func(acc *accountSnap) [3]bool {
+	switchesMemo := item.Select(func(acc *uikit.AccountSnap) [3]bool {
 		return [3]bool{acc.Enabled, acc.LibrarySync, acc.AppleLibrary}
 	})
 	ui.Watch(switchesMemo.Get, func(v, _ [3]bool) {
 		syncSig.Set(v[0] && v[1])
 		appleSig.Set(v[0] && v[2])
 	})
-	enabledMemo := item.Select(func(acc *accountSnap) bool { return acc.Enabled })
-	lockedMemo := item.Select(func(acc *accountSnap) bool { return acc.State == client.AccountActive && acc.Locked })
+	enabledMemo := item.Select(func(acc *uikit.AccountSnap) bool { return acc.Enabled })
+	lockedMemo := item.Select(func(acc *uikit.AccountSnap) bool { return acc.State == client.AccountActive && acc.Locked })
 	subDisabled := func() bool { return !enabledMemo.Get() || lockedMemo.Get() }
-	disabledBadgeMemo := item.Select(func(acc *accountSnap) bool {
+	disabledBadgeMemo := item.Select(func(acc *uikit.AccountSnap) bool {
 		return acc.State == client.AccountActive && !acc.Enabled
 	})
 
@@ -328,7 +330,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 		deviceLimitReached bool
 		needsLogin         bool
 	}
-	statusKeyMemo := item.Select(func(acc *accountSnap) accStatusSnap {
+	statusKeyMemo := item.Select(func(acc *uikit.AccountSnap) accStatusSnap {
 		return accStatusSnap{
 			state:              acc.State,
 			enabled:            acc.Enabled,
@@ -337,10 +339,10 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			needsLogin:         acc.NeedsLogin,
 		}
 	})
-	labelMemo := item.Select(func(acc *accountSnap) string { return accountSnapLabel(*acc) })
-	monoIDMemo := item.Select(func(acc *accountSnap) bool { return acc.Name == "" && acc.Region == "" })
-	isDefaultMemo := item.Select(func(acc *accountSnap) bool { return acc.IsDefaultRow })
-	subInfoMemo := item.Select(func(acc *accountSnap) struct {
+	labelMemo := item.Select(func(acc *uikit.AccountSnap) string { return accountSnapLabel(*acc) })
+	monoIDMemo := item.Select(func(acc *uikit.AccountSnap) bool { return acc.Name == "" && acc.Region == "" })
+	isDefaultMemo := item.Select(func(acc *uikit.AccountSnap) bool { return acc.IsDefaultRow })
+	subInfoMemo := item.Select(func(acc *uikit.AccountSnap) struct {
 		kind    uint8
 		expNano int64
 	} {
@@ -355,10 +357,10 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			expNano int64
 		}{kind: acc.SubKind, expNano: acc.SubExpiresNano}
 	})
-	manageMemo := item.Select(func(acc *accountSnap) bool {
+	manageMemo := item.Select(func(acc *uikit.AccountSnap) bool {
 		return acc.State == client.AccountActive && acc.Enabled && !acc.Locked && (acc.DeviceLimitReached || acc.NeedsLogin)
 	})
-	reloginMemo := item.Select(func(acc *accountSnap) bool { return acc.Enabled && !acc.Locked && acc.NeedsLogin })
+	reloginMemo := item.Select(func(acc *uikit.AccountSnap) bool { return acc.Enabled && !acc.Locked && acc.NeedsLogin })
 
 	renderStatusDot := func(statusFn func() (style.Color, string, style.Color)) {
 		stateText := func() string {
@@ -366,7 +368,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			return st
 		}
 		ui.Box().Label(stateText).Tooltip(stateText).Style(
-			style.Width(8), style.Height(8), style.Radius(radiusFull), style.NoShrink(true),
+			style.Width(8), style.Height(8), style.Radius(uitheme.RadiusFull), style.NoShrink(true),
 			style.Background(func() style.Color {
 				dot, _, _ := statusFn()
 				return dot
@@ -384,40 +386,40 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
 				style.Dynamic(func() style.Attr {
 					if monoIDMemo.Get() {
-						return style.Of(style.Font(MonoFont), style.FontSize(12))
+						return style.Of(style.Font(uitheme.MonoFont), style.FontSize(12))
 					}
 					return style.Of()
 				}),
 			)
 			ui.Show(isDefaultMemo.Get, func() {
-				uikit.Chip(locales.AccountDefault(), adaptiveInk.Accent).Style(style.NoShrink(true), style.Background(adaptiveInk.AccentSoft))
+				uikit.Chip(locales.AccountDefault(), uitheme.AdaptiveInk.Accent).Style(style.NoShrink(true), style.Background(uitheme.AdaptiveInk.AccentSoft))
 			})
 			ui.Show(disabledBadgeMemo.Get, func() {
-				uikit.Chip(locales.AccountStatusDisabled(), adaptiveInk.Faint).Style(style.NoShrink(true), style.Background(adaptiveInk.Wash))
+				uikit.Chip(locales.AccountStatusDisabled(), uitheme.AdaptiveInk.Faint).Style(style.NoShrink(true), style.Background(uitheme.AdaptiveInk.Wash))
 			})
 			ui.Show(lockedMemo.Get, func() {
-				uikit.Chip(locales.AccountStatusLocked(), adaptiveInk.Warn).Style(style.NoShrink(true))
+				uikit.Chip(locales.AccountStatusLocked(), uitheme.AdaptiveInk.Warn).Style(style.NoShrink(true))
 			})
 			ui.Show(func() bool {
-				_ = a.sig.appRuntime.Get()
+				_ = a.RuntimeSettings()
 				return lockedMemo.Get() && a.canManageLocalCredentials()
 			}, func() {
-				button(buttonPlain, locales.AccountResetAndSignIn(), nil).Label(func() string {
+				uikit.Button(uikit.ButtonPlain, locales.AccountResetAndSignIn(), nil).Label(func() string {
 					return locales.AccountResetAndSignInFor(labelMemo.Get())
 				}).OnClick(func() {
 					acc := item.Peek()
 					name := accountSnapLabel(acc)
 					appleID := acc.Name
-					a.openConfirm(&pendingChange{
+					a.OpenConfirm(&uikit.PendingChange{
 						Open:   true,
 						Danger: true,
 						Verb:   locales.AccountResetConfirmVerb(),
 						Title:  locales.AccountResetLockedTitle(name),
 						Body:   locales.AccountResetLockedBody(),
 						Apply: func() {
-							a.Act.ResetLockedAccount(id, func(errText string) {
+							a.Actions().ResetLockedAccount(id, func(errText string) {
 								if errText != "" {
-									a.Store.AccountNotice(errText, true)
+									a.Store().AccountNotice(errText, true)
 									a.Sync()
 									return
 								}
@@ -431,18 +433,18 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				kind    uint8
 				expNano int64
 			}) {
-				if sub.kind == accountSubNone {
+				if sub.kind == uikit.AccountSubNone {
 					return
 				}
 				var label string
 				var color style.Color
 				switch sub.kind {
-				case accountSubActive:
-					label, color = locales.AccountSubActive(), adaptiveInk.OK
-				case accountSubExpired:
-					label, color = locales.AccountSubExpired(), adaptiveInk.Bad
+				case uikit.AccountSubActive:
+					label, color = locales.AccountSubActive(), uitheme.AdaptiveInk.OK
+				case uikit.AccountSubExpired:
+					label, color = locales.AccountSubExpired(), uitheme.AdaptiveInk.Bad
 				default:
-					label, color = locales.AccountSubInactive(), adaptiveInk.Warn
+					label, color = locales.AccountSubInactive(), uitheme.AdaptiveInk.Warn
 				}
 				c := uikit.Chip(label, color).Style(style.NoShrink(true))
 				if sub.expNano != 0 {
@@ -450,7 +452,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				}
 			})
 			ui.Show(manageMemo.Get, func() {
-				button(buttonPlain, locales.AccountManageDevices(), nil).Label(func() string {
+				uikit.Button(uikit.ButtonPlain, locales.AccountManageDevices(), nil).Label(func() string {
 					return locales.AccountManageDevicesFor(labelMemo.Get())
 				}).OnClick(func() {
 					acc := item.Peek()
@@ -461,7 +463,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			ui.Show(func() bool {
 				return reloginMemo.Get() && canAdd()
 			}, func() {
-				button(buttonPlain, locales.AccountLogInAgain(), nil).Label(func() string {
+				uikit.Button(uikit.ButtonPlain, locales.AccountLogInAgain(), nil).Label(func() string {
 					return locales.AccountLogInAgainLabel(labelMemo.Get())
 				}).OnClick(func() {
 					acc := item.Peek()
@@ -483,7 +485,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 		return style.CursorPointer
 	})
 	renderSyncToggle := func() {
-		syncOff := func() bool { return subDisabled() || a.librarySyncBusy() }
+		syncOff := func() bool { return subDisabled() || a.LibrarySyncBusy() }
 		uikit.Toggle("sync-"+id, syncSig, locales.AccountLibrarySyncFor(accountSnapLabel(initAcc))).
 			Label(func() string {
 				return locales.AccountLibrarySyncFor(labelMemo.Get())
@@ -497,9 +499,9 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 					return
 				}
 				next := syncSig.Peek()
-				if next && a.shouldGuideAccountLibrarySync(id) {
+				if next && a.ShouldGuideAccountLibrarySync(id) {
 					syncSig.Set(false)
-					a.openSyncGuide(syncGuideFromAccount, id)
+					a.OpenSyncGuide(setupupgrade.SyncGuideFromAccount, id)
 					return
 				}
 				s.SetAccountLibrarySync(id, next)
@@ -552,19 +554,19 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				})
 				if a.canManageLocalCredentials() {
 					m.Item(locales.AccountExportCredentialsEllipsis()).OnClick(func() {
-						a.openConfirm(&pendingChange{
+						a.OpenConfirm(&uikit.PendingChange{
 							Open:   true,
 							Danger: true,
 							Verb:   locales.ActionExport(),
 							Title:  locales.AccountExportTitle(name),
 							Body:   locales.AccountExportBody(),
 							Apply: func() {
-								a.Act.ExportAccountBundle(id, acc.Name, func(savedName, errText string) {
+								a.Actions().ExportAccountBundle(id, acc.Name, func(savedName, errText string) {
 									switch {
 									case errText != "":
-										a.Store.AccountNotice(errText, true)
+										a.Store().AccountNotice(errText, true)
 									case savedName != "":
-										a.Store.AccountNotice(locales.AccountExportSaved(savedName), false)
+										a.Store().AccountNotice(locales.AccountExportSaved(savedName), false)
 									}
 									a.Sync()
 								})
@@ -576,7 +578,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			if !acc.Locked {
 				m.Separator()
 				m.Item(locales.AccountRemoveEllipsis()).OnClick(func() {
-					a.openConfirm(&pendingChange{Open: true, Danger: true, Verb: locales.ActionRemove(),
+					a.OpenConfirm(&uikit.PendingChange{Open: true, Danger: true, Verb: locales.ActionRemove(),
 						Title: locales.AccountRemoveTitle(name),
 						Body:  locales.AccountRemoveBody(),
 						Apply: func() { s.DeleteAccount(id, name) },
@@ -589,9 +591,9 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 	}
 	statusFn := func() (dot style.Color, state string, fg style.Color) {
 		st := statusKeyMemo.Get()
-		return accountStatusVisual(st.state, st.enabled, st.locked, st.deviceLimitReached, st.needsLogin)
+		return AccountStatusVisual(st.state, st.enabled, st.locked, st.deviceLimitReached, st.needsLogin)
 	}
-	ui.DynamicOn(a.isPhone, func(phone bool) {
+	ui.DynamicOn(a.IsPhone, func(phone bool) {
 		if phone {
 			ui.Column().Key("account-"+id).Style(style.Width(style.Fill), style.Padding(12, 0), style.Gap(10)).Children(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.Center)).Children(func() {
@@ -604,21 +606,21 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 					style.Columns(style.Repeat(2, style.Fr(1))),
 					style.Gap(16),
 					style.Padding(8, 0, 0, 0),
-					style.BorderColor(adaptiveInk.Line), style.BorderWidth(1, 0, 0, 0),
+					style.BorderColor(uitheme.AdaptiveInk.Line), style.BorderWidth(1, 0, 0, 0),
 					subOpacity,
 				).Children(func() {
 					ui.Row().Style(
 						style.MinHeight(34), style.Gap(8),
 						style.Align(style.Center), style.Justify(style.SpaceBetween), style.MinWidth(0),
 					).Children(func() {
-						ui.Text(locales.AccountLibrarySync()).Style(style.FontSize(12.5), style.FontWeight(550), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+						ui.Text(locales.AccountLibrarySync()).Style(style.FontSize(12.5), style.FontWeight(550), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 						renderSyncToggle()
 					})
 					ui.Row().Style(
 						style.MinHeight(34), style.Gap(8),
 						style.Align(style.Center), style.Justify(style.SpaceBetween), style.MinWidth(0),
 					).Children(func() {
-						ui.Text(locales.AccountAppleLibrary()).Style(style.FontSize(12.5), style.FontWeight(550), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+						ui.Text(locales.AccountAppleLibrary()).Style(style.FontSize(12.5), style.FontWeight(550), style.TextColor(uitheme.AdaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 						renderAppleToggle()
 					})
 				})
@@ -635,9 +637,9 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 	})
 }
 
-// syncShown are the library sync's entries a view shows: those of the
+// SyncShown are the library sync's entries a view shows: those of the
 // accounts whose switch is on, or the one account there is.
-func syncShown(l *client.LibrarySync) []client.LibrarySyncAccount {
+func SyncShown(l *client.LibrarySync) []client.LibrarySyncAccount {
 	if l == nil {
 		return nil
 	}
@@ -671,11 +673,11 @@ func syncLabel(e client.LibrarySyncAccount) string {
 	return region.Label(e.Name, e.Region, e.AccountID)
 }
 
-func (a *App) syncAccountCanReset(accountID string) bool {
-	if a.computeLocalAccountMissing() {
+func (a View) syncAccountCanReset(accountID string) bool {
+	if a.ComputeLocalAccountMissing() {
 		return false
 	}
-	for _, acc := range a.Store.Server.Accounts {
+	for _, acc := range a.Store().Server.Accounts {
 		if acc.ID == accountID {
 			return uikit.IsUsableLocalAccount(acc)
 		}
@@ -683,12 +685,12 @@ func (a *App) syncAccountCanReset(accountID string) bool {
 	return true
 }
 
-// syncAccounts is the library sync section's line per account, with Start
+// SyncAccounts is the library sync section's line per account, with Start
 // over for an account that has seen albums.
-func (a *App) syncAccounts() {
+func (a View) SyncAccounts() {
 	ui.DynamicOn(func() string {
-		_ = a.sig.revServer.Get()
-		shown := syncShown(a.Store.Server.Sync)
+		_ = a.RevServer().Get()
+		shown := SyncShown(a.Store().Server.Sync)
 		var sb strings.Builder
 		for _, e := range shown {
 			sb.WriteString(e.AccountID)
@@ -716,17 +718,17 @@ func (a *App) syncAccounts() {
 		if sig == "" {
 			return
 		}
-		shown := syncShown(a.Store.Server.Sync)
+		shown := SyncShown(a.Store().Server.Sync)
 		startOver := func(e client.LibrarySyncAccount) {
 			id := e.AccountID
 			body := locales.AccountSyncResetBody()
 			if len(shown) > 1 {
 				body = locales.AccountSyncResetAccountBody(syncLabel(e))
 			}
-			a.openConfirm(&pendingChange{Open: true,
+			a.OpenConfirm(&uikit.PendingChange{Open: true,
 				Title: locales.AccountSyncResetTitle(), Verb: locales.ActionStartOver(), Danger: true,
 				Body:  body,
-				Apply: func() { a.Store.ResetLibrarySync(id) },
+				Apply: func() { a.Store().ResetLibrarySync(id) },
 			})
 		}
 		if len(shown) == 0 {
@@ -736,10 +738,10 @@ func (a *App) syncAccounts() {
 			for _, entry := range shown {
 				e := entry
 				canReset := a.syncAccountCanReset(e.AccountID)
-				ui.DynamicOn(a.isPhone, func(phone bool) {
-					col := adaptiveInk.Muted
+				ui.DynamicOn(a.IsPhone, func(phone bool) {
+					col := uitheme.AdaptiveInk.Muted
 					if e.LastError != "" {
-						col = adaptiveInk.Bad
+						col = uitheme.AdaptiveInk.Bad
 					}
 					anchored := e.AnchorSize > 0
 					if phone {
@@ -748,7 +750,7 @@ func (a *App) syncAccounts() {
 							ui.Text(syncText(e)).Style(style.FontSize(12), style.TextColor(col), style.LineHeight(1.4))
 							if anchored {
 								ui.Row().Style(style.Justify(style.End)).Children(func() {
-									b := uikit.ButtonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
+									b := uikit.ButtonOff(uikit.ButtonGhost, locales.ActionStartOverEllipsis(), nil, !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
 									if canReset {
 										b.OnClick(func() { startOver(e) })
 									}
@@ -762,7 +764,7 @@ func (a *App) syncAccounts() {
 						ui.Text(syncText(e)).Style(style.FontSize(12), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0), style.TextAlign(style.End), style.SingleLine(true), style.Ellipsis("…"))
 						// Every row keeps the button's room, so the lines end in a
 						// column.
-						b := uikit.ButtonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !anchored || !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
+						b := uikit.ButtonOff(uikit.ButtonGhost, locales.ActionStartOverEllipsis(), nil, !anchored || !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
 						if !anchored {
 							b.Style(style.Invisible(true))
 						} else if canReset {
@@ -775,10 +777,10 @@ func (a *App) syncAccounts() {
 	})
 }
 
-// syncFoot is the library sync tile's last line: one account's last pass,
+// SyncFoot is the library sync tile's last line: one account's last pass,
 // or, of several, the first error, else the latest pass and what they
 // queued in it.
-func syncFoot(shown []client.LibrarySyncAccount) string {
+func SyncFoot(shown []client.LibrarySyncAccount) string {
 	switch len(shown) {
 	case 0:
 		return locales.AccountSyncOffAll()

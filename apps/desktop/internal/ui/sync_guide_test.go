@@ -596,14 +596,14 @@ func TestSettingsScopedDialogsDismissOnLeave(t *testing.T) {
 			name: "confirmDialog",
 			open: func() {
 				a.GoSettings("files")
-				a.set.edit.init()
-				a.set.edit.text["download.downloads_dir"] = "/music-draft"
+				a.set.Edit.Init()
+				a.set.Edit.Text["download.downloads_dir"] = "/music-draft"
 				a.Sync()
 				tt.Frame()
 				_ = tt.Click(locales.ActionApplyEllipsis())
 			},
 			leave: func() { a.Go(ScreenHome) },
-			check: func() bool { return a.set.edit.confirm != nil || a.set.edit.confirmSig.Peek() },
+			check: func() bool { return a.set.Edit.Confirm != nil || a.set.Edit.ConfirmSig.Peek() },
 		},
 		{
 			name: "deviceSlots_and_resize_and_back",
@@ -636,7 +636,7 @@ func TestSettingsScopedDialogsDismissOnLeave(t *testing.T) {
 				_ = tt.Click(locales.ActionLogOutEllipsis())
 			},
 			leave: func() { a.setMobileSettingsSection("general") },
-			check: func() bool { return a.set.login.LogoutOpen || a.set.login.LogoutOpenSig.Peek() },
+			check: func() bool { return a.set.Login.LogoutOpen || a.set.Login.LogoutOpenSig.Peek() },
 		},
 	} {
 		tc.open()
@@ -665,8 +665,8 @@ func TestSettingsScopedDialogsDismissOnLeave(t *testing.T) {
 			a.Store.CloseDeviceSlots()
 			a.Sync()
 		}
-		if tc.name == "confirmDialog" && a.set.edit.text["download.downloads_dir"] != "/music-draft" {
-			t.Fatalf("unsaved draft lost: %q", a.set.edit.text["download.downloads_dir"])
+		if tc.name == "confirmDialog" && a.set.Edit.Text["download.downloads_dir"] != "/music-draft" {
+			t.Fatalf("unsaved draft lost: %q", a.set.Edit.Text["download.downloads_dir"])
 		}
 		if tc.name == "logoutDialog_phone_section_switch" {
 			tt.Resize(1280, 800)

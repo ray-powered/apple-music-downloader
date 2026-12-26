@@ -11,31 +11,6 @@ import (
 	"amdl/internal/domain"
 )
 
-type accountSnap struct {
-	ID                 string
-	Name               string
-	Region             string
-	State              string
-	Default            bool
-	IsDefaultRow       bool
-	Position           int
-	Enabled            bool
-	LibrarySync        bool
-	AppleLibrary       bool
-	NeedsLogin         bool
-	DeviceLimitReached bool
-	Locked             bool
-	SubKind            uint8
-	SubExpiresNano     int64
-}
-
-const (
-	accountSubNone uint8 = iota
-	accountSubActive
-	accountSubExpired
-	accountSubInactive
-)
-
 type failedAddSnap struct {
 	ID         int64
 	Kind       domain.PendingAddKind

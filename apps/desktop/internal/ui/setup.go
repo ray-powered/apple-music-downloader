@@ -49,9 +49,9 @@ func (a *App) leaveSetup(s Screen) {
 			a.pendingReturnKeyed = retKeyed
 			a.pendingReturnSeq = a.inputSeq
 		} else if s == ScreenSettings {
-			a.set.focusSection = a.set.page
-			a.set.focusSectionKey = retKeyed
-			a.set.focusSectionSeq = a.inputSeq
+			a.set.FocusSection = a.set.Page
+			a.set.FocusSectionKey = retKeyed
+			a.set.FocusSectionSeq = a.inputSeq
 		}
 	}
 	a.goScreenAllowed(s, a.autoFocusHome())

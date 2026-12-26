@@ -18,6 +18,8 @@ import (
 	"amdl/internal/domain"
 )
 
+// Semantic, group-aware tab & segmented control crawler (reuses shared tree/region/token helpers).
+
 type gpuDiffTabItem struct {
 	NodeID                                uint64
 	Role                                  ui.AccessRole

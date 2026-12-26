@@ -1326,15 +1326,15 @@ func TestCloudCoverAndWallpaperAsyncRacesAndModeSwitch(t *testing.T) {
 	a.openThemeEditor(nil, true, a.uiCtx())
 	imgCbs[len(imgCbs)-1]("late-wall.png", "image/png", pngA, "")
 	tt.Frame()
-	if a.themeEd.uploading || (a.themeEd.draft.Background != nil && a.themeEd.draft.Background.AssetID != "") {
-		t.Errorf("stale wallpaper pick mutated reopened theme draft: uploading=%v bg=%+v", a.themeEd.uploading, a.themeEd.draft.Background)
+	if a.themeEd.Uploading || (a.themeEd.Draft.Background != nil && a.themeEd.Draft.Background.AssetID != "") {
+		t.Errorf("stale wallpaper pick mutated reopened theme draft: uploading=%v bg=%+v", a.themeEd.Uploading, a.themeEd.Draft.Background)
 	}
 	// Positive control: active Theme Studio draft still uploads WebP/PNG wallpapers via PickImageFile.
 	a.chooseAndUploadWallpaper(a.uiCtx())
 	imgCbs[len(imgCbs)-1]("active.webp", "image/webp", pngB, "")
 	run(func() bool {
 		tt.Frame()
-		return !a.themeEd.uploading && a.themeEd.draft.Background != nil && a.themeEd.draft.Background.AssetID == "asset-stale.png"
+		return !a.themeEd.Uploading && a.themeEd.Draft.Background != nil && a.themeEd.Draft.Background.AssetID == "asset-stale.png"
 	})
 }
 

@@ -9,10 +9,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
-	"amdl/internal/client"
 	"amdl/internal/format"
 )
 
@@ -127,10 +127,10 @@ func healthRoutesToAccount(sv *store.Server) bool {
 	if sv == nil || sv.Health == nil || sv.Health.Status != "ok" || sv.Health.DatabaseError != "" {
 		return false
 	}
-	if allLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
+	if settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
 		return true
 	}
-	if activeAccountIssue(sv.Accounts) != accountIssueNone {
+	if settingsui.ActiveAccountIssue(sv.Accounts) != accountIssueNone {
 		return true
 	}
 	if sv.Wrapper != nil && sv.Wrapper.Ready && !sv.Wrapper.LoggedIn {
@@ -152,7 +152,7 @@ func (a *App) domainCard(id string, span int) ui.Element {
 	case "files":
 		if a.BrowserFiles != nil {
 			return statusCard("files", span, icDisk, locales.SettingsNavFiles(), func() {}, func() {
-				if s := a.set.browserFiles; s != nil {
+				if s := a.set.BrowserFiles; s != nil {
 					ui.Text(func() string { return locales.BrowserFilesCount(s.Get().Count) }).
 						Style(style.FontSize(24), style.FontWeight(600), style.SingleLine(true))
 					ui.Spacer()
@@ -234,11 +234,11 @@ func (a *App) healthCard(sv *store.Server, span int) ui.Element {
 			if sv.Health.DatabaseError != "" {
 				problems = append(problems, locales.StatusDatabaseErr(sv.Health.DatabaseError))
 			}
-			if p := accountState(sv.Wrapper, sv.WrapperErr).problem; p != "" {
+			if p := uikit.AccountState(sv.Wrapper, sv.WrapperErr).Problem; p != "" {
 				problems = append(problems, p)
-			} else if allLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
+			} else if settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
 				problems = append(problems, locales.StatusAllAccountsDisabled())
-			} else if p := accountIssueLabel(activeAccountIssue(sv.Accounts)); p != "" {
+			} else if p := settingsui.AccountIssueLabel(settingsui.ActiveAccountIssue(sv.Accounts)); p != "" {
 				problems = append(problems, p)
 			}
 			if sv.Health.Status != "ok" || len(problems) > 0 {
@@ -246,7 +246,7 @@ func (a *App) healthCard(sv *store.Server, span int) ui.Element {
 			}
 		}
 		if sv.System != nil {
-			hs.ver, hs.rev = sv.System.Version, shortCommit(sv.System.Commit)
+			hs.ver, hs.rev = sv.System.Version, uikit.ShortCommit(sv.System.Commit)
 			hs.foot = locales.StatusAllAnswerUptime(uptime(sv.System.UptimeSeconds))
 		}
 		if len(problems) > 0 {
@@ -641,58 +641,6 @@ func meter(used float64, h float32) {
 	})
 }
 
-// account is the Apple Music account's state in words: what the Account
-// card shows and what Health lists as a problem.
-type account struct {
-	word, state string
-	kind        pillKind
-	icon        *ui.SVG
-	// note is the next step, or what went wrong.
-	note string
-	// problem is Health's line; empty when downloads can decrypt.
-	problem string
-	// signIn means an account can log in through the API now.
-	signIn bool
-}
-
-// accountState summarizes the Apple Music engine and account readiness for
-// the Status page. Health's line stays localized and matches client.WrapperStatus.Problem.
-func accountState(w *client.WrapperStatus, err string) account {
-	if w == nil {
-		return account{word: locales.StatusUnreachable(), state: locales.StatusNoAnswer(), kind: pillBad, icon: icCross, note: err, problem: locales.StatusWrapperNoAnswer()}
-	}
-	st := wrapperWords(w)
-	switch {
-	case !w.Ready:
-		st.problem = locales.StatusEngineNotReady()
-	case !w.LoggedIn:
-		if w.Remote != nil && w.Remote.Configured && w.Remote.Error != "" {
-			st.problem = locales.StatusRemoteWrapperUnreachable(w.Remote.Error)
-		} else {
-			st.problem = locales.StatusNoAppleIDSignedIn()
-		}
-	}
-	return st
-}
-
-func wrapperWords(w *client.WrapperStatus) account {
-	switch {
-	case !w.Ready:
-		return account{word: locales.StatusStarting(), state: locales.StatusNotReady(), kind: pillWait, note: locales.StatusWrapperNotReady()}
-	case !w.LoggedIn:
-		note := locales.StatusLogInWrapperMachine()
-		if w.LoginSupported {
-			note = locales.StatusLogInToDecrypt()
-		}
-		return account{word: locales.StatusSignedOut(), state: locales.StatusNoAccount(), kind: pillWarn, icon: icWarn, note: note, signIn: w.LoginSupported}
-	}
-	note := locales.StatusSignedIn()
-	if len(w.Regions) > 0 {
-		note = locales.StatusStorefronts(strings.ToUpper(strings.Join(w.Regions, ", ")))
-	}
-	return account{word: locales.StatusSignedIn(), state: locales.SetupReady(), kind: pillOK, icon: icCheck, note: note}
-}
-
 func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 	type accountSnap struct {
 		engineChip string
@@ -704,14 +652,14 @@ func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 	am := ui.NewMemo(func() accountSnap {
 		_ = a.sig.revServer.Get()
 		w := sv.Wrapper
-		st := accountState(w, sv.WrapperErr)
-		if w != nil && w.Ready && allLocalAccountsDisabled(sv.Accounts, w) {
-			st.word = locales.AccountStatusDisabled()
-			st.note = locales.StatusAllAccountsDisabled()
+		st := uikit.AccountState(w, sv.WrapperErr)
+		if w != nil && w.Ready && settingsui.AllLocalAccountsDisabled(sv.Accounts, w) {
+			st.Word = locales.AccountStatusDisabled()
+			st.Note = locales.StatusAllAccountsDisabled()
 		}
 		as := accountSnap{
-			word:       st.word,
-			note:       st.note,
+			word:       st.Word,
+			note:       st.Note,
 			hasWrapper: w != nil,
 		}
 		if w != nil && w.Ready {
@@ -757,7 +705,7 @@ func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 					}
 					row.Children(func() {
 						for _, acc := range sv.Accounts {
-							col, stateText, _ := accountStatusVisual(acc.State, acc.Enabled, acc.Locked, acc.DeviceLimitReached, acc.NeedsLogin)
+							col, stateText, _ := settingsui.AccountStatusVisual(acc.State, acc.Enabled, acc.Locked, acc.DeviceLimitReached, acc.NeedsLogin)
 							ui.Row().Key(acc.ID).Style(style.MinWidth(0), style.Shrink(1), style.Gap(6), style.Align(style.Center)).Children(func() {
 								ui.Box().Tooltip(stateText).Style(style.Width(6), style.Height(6), style.Radius(radiusFull), style.Background(col), style.NoShrink(true))
 								uikit.MetaText(accountLabel(acc), 12).TooltipTruncated().Style(style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
@@ -792,7 +740,7 @@ func (a *App) syncCard(sv *store.Server, span int) ui.Element {
 		}
 		var foot string
 		if l.Enabled {
-			foot = syncFoot(syncShown(l))
+			foot = settingsui.SyncFoot(settingsui.SyncShown(l))
 		}
 		return syncSnap{
 			hasSync:  true,
@@ -923,19 +871,12 @@ func (a *App) hooksCard(sv *store.Server, span int) ui.Element {
 // are known: a development build has no commit.
 func versionText(version, commit string) string {
 	var parts []string
-	for _, p := range []string{version, shortCommit(commit)} {
+	for _, p := range []string{version, uikit.ShortCommit(commit)} {
 		if p != "" {
 			parts = append(parts, p)
 		}
 	}
 	return strings.Join(parts, " · ")
-}
-
-func shortCommit(s string) string {
-	if len(s) > 7 {
-		return s[:7]
-	}
-	return s
 }
 
 // uptime writes how long the backend has run: "19 min", "5 h", "3 days".

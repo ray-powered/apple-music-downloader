@@ -283,11 +283,11 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		tt.Type("/new")
 		tt.Key(0, ui.KeyEnter)
 		gpuDiffSettle(tt, 4)
-		if a.set.edit.confirm == nil || !a.set.edit.confirm.Open || !strings.Contains(a.set.edit.confirm.Detail, "/new") {
-			t.Fatalf("%s (%s): settings confirm dialog did not open (confirm=%+v)", id, gpuDiffLocale(), a.set.edit.confirm)
+		if a.set.Edit.Confirm == nil || !a.set.Edit.Confirm.Open || !strings.Contains(a.set.Edit.Confirm.Detail, "/new") {
+			t.Fatalf("%s (%s): settings confirm dialog did not open (confirm=%+v)", id, gpuDiffLocale(), a.set.Edit.Confirm)
 		}
 		gpuDiffDialogAssertOpen(t, tt, id,
-			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.edit.confirm.Detail},
+			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.Edit.Confirm.Detail},
 			[]string{locales.ActionCancel(), locales.FieldConfirmFolderVerb()}, nil,
 		)
 		sess.capture(tt, gpuDiffCaptureOpts{
@@ -295,7 +295,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Downloads folder change confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.edit.confirm != nil && a.set.edit.confirm.Open })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.Edit.Confirm != nil && a.set.Edit.Confirm.Open })
 		tt.Close()
 	}
 
@@ -312,7 +312,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		const id = "settings-logout-modal-1280"
 		gpuDiffDialogClick(t, tt, ui.RoleButton, locales.ActionLogOutEllipsis(), id)
 		gpuDiffSettle(tt, 4)
-		if !a.set.login.LogoutOpen || !a.set.login.LogoutOpenSig.Peek() {
+		if !a.set.Login.LogoutOpen || !a.set.Login.LogoutOpenSig.Peek() {
 			t.Fatalf("%s (%s): settings logout dialog did not open", id, gpuDiffLocale())
 		}
 		if fld, ok := tt.AccessByRole(ui.RoleTextField, locales.AccountAppleID()); !ok || fld.Offscreen || fld.Bounds.W <= 0 {
@@ -327,7 +327,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Account log out confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.login.LogoutOpen || a.set.login.LogoutOpenSig.Peek() })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.Login.LogoutOpen || a.set.Login.LogoutOpenSig.Peek() })
 		tt.Close()
 	}
 

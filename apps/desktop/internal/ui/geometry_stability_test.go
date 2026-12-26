@@ -11,6 +11,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	playerui "amdl/apps/desktop/internal/ui/player"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -52,7 +53,7 @@ func TestButtonRoomsSymmetricAcrossLocales(t *testing.T) {
 				{"unbind", []string{locales.AccountDeviceUnbind(), locales.AccountDeviceUnbinding()}},
 				{"download-again", []string{locales.ActionDownload(), locales.ActionDownloadAgain()}},
 				{"check-updates", []string{locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()}},
-				{"wrapper-actions", wrapperActionLabels()},
+				{"wrapper-actions", settingsui.WrapperActionLabels()},
 				{"flac-migrate-guide", []string{locales.FieldFLACMigrateOpenGuide(), locales.SettingsMigrationsViewProgress()}},
 				{"wrapper-import", []string{locales.MigrationWrapperAction(), locales.MigrationWrapperImporting()}},
 				{"copy-path", []string{locales.ActionCopyPath(), locales.ActionCopied()}},
@@ -233,7 +234,7 @@ func TestSettingsStateTransitionHeightStability(t *testing.T) {
 		}
 		var field *configField
 		for i := range configFields {
-			if configFields[i].key == "catalog.proxy" {
+			if configFields[i].Key == "catalog.proxy" {
 				field = &configFields[i]
 				break
 			}
@@ -338,20 +339,20 @@ func TestSettingsStateTransitionHeightStability(t *testing.T) {
 		tt.Frame()
 		hIdle := lastH
 
-		a.set.cfgFeedback = locales.SettingsConfigExported("amdl-config.json")
-		a.set.cfgFeedbackTone = cfgToneOK
+		a.set.CfgFeedback = locales.SettingsConfigExported("amdl-config.json")
+		a.set.CfgFeedbackTone = cfgToneOK
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hExported := lastH
 
-		a.set.cfgFeedback = locales.SettingsConfigImportedSkipped(6, 2)
-		a.set.cfgFeedbackTone = cfgToneWarn
+		a.set.CfgFeedback = locales.SettingsConfigImportedSkipped(6, 2)
+		a.set.CfgFeedbackTone = cfgToneWarn
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hImported := lastH
 
-		a.set.cfgFeedback = "non-portable or unknown config keys: wrapper.token, download.downloads_dir"
-		a.set.cfgFeedbackTone = cfgToneBad
+		a.set.CfgFeedback = "non-portable or unknown config keys: wrapper.token, download.downloads_dir"
+		a.set.CfgFeedbackTone = cfgToneBad
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hErr := lastH

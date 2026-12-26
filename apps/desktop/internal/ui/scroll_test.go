@@ -352,8 +352,8 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.PageMotion = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
 		a.Store.Search.Album.Album.ArtworkURL = urlA
 		a.sig.screen.Set(ScreenAlbum)
 		a.wallpapers = wallpaperui.NewCache()
@@ -368,7 +368,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.wallpapers.PutLocked(cacheKey, ent)
-		a.wallpapers.BlurPair(ent, ThemeBackgroundBlur(&ed.draft))
+		a.wallpapers.BlurPair(ent, ThemeBackgroundBlur(&ed.Draft))
 		a.sig.edgeFades.Set(true)
 
 		tt := ui.NewTester(func() {
@@ -412,9 +412,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.PageMotion = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
-		ed.draft.Background = &themes.Background{
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
 		a.wallpapers = wallpaperui.NewCache()
@@ -449,7 +449,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		for range 5 {
 			tt.Advance(30 * time.Millisecond)
 		}
-		ed.draft.Background.ImageURL = urlB
+		ed.Draft.Background.ImageURL = urlB
 		bumpSignal(a.sig.revThemeDraft)
 		tt.Frame()
 		tt.Advance(60 * time.Millisecond)
@@ -481,9 +481,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.PageMotion = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
-		ed.draft.Background = &themes.Background{
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
 		a.wallpapers = wallpaperui.NewCache()
@@ -510,7 +510,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		for range 5 {
 			tt.Advance(30 * time.Millisecond)
 		}
-		ed.draft.Background.Blur = ptrFloat32(22)
+		ed.Draft.Background.Blur = ptrFloat32(22)
 		bumpSignal(a.sig.revThemeDraft)
 		testwait.Until(t, 3*time.Second, "presentedWallpaper blurred ready", func() presentedWallpaper {
 			tt.Frame()
@@ -534,9 +534,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.EdgeFades = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
-		ed.draft.Background = &themes.Background{
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
 		a.wallpapers = wallpaperui.NewCache()
@@ -578,9 +578,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.EdgeFades = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
-		ed.draft.Background = &themes.Background{
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
 		a.wallpapers = wallpaperui.NewCache()
@@ -622,9 +622,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.EdgeFades = true
 		a.ensureSignals()
 		ed := a.ensureThemeEditor()
-		ed.open = true
-		ed.draft = BuiltinThemeByID("album-glass").Clone()
-		ed.draft.Background = &themes.Background{
+		ed.Open = true
+		ed.Draft = BuiltinThemeByID("album-glass").Clone()
+		ed.Draft.Background = &themes.Background{
 			Mode: "image", ImageURL: urlA, Blur: ptrFloat32(0), Dim: ptrFloat32(0),
 		}
 		a.wallpapers = wallpaperui.NewCache()
