@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -868,62 +870,95 @@ func TestFollowFeed4xxBackoffPreventsSnapshotSpinLoop(t *testing.T) {
 
 func TestFollowFeedSingleEmptyEOFResumesFromCursorBeforeSnapshotFallback(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
-	var snapshots int
-	var streamCalls int
-	var cursors []string
-	var deletedIDs []string
+	for _, mode := range []string{"message_only", "with_snapshot"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
 
-	srv := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		switch r.URL.Path {
-		case "/api/v1/downloads":
-			if r.URL.Query().Get("limit") == "1" {
-				// Event 11 (out-of-window deletion) landed during the brief EOF.
-				encodeJSON(w, DownloadList{EventCursor: 11, Downloads: []domain.Job{}})
-				return
+			var mu sync.Mutex
+			var cursors []string
+			fullReads := 0
+			head := int64(10)
+			jobs := make([]domain.Job, 202)
+			for i := range jobs {
+				jobs[i] = domain.Job{ID: fmt.Sprintf("job-%d", i+1), Type: "album", Status: domain.JobCompleted}
 			}
-			snapshots++
-			encodeJSON(w, DownloadList{
-				EventCursor:  10,
-				Total:        202,
-				StatusCounts: domain.JobStatusCounts{Completed: 202, Total: 202},
-				Downloads:    []domain.Job{{ID: "j-head", Type: "album", Status: domain.JobCompleted}},
-			})
-		case "/api/v1/downloads/events":
-			streamCalls++
-			cursors = append(cursors, r.URL.Query().Get("cursor"))
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.WriteHeader(http.StatusOK)
-			if streamCalls == 1 {
-				// Single transient HTTP 200 EOF with 0 events.
-				return
-			}
-			// Reconnect must resume from cursor=10 and replay event 11 deletion.
-			fmt.Fprint(w, "id: 11\nevent: download_deleted\ndata: {\"event_id\":11,\"type\":\"download_deleted\",\"job_id\":\"job-202\",\"status_counts\":{\"completed\":201,\"total\":201}}\n\n")
-		}
-	})
-	c := newTestClient(t, srv)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	c.FollowFeed(ctx, FeedHandlers{
-		Message: func(m domain.DownloadFeedMessage) {
-			if m.Type == "download_deleted" {
-				deletedIDs = append(deletedIDs, m.JobID)
+			c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				switch r.URL.Path {
+				case "/api/v1/downloads":
+					limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+					if err != nil || (limit != 1 && limit != 200) {
+						t.Errorf("unexpected downloads query %s", r.URL.RawQuery)
+						cancel()
+						return
+					}
+					if limit == 200 {
+						fullReads++
+					}
+					encodeJSON(w, DownloadList{
+						EventCursor: head, Limit: limit, Total: len(jobs), Downloads: jobs[:limit],
+						StatusCounts: domain.JobStatusCounts{Completed: len(jobs), Total: len(jobs)},
+					})
+				case "/api/v1/downloads/events":
+					cur := r.URL.Query().Get("cursor")
+					cursors = append(cursors, cur)
+					w.Header().Set("Content-Type", "text/event-stream")
+					w.WriteHeader(http.StatusOK)
+					if len(cursors) == 1 {
+						// Delete beyond the first page during the empty EOF. Both the
+						// head probe and any recovery snapshot now see cursor 11.
+						jobs = jobs[:201]
+						head = 11
+						return
+					}
+					if cur != "10" || len(cursors) > 2 {
+						cancel() // No replay from the new head. Fail without waiting for a timeout.
+						return
+					}
+					fmt.Fprint(w, `id: 11
+event: download_deleted
+data: {"event_id":11,"type":"download_deleted","job_id":"job-202","status_counts":{"completed":201,"total":201}}
+
+`)
+				}
+			}))
+
+			var got []domain.DownloadFeedMessage
+			h := FeedHandlers{Message: func(m domain.DownloadFeedMessage) {
+				got = append(got, m)
 				cancel()
+			}}
+			snapshots := 0
+			if mode == "with_snapshot" {
+				h.Snapshot = func(l DownloadList) {
+					snapshots++
+					if l.EventCursor != 10 || len(l.Downloads) != 200 || l.Total != 202 ||
+						l.StatusCounts != (domain.JobStatusCounts{Completed: 202, Total: 202}) {
+						t.Errorf("snapshot cursor=%d jobs=%d/%d counts=%+v, want cursor 10 and 200 of 202 completed",
+							l.EventCursor, len(l.Downloads), l.Total, l.StatusCounts)
+					}
+					if slices.ContainsFunc(l.Downloads, func(j domain.Job) bool { return j.ID == "job-202" }) {
+						t.Error("deleted job was inside the snapshot window")
+					}
+				}
 			}
-		},
-	})
-	mu.Lock()
-	defer mu.Unlock()
-	if snapshots != 1 {
-		t.Fatalf("snapshots = %d, want 1 (single empty EOF must not skip cursor to a recovery snapshot)", snapshots)
-	}
-	if fmt.Sprint(cursors) != "[10 10]" {
-		t.Fatalf("stream cursors = %v, want [10 10]", cursors)
-	}
-	if fmt.Sprint(deletedIDs) != "[job-202]" {
-		t.Fatalf("deletedIDs = %v, want [job-202]", deletedIDs)
+			c.FollowFeed(ctx, h)
+
+			if h.Snapshot != nil && snapshots != 1 {
+				t.Errorf("snapshot callbacks = %d, want 1", snapshots)
+			}
+			if len(got) != 1 || got[0].Type != "download_deleted" || got[0].EventID != 11 || got[0].JobID != "job-202" ||
+				got[0].StatusCounts != (domain.JobStatusCounts{Completed: 201, Total: 201}) {
+				t.Errorf("messages = %+v, want deletion of job-202 at 11 with 201 completed", got)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if fullReads != 1 || !slices.Equal(cursors, []string{"10", "10"}) {
+				t.Errorf("full reads=%d cursors=%v, want one snapshot and [10 10]", fullReads, cursors)
+			}
+		})
 	}
 }
