@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
@@ -200,11 +201,11 @@ func (a *App) hero(initial *store.Job, compact bool) {
 				// takes nothing from the title beside it.
 				ui.Box().Children(func() {
 					ui.Row().Style(s.Align(s.Baseline), s.Invisible(true)).Children(func() {
-						display("100", 64).Style(s.LetterSpacing(-1.9), s.FontFeatures("tnum"))
+						uikit.Display("100", 64).Style(s.LetterSpacing(-1.9), s.FontFeatures("tnum"))
 						ui.Text("%").Style(s.FontSize(26), s.FontWeight(700))
 					})
 					ui.Row().Style(s.Align(s.Baseline), s.Position(s.Absolute), s.Top(0), s.Right(0)).Children(func() {
-						ui.Textf("%d", pctMemo).Style(displayStyle(64), s.LetterSpacing(-1.9), s.TextColor(hcLive.title.Get), s.FontFeatures("tnum"))
+						ui.Textf("%d", pctMemo).Style(uikit.DisplayStyle(64), s.LetterSpacing(-1.9), s.TextColor(hcLive.title.Get), s.FontFeatures("tnum"))
 						ui.Text("%").Style(s.FontSize(26), s.FontWeight(700), s.TextColor(hcLive.meta.Get))
 					})
 				})
@@ -366,7 +367,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 		_ = a.sig.revJobStatus.Get()
 		return kickerFn() != ""
 	}, func() {
-		el := labelFn(func() string {
+		el := uikit.LabelFn(func() string {
 			_ = a.sig.revJobStatus.Get()
 			return kickerFn()
 		}).Style(s.TextColor(hc.label.Get))
@@ -400,7 +401,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 				s.TextColor(hc.title.Get), s.MaxLines(lines), s.Ellipsis("…"),
 			)
 		}, func() ui.Span {
-			return displaySpan(a.heroDisplayName(curJob()), size)
+			return uikit.DisplaySpan(a.heroDisplayName(curJob()), size)
 		}, from, partTitle, hc.title.Get, lines)
 	})
 	renderArtist := func() {
@@ -461,11 +462,11 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 				if q := vals.quality; q != "" {
 					hi := isHiRes(q)
 					a.inScreen(ScreenQueue, func() {
-						a.flySourceTagFn(tagFn(q, hi, hc.meta.Get), from, func() string { return q }, func() bool { return hi }, hc.meta.Get)
+						a.flySourceTagFn(uikit.TagFn(q, hi, hc.meta.Get), from, func() string { return q }, func() bool { return hi }, hc.meta.Get)
 					})
 				}
 				if badge := vals.alac; badge != "" {
-					el := warnTag(badge)
+					el := uikit.WarnTag(badge)
 					a.inScreen(ScreenQueue, func() {
 						a.flySourcePillFn(el, from, partALAC, func() string { return badge }, func() bool { return true }, hc.meta.Get)
 					})
@@ -474,9 +475,9 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 				if badge := vals.fb; badge != "" {
 					var el ui.Element
 					if vals.fbWarn {
-						el = warnTag(badge)
+						el = uikit.WarnTag(badge)
 					} else {
-						el = tagFn(badge, false, hc.meta.Get)
+						el = uikit.TagFn(badge, false, hc.meta.Get)
 					}
 					fbWarn := vals.fbWarn
 					a.inScreen(ScreenQueue, func() {
@@ -491,7 +492,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 					trail.Children(func() {
 						// The page has no place for it: it rides beside the
 						// preceding status pills and fades with the queue.
-						tagFn(locales.CountTracks(n), false, hc.meta.Get)
+						uikit.TagFn(locales.CountTracks(n), false, hc.meta.Get)
 					})
 				}
 			})

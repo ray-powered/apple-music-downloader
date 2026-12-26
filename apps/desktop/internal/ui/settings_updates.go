@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
@@ -38,7 +38,7 @@ func (a *App) updatesSettings() {
 		installed   string
 		errMsg      string
 	}
-	settingsCard().Key("update-row").Style(style.Padding(0), style.Gap(0)).Children(func() {
+	uikit.SettingsCard().Key("update-row").Style(style.Padding(0), style.Gap(0)).Children(func() {
 		ui.DynamicOn(func() updateCardKey {
 			_ = a.sig.revUpdater.Get()
 			_ = a.sig.appRuntime.Get()
@@ -132,7 +132,7 @@ func (a *App) updatesSettings() {
 	}
 	ui.Show(func() bool { return skippedVer() != "" }, func() {
 		lastSkipped := ui.Untrack(skippedVer)
-		settingsNoticeRow("update-skipped", func() {
+		uikit.SettingsNoticeRow("update-skipped", func() {
 			ui.Text(func() string {
 				if v := skippedVer(); v != "" {
 					lastSkipped = v
@@ -199,10 +199,10 @@ func (a *App) updatePreferences() {
 		// the prerelease label below it stays on its original baseline.
 		c := ui.Current()
 		const height = settingsHelpHeight + 1
-		tr := inlineTransition(func(t float32) float32 {
-			return orderlist.SnapAnimatedHeight(c, height*settingsRevealTransition.Animation.Ease(t), 0) / height
+		tr := uikit.InlineTransition(func(t float32) float32 {
+			return uikit.SnapAnimatedHeight(c, height*uikit.SettingsRevealTransition.Animation.Ease(t), 0) / height
 		})
-		settingsChildRows(autoCheckSig.Get, a.presenceMotion(revealPhases, &tr), func() {
+		settingsChildRows(autoCheckSig.Get, a.presenceMotion(uikit.RevealPhases, &tr), func() {
 			settingsSwitchDisabled("auto-download-updates", autoDownloadSig,
 				locales.UpdatesAutoDownloadTitle(), downloadHelp, downloadOff).OnChange(func() {
 				on := autoDownloadSig.Peek()
@@ -262,7 +262,7 @@ func (a *App) updateStatusCard(u *updater.Updater) {
 			glyph = updateGlyphIdle
 		}
 		updateRow(glyph, title, status, func() {
-			buttonRooms(buttonPlain, label, nil, true, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort())
+			uikit.ButtonRooms(buttonPlain, label, nil, true, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort())
 		})
 
 	case updater.PhaseUpToDate:
@@ -275,7 +275,7 @@ func (a *App) updateStatusCard(u *updater.Updater) {
 			}
 		}
 		updateRow(updateGlyphOK, title, status, func() {
-			buttonRooms(buttonPlain, locales.UpdatesCheckNow(), nil, false, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()).OnClick(func() {
+			uikit.ButtonRooms(buttonPlain, locales.UpdatesCheckNow(), nil, false, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()).OnClick(func() {
 				u.CheckNow()
 				a.Sync()
 			})
@@ -415,7 +415,7 @@ func (a *App) updateStatusCard(u *updater.Updater) {
 		}
 		updateRow(updateGlyphIdle, title, status, func() {
 			if u.CanCheck() {
-				buttonRooms(buttonPlain, locales.UpdatesCheckNow(), nil, false, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()).OnClick(func() {
+				uikit.ButtonRooms(buttonPlain, locales.UpdatesCheckNow(), nil, false, locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()).OnClick(func() {
 					u.CheckNow()
 					a.Sync()
 				})

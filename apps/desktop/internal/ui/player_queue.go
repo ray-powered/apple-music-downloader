@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
@@ -107,7 +108,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 			wantSeq := pendingSeq
 			pendingFocus = -1
 			if curSeq() == wantSeq && stillOpen() {
-				afterNextFrame(func() {
+				uikit.AfterNextFrame(func() {
 					if curSeq() == wantSeq && stillOpen() && b.Valid() {
 						b.Focus(ui.FocusOptions{PreventScroll: true, FocusVisible: keyed, NoRing: !keyed})
 					}
@@ -166,7 +167,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 	ui.Watch(index, func(i, _ int) { rows.ScrollTo(i, s.Center) })
 	if opts.initialFocus {
 		wantTabSeq := opts.initialTabSeq
-		afterNextFrame(func() {
+		uikit.AfterNextFrame(func() {
 			if !stillOpen() || rows.FocusWithin() {
 				return
 			}
@@ -228,15 +229,15 @@ func (a *App) miniQueueWithHeight(heightFn func() float32, keyed bool, openTabSe
 		}, func(b ui.Element, e queueEntry, active func() bool) {
 			b.Description(e.track.Artist).Style(s.Padding(0, 7), s.Gap(6), s.Radius(radiusInner)).Children(func() {
 				ink := s.When(active, s.TextColor(adaptiveInk.Accent))
-				mono(strconv.Itoa(e.index+1), 11).Style(s.Width(numberWidth.Get), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
+				uikit.Mono(strconv.Itoa(e.index+1), 11).Style(s.Width(numberWidth.Get), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
 				ui.Text(e.track.Title).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"),
 					s.FontSize(12), s.FontWeight(550), s.TextColor(adaptiveInk.Fg), ink)
 				if e.track.IsVideo {
-					mono("MV", 9.5).Style(s.NoShrink(true), s.Padding(1, 4), s.Radius(radiusInner),
+					uikit.Mono("MV", 9.5).Style(s.NoShrink(true), s.Padding(1, 4), s.Radius(radiusInner),
 						s.Background(adaptiveInk.Track), s.TextColor(adaptiveInk.Muted), s.FontWeight(700))
 				}
 				if e.track.Duration > 0 {
-					mono(format.Duration(e.track.Duration), 10.5).Style(s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
+					uikit.Mono(format.Duration(e.track.Duration), 10.5).Style(s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
 				}
 			})
 		})
@@ -308,7 +309,7 @@ func (a *App) playerQueue() {
 					s.When(active, s.Background(deckWash)))
 				b.Children(func() {
 					ui.Box().Style(s.Width(26), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						mono(strconv.Itoa(e.index+1), font*.8).Style(ink(deckMuted))
+						uikit.Mono(strconv.Itoa(e.index+1), font*.8).Style(ink(deckMuted))
 					})
 					if layout.artwork {
 						a.playerCover(e.track, pitch-14)
@@ -317,7 +318,7 @@ func (a *App) playerQueue() {
 						ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 							ui.Text(e.track.Title).Style(s.FontSize(font), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0), ink(deckWhite.Alpha(.86)))
 							if e.track.IsVideo {
-								mono("MV", 10).Style(s.NoShrink(true), s.Padding(1, 5), s.Radius(radiusInner),
+								uikit.Mono("MV", 10).Style(s.NoShrink(true), s.Padding(1, 5), s.Radius(radiusInner),
 									s.Background(deckWhite.Alpha(.14)), s.TextColor(deckWhite.Alpha(.84)), s.FontWeight(700))
 							}
 						})
@@ -326,7 +327,7 @@ func (a *App) playerQueue() {
 						}
 					})
 					if e.track.Duration > 0 {
-						mono(format.Duration(e.track.Duration), font*.8).Style(ink(deckMuted))
+						uikit.Mono(format.Duration(e.track.Duration), font*.8).Style(ink(deckMuted))
 					}
 				})
 			})

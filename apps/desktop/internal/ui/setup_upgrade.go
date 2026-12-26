@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shareext"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
 	"amdl/internal/client"
@@ -390,7 +391,7 @@ func (a *App) setupWelcomePipelineBody() {
 
 				// 1. Optional remote v2 lossless ALAC repair quick link
 				ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
-					iconWell(34, adaptiveInk.AccentSoft, style.Margin(3, 0, 0, 0)).Children(func() {
+					uikit.IconWell(34, adaptiveInk.AccentSoft, style.Margin(3, 0, 0, 0)).Children(func() {
 						ui.Icon(icShield).Style(style.FontSize(16), style.TextColor(adaptiveInk.Accent))
 					})
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -409,7 +410,7 @@ func (a *App) setupWelcomePipelineBody() {
 				if key.shareExt {
 					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(adaptiveInk.Line))
 					ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
-						iconWellFn(34, func() style.Color {
+						uikit.IconWellFn(34, func() style.Color {
 							if shareExtOn.Get() {
 								return adaptiveInk.OKSoft
 							}
@@ -428,7 +429,7 @@ func (a *App) setupWelcomePipelineBody() {
 									style.FontSize(14), style.FontWeight(600), style.TextColor(adaptiveInk.Fg),
 									style.Grow(1), style.Shrink(1), style.MinWidth(0),
 								)
-								toggle("welcome-share-extension", shareExtOn, locales.SettingsShareExtTitle()).
+								uikit.Toggle("welcome-share-extension", shareExtOn, locales.SettingsShareExtTitle()).
 									Style(style.NoShrink(true)).
 									OnChange(func() {
 										if a.Act == nil || shareExtBusy {
@@ -1383,7 +1384,7 @@ func (a *App) setupToolStatusStrip(toolID string) {
 						bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, icBolt
 					}
 				}
-				iconWell(30, bg).Children(func() {
+				uikit.IconWell(30, bg).Children(func() {
 					if ic == nil {
 						ui.Spinner().Style(style.FontSize(14), style.TextColor(adaptiveInk.Accent))
 					} else {
@@ -1404,7 +1405,7 @@ func (a *App) setupToolStatusStrip(toolID string) {
 				_ = a.sig.revServer.Get()
 				return a.toolStatText(toolID)
 			}).Style(
-				metaStyle(12.5), style.FontWeight(600),
+				uikit.MetaStyle(12.5), style.FontWeight(600),
 				style.SingleLine(true), style.NoShrink(true),
 				style.TextColor(func() style.Color {
 					_ = a.sig.revServer.Get()
@@ -1445,15 +1446,15 @@ func (a *App) setupToolStatusStrip(toolID string) {
 							ui.Text(func() string {
 								_ = a.sig.revServer.Get()
 								return a.toolProgressLeft(toolID)
-							}).Style(metaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
+							}).Style(uikit.MetaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 							ui.Text(func() string {
 								_ = a.sig.revServer.Get()
 								return a.toolProgressRight(toolID)
-							}).Style(metaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.NoShrink(true))
+							}).Style(uikit.MetaStyle(11), style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.NoShrink(true))
 						})
 					})
 				case "oversized":
-					inlineBanner("", bannerWarn,
+					uikit.InlineBanner("", bannerWarn,
 						style.Height(32), style.Padding(0, 10), style.Gap(7),
 					).Children(func() {
 						ui.Icon(icWarn).Style(style.FontSize(13), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
@@ -1513,7 +1514,7 @@ func (a *App) setupToolLiveProgressBlock(toolID string) {
 		return a.toolProgressPct(toolID)
 	}, ui.Snappy)
 
-	settingsCard().Key(toolID+"-live-progress").Style(
+	uikit.SettingsCard().Key(toolID+"-live-progress").Style(
 		style.Width(style.Fill), style.Padding(20, 22), style.Gap(14),
 	).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween), style.Align(style.Center), style.Gap(12)).Children(func() {
@@ -1548,11 +1549,11 @@ func (a *App) setupToolLiveProgressBlock(toolID string) {
 			ui.Text(func() string {
 				_ = a.sig.revServer.Get()
 				return a.toolProgressLeft(toolID)
-			}).Style(metaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
+			}).Style(uikit.MetaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 			ui.Text(func() string {
 				_ = a.sig.revServer.Get()
 				return a.toolProgressRight(toolID)
-			}).Style(metaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.NoShrink(true))
+			}).Style(uikit.MetaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.NoShrink(true))
 		})
 	})
 }
@@ -1589,10 +1590,10 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 					if isALACRepair {
 						labels = []string{locales.SettingsALACRepairScopeDB(), locales.SettingsALACRepairScopeDir()}
 					}
-					segmented("upgrade-scope-seg-"+toolID, f.upgradeScopeSig, labels, nil)
+					uikit.Segmented("upgrade-scope-seg-"+toolID, f.upgradeScopeSig, labels, nil)
 				}
 				if phone {
-					scrollXStrip("upgrade-scope-scroll-"+toolID, renderSeg).Style(style.Width(style.Fill))
+					uikit.ScrollXStrip("upgrade-scope-scroll-"+toolID, renderSeg).Style(style.Width(style.Fill))
 					return
 				}
 				ui.Row().Children(renderSeg)
@@ -1672,7 +1673,7 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 				ui.Text(locales.UpgradePreserveMtimeLabel()).Style(style.FontSize(13.5), style.FontWeight(600))
 				ui.Text(locales.UpgradePreserveMtimeDesc()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
 			})
-			toggle("upgrade-preserve-mtime-"+toolID, f.upgradeMtimeSig, locales.UpgradePreserveMtimeLabel()).Style(style.NoShrink(true)).OnChange(func() {
+			uikit.Toggle("upgrade-preserve-mtime-"+toolID, f.upgradeMtimeSig, locales.UpgradePreserveMtimeLabel()).Style(style.NoShrink(true)).OnChange(func() {
 				f.upgradeMtime = f.upgradeMtimeSig.Peek()
 				a.Sync()
 			})
@@ -1697,14 +1698,14 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 				})
 				ui.DynamicOn(a.isPhone, func(phone bool) {
 					renderSeg := func() {
-						segmented("upgrade-cover-mode-seg", f.upgradeCoverModeSig, []string{
+						uikit.Segmented("upgrade-cover-mode-seg", f.upgradeCoverModeSig, []string{
 							locales.UpgradeFLACCoverModeAllJPEG(),
 							locales.UpgradeFLACCoverModeOversized(),
 							locales.UpgradeFLACCoverModeNone(),
 						}, nil)
 					}
 					if phone {
-						scrollXStrip("upgrade-cover-mode-scroll", renderSeg).Style(style.Width(style.Fill))
+						uikit.ScrollXStrip("upgrade-cover-mode-scroll", renderSeg).Style(style.Width(style.Fill))
 						return
 					}
 					ui.Row().Children(renderSeg)
@@ -1981,38 +1982,38 @@ func (a *App) demoUpgradeScenarioBar() {
 		zh := locales.Current() == "zh-Hans" || locales.Current() == "zh-Hant"
 		switch id {
 		case "welcome":
-			return pick(zh, "2.7 升级引导（完整流程）", "2.7 Upgrade Guide (Full)")
+			return uikit.Pick(zh, "2.7 升级引导（完整流程）", "2.7 Upgrade Guide (Full)")
 		case "welcome-legacy":
-			return pick(zh, "2.7 完整升级（含旧版）", "2.7 Full Upgrade (from 2.3)")
+			return uikit.Pick(zh, "2.7 完整升级（含旧版）", "2.7 Full Upgrade (from 2.3)")
 		case "welcome-only":
-			return pick(zh, "2.7 新特性与快速配置", "2.7 What's New & Quick Setup")
+			return uikit.Pick(zh, "2.7 新特性与快速配置", "2.7 What's New & Quick Setup")
 		case "scanning":
-			return pick(zh, "Faststart · 扫描中", "Faststart · Scanning")
+			return uikit.Pick(zh, "Faststart · 扫描中", "Faststart · Scanning")
 		case "legacy":
-			return pick(zh, "旧版 Wrapper（2.3 升级）", "Legacy Wrapper (from 2.3)")
+			return uikit.Pick(zh, "旧版 Wrapper（2.3 升级）", "Legacy Wrapper (from 2.3)")
 		case "running":
-			return pick(zh, "Faststart · 迁移中", "Faststart · Migrating")
+			return uikit.Pick(zh, "Faststart · 迁移中", "Faststart · Migrating")
 		case "done":
-			return pick(zh, "Faststart · 已完成", "Faststart · Complete")
+			return uikit.Pick(zh, "Faststart · 已完成", "Faststart · Complete")
 		case "error":
-			return pick(zh, "Faststart · 空间不足", "Faststart · Disk Full")
+			return uikit.Pick(zh, "Faststart · 空间不足", "Faststart · Disk Full")
 		case "compliant":
-			return pick(zh, "Faststart · 全部合规", "Faststart · All Compliant")
+			return uikit.Pick(zh, "Faststart · 全部合规", "Faststart · All Compliant")
 		case "flac-ready":
-			return pick(zh, "FLAC 迁移 · 待转换", "FLAC Migration · Ready")
+			return uikit.Pick(zh, "FLAC 迁移 · 待转换", "FLAC Migration · Ready")
 		case "flac-running":
-			return pick(zh, "FLAC 迁移 · 转换中", "FLAC Migration · Converting")
+			return uikit.Pick(zh, "FLAC 迁移 · 转换中", "FLAC Migration · Converting")
 		case "flac-done":
-			return pick(zh, "FLAC 迁移 · 已完成", "FLAC Migration · Complete")
+			return uikit.Pick(zh, "FLAC 迁移 · 已完成", "FLAC Migration · Complete")
 		case "home":
-			return pick(zh, "主界面", "Main App")
+			return uikit.Pick(zh, "主界面", "Main App")
 		default:
-			return pick(zh, "Faststart · 待迁移", "Faststart · Ready")
+			return uikit.Pick(zh, "Faststart · 待迁移", "Faststart · Ready")
 		}
 	}
 
 	b := ui.ButtonBase().Key("demo-scenario-menu").Style(
-		stBtnGhost, style.Height(28), style.Padding(0, 10), style.Gap(5),
+		uikit.StBtnGhost, style.Height(28), style.Padding(0, 10), style.Gap(5),
 	).Group()
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		zh := locales.Current() == "zh-Hans" || locales.Current() == "zh-Hant"
@@ -2026,9 +2027,9 @@ func (a *App) demoUpgradeScenarioBar() {
 			m.Item(title).OnClick(func() { a.DemoScenario(sc) })
 		}
 		m.Separator()
-		themeLabel := pick(zh, "切换浅色主题", "Switch to Light")
+		themeLabel := uikit.Pick(zh, "切换浅色主题", "Switch to Light")
 		if a.Theme == "light" {
-			themeLabel = pick(zh, "切换深色主题", "Switch to Dark")
+			themeLabel = uikit.Pick(zh, "切换深色主题", "Switch to Dark")
 		}
 		m.Item(themeLabel).OnClick(func() { a.DemoScenario("toggle-theme") })
 		langLabel := "切换中文"
@@ -2041,8 +2042,8 @@ func (a *App) demoUpgradeScenarioBar() {
 		ui.Text(func() string {
 			_ = a.sig.revSetup.Get()
 			return "Demo · " + scenarioLabel(a.DemoActiveScenario)
-		}).Style(style.FontSize(12), style.FontWeight(500), stGhostChildInk, style.SingleLine(true))
-		ui.Icon(icChevron).Style(style.FontSize(11), stGhostChildInk)
+		}).Style(style.FontSize(12), style.FontWeight(500), uikit.StGhostChildInk, style.SingleLine(true))
+		ui.Icon(icChevron).Style(style.FontSize(11), uikit.StGhostChildInk)
 	})
 }
 

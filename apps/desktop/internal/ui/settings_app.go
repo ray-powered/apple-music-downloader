@@ -14,16 +14,12 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shareext"
 	"amdl/apps/desktop/internal/shell"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
 	"amdl/internal/fontpack"
 )
-
-// The app's own settings: where downloads run, and how the app looks and
-// tells. A switch applies at once; a remote server address applies with its
-// button, since applying it connects again; the other mode opens the setup
-// screen.
 
 type BrowserDemoVersion struct{ ID, Label string }
 
@@ -187,7 +183,7 @@ func (a *App) connectionSettings() {
 		settingsGroup("browser-connection", func() {
 			settingsRow(locales.SettingsModeRemote(), nil, func() {
 				host := hostOf(a.Settings.RemoteURL)
-				metaText(host, 12).TooltipTruncated().Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+				uikit.MetaText(host, 12).TooltipTruncated().Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			})
 			if a.SwitchToClassicConsole != nil {
 				settingsRow(locales.SettingsWebConsoleTitle(), locales.SettingsWebConsoleBetaHelp, func() {
@@ -286,7 +282,7 @@ func (a *App) connectionSettings() {
 			here := d.Mode == mode.Standalone && a.Settings.Mode == mode.Standalone
 			return a.Act.Shared() != "" && here
 		}, func() {
-			inlineBanner("", bannerAccent, style.Padding(10, 14), style.Align(style.Start), a.revealMotion()).Children(func() {
+			uikit.InlineBanner("", bannerAccent, style.Padding(10, 14), style.Align(style.Start), a.revealMotion()).Children(func() {
 				ui.Icon(icLaptop).Style(style.AlignSelf(style.Start), style.FontSize(16), style.TextColor(adaptiveInk.Accent))
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.Gap(3)).Children(func() {
 					ui.Text(locales.SettingsUsingSharedTitle()).Style(style.FontSize(12.5), style.FontWeight(650))
@@ -342,7 +338,7 @@ func (a *App) connectionSettings() {
 				_ = a.sig.revSettingsForm.Get()
 				return hasBlockingConnFailure(a.checksForServerAddr(f.remoteURLSig.Get()))
 			}
-			settingsCard().Children(func() {
+			uikit.SettingsCard().Children(func() {
 				ui.Column().Style(style.Gap(3)).Children(func() {
 					ui.Text(locales.SettingsServerAddress()).Style(style.FontSize(13), style.FontWeight(600))
 					ui.Text(locales.SettingsApplyNote()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
@@ -391,7 +387,7 @@ func (a *App) connectionSettings() {
 							if slow {
 								text = locales.ActionTesting()
 							}
-							buttonRooms(buttonPlain, text, nil, false, locales.ActionTestConnection(), locales.ActionTesting()).Disabled(func() bool {
+							uikit.ButtonRooms(buttonPlain, text, nil, false, locales.ActionTestConnection(), locales.ActionTesting()).Disabled(func() bool {
 								return slowFn() || !validAddr()
 							}).OnClick(func() {
 								addr := f.remoteURLSig.Peek()
@@ -544,7 +540,7 @@ func (a *App) checkList(checks []mode.Check) {
 	} else if hasWarn {
 		tone = bannerWarn
 	}
-	inlineBannerColumn("", tone, style.Padding(4, 14), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
+	uikit.InlineBannerColumn("", tone, style.Padding(4, 14), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
 		for i, ch := range checks {
 			ui.Row().Key(i).Style(style.Gap(10), style.Padding(7, 0, 7, 0), style.Align(style.Center)).Children(func() {
 				ic, col := icCheck, adaptiveInk.OK
@@ -564,7 +560,7 @@ func (a *App) checkList(checks []mode.Check) {
 					}
 					note += fmt.Sprintf("%d ms", ch.Taken.Round(time.Millisecond).Milliseconds())
 				}
-				metaText(note, 11).Style(style.TextColor(adaptiveInk.Faint))
+				uikit.MetaText(note, 11).Style(style.TextColor(adaptiveInk.Faint))
 			})
 		}
 	})
@@ -764,7 +760,7 @@ func (a *App) fontSettingRow() {
 						case fontpack.StateError:
 							btnLabel = locales.ActionRetry()
 						}
-						buttonRooms(
+						uikit.ButtonRooms(
 							buttonPlain, btnLabel, nil, downloading,
 							locales.ActionDownload(),
 							locales.SettingsFontDownloading(),
@@ -989,7 +985,7 @@ func (a *App) cliSettingRow() {
 						if k.copied {
 							copyLabel = locales.ActionCopied()
 						}
-						buttonRooms(buttonPlain, copyLabel, nil, false, locales.SettingsCLICopyPath(), locales.ActionCopied()).OnClick(func() {
+						uikit.ButtonRooms(buttonPlain, copyLabel, nil, false, locales.SettingsCLICopyPath(), locales.ActionCopied()).OnClick(func() {
 							if a.Act != nil {
 								a.Act.CopyText(fmt.Sprintf(`export PATH="%s:$PATH"`, k.pathDir))
 							}
@@ -1019,7 +1015,7 @@ func (a *App) cliSettingRow() {
 						btnLabel = locales.SettingsCLIReplace()
 					}
 
-					buttonRooms(
+					uikit.ButtonRooms(
 						btnKind, btnLabel, nil, k.busy,
 						locales.SettingsCLIInstall(),
 						locales.SettingsCLIInstalling(),
@@ -1174,7 +1170,7 @@ func (a *App) shareExtensionSettingRow() {
 						case k.state == shareext.StateEnabled:
 							btnLabel = locales.SettingsShareExtDisable()
 						}
-						buttonRooms(
+						uikit.ButtonRooms(
 							buttonPlain, btnLabel, nil, k.busy,
 							locales.SettingsShareExtEnable(),
 							locales.SettingsShareExtEnabling(),
@@ -1235,9 +1231,9 @@ func (a *App) aboutSettings() {
 	if commit := shortCommit(info.Commit); commit != "" {
 		ver += " (" + commit + ")"
 	}
-	settingsCard().Style(style.Gap(6)).Children(func() {
-		display("AMDL", 28)
-		mono(ver, 12).Style(style.TextColor(adaptiveInk.Muted))
+	uikit.SettingsCard().Style(style.Gap(6)).Children(func() {
+		uikit.Display("AMDL", 28)
+		uikit.Mono(ver, 12).Style(style.TextColor(adaptiveInk.Muted))
 		ui.Text(locales.AboutDesc()).Style(style.TextColor(adaptiveInk.Muted))
 		ui.Text(locales.AboutLicenses()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
 		ui.Text(locales.AboutFontLicense()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
@@ -1249,7 +1245,7 @@ func (a *App) aboutSettings() {
 			ui.Text(locales.AboutPlexFontLicense()).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
 		})
 		if a.hasLocalDataDir() {
-			metaText(locales.AboutDataDir(a.Dirs.Data), 11.5).Style(style.TextColor(adaptiveInk.Muted))
+			uikit.MetaText(locales.AboutDataDir(a.Dirs.Data), 11.5).Style(style.TextColor(adaptiveInk.Muted))
 		}
 		if a.hasWebConsoleURL() {
 			ui.Text(func() string {

@@ -3,16 +3,12 @@ package ui
 import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
-// A settings section can mix ordinary rows, a table or a custom editor.
-// Give them the same surface. Keep dividers inside the content inset.
-func settingsCard() ui.Element {
-	return card().Style(style.Radius(radiusTile), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line))
-}
-
 func settingsGroupCard(key string) ui.Element {
-	return settingsCard().Key(key).Style(style.Padding(4, padCard), style.Gap(0))
+	return uikit.SettingsCard().Key(key).Style(style.Padding(4, padCard), style.Gap(0))
 }
 
 func settingsGroup(key string, rows func()) {
@@ -68,14 +64,6 @@ func settingsHeading(title string) ui.Element {
 		style.SingleLine(true), style.Ellipsis("…"))
 }
 
-const (
-	settingsRowHeight     = 48
-	settingsHelpHeight    = 58
-	settingsChoiceWidth   = 192
-	settingsStackWidth    = 510
-	settingsWrapHelpWidth = 680
-)
-
 // The toolkit already dims disabled controls. Dim just their labels here
 // so tracks, thumbs and selected values stay legible.
 func settingsLabelOpacity(disabled func() bool) style.Attr {
@@ -85,13 +73,6 @@ func settingsLabelOpacity(disabled func() bool) style.Attr {
 		}
 		return 1
 	})
-}
-
-func phoneLayout() bool {
-	if c := ui.Current(); c != nil {
-		return layoutModeFor(c.Size().Get().Width) == LayoutPhone
-	}
-	return false
 }
 
 // currentSettingsWidth reports the active Settings content width when mounted
@@ -112,7 +93,7 @@ func currentSettingsWidth() float32 {
 	if w <= 0 {
 		return 0
 	}
-	if layoutModeFor(w) == LayoutPhone {
+	if uikit.LayoutModeFor(w) == LayoutPhone {
 		return max(0, w-2*mobileSettingsPadX)
 	}
 	return w
@@ -122,7 +103,7 @@ func currentSettingsWidth() float32 {
 // for side-by-side labels and wide trailing controls (phone, narrow tablet,
 // zoomed min desktop), stacking Title -> Help -> Control instead.
 func settingsRowStacked() bool {
-	if phoneLayout() {
+	if uikit.PhoneLayout() {
 		return true
 	}
 	w := currentSettingsWidth()
@@ -132,7 +113,7 @@ func settingsRowStacked() bool {
 // settingsHelpWraps reports when Settings help copy should wrap instead of
 // silently ellipsizing (narrow/tablet/compact desktop; 1280 stays single-line).
 func settingsHelpWraps() bool {
-	if phoneLayout() {
+	if uikit.PhoneLayout() {
 		return true
 	}
 	w := currentSettingsWidth()
@@ -263,7 +244,7 @@ func settingsSwitchDisabled(key string, on *ui.Signal[bool], title, help string,
 func settingsSwitchDynamic(key string, on *ui.Signal[bool], title string, help func() string, disabled func() bool) ui.Element {
 	var sw ui.Element
 	row := settingsRowInline(title, help, func() {
-		sw = toggle(key, on, title)
+		sw = uikit.Toggle(key, on, title)
 	})
 	if disabled != nil {
 		sw.Disabled(disabled).DimDisabled(false)
@@ -275,7 +256,7 @@ func settingsSwitchDynamic(key string, on *ui.Signal[bool], title string, help f
 // A bounded slide avoids a spring's fractional last step once the
 // surrounding form has finished expanding or collapsing.
 func settingsSegments(key string, selected *ui.Signal[int], labels []string) ui.Element {
-	track, _ := segmentedWithMotion(key, selected, labels, nil, nil, nil, controlSlide)
+	track, _ := uikit.SegmentedWithMotion(key, selected, labels, nil, nil, nil, uikit.ControlSlide)
 	return track
 }
 
@@ -362,12 +343,12 @@ func bindSelectA11yWith(trigger ui.Element, title string, openFn func() bool, cu
 				closeSeq = a.inputSeq
 				closedByTab = a.tabSeq > openTabSeq && a.lastInputKey == ui.KeyTab && a.lastInputMods&^ui.Shift == 0
 			}
-			markPopupClosing(c)
+			uikit.MarkPopupClosing(c)
 			if restoreFallback && !closedByTab && trigger.Valid() && !trigger.Focused() && c.FocusTakesText() && (ownInput == nil || !ownInput.Focused()) {
 				trigger.Focus(ui.FocusOptions{PreventScroll: true, FocusVisible: keyed, NoRing: !keyed})
 			}
 			c.Post(func() {
-				defer unmarkPopupClosing(c)
+				defer uikit.UnmarkPopupClosing(c)
 				if !restoreFallback || closedByTab {
 					return
 				}
@@ -403,7 +384,7 @@ func settingsSelectTrigger(key, title string, width float32, sel *ui.SelectParts
 	trigger := sel.Trigger.Key(key).Label(title).Style(
 		widthAttr,
 		style.Height(func() style.Length {
-			if phoneLayout() {
+			if uikit.PhoneLayout() {
 				return style.Px(40)
 			}
 			return style.Px(32)
@@ -417,7 +398,7 @@ func settingsSelectTrigger(key, title string, width float32, sel *ui.SelectParts
 			return adaptiveInk.Line2
 		}),
 		style.Align(style.Center), style.Justify(style.SpaceBetween),
-		stPointerCursor,
+		uikit.StPointerCursor,
 	)
 	bindSelectA11y(trigger, title, sel.Open, currentLabel)
 	trigger.Children(func() {
@@ -470,14 +451,14 @@ func settingsSelectRichOptions(key, title string, width float32, curSig *ui.Sign
 const settingsMenuInset = 6
 
 func settingsSelectItemHeight() style.Length {
-	if phoneLayout() {
+	if uikit.PhoneLayout() {
 		return style.Px(42)
 	}
 	return style.Px(30)
 }
 
 func settingsSelectItem(item ui.Element, label string, checked func() bool) {
-	styleSelectItem(item, label, checked)
+	uikit.StyleSelectItem(item, label, checked)
 	item.Style(style.Height(settingsSelectItemHeight))
 }
 
@@ -548,6 +529,6 @@ func settingsSelectPanel(panel ui.Element, width float32) {
 			}
 			return style.Of()
 		}),
-		popoverPanelFrame(radiusControl+settingsMenuInset),
+		uikit.PopoverPanelFrame(radiusControl+settingsMenuInset),
 	)
 }

@@ -8,6 +8,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
@@ -94,7 +95,7 @@ func (a *App) loadingState() {
 				})
 			})
 			ui.Row().Style(style.Padding(14, 18, 10, 18), style.Gap(10), style.Align(style.Center)).Children(func() {
-				display(locales.NavQueue(), 22)
+				uikit.Display(locales.NavQueue(), 22)
 				ui.DynamicOn(func() bool {
 					_ = a.sig.appRuntime.Get()
 					return a.Act.Starting()
@@ -103,7 +104,7 @@ func (a *App) loadingState() {
 					if starting {
 						text = locales.StateStartingBackend()
 					}
-					pill(pillWait, nil, text)
+					uikit.Pill(pillWait, nil, text)
 				})
 			})
 			for i := 0; i < 5; i++ {
@@ -239,9 +240,9 @@ func (a *App) emptyQueue(quiet bool) {
 			_ = a.sig.tab.Get()
 			return a.narrowTab()
 		}, func() {
-			display(locales.LibraryNothingHere(), 24)
+			uikit.Display(locales.LibraryNothingHere(), 24)
 		}, func() {
-			display(locales.StateNothingDownloading(), 24)
+			uikit.Display(locales.StateNothingDownloading(), 24)
 			signedOut := func() bool {
 				_ = a.sig.revServer.Get()
 				w := a.Store.Server.Wrapper
@@ -276,7 +277,7 @@ func (a *App) unreachable() bool {
 			if a.Act.Starting() {
 				text = locales.StateStartingBackend()
 			}
-			pill(pillWait, nil, text)
+			uikit.Pill(pillWait, nil, text)
 			if a.Settings.Mode == "" {
 				button(buttonPrimary, locales.StateSetUpAMDL(), nil).OnClick(func() {
 					a.OpenSetup("")

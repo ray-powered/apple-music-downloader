@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
@@ -120,38 +121,38 @@ func (a *App) warmQueueFaces(c *ui.Context) *atomic.Bool {
 		attrs := [...]s.Attr{
 			// Queue
 			s.Of(s.FontSize(12.5), s.FontWeight(650)),
-			stPillText,
-			displayStyle(heroTitle),
+			uikit.StPillText,
+			uikit.DisplayStyle(heroTitle),
 			s.FontSize(heroBy),
-			tagTextStyle(),
-			segmentLabel,
+			uikit.TagTextStyle(),
+			uikit.SegmentLabel,
 			s.FontSize(12),
 			s.Of(s.FontSize(12.5), s.FontWeight(500)),
-			displayStyle(22),
-			s.Of(displayStyle(52), s.FontFeatures("tnum")),
-			displayStyle(20),
+			uikit.DisplayStyle(22),
+			s.Of(uikit.DisplayStyle(52), s.FontFeatures("tnum")),
+			uikit.DisplayStyle(20),
 			displayTextStyle(20, true),
-			metaStyle(11),
-			stRowTitle,
+			uikit.MetaStyle(11),
+			uikit.StRowTitle,
 			// Album detail
-			displayStyle(36),
-			displayStyle(31),
+			uikit.DisplayStyle(36),
+			uikit.DisplayStyle(31),
 			displayTextStyle(31, true),
-			s.Of(metaStyle(22), s.FontWeight(600)),
-			metaStyle(12),
+			s.Of(uikit.MetaStyle(22), s.FontWeight(600)),
+			uikit.MetaStyle(12),
 			s.Of(s.FontSize(12), s.FontWeight(600), s.FontFeatures("tnum")),
 			s.Of(s.FontSize(heroArtist)),
-			s.Of(metaStyle(14)),
+			s.Of(uikit.MetaStyle(14)),
 			// Home / Search / Omnibox / Tile / Settings
 			s.Of(s.FontSize(22), s.FontWeight(500)),
 			s.Of(s.FontSize(13.5), s.FontWeight(500)),
 			s.Of(s.FontSize(13), s.FontWeight(600)),
 			s.Of(s.FontSize(13), s.FontWeight(500)),
-			displayStyle(18),
+			uikit.DisplayStyle(18),
 			displayTextStyle(18, true),
-			displayStyle(26),
+			uikit.DisplayStyle(26),
 			displayTextStyle(26, true),
-			displayStyle(30),
+			uikit.DisplayStyle(30),
 			s.Of(s.FontSize(15), s.FontWeight(650)),
 			s.Of(s.FontSize(16), s.FontWeight(650)),
 			s.Of(s.FontSize(11.5), s.FontWeight(600)),
@@ -326,12 +327,12 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 	single := func(size float32, weight s.Weight) s.Attr {
 		return s.Of(s.FontSize(size), s.FontWeight(weight), s.SingleLine(true))
 	}
-	heading := func(size float32) s.Attr { return s.Of(displayStyle(size), s.SingleLine(true)) }
+	heading := func(size float32) s.Attr { return s.Of(uikit.DisplayStyle(size), s.SingleLine(true)) }
 	page := single(13, 500)
 	card := s.Of(single(13, 600), s.Ellipsis("…"))
-	chip := s.Of(metaStyle(11), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"))
+	chip := s.Of(uikit.MetaStyle(11), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"))
 	unit := single(30*.44, 600)
-	foot := s.Of(stRowSub, s.FontFeatures("tnum"))
+	foot := s.Of(uikit.StRowSub, s.FontFeatures("tnum"))
 	var labels []pageLabel
 	if runtime.GOOS == "linux" {
 		// Warm Queue & Detail scaled fonts first (cairo_scaled_font_create for
@@ -339,22 +340,22 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		// an early click on Queue/Detail hits warm glyphs.
 		const swSeed = "0123456789 AaEeIiOoUu·/-队ア"
 		labels = append(labels,
-			pageLabel{swSeed, displayStyle(heroTitle), fg},
+			pageLabel{swSeed, uikit.DisplayStyle(heroTitle), fg},
 			pageLabel{swSeed, s.FontSize(heroBy), muted},
-			pageLabel{swSeed, stPillText, muted},
-			pageLabel{swSeed, stRowTitle, fg},
-			pageLabel{swSeed, stRowSub, muted},
-			pageLabel{"0123456789.", s.Of(displayStyle(52), s.FontFeatures("tnum")), fg},
-			pageLabel{"MBGBKB", displayStyle(20), fg},
-			pageLabel{"0123456789 ALACFLC/·:", metaStyle(11), muted},
-			pageLabel{swSeed, segmentLabel, fg},
+			pageLabel{swSeed, uikit.StPillText, muted},
+			pageLabel{swSeed, uikit.StRowTitle, fg},
+			pageLabel{swSeed, uikit.StRowSub, muted},
+			pageLabel{"0123456789.", s.Of(uikit.DisplayStyle(52), s.FontFeatures("tnum")), fg},
+			pageLabel{"MBGBKB", uikit.DisplayStyle(20), fg},
+			pageLabel{"0123456789 ALACFLC/·:", uikit.MetaStyle(11), muted},
+			pageLabel{swSeed, uikit.SegmentLabel, fg},
 			pageLabel{locales.ActionDetails() + " " + locales.NavQueue(), s.Of(s.FontSize(12.5), s.FontWeight(650)), fg},
 		)
 	}
 	labels = append(labels,
-		pageLabel{locales.NavLibrary(), displayStyle(22), fg},
+		pageLabel{locales.NavLibrary(), uikit.DisplayStyle(22), fg},
 		pageLabel{locales.NavQueue(), heading(22), fg},
-		pageLabel{locales.QueueTabAll(), segmentLabel, fg},
+		pageLabel{locales.QueueTabAll(), uikit.SegmentLabel, fg},
 		pageLabel{locales.QueueNewestFirst(), s.FontSize(12), muted},
 		pageLabel{locales.ActionClear(), single(12.5, 500), muted},
 		pageLabel{locales.NavSettings(), s.Of(s.FontSize(16), s.FontWeight(650)), fg},
@@ -363,13 +364,13 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		pageLabel{locales.StatusNeedsLook(), s.Of(heading(30), s.Ellipsis("…")), fg},
 		pageLabel{locales.StatusSignedOut(), s.Of(heading(30), s.Ellipsis("…")), fg},
 		pageLabel{locales.StatusLogInToDecrypt(), foot, muted},
-		pageLabel{locales.SettingsLogsNoErrors(), displayStyle(26), fg},
-		pageLabel{locales.ActivityFinished(), stPillText, muted},
-		pageLabel{locales.RecordStatusNotDownloaded(), stPillText, muted},
-		pageLabel{digits, s.Of(metaStyle(11), s.SingleLine(true)), muted},
+		pageLabel{locales.SettingsLogsNoErrors(), uikit.DisplayStyle(26), fg},
+		pageLabel{locales.ActivityFinished(), uikit.StPillText, muted},
+		pageLabel{locales.RecordStatusNotDownloaded(), uikit.StPillText, muted},
+		pageLabel{digits, s.Of(uikit.MetaStyle(11), s.SingleLine(true)), muted},
 		pageLabel{digits, chip, muted},
 		pageLabel{locales.StatusAllGood(), s.Of(heading(30), s.Ellipsis("…")), fg},
-		pageLabel{locales.StatusOff(), displayStyle(26), fg},
+		pageLabel{locales.StatusOff(), uikit.DisplayStyle(26), fg},
 		pageLabel{locales.StatusNoHooks(), s.Of(heading(26), s.Ellipsis("…")), fg},
 		pageLabel{locales.ActionDetails(), single(12.5, 650), fg},
 		pageLabel{digits, heading(30), fg},
@@ -408,13 +409,13 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 			case "account", "library_sync", "quality":
 				labels = append(labels, pageLabel{p.label(), heading(20), fg})
 				for _, f := range fieldsOf(p.id) {
-					labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), stRowSub, muted})
+					labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), uikit.StRowSub, muted})
 				}
 			case "files":
 				if c.Size().Peek().Height >= 950 || runtime.GOOS == "js" {
 					labels = append(labels, pageLabel{p.label(), heading(20), fg})
 					for _, f := range fieldsOf(p.id) {
-						labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), stRowSub, muted})
+						labels = append(labels, pageLabel{f.Label(), s.Of(s.FontSize(13), s.FontWeight(600)), fg}, pageLabel{f.Help(), uikit.StRowSub, muted})
 					}
 				}
 			default:
@@ -429,7 +430,7 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 	// Exercise Latin, Han and Kana fallback faces in the same idle slices.
 	labels = append(labels,
 		pageLabel{locales.SearchGroupAlbums() + " 曲アA", heading(20), fg},
-		pageLabel{locales.SearchGroupSongs(), segmentLabel, fg},
+		pageLabel{locales.SearchGroupSongs(), uikit.SegmentLabel, fg},
 		pageLabel{locales.BrowserFilesTitle() + " 存アA", single(13, 600), fg},
 		pageLabel{locales.SettingsNavRules() + " 規アA", heading(20), fg},
 		pageLabel{locales.PlayerSpatial() + " 音アA", deckSegLabelSty, deckWhite},
@@ -458,7 +459,7 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 	// Seed Player queue & lyric faces after Settings nav/first-screen labels
 	// so early Settings entry stays warm while Player resolves during idle.
 	labels = append(labels,
-		pageLabel{"0123456789:", monoStyle(17 * .8), deckMuted},
+		pageLabel{"0123456789:", uikit.MonoStyle(17 * .8), deckMuted},
 		pageLabel{"0A ア", single(17, 600), deckWhite},
 		pageLabel{locales.NavQueue() + " 0A", s.Of(s.FontSize(17*1.35), s.FontWeight(700), s.SingleLine(true)), deckWhite},
 		pageLabel{"0A", s.Of(s.FontSize(17*.84), s.SingleLine(true)), deckMuted},
@@ -491,26 +492,26 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		// or flight opening frames.
 		const seed = "0123456789 Aアあ"
 		labels = append(labels,
-			pageLabel{digits, displayStyle(heroTitle), fg},
+			pageLabel{digits, uikit.DisplayStyle(heroTitle), fg},
 			pageLabel{digits, s.FontSize(heroBy), muted},
-			pageLabel{digits, stPillText, muted},
-			pageLabel{seed, displayStyle(44), fg},
-			pageLabel{seed, displayStyle(36), fg},
-			pageLabel{seed, displayStyle(32), fg},
-			pageLabel{seed, displayStyle(31), fg},
-			pageLabel{seed, displayStyle(28), fg},
-			pageLabel{seed, s.Of(metaStyle(22), s.FontWeight(600)), fg},
+			pageLabel{digits, uikit.StPillText, muted},
+			pageLabel{seed, uikit.DisplayStyle(44), fg},
+			pageLabel{seed, uikit.DisplayStyle(36), fg},
+			pageLabel{seed, uikit.DisplayStyle(32), fg},
+			pageLabel{seed, uikit.DisplayStyle(31), fg},
+			pageLabel{seed, uikit.DisplayStyle(28), fg},
+			pageLabel{seed, s.Of(uikit.MetaStyle(22), s.FontWeight(600)), fg},
 			pageLabel{seed, s.Of(s.FontSize(heroArtist)), fg},
-			pageLabel{seed, s.Of(metaStyle(14)), muted},
-			pageLabel{seed, metaStyle(12), muted},
+			pageLabel{seed, s.Of(uikit.MetaStyle(14)), muted},
+			pageLabel{seed, uikit.MetaStyle(12), muted},
 			pageLabel{seed, s.Of(s.FontSize(14), s.FontWeight(650)), fg},
 			pageLabel{seed, s.Of(s.FontSize(15), s.FontWeight(650)), fg},
 			pageLabel{seed, s.Of(s.FontSize(12), s.FontWeight(600), s.FontFeatures("tnum")), fg},
 			pageLabel{seed, s.Of(s.FontSize(12), s.FontFeatures("tnum")), muted},
 			pageLabel{seed, s.Of(s.Font(MonoFont), s.FontSize(12)), muted},
 			pageLabel{seed, s.Of(s.Font(MonoFont), s.FontSize(11.5)), muted},
-			pageLabel{seed, stRowTitle, fg},
-			pageLabel{seed, stRowSub, muted},
+			pageLabel{seed, uikit.StRowTitle, fg},
+			pageLabel{seed, uikit.StRowSub, muted},
 		)
 	}
 	return labels
@@ -527,9 +528,9 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 	labels := make([]pageLabel, 0, 48)
 	for i, label := range []func(string) string{locales.QueueTabActive, locales.QueueTabDone, locales.QueueTabFailed} {
 		n := a.Store.QueueCount(store.TabActive + store.Tab(i))
-		labels = append(labels, pageLabel{label(strconv.Itoa(n)), segmentLabel, muted})
+		labels = append(labels, pageLabel{label(strconv.Itoa(n)), uikit.SegmentLabel, muted})
 		if n < 100 {
-			labels = append(labels, pageLabel{label(queueTabRoom(n)), segmentLabel, muted})
+			labels = append(labels, pageLabel{label(queueTabRoom(n)), uikit.SegmentLabel, muted})
 		}
 	}
 	if j := a.heroJob(); j != nil {
@@ -540,7 +541,7 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 		}
 		heroTitleText := a.heroDisplayName(j)
 		labels = append(labels, pageLabel{heroTitleText, displayStyleFor(heroTitleText, size), colors.title}, pageLabel{j.By(), s.Of(s.FontSize(heroBy), s.SingleLine(true), s.Ellipsis("…")), colors.meta})
-		tag := s.Of(tagTextStyle(), s.SingleLine(true))
+		tag := s.Of(uikit.TagTextStyle(), s.SingleLine(true))
 		if q := jobQuality(j); q != "" {
 			labels = append(labels, pageLabel{q, tag, colors.meta})
 		}
@@ -549,7 +550,7 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 		}
 		if j.FinishedAt != nil && j.Bytes() > 0 {
 			num, unit, _ := strings.Cut(format.Bytes(j.Bytes()), " ")
-			labels = append(labels, pageLabel{num, s.Of(displayStyle(52), s.LetterSpacing(-1.5), s.FontFeatures("tnum")), colors.title}, pageLabel{unit, s.Of(s.FontSize(20), s.FontWeight(700)), colors.meta})
+			labels = append(labels, pageLabel{num, s.Of(uikit.DisplayStyle(52), s.LetterSpacing(-1.5), s.FontFeatures("tnum")), colors.title}, pageLabel{unit, s.Of(s.FontSize(20), s.FontWeight(700)), colors.meta})
 		}
 		if size == heroTitle && len(j.Name()) <= 256 && runtime.GOOS != "windows" {
 			page := a.pageWidth()
@@ -557,9 +558,9 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 			labels = append(labels, pageLabel{j.Name(), displayStyleFor(j.Name(), d.titleFor(j.Name())), fg})
 		}
 		if j.FinishedAt != nil {
-			text, st := latestKicker(j), stLabelCJK
+			text, st := latestKicker(j), uikit.StLabelCJK
 			if !isCJK() {
-				text, st = strings.ToUpper(text), stLabelLatin
+				text, st = strings.ToUpper(text), uikit.StLabelLatin
 			}
 			labels = append(labels, pageLabel{text, st, colors.label})
 		}
@@ -576,14 +577,14 @@ func (a *App) queueLabels(c *ui.Context) []pageLabel {
 			name, sub = recordName(*r.Record), a.recordSub(r.Record)
 			if r.Record.TracksWanted > 0 {
 				count := strconv.Itoa(r.Record.TracksDone) + "/" + strconv.Itoa(r.Record.TracksWanted)
-				labels = append(labels, pageLabel{count, monoStyle(11), muted})
+				labels = append(labels, pageLabel{count, uikit.MonoStyle(11), muted})
 			}
 		case r.Run != nil:
 			name, sub = r.Run.Name(), a.jobSubtitle(r.Run)
 		default:
 			continue
 		}
-		labels = append(labels, pageLabel{name, stRowTitle, fg}, pageLabel{sub, stRowSub, muted})
+		labels = append(labels, pageLabel{name, uikit.StRowTitle, fg}, pageLabel{sub, uikit.StRowSub, muted})
 	}
 	return labels
 }

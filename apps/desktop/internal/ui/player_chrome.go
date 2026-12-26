@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -23,10 +24,10 @@ var deckGlassPopoverFrame = s.Of(
 // MyGo's dismissal keeps the entire surface intact while fading out.
 func (a *App) deckStreamPopover(trigger ui.Element, open *ui.Signal[bool], key string, placement ui.Placement, content func(), cardExtra ...s.Attr) {
 	ui.PopoverBase(trigger, open, func(panel ui.Element) {
-		panel.Style(a.fadeMotion(fadeEnter))
+		panel.Style(a.fadeMotion(uikit.FadeEnter))
 		card := ui.Column().Key(key).Style(
 			s.MaxWidth(func() s.Length { return s.Px(max(120, ui.Current().Size().Get().Width-24)) }),
-			deckGlassPopoverFrame, a.fadeMotion(fadeExit),
+			deckGlassPopoverFrame, a.fadeMotion(uikit.FadeExit),
 		)
 		if len(cardExtra) > 0 {
 			card.Style(cardExtra...)
@@ -136,7 +137,7 @@ func (a *App) deckStreamMoreHeader(key string, onBack func(), rowExtra ...s.Attr
 // animation while each stage supplies its anchor placement.
 func (a *App) slowBufferingNotice(key string, placement ...s.Attr) {
 	p := a.Player
-	slowReveal := a.deckReveal(p.slow, 220*time.Millisecond, revealEase)
+	slowReveal := a.deckReveal(p.slow, 220*time.Millisecond, uikit.RevealEase)
 	gone := func() bool { return !p.slow() && slowReveal() == 0 }
 	attrs := make([]s.Attr, 0, len(placement)+5)
 	attrs = append(attrs, placement...)

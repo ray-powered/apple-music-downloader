@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -324,7 +325,7 @@ func (a *App) wrapperConnectDialog() {
 
 			// Authoritative server host block: soft tonal surface without inner hard border
 			// or nested icon box (U-01/U-02); host is primary, optional name is secondary hint.
-			insetWell("wrapper-connect-target",
+			uikit.InsetWell("wrapper-connect-target",
 				style.Width(style.Fill),
 				style.Padding(12, 14),
 				style.Gap(12),
@@ -345,7 +346,7 @@ func (a *App) wrapperConnectDialog() {
 							)
 						}
 					})
-					mono(sn.server, 11.5).Style(
+					uikit.Mono(sn.server, 11.5).Style(
 						style.TextColor(adaptiveInk.Muted),
 						style.SingleLine(true), style.Ellipsis("…"),
 					).Tooltip(sn.server)
@@ -357,7 +358,7 @@ func (a *App) wrapperConnectDialog() {
 				if strings.EqualFold(sn.existingHost, sn.host) {
 					warnText = locales.WrapperConnectUpdateWarning(sn.existingHost)
 				}
-				inlineBanner("wrapper-connect-replace", bannerWarn,
+				uikit.InlineBanner("wrapper-connect-replace", bannerWarn,
 					style.Padding(9, 12), style.Align(style.Start),
 				).Children(func() {
 					ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true), style.Margin(2, 0, 0, 0))
@@ -391,7 +392,7 @@ func (a *App) wrapperConnectDialog() {
 				if sn.busy {
 					verb = locales.WrapperConnectConnecting()
 				}
-				buttonRooms(buttonPrimary, verb, nil, sn.busy || !sn.backendReady || sn.ticketBurned,
+				uikit.ButtonRooms(buttonPrimary, verb, nil, sn.busy || !sn.backendReady || sn.ticketBurned,
 					locales.WrapperConnectAction(), locales.WrapperConnectConnecting(),
 				).Key("wrapper-connect-confirm").OnClick(func() {
 					a.confirmWrapperConnect()

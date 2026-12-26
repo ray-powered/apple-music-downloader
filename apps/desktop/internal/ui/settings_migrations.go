@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/region"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -194,7 +195,7 @@ func (a *App) migrationWrapperRow() {
 			default:
 				bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, icPerson
 			}
-			iconWell(36, bg).Children(func() {
+			uikit.IconWell(36, bg).Children(func() {
 				if ic == nil {
 					ui.Spinner().Style(style.FontSize(16), style.TextColor(adaptiveInk.Accent))
 				} else {
@@ -227,7 +228,7 @@ func (a *App) migrationWrapperRow() {
 				_ = a.sig.revServer.Get()
 				return locales.MigrationWrapperImported(a.set.wrapperImport.label)
 			}).Style(
-				metaStyle(12), style.FontWeight(600),
+				uikit.MetaStyle(12), style.FontWeight(600),
 				style.SingleLine(true), style.NoShrink(true),
 				style.TextColor(adaptiveInk.OK),
 			)
@@ -242,7 +243,7 @@ func (a *App) migrationWrapperRow() {
 			if busy {
 				lbl, room = room, lbl
 			}
-			buttonRoom(buttonPlain, lbl, room, nil, busy).Key("settings-migration-wrapper-btn").Style(style.NoShrink(true)).OnClick(func() {
+			uikit.ButtonRoom(buttonPlain, lbl, room, nil, busy).Key("settings-migration-wrapper-btn").Style(style.NoShrink(true)).OnClick(func() {
 				a.startWrapperDirImport()
 			})
 		})
@@ -311,7 +312,7 @@ func (a *App) migrationSettingsRow(toolID string) {
 			default:
 				bg, fg, ic = adaptiveInk.AccentSoft, adaptiveInk.Accent, idleIcon
 			}
-			iconWell(36, bg).Children(func() {
+			uikit.IconWell(36, bg).Children(func() {
 				if ic == nil {
 					ui.Spinner().Style(style.FontSize(16), style.TextColor(adaptiveInk.Accent))
 				} else {
@@ -351,7 +352,7 @@ func (a *App) migrationSettingsRow(toolID string) {
 				_ = a.sig.revServer.Get()
 				return a.toolStatText(toolID)
 			}).Style(
-				metaStyle(12), style.FontWeight(600),
+				uikit.MetaStyle(12), style.FontWeight(600),
 				style.SingleLine(true), style.NoShrink(true),
 				style.TextColor(func() style.Color {
 					_ = a.sig.revServer.Get()
@@ -371,7 +372,7 @@ func (a *App) migrationSettingsRow(toolID string) {
 				lbl, room = room, lbl
 			}
 			retKey := "settings-migration-" + toolID
-			btn := buttonRoom(buttonPlain, lbl, room, nil, false).Style(style.NoShrink(true))
+			btn := uikit.ButtonRoom(buttonPlain, lbl, room, nil, false).Style(style.NoShrink(true))
 			a.bindReturnFocus(retKey, btn)
 			btn.OnClick(func() {
 				a.rememberSetupReturn(retKey, btn.FocusVisible())

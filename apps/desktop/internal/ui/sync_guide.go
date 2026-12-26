@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -257,7 +258,7 @@ func (a *App) syncGuideDialog() {
 					return
 				}
 				ui.Column().Style(style.Gap(8)).Children(func() {
-					label(locales.SyncGuideAccountsLabel())
+					uikit.Label(locales.SyncGuideAccountsLabel())
 					ui.Column().Key("sync-guide-accounts").Style(
 						style.BorderWidth(1, 0, 1, 0), style.BorderColor(adaptiveInk.Line),
 					).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
@@ -274,7 +275,7 @@ func (a *App) syncGuideDialog() {
 								}, func() {
 									ui.Text(locales.SyncGuideHasAnchorBadge()).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(adaptiveInk.Warn), style.SingleLine(true), style.NoShrink(true))
 								})
-								toggle("guide-toggle-"+acc.ID, accSig, name).Style(style.NoShrink(true)).OnChange(func() {
+								uikit.Toggle("guide-toggle-"+acc.ID, accSig, name).Style(style.NoShrink(true)).OnChange(func() {
 									g.selected[acc.ID] = accSig.Peek()
 									selTick.Set(selTick.Peek() + 1)
 								})
@@ -293,7 +294,7 @@ func (a *App) syncGuideDialog() {
 						ui.Text(locales.SyncGuideAlsoEnableMaster()).Style(style.FontSize(13), style.FontWeight(600))
 						ui.Text(locales.SyncGuideAlsoEnableMasterHelp()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.4))
 					})
-					toggle("sync-guide-master", alsoMasterSig, locales.SyncGuideAlsoEnableMaster()).Style(style.NoShrink(true))
+					uikit.Toggle("sync-guide-master", alsoMasterSig, locales.SyncGuideAlsoEnableMaster()).Style(style.NoShrink(true))
 				})
 			})
 
@@ -310,16 +311,16 @@ func (a *App) syncGuideDialog() {
 					}),
 					a.revealMotion(),
 				).Children(func() {
-					label(locales.SyncGuideStaleTitle())
+					uikit.Label(locales.SyncGuideStaleTitle())
 					ui.DynamicOn(a.isPhone, func(phone bool) {
 						renderSeg := func() {
-							segmented("sync-guide-start", startModeSig, []string{
+							uikit.Segmented("sync-guide-start", startModeSig, []string{
 								locales.SyncGuideStartFresh(),
 								locales.SyncGuideContinueOld(),
 							}, nil)
 						}
 						if phone {
-							scrollXStrip("sync-guide-start-scroll", renderSeg).Style(style.Width(style.Fill))
+							uikit.ScrollXStrip("sync-guide-start-scroll", renderSeg).Style(style.Width(style.Fill))
 							return
 						}
 						ui.Row().Children(renderSeg)

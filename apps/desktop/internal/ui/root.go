@@ -2,13 +2,13 @@ package ui
 
 import (
 	"runtime"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -32,26 +32,6 @@ func (a *App) WatchChrome(fn func()) {
 	})
 }
 
-var appsByContext sync.Map // map[*ui.Context]*App
-
-func bindWindowApp(c *ui.Context, a *App) {
-	if c == nil || a == nil {
-		return
-	}
-	appsByContext.Store(c, a)
-	ui.OnCleanup(func() {
-		appsByContext.Delete(c)
-	})
-}
-
-// windowApp resolves the main window for shared controls. Standalone
-// widgets and secondary panels need not have an App.
-func windowApp(c *ui.Context) *App {
-	v, _ := appsByContext.Load(c)
-	a, _ := v.(*App)
-	return a
-}
-
 // View builds the main window.
 func (a *App) View() {
 	a.ensureSignals()
@@ -60,7 +40,7 @@ func (a *App) View() {
 	}
 	c := ui.Current()
 	a.attachCtx(c)
-	bindWindowApp(c, a)
+	uikit.BindWindowApp(c, a)
 	widgets.BindMotionScaler(c, a.tune.slowed)
 	a.syncTextsLocale()
 	winSize := c.Size()

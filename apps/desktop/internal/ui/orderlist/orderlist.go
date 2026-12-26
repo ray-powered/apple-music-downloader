@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	uitheme "amdl/apps/desktop/internal/ui/theme"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -332,7 +333,7 @@ func Render[T ~string](cfg Config[T]) {
 
 	boxH := ui.AnimateTo(func() float32 { return blocks().height() }, OrderMotion)
 	box := ui.Box().Key(cfg.BoxKey).Ref(&d.Box).FocusGroup(ui.Vertical).Style(
-		s.Height(func() s.Length { return s.Px(SnapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
+		s.Height(func() s.Length { return s.Px(uikit.SnapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
 	)
 
 	// Unused items have no persisted order, so keep the unused block in its

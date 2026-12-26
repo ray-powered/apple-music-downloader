@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -32,7 +33,7 @@ func TestTagSpanMatchesTagTextFont(t *testing.T) {
 			setTestLocale(t, tc.locale)
 			var got ui.Span
 			tt := stillTester(func() {
-				got = tagSpan("ALAC 24/96")
+				got = uikit.TagSpan("ALAC 24/96")
 			}, 120, 40)
 			defer tt.Close()
 			defer tt.SetLocale("")
@@ -44,12 +45,12 @@ func TestTagSpanMatchesTagTextFont(t *testing.T) {
 			}
 			// Verify the base-style shaping path actually propagates "tnum" into
 			// text.Params.Style (ui.Span.Style drops FontFeatures in MyGo).
-			l := ui.ShapeRichText([]ui.Span{{Text: "ALAC 16/44.1"}}, tagTextStyle(), 0)
+			l := ui.ShapeRichText([]ui.Span{{Text: "ALAC 16/44.1"}}, uikit.TagTextStyle(), 0)
 			if l.Params.Style.Features != "tnum" || l.Params.Spans != "" {
 				t.Fatalf("locale %q: shaped tag layout Features=%q Spans=%q, want Features=\"tnum\" Spans=\"\"",
 					tc.locale, l.Params.Style.Features, l.Params.Spans)
 			}
-			if gotW := tagTextWidth("ALAC 16/44.1"); gotW != l.Width {
+			if gotW := uikit.TagTextWidth("ALAC 16/44.1"); gotW != l.Width {
 				t.Fatalf("locale %q: tagTextWidth = %.2f, want %.2f", tc.locale, gotW, l.Width)
 			}
 		})

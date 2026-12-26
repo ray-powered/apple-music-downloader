@@ -1,8 +1,11 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
+
+	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 func (a *App) lyricsSwitch(f *configField, format, title string) {
@@ -11,7 +14,7 @@ func (a *App) lyricsSwitch(f *configField, format, title string) {
 	}
 	on := ui.NewSignal(ui.Untrack(read))
 	ui.Watch(read, func(v, _ bool) { on.Set(v) })
-	toggle(f.key+format, on, title).Disabled(a.controlOff(f)).OnChange(func() {
+	uikit.Toggle(f.key+format, on, title).Disabled(a.controlOff(f)).OnChange(func() {
 		next := f.withOption(strs(a.Store.Config.Value(f.key)), format, on.Peek())
 		a.Store.SetConfig(f.key, next)
 		a.Sync()

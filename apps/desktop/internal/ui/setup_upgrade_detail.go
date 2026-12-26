@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -240,11 +241,11 @@ func upgradePipelineHeaderWithAction(showIcon bool, kicker, title, subtitle stri
 		}
 		if right != nil {
 			ui.Row().Style(style.Width(style.Fill), style.Gap(12), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
-				display(title, 25).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				uikit.Display(title, 25).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				right()
 			})
 		} else {
-			display(title, 25)
+			uikit.Display(title, 25)
 		}
 		if subtitle != "" {
 			ui.Text(subtitle).Style(style.FontSize(13.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.55))
@@ -330,7 +331,7 @@ func upgradeAiryFactListCompact(facts []upgradeAiryFact, gap, padY float32) {
 				bg, fg = adaptiveInk.AccentSoft, adaptiveInk.Accent
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Gap(16), style.Align(style.Start)).Children(func() {
-				iconWell(34, bg, style.Margin(1, 0, 0, 0)).Children(func() {
+				uikit.IconWell(34, bg, style.Margin(1, 0, 0, 0)).Children(func() {
 					ui.Icon(fact.Icon).Style(style.FontSize(16), style.TextColor(fg))
 				})
 				colGap := float32(3)
@@ -385,7 +386,7 @@ func upgradeFlowNode(iconEl func(), text string, bg, fg, border style.Color, fad
 	attrs := []style.Attr{
 		style.Height(34), style.Radius(radiusControl),
 		style.Dynamic(func() style.Attr {
-			if layoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
 				return style.Of(style.Padding(0, 9), style.Gap(6))
 			}
 			return style.Of(style.Padding(0, 12), style.Gap(8))
@@ -423,7 +424,7 @@ func upgradeAiryArchCompare() {
 			ui.Row().Style(
 				style.Width(style.Fill), style.Align(style.Center),
 				style.Dynamic(func() style.Attr {
-					if layoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
 						return style.Of(style.Wrap(true), style.GapX(4), style.GapY(8))
 					}
 					return style.Gap(8)
@@ -458,7 +459,7 @@ func upgradeAiryArchCompare() {
 			ui.Row().Style(
 				style.Width(style.Fill), style.Align(style.Center),
 				style.Dynamic(func() style.Attr {
-					if layoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
 						return style.Of(style.Wrap(true), style.GapX(6), style.GapY(8))
 					}
 					return style.Gap(10)
@@ -570,7 +571,7 @@ func (a *App) upgradePipelineFooter(
 	}
 	renderPrimary := func(padX float32) {
 		if primaryLabel != "" {
-			b := buttonRooms(buttonPrimary, primaryLabel, nil, primaryDisabled, primaryRooms...).Style(
+			b := uikit.ButtonRooms(buttonPrimary, primaryLabel, nil, primaryDisabled, primaryRooms...).Style(
 				style.Height(38), style.Padding(0, padX), style.Radius(radiusControl), style.NoShrink(true),
 			)
 			if onPrimary != nil {
@@ -866,7 +867,7 @@ func upgradeWelcomeALACFlowDiagram() {
 	ui.Row().Key("welcome-alac-flow-diagram").Style(
 		style.Width(style.Fill), style.Align(style.Center),
 		style.Dynamic(func() style.Attr {
-			if layoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+			if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
 				return style.Of(style.Wrap(true), style.GapX(4), style.GapY(8))
 			}
 			return style.Gap(6)

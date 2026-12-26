@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -1102,7 +1103,7 @@ func TestSettingsNavEdgeFadeAndTailCue(t *testing.T) {
 				topBand, botBand := navBands(t, tt)
 				botDiff := fadeDiff(t, a, tt, botBand)
 				topDiff := fadeDiff(t, a, tt, topBand)
-				_, wantBot := scrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom)
+				_, wantBot := uikit.ScrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom)
 				if topDiff != 0 {
 					t.Errorf("player=%t 800DIP initial top band faded %d px (want 0)", withPlayer, topDiff)
 				}
@@ -1119,7 +1120,7 @@ func TestSettingsNavEdgeFadeAndTailCue(t *testing.T) {
 					tt.Resize(1280, 660)
 					tt.Advance(200 * time.Millisecond)
 					topBand, botBand = navBands(t, tt)
-					_, overflowBot := scrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom)
+					_, overflowBot := uikit.ScrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom)
 					if overflowBot <= 0 {
 						t.Fatalf("player=%t 660DIP nav did not overflow (maxY=%g)", withPlayer, navSt.MaxY())
 					}
@@ -1169,7 +1170,7 @@ func TestSettingsNavEdgeFadeAndTailCue(t *testing.T) {
 					tt.Resize(1280, 1040)
 					tt.Advance(200 * time.Millisecond)
 					topBand, botBand = navBands(t, tt)
-					if _, shortBot := scrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom); shortBot > 0 {
+					if _, shortBot := uikit.ScrollEdgeBands(navSt.Y(), navSt.MaxY(), navPadTop, navPadBottom); shortBot > 0 {
 						t.Fatalf("player=%t 1040DIP nav unexpectedly overflowed (maxY=%g)", withPlayer, navSt.MaxY())
 					}
 					if d := fadeDiff(t, a, tt, topBand); d != 0 {

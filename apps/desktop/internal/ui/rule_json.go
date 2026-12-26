@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/outputrule"
 )
@@ -84,11 +85,11 @@ func (a *App) ruleShareMenu(m *ui.Menu, id string) {
 }
 
 func (a *App) ruleModeButtons(d *ruleSheet) {
-	mode := ui.NewSignal(pick(d.jsonMode, 1, 0))
-	control, _ := segmented("rule-mode", mode, []string{locales.RuleVisual(), "JSON"}, nil)
+	mode := ui.NewSignal(uikit.Pick(d.jsonMode, 1, 0))
+	control, _ := uikit.Segmented("rule-mode", mode, []string{locales.RuleVisual(), "JSON"}, nil)
 	control.OnChange(func() {
 		if d.busy {
-			mode.Set(pick(d.jsonMode, 1, 0))
+			mode.Set(uikit.Pick(d.jsonMode, 1, 0))
 			return
 		}
 		if mode.Peek() == 1 {
@@ -126,11 +127,11 @@ func (a *App) ruleModeButtons(d *ruleSheet) {
 }
 
 func (a *App) ruleJSONEditor(d *ruleSheet) {
-	box := editorBox("rule-json-editor", style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0), style.Padding(10))
+	box := uikit.EditorBox("rule-json-editor", style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0), style.Padding(10))
 	var in *ui.TextAreaElement
 	box.Children(func() {
 		in = ui.TextAreaBase(d.text).Placeholder(locales.RulePasteJSON()).OnChange(func() { a.ruleFormChanged(d) })
-		in.Key("rule-json-text").Label(locales.RulePasteJSON()).FocusRing(false).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Font(MonoFont), style.FontSize(12), stTextCursor)
+		in.Key("rule-json-text").Label(locales.RulePasteJSON()).FocusRing(false).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Font(MonoFont), style.FontSize(12), uikit.StTextCursor)
 		if d.focusFirst {
 			d.focusFirst = false
 			in.AutoFocus(ui.FocusOptions{PreventScroll: true})
@@ -142,7 +143,7 @@ func (a *App) ruleJSONEditor(d *ruleSheet) {
 			})
 		}
 	})
-	bindInputFocusFrame(box, in.Element, radiusControl, editorFrameHitSlop, in.Focused)
+	uikit.BindInputFocusFrame(box, in.Element, radiusControl, editorFrameHitSlop, in.Focused)
 }
 
 type ruleCheckSummary struct {
@@ -303,7 +304,7 @@ func summarizeRuleCheckWithFields(r outputrule.TextCheckResult, err error, rawJS
 		if total == 0 {
 			return ruleCheckSummary{status: locales.RuleBundleValidOnly(ruleCount)}, nil
 		}
-		label := pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
+		label := uikit.Pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
 		return ruleCheckSummary{
 			status: fmt.Sprintf("%s · %s · %d/%d", locales.RuleBundleCount(ruleCount), label, passed, total),
 			detail: strings.TrimSpace(r.ErrorText()),
@@ -320,7 +321,7 @@ func summarizeRuleCheckWithFields(r outputrule.TextCheckResult, err error, rawJS
 			passed++
 		}
 	}
-	label := pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
+	label := uikit.Pick(r.Verified, locales.RuleTestsPassed(), locales.RuleTestsFailed())
 	return ruleCheckSummary{status: fmt.Sprintf("%s · %d/%d", label, passed, total), detail: strings.TrimSpace(r.ErrorText()), failed: !r.Verified}, nil
 }
 

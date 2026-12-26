@@ -68,7 +68,6 @@ const sidebarFits = uitheme.SidebarFits
 const sidebarSlide = uitheme.SidebarSlide
 
 func isCJK() bool                                        { return uitheme.IsCJK() }
-func hasCJK(s string) bool                               { return uitheme.HasCJK(s) }
 func displayTextStyle(size float32, cjk bool) style.Attr { return uitheme.DisplayTextStyle(size, cjk) }
 func displayStyleFor(s string, size float32) style.Attr  { return uitheme.DisplayStyleFor(s, size) }
 
@@ -150,6 +149,5 @@ func ptrFloat32(v float32) *float32  { return uitheme.PtrFloat32(v) }
 const scrollThumb = uitheme.ScrollThumb
 const scrollGutter = uitheme.ScrollGutter
 const scrollFade = uitheme.ScrollFade
-const scrollFadeRamp = uitheme.ScrollFadeRamp
 const scrollHold = uitheme.ScrollHold
 const scrollFadeOut = uitheme.ScrollFadeOut

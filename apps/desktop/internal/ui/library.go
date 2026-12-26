@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -132,7 +133,7 @@ func (a *App) libraryScreen(_ bool) {
 		}
 		return style.Of(style.Padding(14, 18, 10, 18), style.GapX(12), style.GapY(8))
 	}), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true)).Children(func() {
-		display(locales.NavLibrary(), 22).Style(style.SingleLine(true), style.NoShrink(true))
+		uikit.Display(locales.NavLibrary(), 22).Style(style.SingleLine(true), style.NoShrink(true))
 		ui.Row().Style(style.Align(style.Center), style.Wrap(true), style.NoShrink(true), style.MaxWidth(style.Percent(100)), style.Dynamic(func() style.Attr {
 			if a.isPhone() {
 				return style.Of(style.GapX(8), style.GapY(8))

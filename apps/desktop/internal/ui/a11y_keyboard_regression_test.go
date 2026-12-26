@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -1252,7 +1253,7 @@ func TestA11yStaleTabDoesNotReFocusOffscreenInputOnEsc(t *testing.T) {
 	view := func() {
 		a.ensureSignals()
 		c := ui.Current()
-		bindWindowApp(c, a)
+		uikit.BindWindowApp(c, a)
 		root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 		a.rootEl = root
 		root.ObserveInput(a.observeUserInput)
@@ -1507,7 +1508,7 @@ func TestA11yProgrammaticSelectEscSameFrameTypingDoesNotEditOffscreenInput(t *te
 	view := func() {
 		a.ensureSignals()
 		c := ui.Current()
-		bindWindowApp(c, a)
+		uikit.BindWindowApp(c, a)
 		root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 		a.rootEl = root
 		root.ObserveInput(a.observeUserInput)
@@ -1600,7 +1601,7 @@ func TestA11yProgrammaticSelectTabAdvancesFromTriggerWithoutScrollJump(t *testin
 	view := func() {
 		a.ensureSignals()
 		c := ui.Current()
-		bindWindowApp(c, a)
+		uikit.BindWindowApp(c, a)
 		root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 		a.rootEl = root
 		root.ObserveInput(a.observeUserInput)

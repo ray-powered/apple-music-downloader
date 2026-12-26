@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -27,7 +28,7 @@ func (a *App) libraryPlayButton(label string) ui.Element {
 			}
 			return s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
 		}),
-		ui.Animate(&ui.Transition{Animation: ctxSlowed(ui.Current(), ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut}), Opacity: true}),
+		ui.Animate(&ui.Transition{Animation: uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut}), Opacity: true}),
 	)
 }
 

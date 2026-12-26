@@ -2,60 +2,15 @@ package ui
 
 import (
 	"math"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 )
-
-// In-flow banners, progress strips, and inline notices expand and collapse
-// smoothly along their parent's main axis via MyGo's native Collapse track so
-// sibling content beneath glides into place instead of snapping.
-const (
-	revealInDuration  = 240 * time.Millisecond
-	revealOutDuration = 220 * time.Millisecond
-)
-
-var (
-	// Standard ease (0.25, 0.1, 0.25, 1) avoids the aggressive first-frame jump of
-	// steep ease-out curves while settling softly without overshoot.
-	revealEase = ui.CubicBezier(0.25, 0.1, 0.25, 1)
-	revealGone = style.Of(style.Opacity(0), style.Collapse(true))
-
-	revealPhases     = style.Of(style.Enter(revealGone), style.Exit(revealGone))
-	revealTransition = inlineTransition(revealEase)
-	// Several dependent controls can open together. Keep enough velocity at
-	// the end for the rows below to settle without a pause on the last pixel.
-	settingsRevealEase       = ui.CubicBezier(0.25, 0.1, 0.55, 0.92)
-	settingsRevealTransition = inlineTransition(settingsRevealEase)
-	drawerHeightAnim         = ui.Animation{Duration: revealOutDuration, Ease: revealEase}
-	drawerFadeAnim           = ui.Animation{Duration: revealOutDuration, Ease: revealEase}
-
-	fadeEnter = style.Enter(style.Opacity(0))
-	fadeExit  = style.Exit(style.Opacity(0))
-	fadeBoth  = style.Of(fadeEnter, fadeExit)
-
-	playerTitleTransition = ui.Transition{
-		Animation:    ui.Animation{Duration: 180 * time.Millisecond, Ease: revealEase},
-		Opacity:      true,
-		ExitDuration: 120 * time.Millisecond,
-		ExitEase:     ui.EaseOut,
-	}
-)
-
-func inlineTransition(ease ui.Easing) ui.Transition {
-	return ui.Transition{
-		Animation:    ui.Animation{Duration: revealInDuration, Ease: ease},
-		Opacity:      true,
-		ExitDuration: revealOutDuration,
-		ExitEase:     ease,
-	}
-}
 
 func (a *App) settingsReveal() style.Attr {
-	return a.presenceMotion(revealPhases, &settingsRevealTransition)
+	return a.presenceMotion(uikit.RevealPhases, &uikit.SettingsRevealTransition)
 }
 
 // revealMotion returns style attributes that smoothly expand and collapse an
@@ -63,24 +18,24 @@ func (a *App) settingsReveal() style.Attr {
 // borders and backgrounds retire with the layout space. Under ReduceMotion or
 // PageMotion=false (unit tests), changes apply immediately with zero ghosts.
 func (a *App) revealMotion() style.Attr {
-	return a.presenceMotion(revealPhases, &revealTransition)
+	return a.presenceMotion(uikit.RevealPhases, &uikit.RevealTransition)
 }
 
 // fadePresence returns style attributes that softly fade an auxiliary label
 // or status hint in and out without shifting surrounding layout.
 func (a *App) fadePresence() style.Attr {
-	return a.fadeMotion(fadeBoth)
+	return a.fadeMotion(uikit.FadeBoth)
 }
 
 // playerTitleFade fades the window-level title-bar mini player cleanly in
 // place as the sidebar opens or closes: exiting briskly before the sidebar
 // finishes sliding in and entering smoothly once it closes.
 func (a *App) playerTitleFade() style.Attr {
-	return a.presenceMotion(fadeBoth, &playerTitleTransition)
+	return a.presenceMotion(uikit.FadeBoth, &uikit.PlayerTitleTransition)
 }
 
 func (a *App) fadeMotion(phases style.Attr) style.Attr {
-	return a.presenceMotion(phases, &revealTransition)
+	return a.presenceMotion(phases, &uikit.RevealTransition)
 }
 
 func (a *App) presenceMotion(phases style.Attr, tr *ui.Transition) style.Attr {
@@ -173,7 +128,7 @@ func (a *App) revealDrawer(key string, isOpen func() bool, heightCfg, fadeCfg ui
 						}
 						return style.Px(0)
 					}
-					return style.Px(orderlist.SnapAnimatedHeight(c, max(0, h), heightAnim.Target()))
+					return style.Px(uikit.SnapAnimatedHeight(c, max(0, h), heightAnim.Target()))
 				}),
 			)
 		clip.Children(func() {
@@ -210,20 +165,4 @@ func (a *App) revealDrawer(key string, isOpen func() bool, heightCfg, fadeCfg ui
 			})
 		})
 	})
-}
-
-// snapAnimatedOffset aligns a signed translation offset to whole physical
-// pixels so gliding sibling rows advance in pixel lockstep without sub-pixel
-// shimmer or tail-pause 1px snaps.
-func snapAnimatedOffset(c *ui.Context, current float32) float32 {
-	if current == 0 {
-		return 0
-	}
-	px := float32(1)
-	if c != nil {
-		if s := c.Scale().Get() * c.Zoom(); s > 0 {
-			px = s
-		}
-	}
-	return float32(math.Round(float64(current*px))) / px
 }

@@ -10,6 +10,7 @@ import (
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
@@ -185,7 +186,7 @@ func (a *App) accountList(canToggleAdd func() bool) {
 		return (f.adding && w.LoginSupported) || l.LoginID != ""
 	}
 
-	settingsCard().Key("account-list").Style(style.Padding(4, 0), style.Gap(0)).Children(func() {
+	uikit.SettingsCard().Key("account-list").Style(style.Padding(4, 0), style.Gap(0)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(0, padCard)).Children(func() {
 			ui.Column().Key("account-rows").Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
 				ui.Row().Key("account-head").Style(style.Height(44), style.Gap(12), style.Align(style.Center)).Children(func() {
@@ -194,12 +195,12 @@ func (a *App) accountList(canToggleAdd func() bool) {
 						cancelLbl := locales.AccountCancelSignIn()
 						ui.DynamicOn(isAdding, func(adding bool) {
 							if adding {
-								buttonRoom(buttonPlain, cancelLbl, addLbl, icCross, false).OnClick(func() {
+								uikit.ButtonRoom(buttonPlain, cancelLbl, addLbl, icCross, false).OnClick(func() {
 									a.cancelAccountAdd()
 								})
 								return
 							}
-							buttonRoom(buttonPlain, addLbl, cancelLbl, icPlus, false).OnClick(func() {
+							uikit.ButtonRoom(buttonPlain, addLbl, cancelLbl, icPlus, false).OnClick(func() {
 								a.openAccountLogin("", false)
 							})
 						})
@@ -260,8 +261,8 @@ func (a *App) accountList(canToggleAdd func() bool) {
 				})
 			})
 		})
-		accountHeightAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: settingsRevealEase}
-		accountFadeAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: revealEase}
+		accountHeightAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.SettingsRevealEase}
+		accountFadeAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.RevealEase}
 		a.revealDrawer("account-inline-login", inlineOpen, accountHeightAnim, accountFadeAnim, style.Padding(0, padCard), func(openProg func() float32) {
 			// Own the top hairline inside the clipped drawer so it fades
 			// smoothly with openProg rather than lingering at full
@@ -393,13 +394,13 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				}),
 			)
 			ui.Show(isDefaultMemo.Get, func() {
-				chip(locales.AccountDefault(), adaptiveInk.Accent).Style(style.NoShrink(true), style.Background(adaptiveInk.AccentSoft))
+				uikit.Chip(locales.AccountDefault(), adaptiveInk.Accent).Style(style.NoShrink(true), style.Background(adaptiveInk.AccentSoft))
 			})
 			ui.Show(disabledBadgeMemo.Get, func() {
-				chip(locales.AccountStatusDisabled(), adaptiveInk.Faint).Style(style.NoShrink(true), style.Background(adaptiveInk.Wash))
+				uikit.Chip(locales.AccountStatusDisabled(), adaptiveInk.Faint).Style(style.NoShrink(true), style.Background(adaptiveInk.Wash))
 			})
 			ui.Show(lockedMemo.Get, func() {
-				chip(locales.AccountStatusLocked(), adaptiveInk.Warn).Style(style.NoShrink(true))
+				uikit.Chip(locales.AccountStatusLocked(), adaptiveInk.Warn).Style(style.NoShrink(true))
 			})
 			ui.Show(func() bool {
 				_ = a.sig.appRuntime.Get()
@@ -447,7 +448,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 				default:
 					label, color = locales.AccountSubInactive(), adaptiveInk.Warn
 				}
-				c := chip(label, color).Style(style.NoShrink(true))
+				c := uikit.Chip(label, color).Style(style.NoShrink(true))
 				if sub.expNano != 0 {
 					c.Tooltip(locales.AccountSubExpiresTip(time.Unix(0, sub.expNano).Local().Format("2006-01-02")))
 				}
@@ -487,7 +488,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 	})
 	renderSyncToggle := func() {
 		syncOff := func() bool { return subDisabled() || a.librarySyncBusy() }
-		toggle("sync-"+id, syncSig, locales.AccountLibrarySyncFor(accountSnapLabel(initAcc))).
+		uikit.Toggle("sync-"+id, syncSig, locales.AccountLibrarySyncFor(accountSnapLabel(initAcc))).
 			Label(func() string {
 				return locales.AccountLibrarySyncFor(labelMemo.Get())
 			}).
@@ -510,7 +511,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			})
 	}
 	renderAppleToggle := func() {
-		toggle("apple-"+id, appleSig, locales.AccountAppleLibraryFor(accountSnapLabel(initAcc))).
+		uikit.Toggle("apple-"+id, appleSig, locales.AccountAppleLibraryFor(accountSnapLabel(initAcc))).
 			Label(func() string {
 				return locales.AccountAppleLibraryFor(labelMemo.Get())
 			}).
@@ -526,7 +527,7 @@ func (a *App) accountListRow(item *ui.Store[accountSnap], canAdd func() bool) {
 			})
 	}
 	renderMore := func() {
-		moreIconButton("more-"+id, func(m *ui.Menu) {
+		uikit.MoreIconButton("more-"+id, func(m *ui.Menu) {
 			acc := item.Peek()
 			name := accountSnapLabel(acc)
 			first := acc.Default || acc.Position == 0
@@ -751,7 +752,7 @@ func (a *App) syncAccounts() {
 							ui.Text(syncText(e)).Style(style.FontSize(12), style.TextColor(col), style.LineHeight(1.4))
 							if anchored {
 								ui.Row().Style(style.Justify(style.End)).Children(func() {
-									b := buttonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
+									b := uikit.ButtonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
 									if canReset {
 										b.OnClick(func() { startOver(e) })
 									}
@@ -765,7 +766,7 @@ func (a *App) syncAccounts() {
 						ui.Text(syncText(e)).Style(style.FontSize(12), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0), style.TextAlign(style.End), style.SingleLine(true), style.Ellipsis("…"))
 						// Every row keeps the button's room, so the lines end in a
 						// column.
-						b := buttonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !anchored || !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
+						b := uikit.ButtonOff(buttonGhost, locales.ActionStartOverEllipsis(), nil, !anchored || !canReset).Label(locales.AccountStartOverFor(syncLabel(e)))
 						if !anchored {
 							b.Style(style.Invisible(true))
 						} else if canReset {

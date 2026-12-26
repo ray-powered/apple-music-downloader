@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -108,13 +109,13 @@ func (a *App) setupFLACReviewMetrics(probe *client.UpgradeProbeSummary) {
 			ui.Text(m.label).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(6)).Children(func() {
 				ui.Text(m.value).Style(
-					metaStyle(14.5), style.FontWeight(600),
+					uikit.MetaStyle(14.5), style.FontWeight(600),
 					style.TextColor(m.color),
 					style.SingleLine(true), style.NoShrink(true),
 				)
 				if m.extra != "" {
 					ui.Text(m.extra).Style(
-						metaStyle(11.5), style.TextColor(adaptiveInk.Faint),
+						uikit.MetaStyle(11.5), style.TextColor(adaptiveInk.Faint),
 						style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1),
 					)
 				}
@@ -191,7 +192,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 		ui.Row().Key("flac-review-clean").Style(
 			style.Width(style.Fill), style.Gap(14), style.Align(style.Center), style.Padding(8, 0),
 		).Children(func() {
-			iconWell(34, adaptiveInk.OKSoft).Children(func() {
+			uikit.IconWell(34, adaptiveInk.OKSoft).Children(func() {
 				ui.Icon(icCheck).Style(style.FontSize(16), style.TextColor(adaptiveInk.OK))
 			})
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
@@ -282,7 +283,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 				}
 				ui.DynamicOn(a.isPhone, func(phone bool) {
 					if phone {
-						scrollXStrip("flac-review-tabs-scroll", renderTabs).Style(style.Width(style.Fill))
+						uikit.ScrollXStrip("flac-review-tabs-scroll", renderTabs).Style(style.Width(style.Fill))
 						return
 					}
 					renderTabs()
@@ -292,7 +293,7 @@ func (a *App) setupFLACReviewFindings(probe *client.UpgradeProbeSummary) {
 
 		// Fixed-height 1-line explanatory banner on desktop (U-02 & U-08);
 		// flexible height on phone so wrapped text never clips vertically.
-		inlineBanner("flac-review-explain-"+active, bannerNeutral,
+		uikit.InlineBanner("flac-review-explain-"+active, bannerNeutral,
 			style.Background(activeSoft),
 			style.Gap(8),
 			style.Dynamic(func() style.Attr {
@@ -381,7 +382,7 @@ func flacReviewFileRow(key string, ic *ui.SVG, icColor style.Color, path, badge 
 			style.SingleLine(true), style.Ellipsis("…"),
 		)
 		ui.Text(badge).Style(
-			metaStyle(11.5), style.TextColor(badgeColor),
+			uikit.MetaStyle(11.5), style.TextColor(badgeColor),
 			style.SingleLine(true), style.NoShrink(true),
 		)
 	})

@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 // wallDrop is how far below their place the recent covers are as they go
@@ -101,7 +102,7 @@ func (a *App) flightCopies() {
 					return mixResolvedFor(c, fg, style.Hex("#2a2210"), g, a.isDark(c))
 				}
 				box := ui.Row().Key("tag-copy").Style(
-					stTagBase,
+					uikit.StTagBase,
 					style.Position(style.Absolute),
 					style.Left(func() style.Length {
 						_ = a.sig.fly.Get()
@@ -118,7 +119,7 @@ func (a *App) flightCopies() {
 						return style.Px(textmorph.Lerp(f.src[partTag].Box.W, f.tag.box.W, f.tagExpand()))
 					}),
 					style.Overflow(style.Clip),
-					style.Dynamic(func() style.Attr { return tagSurface(goldAndFg()) }),
+					style.Dynamic(func() style.Attr { return uikit.TagSurface(goldAndFg()) }),
 				)
 				box.Children(func() {
 					// Leave 2 DIP of ink overhang on both sides inside the pill.
@@ -165,9 +166,9 @@ func (a *App) flightCopies() {
 					}
 					var el ui.Element
 					if pk.warn {
-						el = warnTag(pk.text)
+						el = uikit.WarnTag(pk.text)
 					} else {
-						el = tagFn(pk.text, false, fgFn)
+						el = uikit.TagFn(pk.text, false, fgFn)
 					}
 					el.Key("pill-copy-"+strconv.Itoa(int(p))).Style(
 						style.Position(style.Absolute),
@@ -315,8 +316,8 @@ func (a *App) flightCopies() {
 						}),
 					)
 				}
-				placeKicker(label(kk.srcText), false)
-				placeKicker(label(kk.dstText), true)
+				placeKicker(uikit.Label(kk.srcText), false)
+				placeKicker(uikit.Label(kk.dstText), true)
 			})
 
 			// 5. Morphing text parts (title, artist, etc.) mounted once per

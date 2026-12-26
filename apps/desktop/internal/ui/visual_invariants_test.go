@@ -19,6 +19,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/setup"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -600,7 +601,7 @@ func TestVisualInvariantsScreensGeometryAndPixelVisibility(t *testing.T) {
 					if on {
 						verb = "Logging in…"
 					}
-					el := buttonRoom(buttonPrimary, verb, "Logging in…", nil, on)
+					el := uikit.ButtonRoom(buttonPrimary, verb, "Logging in…", nil, on)
 					ui.Effect(func() {
 						w := el.Size().Get().Width
 						if w > 0 {

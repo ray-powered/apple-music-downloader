@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -70,7 +71,7 @@ func TestButtonRoomsSymmetricAcrossLocales(t *testing.T) {
 				tt := stillTester(func() {
 					ui.Row().Children(func() {
 						ui.DynamicOn(idx.Get, func(i int) {
-							el := buttonRooms(buttonPlain, p.labels[i], nil, false, p.labels...)
+							el := uikit.ButtonRooms(buttonPlain, p.labels[i], nil, false, p.labels...)
 							ui.Effect(func() {
 								if w := el.Size().Get().Width; w > 0 {
 									widths[i] = w
@@ -468,7 +469,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 			var segs []ui.Element
 			tt := stillTester(func() {
 				ui.Row().Children(func() {
-					track, segs = buildSegments(
+					track, segs = uikit.BuildSegments(
 						"guard-seg",
 						sel,
 						[]func() string{
@@ -476,7 +477,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 							func() string { return "Songs" },
 							func() string { return "Playlists" },
 						},
-						nil, nil, nil, segmentSlide,
+						nil, nil, nil, uikit.SegmentSlide,
 					)
 				})
 			}, tc.width, 100)
@@ -676,7 +677,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var cardEl, iconEl, textEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				cardEl = settingsNoticeRow("guard-notice-row", func() {
+				cardEl = uikit.SettingsNoticeRow("guard-notice-row", func() {
 					iconEl = ui.Icon(icLock).Style(style.FontSize(14), style.TextColor(adaptiveInk.OK), style.NoShrink(true))
 					textEl = ui.Text("Credentials encrypted with environment key").Style(
 						style.Grow(1), style.Shrink(1), style.MinWidth(0),
@@ -698,7 +699,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var cardEl, textEl, btnEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				cardEl = settingsNoticeRow("guard-notice-action", func() {
+				cardEl = uikit.SettingsNoticeRow("guard-notice-action", func() {
 					textEl = ui.Text("Sign in to a local Apple Music account to configure this section.").Style(
 						style.Grow(1), style.Shrink(1), style.MinWidth(0),
 						style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"),
@@ -719,7 +720,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var outerEl, textEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				outerEl = settingsNoticeCard("guard-bad-wrap").Children(func() {
+				outerEl = uikit.SettingsNoticeCard("guard-bad-wrap").Children(func() {
 					ui.Row().Style(
 						style.Width(style.Fill), style.Padding(8, 0), style.MinHeight(settingsRowHeight),
 						style.Gap(12), style.Align(style.Center), style.Wrap(true),

@@ -21,6 +21,7 @@ import (
 	"amdl/apps/desktop/internal/shareext"
 	"amdl/apps/desktop/internal/shell"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -1039,7 +1040,7 @@ func (a *App) bindReturnFocus(key string, el ui.Element) {
 	wantSeq := a.pendingReturnSeq
 	a.pendingReturnKey = ""
 	a.pendingReturnKeyed = false
-	afterNextFrame(func() {
+	uikit.AfterNextFrame(func() {
 		if a.inputSeq != wantSeq || (c != nil && c.FocusInOverlay()) {
 			return
 		}

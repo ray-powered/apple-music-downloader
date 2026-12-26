@@ -13,6 +13,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -658,7 +659,7 @@ func (a *App) albumScreenMobile(c *ui.Context, layoutFn func() heroLayout, hcLiv
 			).Children(func() {
 				ui.Show(hasJob, func() {
 					ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center)).Children(func() {
-						segmented("album-mobile-pane", a.sig.albumMobilePane, []string{
+						uikit.Segmented("album-mobile-pane", a.sig.albumMobilePane, []string{
 							locales.AlbumTracksLabel(),
 							locales.DetailActivity(),
 						}, nil)
@@ -972,7 +973,7 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 					if name == "" {
 						return
 					}
-					lbl := label(name).Key("lbl:" + name).Style(style.TextColor(func() style.Color {
+					lbl := uikit.Label(name).Key("lbl:" + name).Style(style.TextColor(func() style.Color {
 						return hcLive.meta.Get().Alpha(0.8)
 					}))
 					a.restFadeTransition(lbl)
@@ -1016,12 +1017,12 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 								if vk.key == "live" {
 									ui.Text(liveValMemo.Get).Style(metaTextStyle(statSize), style.FixedLineHeight(statLineH), style.FontWeight(600), style.TextColor(fg), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 								} else {
-									metaText(vk.key, statSize).Style(style.FixedLineHeight(statLineH), style.FontWeight(600), style.TextColor(fg), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
+									uikit.MetaText(vk.key, statSize).Style(style.FixedLineHeight(statLineH), style.FontWeight(600), style.TextColor(fg), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1))
 									ui.DynamicOn(suffixMemo.Get, func(suffix string) {
 										if suffix == "" {
 											return
 										}
-										el := metaText(suffix, statSize).Key("sfx:"+suffix).Style(
+										el := uikit.MetaText(suffix, statSize).Key("sfx:"+suffix).Style(
 											style.FixedLineHeight(statLineH),
 											style.FontWeight(600),
 											style.TextColor(fg),
@@ -1032,7 +1033,7 @@ func (a *App) pageBand(layoutFn func() heroLayout, hcLive *heroColorsLive) {
 									})
 								}
 								if vk.unit != "" {
-									metaText(vk.unit, statUnitSize).Style(style.FixedLineHeight(statLineH), style.TextColor(func() style.Color {
+									uikit.MetaText(vk.unit, statUnitSize).Style(style.FixedLineHeight(statLineH), style.TextColor(func() style.Color {
 										return hcLive.meta.Get().Alpha(0.8)
 									}))
 								}
@@ -1197,7 +1198,7 @@ func (c *figWidthCache) fitsRelease(full, year, suffix string, size, colW float3
 			return ok
 		}
 	}
-	st := style.Of(metaStyle(size), style.FontWeight(600), style.SingleLine(true))
+	st := style.Of(uikit.MetaStyle(size), style.FontWeight(600), style.SingleLine(true))
 	fullW := max(
 		ui.ShapeText(full, st, 0).Width,
 		ui.ShapeText(year, st, 0).Width+ui.ShapeText(suffix, st, 0).Width,
@@ -1706,7 +1707,7 @@ func (a *App) pageActions(p *store.AlbumPage, j *store.Job, hc *ui.Memo[heroColo
 		if standaloneMV {
 			return videoTheaterTopBtn(text, ic, off)
 		}
-		return buttonOff(buttonOnArt, text, ic, off)
+		return uikit.ButtonOff(buttonOnArt, text, ic, off)
 	}
 	if link := a.pageURL(p, j); link != "" {
 		if !standaloneMV {
@@ -1747,7 +1748,7 @@ func (a *App) pageActions(p *store.AlbumPage, j *store.Job, hc *ui.Memo[heroColo
 					if busy {
 						lbl = locales.ActionRepairingALAC()
 					}
-					buttonRooms(buttonOnArt, lbl, icBolt, busy, locales.ActionRepairALAC(), locales.ActionRepairingALAC()).OnClick(func() {
+					uikit.ButtonRooms(buttonOnArt, lbl, icBolt, busy, locales.ActionRepairALAC(), locales.ActionRepairingALAC()).OnClick(func() {
 						if !live || a.sig.albumRepairingID.Peek() != "" || recID == "" {
 							return
 						}
@@ -1849,10 +1850,10 @@ func (a *App) pageActions(p *store.AlbumPage, j *store.Job, hc *ui.Memo[heroColo
 			case mark == store.MarkDone:
 				again()
 			case mark == store.MarkPartial:
-				artButtonFn(locales.AlbumDownloadRest(), func() style.Color { return hc.Get().title }, func() style.Color { return hc.Get().ink }).Label(locales.AlbumDownloadRestLabel(h.Name)).OnClick(downloadLive(false))
+				uikit.ArtButtonFn(locales.AlbumDownloadRest(), func() style.Color { return hc.Get().title }, func() style.Color { return hc.Get().ink }).Label(locales.AlbumDownloadRestLabel(h.Name)).OnClick(downloadLive(false))
 			case mark == store.MarkActive:
 				// The record names a run the store does not hold.
-				pill(pillRun, icDown, locales.TileInQueue())
+				uikit.Pill(pillRun, icDown, locales.TileInQueue())
 			case mark == store.MarkPaused:
 				button(buttonOnArt, locales.ActionResume(), nil).Label(locales.AlbumResumeLabel(h.Name)).OnClick(func() {
 					if !live {
@@ -1861,9 +1862,9 @@ func (a *App) pageActions(p *store.AlbumPage, j *store.Job, hc *ui.Memo[heroColo
 					a.download(curHit())
 				})
 			case wait:
-				pill(pillWait, nil, locales.LinkStarting())
+				uikit.Pill(pillWait, nil, locales.LinkStarting())
 			default:
-				artButtonFn(locales.ActionDownload(), func() style.Color { return hc.Get().title }, func() style.Color { return hc.Get().ink }).Label(locales.TileDownloadItem(h.Name)).OnClick(downloadLive(false))
+				uikit.ArtButtonFn(locales.ActionDownload(), func() style.Color { return hc.Get().title }, func() style.Color { return hc.Get().ink }).Label(locales.TileDownloadItem(h.Name)).OnClick(downloadLive(false))
 			}
 		})
 		return

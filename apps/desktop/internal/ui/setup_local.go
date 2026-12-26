@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/setup"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -152,7 +153,7 @@ func (a *App) setupLocal() {
 			a.setupFolderCard(a.localApplied)
 			return
 		}
-		card().Style(
+		uikit.Card().Style(
 			style.Padding(0), style.Gap(0), style.Radius(radiusTile),
 			style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
 		).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
@@ -314,7 +315,7 @@ func (a *App) accountSummaryRow(kind setupAccountKind) {
 					sub += " · " + locales.RemoteWrapperRegionsCount(len(w.Remote.Regions))
 				}
 				setupInfoRow("account", icServer, adaptiveInk.OKSoft, adaptiveInk.OK, locales.FieldGroupRemoteWrapper(), sub, true, func() {
-					pill(pillOK, icCheck, locales.RemoteWrapperConnected())
+					uikit.Pill(pillOK, icCheck, locales.RemoteWrapperConnected())
 				})
 				return
 			}
@@ -323,7 +324,7 @@ func (a *App) accountSummaryRow(kind setupAccountKind) {
 				sub += " · " + locales.RemoteWrapperExtraRegions(len(w.Remote.Regions))
 			}
 			setupInfoRow("account", icPerson, adaptiveInk.OKSoft, adaptiveInk.OK, title, sub, false, func() {
-				pill(pillOK, icCheck, locales.StatusSignedIn())
+				uikit.Pill(pillOK, icCheck, locales.StatusSignedIn())
 			})
 		})
 	}
@@ -365,7 +366,7 @@ func (a *App) setupSignInCard() {
 		}
 	})
 
-	card().Key("account").Style(
+	uikit.Card().Key("account").Style(
 		style.Padding(0), style.Gap(0), style.Radius(radiusTile),
 		style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
 	).Children(func() {
@@ -578,7 +579,7 @@ func (a *App) setupRemoteWrapper() {
 				style.Height(38), style.MinWidth(88),
 				style.Padding(0, 12, 0, 12), style.Gap(5),
 				style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Center),
-				stPointerCursor,
+				uikit.StPointerCursor,
 				style.BorderWidth(1),
 				style.Background(func() style.Color {
 					switch testVisualFn().state {
@@ -763,7 +764,7 @@ func (a *App) setupCode() {
 				if wait {
 					again = locales.ActionCancel()
 				}
-				buttonRooms(buttonPlain, again, nil, false, locales.ActionStartOver(), locales.ActionCancel()).Style(style.Height(40), style.Radius(radiusControl)).OnClick(func() {
+				uikit.ButtonRooms(buttonPlain, again, nil, false, locales.ActionStartOver(), locales.ActionCancel()).Style(style.Height(40), style.Radius(radiusControl)).OnClick(func() {
 					a.Store.CancelLogin()
 					f.code = ""
 					f.codeSig.Set("")
@@ -775,7 +776,7 @@ func (a *App) setupCode() {
 }
 
 func (a *App) setupFolderCard(appliedFn func() bool) {
-	card().Style(
+	uikit.Card().Style(
 		style.Padding(0), style.Gap(0), style.Radius(radiusTile),
 		style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
 	).Children(func() {
@@ -831,7 +832,7 @@ func (a *App) folderRow(appliedFn func() bool) {
 			wellBg, icColor = adaptiveInk.BadSoft, adaptiveInk.Bad
 		}
 		setupInfoRow("folder", icDisk, wellBg, icColor, title, fk.text, false, func() {
-			buttonOff(buttonGhost, locales.ActionChangeEllipsis(), nil, fk.locked).Style(style.Height(30)).OnClick(func() {
+			uikit.ButtonOff(buttonGhost, locales.ActionChangeEllipsis(), nil, fk.locked).Style(style.Height(30)).OnClick(func() {
 				a.chooseLocalFolder("download.downloads_dir", fk.path, func(dir string) {
 					a.Store.SetConfig("download.downloads_dir", dir)
 					a.Sync()
@@ -889,7 +890,7 @@ func (a *App) browserSetupFolderRow(files *BrowserFiles) {
 					if fk.state == "granted" || fk.state == "prompt" {
 						label = locales.FieldConfirmFolderVerb()
 					}
-					buttonRooms(buttonGhost, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
+					uikit.ButtonRooms(buttonGhost, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
 						Style(style.Height(30), style.Padding(0, 10)).
 						Disabled(busy).
 						OnClick(run(files.Pick))

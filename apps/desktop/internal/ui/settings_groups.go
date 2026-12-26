@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -329,7 +330,7 @@ func (a *App) alacRepairPromptBanner() {
 		}
 		return !a.set.alacRepairPromptDismissed
 	}, func() {
-		inlineBanner("alac-repair-prompt", bannerAccent,
+		uikit.InlineBanner("alac-repair-prompt", bannerAccent,
 			style.Padding(7, 10, 7, 11),
 			a.settingsReveal(),
 		).Children(func() {
@@ -360,7 +361,7 @@ func (a *App) alacRepairPromptBanner() {
 				if active {
 					lbl = progLbl
 				}
-				buttonRooms(buttonPlain, lbl, nil, false, openLbl, progLbl).Key("open-alac-repair-guide").Style(
+				uikit.ButtonRooms(buttonPlain, lbl, nil, false, openLbl, progLbl).Key("open-alac-repair-guide").Style(
 					style.Height(28), style.Padding(0, 10), style.NoShrink(true),
 				).OnClick(func() {
 					a.OpenUpgradeToolGuide(client.UpgradeToolALACRepair, false)

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/hooks"
@@ -152,7 +153,7 @@ func (a *App) hookList() {
 		_ = a.sig.revServer.Get()
 		return a.Store.Server.Hooks == nil && a.Store.Server.HooksErr != ""
 	}, func() {
-		settingsNoticeRow("hook-load-err", func() {
+		uikit.SettingsNoticeRow("hook-load-err", func() {
 			reason := func() string {
 				_ = a.sig.revHooks.Get()
 				_ = a.sig.revServer.Get()
@@ -195,7 +196,7 @@ func (a *App) hookList() {
 			// Built from the right, so the switch, not its title, is what
 			// "Run hooks" names first.
 			ui.Row().Key("hooks-on-row").Style(style.Reverse(true), style.Gap(12), style.Padding(12, 0, 12, 0), style.MinHeight(54), style.Align(style.Center)).Children(func() {
-				togBtn := toggle("hooks-on", onSig, locales.HookRunHooks())
+				togBtn := uikit.Toggle("hooks-on", onSig, locales.HookRunHooks())
 				a.hookToggleBtn = togBtn
 				ui.OnCleanup(func() {
 					if a.hookToggleBtn == togBtn {
@@ -244,7 +245,7 @@ func (a *App) hookList() {
 				// Keep the master-disabled warning retained and toggle via Hidden
 				// bound to onSig (already synced with Hooks.Enabled) so flipping
 				// Run hooks causes zero element rebuilds and zero extra revServer bindings.
-				inlineBanner("hooks-master-disabled", bannerWarn, style.Gap(10), style.Align(style.Center), style.Margin(0, 0, 8, 0)).
+				uikit.InlineBanner("hooks-master-disabled", bannerWarn, style.Gap(10), style.Align(style.Center), style.Margin(0, 0, 8, 0)).
 					Hidden(onSig.Get).IgnoreInput(onSig.Get).AccessHidden(onSig.Get).Children(func() {
 					ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
 					ui.Text(locales.HookMasterDisabledNotice()).TooltipTruncated().Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Fg), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
@@ -336,7 +337,7 @@ func (a *App) hookRow(item *ui.Store[hookSnap]) {
 				sub, col, tip := a.hookSubtitleSnap(h, h.Type != "webhook")
 				return hookSubKey{sub: sub, col: col, tip: tip}
 			}, func(sk hookSubKey) {
-				t := metaText(sk.sub, 11).Style(style.TextColor(sk.col), style.SingleLine(true), style.Ellipsis("…"))
+				t := uikit.MetaText(sk.sub, 11).Style(style.TextColor(sk.col), style.SingleLine(true), style.Ellipsis("…"))
 				if sk.tip != "" {
 					t.Tooltip(sk.tip)
 				}
@@ -356,7 +357,7 @@ func (a *App) hookRow(item *ui.Store[hookSnap]) {
 			if !editable {
 				ui.Row().Style(style.Gap(5), style.Align(style.Center)).Label(locales.HookEditedInYAML()).Children(func() {
 					ui.Icon(icLock).Style(style.FontSize(12), style.TextColor(adaptiveInk.Faint))
-					mono("hooks.yaml", 11).Style(style.TextColor(adaptiveInk.Faint))
+					uikit.Mono("hooks.yaml", 11).Style(style.TextColor(adaptiveInk.Faint))
 				})
 				return
 			}
@@ -372,12 +373,12 @@ func (a *App) hookRow(item *ui.Store[hookSnap]) {
 				})
 				ui.DynamicOn(chipsMemo.Get, func(ck hookChipsKey) {
 					ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
-						chip(ck.events, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+						uikit.Chip(ck.events, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 						if ck.types != "" {
-							chip(ck.types, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+							uikit.Chip(ck.types, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 						}
 						if ck.runs != "" {
-							mono(ck.runs, 11).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+							uikit.Mono(ck.runs, 11).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 						}
 					})
 				})
@@ -391,13 +392,13 @@ func (a *App) hookRow(item *ui.Store[hookSnap]) {
 			ui.DynamicOn(chipsMemo.Get, func(ck hookChipsKey) {
 				ui.Row().Style(style.Gap(6), style.Shrink(4), style.MinWidth(0)).Children(func() {
 					// One chip for the events, so a narrow row cuts one label.
-					chip(ck.events, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+					uikit.Chip(ck.events, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 					if ck.types != "" {
-						chip(ck.types, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+						uikit.Chip(ck.types, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 					}
 				})
 				if ck.runs != "" {
-					mono(ck.runs, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+					uikit.Mono(ck.runs, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 				}
 			})
 			// One width for either kind of row, so the chips end in a line.
@@ -422,7 +423,7 @@ func (a *App) hookRowControls(name string, item *ui.Store[hookSnap], command boo
 	ui.Watch(enabledMemo.Get, func(v, _ bool) {
 		onSig.Set(v)
 	})
-	toggle("on-"+name, onSig, locales.HookToggleOn(name)).OnChange(func() {
+	uikit.Toggle("on-"+name, onSig, locales.HookToggleOn(name)).OnChange(func() {
 		if command {
 			a.toggleCommand(name, onSig.Peek())
 			return
@@ -430,7 +431,7 @@ func (a *App) hookRowControls(name string, item *ui.Store[hookSnap], command boo
 		a.Store.SwitchHook(name, onSig.Peek())
 		a.Sync()
 	})
-	moreBtn := moreIconButton("more-"+name, func(m *ui.Menu) {
+	moreBtn := uikit.MoreIconButton("more-"+name, func(m *ui.Menu) {
 		m.Item(locales.HookEditEllipsis()).OnClick(func() {
 			entry := a.hookEntry(name)
 			a.openHookSheet(&entry, "")
@@ -608,7 +609,7 @@ func (a *App) presetGrid(adding bool, pick func(id string)) {
 		ui.Column().Style(style.Gap(14)).Children(func() {
 			for _, g := range groups {
 				ui.Column().Style(style.Gap(8)).Children(func() {
-					label(g.label)
+					uikit.Label(g.label)
 					// Up to three a row, one width; 1 takes the full row and 2 or 4
 					// split into two columns so a group does not leave a lone
 					// trailing button (e.g. 2+2 instead of 3+1).
@@ -997,7 +998,7 @@ func (a *App) hookDialog() {
 				if kind == "deleted" {
 					msg = locales.EditorConflictDeleted()
 				}
-				inlineBannerColumn("hook-conflict-banner", bannerWarn, style.Gap(8)).Children(func() {
+				uikit.InlineBannerColumn("hook-conflict-banner", bannerWarn, style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 						ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
 						ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Fg), style.Grow(1), style.Shrink(1), style.MinWidth(0))
@@ -1135,16 +1136,16 @@ func (a *App) hookDialog() {
 					blockedConflict := d.editing != "" && d.preset != execPresetID && d.conflictKind != "" && !d.conflictAck
 					return saveState{slow: a.waited(d.busy, d.since), offline: offline, blockedConflict: blockedConflict, conflict: d.conflictKind}
 				}, func(state saveState) {
-					idle := pick(d.editing == "", locales.ActionAdd(), locales.ActionSave())
+					idle := uikit.Pick(d.editing == "", locales.ActionAdd(), locales.ActionSave())
 					if state.conflict == "deleted" {
 						idle = locales.ActionRecreate()
 					}
-					adding := pick(d.editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
+					adding := uikit.Pick(d.editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
 					verb := idle
 					if state.slow {
 						verb = adding
 					}
-					buttonRooms(buttonPrimary, verb, nil, state.slow || state.offline || state.blockedConflict, idle, adding).OnClick(func() {
+					uikit.ButtonRooms(buttonPrimary, verb, nil, state.slow || state.offline || state.blockedConflict, idle, adding).OnClick(func() {
 						a.saveHook(d)
 					})
 				})
@@ -1323,10 +1324,10 @@ func (a *App) hookForm(d *hookSheet) {
 		if d.editing != "" && !d.replace && d.preset != execPresetID {
 			p := a.hookPreset(d.kind)
 			e := a.hookEntry(d.editing)
-			insetRow("", style.Padding(8, 8, 8, 12), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
+			uikit.InsetRow("", style.Padding(8, 8, 8, 12), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
 				ic, tile := hookLook(p.Kind, false)
 				ui.Icon(ic).Style(style.FontSize(14), style.TextColor(tile))
-				metaText(hookPresetName(p)+" · "+strings.TrimPrefix(strings.TrimPrefix(e.Origin, "https://"), "http://"), 12).Style(style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				uikit.MetaText(hookPresetName(p)+" · "+strings.TrimPrefix(strings.TrimPrefix(e.Origin, "https://"), "http://"), 12).Style(style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				button(buttonGhost, locales.ActionReplaceEllipsis(), nil).Disabled(func() bool {
 					_ = a.sig.revHookForm.Get()
 					return a.waited(d.busy, d.since)
@@ -1361,7 +1362,7 @@ func (a *App) hookForm(d *hookSheet) {
 						})
 					case f.Multiline:
 						fSig := d.fieldSigs[f.Key]
-						box := editorBox("", style.Height(92))
+						box := uikit.EditorBox("", style.Height(92))
 						var in *ui.TextAreaElement
 						box.Children(func() {
 							in = ui.TextAreaBase(fSig).Placeholder(placeholder).OnChange(func() {
@@ -1369,9 +1370,9 @@ func (a *App) hookForm(d *hookSheet) {
 								clearErr()
 								a.Sync()
 							})
-							in.Key(key).Label(fieldLabel).FocusRing(false).Style(style.Grow(1), style.Font(MonoFont), style.FontSize(12), stTextCursor)
+							in.Key(key).Label(fieldLabel).FocusRing(false).Style(style.Grow(1), style.Font(MonoFont), style.FontSize(12), uikit.StTextCursor)
 						})
-						bindInputFocusFrame(box, in.Element, radiusControl, editorFrameHitSlop, in.Focused)
+						uikit.BindInputFocusFrame(box, in.Element, radiusControl, editorFrameHitSlop, in.Focused)
 					default:
 						fSig := d.fieldSigs[f.Key]
 						var in *ui.TextInputElement
@@ -1475,7 +1476,7 @@ func (a *App) hookForm(d *hookSheet) {
 			})
 		})
 		ui.Row().Key("hook-skip-empty-row").Style(style.Reverse(true), style.Gap(12), style.Align(style.Center)).Children(func() {
-			toggle("hook-skip-empty", d.skipEmptySig, locales.HookSkipEmpty()).OnChange(func() {
+			uikit.Toggle("hook-skip-empty", d.skipEmptySig, locales.HookSkipEmpty()).OnChange(func() {
 				d.skipEmpty = d.skipEmptySig.Peek()
 				clearErr()
 				a.Sync()

@@ -13,6 +13,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -82,10 +83,10 @@ func (a *App) appleSyncBar(compact func() bool) {
 		}
 		var btn ui.Element
 		if st.phone {
-			btn = buttonOff(buttonPlain, "", icSync, st.syncing).Label(locales.LibrarySyncNowLabel()).Tooltip(text).
+			btn = uikit.ButtonOff(buttonPlain, "", icSync, st.syncing).Label(locales.LibrarySyncNowLabel()).Tooltip(text).
 				Style(style.Width(38), style.Height(38), style.Padding(0))
 		} else {
-			btn = buttonRooms(buttonPlain, text, icSync, st.syncing, locales.LibrarySyncNow(), locales.LibrarySyncing()).Label(locales.LibrarySyncNowLabel())
+			btn = uikit.ButtonRooms(buttonPlain, text, icSync, st.syncing, locales.LibrarySyncNow(), locales.LibrarySyncing()).Label(locales.LibrarySyncNowLabel())
 		}
 		btn.OnClick(func() {
 			if !st.syncing {
@@ -205,7 +206,7 @@ func (a *App) appleGridStageWith(stage func() appleStageKey, filter func() strin
 			// labels at a time during the existing transparent part of entry,
 			// starting on the next frame so it never stacks on the mount frame.
 			shown.Set(next)
-			until := c.Now().Add(a.tune.scaleDuration(stageSwitchEnterTransition.Animation.Delay))
+			until := c.Now().Add(a.tune.scaleDuration(uikit.StageSwitchEnterTransition.Animation.Delay))
 			first := true
 			ui.OnFrame(func(f ui.Frame) bool {
 				if first {
@@ -279,7 +280,7 @@ func (a *App) appleGridStageWith(stage func() appleStageKey, filter func() strin
 			}
 			if shown.Peek() != next {
 				shown.Set(next)
-				until = f.Now.Add(a.tune.scaleDuration(stageSwitchEnterTransition.Animation.Delay))
+				until = f.Now.Add(a.tune.scaleDuration(uikit.StageSwitchEnterTransition.Animation.Delay))
 				return true
 			}
 			if len(holds) > 0 {
@@ -387,7 +388,7 @@ func (a *App) appleList() {
 			prevKind = libraryKinds[prev]
 		}
 		f.apple = next
-		a.beginAppleStageSwitch(switchDir(prev, next), appleKindDebugName(prevKind)+" → "+appleKindDebugName(wantKind))
+		a.beginAppleStageSwitch(uikit.SwitchDir(prev, next), appleKindDebugName(prevKind)+" → "+appleKindDebugName(wantKind))
 		f.setFilter("")
 		s.SetAppleKind(wantKind)
 		a.Sync()
@@ -473,9 +474,9 @@ func (a *App) appleList() {
 			// place the region switcher beside the filter field on Row 2 so the
 			// region pill is never clipped at the right edge (c07-web-dual-14).
 			ui.Column().Style(style.Width(style.Fill), style.Gap(8), style.Padding(0, 16, 10, 16)).Children(func() {
-				scrollXStrip("library-tabs-scroll", func() {
+				uikit.ScrollXStrip("library-tabs-scroll", func() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-						segmented("apple", f.appleSig, appleTabs, nil)
+						uikit.Segmented("apple", f.appleSig, appleTabs, nil)
 					})
 				}).Style(style.Width(style.Fill))
 				ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -486,7 +487,7 @@ func (a *App) appleList() {
 			return
 		}
 		ui.Row().Style(style.Padding(0, libraryPadX, 10, libraryPadX), style.Gap(8), style.Align(style.Center)).Children(func() {
-			segmented("apple", f.appleSig, appleTabs, nil)
+			uikit.Segmented("apple", f.appleSig, appleTabs, nil)
 			ui.Show(func() bool {
 				_ = a.sig.revLibrary.Get()
 				_ = a.sig.revLibraryUI.Get()
@@ -543,7 +544,7 @@ func (a *App) appleList() {
 		}, curFilter, filterCache), func(sk appleStageKey) {
 			enterMode := stageEnterNone
 			if mounted && sk.state != "reading" {
-				enterMode = stageEnterForDir(activeSlideDir(), true)
+				enterMode = uikit.StageEnterForDir(activeSlideDir(), true)
 			}
 			mounted = true
 			attrs := []style.Attr{
@@ -766,7 +767,7 @@ func (a *App) appleSyncProgressBanner() {
 	syncWrap.Children(func() {
 		ui.DynamicOn(a.isPhone, func(phone bool) {
 			if phone {
-				inlineBannerColumn("apple-sync-banner", bannerSurface, style.Padding(8, 12)).Children(func() {
+				uikit.InlineBannerColumn("apple-sync-banner", bannerSurface, style.Padding(8, 12)).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 						ui.Icon(icSync).Style(style.FontSize(13), style.TextColor(adaptiveInk.Accent), style.NoShrink(true))
 						ui.Text(locales.LibrarySyncingBanner()).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.NoShrink(true))
@@ -781,7 +782,7 @@ func (a *App) appleSyncProgressBanner() {
 				})
 				return
 			}
-			inlineBanner("apple-sync-banner", bannerSurface).Children(func() {
+			uikit.InlineBanner("apple-sync-banner", bannerSurface).Children(func() {
 				ui.Icon(icSync).Style(style.FontSize(13), style.TextColor(adaptiveInk.Accent), style.NoShrink(true))
 				ui.Text(locales.LibrarySyncingBanner()).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.NoShrink(true))
 				ui.Text(func() string { return snap().detail }).Style(
@@ -1076,12 +1077,12 @@ func (a *App) appleFilterField() {
 				_ = a.sig.revLibraryUI.Get()
 				return f.currentFilter(true) != ""
 			}
-			fieldBoxAdornment(func() { focusInputFrame(c, wrap, in) }, style.Pad(0, 0, 0, 10), func() {
+			fieldBoxAdornment(func() { uikit.FocusInputFrame(c, wrap, in) }, style.Pad(0, 0, 0, 10), func() {
 				ui.Icon(icSearch).Style(style.FontSize(13), style.TextColor(adaptiveInk.Faint))
 			})
 			in = ui.TextInputBase(f.filterSig).Placeholder(phFn)
 			in.Key("apple-filter").Style(
-				stSingleLineInput,
+				uikit.StSingleLineInput,
 				style.FontSize(12.5),
 				style.Padding(func() style.Edges {
 					if hasFilter() {
@@ -1097,7 +1098,7 @@ func (a *App) appleFilterField() {
 				clr := ui.ButtonBase().Key("apple-filter-clear").Style(
 					style.Width(18), style.Height(18), style.Margin(0, 10, 0, 0), style.Radius(radiusFull),
 					style.Align(style.Center), style.Justify(style.Center),
-					stPointerCursor, style.Hover(style.Background(adaptiveInk.Track)),
+					uikit.StPointerCursor, style.Hover(style.Background(adaptiveInk.Track)),
 				).Label(locales.LibraryClearFilter())
 				clr.OnClick(func() {
 					f.updateFilter("")
@@ -1109,7 +1110,7 @@ func (a *App) appleFilterField() {
 			})
 		})
 	})
-	bindInputFocusFrame(wrap, in.Element, radiusControl, inputFrameBorderHitSlop, in.Focused)
+	uikit.BindInputFocusFrame(wrap, in.Element, radiusControl, inputFrameBorderHitSlop, in.Focused)
 }
 
 // appleListKey scopes scroll and list state to both account and kind so
@@ -1808,11 +1809,11 @@ func (a *App) appleAccounts() {
 			if on[sel].AccountID == l.AppleAccount {
 				return
 			}
-			a.beginAppleStageSwitch(switchDir(prev, sel), "Library → "+labels[sel])
+			a.beginAppleStageSwitch(uikit.SwitchDir(prev, sel), "Library → "+labels[sel])
 			a.Store.SetAppleAccount(on[sel].AccountID)
 			a.Sync()
 		})
-		segmentedTips("apple-account", selSig, labels, labels, nil, names)
+		uikit.SegmentedTips("apple-account", selSig, labels, labels, nil, names)
 	})
 }
 
@@ -1988,26 +1989,26 @@ func (a *App) appleAdd(it domain.AppleLibraryItem) {
 		if mark := s.AppleSongMark(it); mark != store.MarkNone {
 			switch mark {
 			case store.MarkDone:
-				pill(pillOK, icCheck, locales.LibraryInLibraryBadge())
+				uikit.Pill(pillOK, icCheck, locales.LibraryInLibraryBadge())
 				return
 			case store.MarkActive:
-				pill(pillRun, icDown, locales.TileInQueue())
+				uikit.Pill(pillRun, icDown, locales.TileInQueue())
 				return
 			case store.MarkPaused:
-				pill(pillWait, icPause, locales.TilePaused())
+				uikit.Pill(pillWait, icPause, locales.TilePaused())
 				return
 			}
 		}
 		st, sent := s.Library.Added[it.URL]
 		switch {
 		case sent && st == "":
-			pill(pillWait, nil, locales.LibraryAddingEllipsis())
+			uikit.Pill(pillWait, nil, locales.LibraryAddingEllipsis())
 		case st == domain.SubmitAccepted, st == domain.SubmitDuplicateActive:
-			pill(pillRun, icDown, locales.TileInQueue())
+			uikit.Pill(pillRun, icDown, locales.TileInQueue())
 		case st == domain.SubmitPending:
-			pill(pillWait, icClock, locales.LibraryAdding())
+			uikit.Pill(pillWait, icClock, locales.LibraryAdding())
 		case st == domain.SubmitAlreadyDownloaded:
-			pill(pillOK, icCheck, locales.LibraryInLibraryBadge())
+			uikit.Pill(pillOK, icCheck, locales.LibraryInLibraryBadge())
 		default:
 			btn := button(buttonPlain, locales.ActionDownload(), icDown).Label(locales.TileDownloadItem(it.Name)).OnClick(func() {
 				s.AddApple(it.URL, it.Name)

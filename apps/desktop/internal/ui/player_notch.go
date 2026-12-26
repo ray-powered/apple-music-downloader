@@ -8,6 +8,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -263,15 +264,15 @@ func (a *App) notchContent(n *NotchState) {
 	}, spring)
 	openAnim := ui.AnimateTo(func() float32 {
 		_ = n.rev.Get()
-		return pick[float32](n.Open, 1, 0)
+		return uikit.Pick[float32](n.Open, 1, 0)
 	}, spring)
 	helloAnim := ui.AnimateTo(func() float32 {
 		_ = n.rev.Get()
-		return pick[float32](n.Hello, 1, 0)
+		return uikit.Pick[float32](n.Hello, 1, 0)
 	}, spring)
 	activityAnim := ui.AnimateTo(func() float32 {
 		_ = n.rev.Get()
-		return pick[float32](n.Activity || n.Hello, 1, 0)
+		return uikit.Pick[float32](n.Activity || n.Hello, 1, 0)
 	}, spring)
 
 	size := c.Size()

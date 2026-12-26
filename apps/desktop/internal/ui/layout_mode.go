@@ -6,52 +6,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
-
-// Responsive layout breakpoints and mobile chrome geometry, in DIPs.
-const (
-	// phoneBreakpoint is the window width below which the app switches to its
-	// dedicated single-column mobile shell (bottom tab bar, floating mini
-	// player, stacked album hero, settings drill-down).
-	phoneBreakpoint float32 = 640
-	// tabletOverlayBreakpoint is the width below which the sidebar renders as
-	// an overlay drawer with a scrim instead of pushing main content. At and
-	// above 820 DIP the classic desktop shell stays intact.
-	tabletOverlayBreakpoint float32 = 820
-
-	// Mobile chrome dimensions, in DIPs.
-	mobileTabBarHeight    float32 = 60
-	mobileTabBarBottom    float32 = 12
-	mobileTabBarMaxWidth  float32 = 372
-	mobilePlayerBarHeight float32 = 56
-	mobilePlayerBarGap    float32 = 8
-	mobileTopBarHeight    float32 = 52
-)
-
-// LayoutMode classifies the current window width into three adaptive tiers.
-type LayoutMode int
-
-const (
-	LayoutDesktop LayoutMode = iota
-	LayoutTablet
-	LayoutPhone
-)
-
-// layoutModeFor returns the layout tier for a measured window width in DIPs.
-// Unmeasured (<= 0) defaults to LayoutDesktop so initial mount matches the
-// standard desktop path until the first layout measurement arrives.
-func layoutModeFor(w float32) LayoutMode {
-	switch {
-	case w > 0 && w < phoneBreakpoint:
-		return LayoutPhone
-	case w >= phoneBreakpoint && w < tabletOverlayBreakpoint:
-		return LayoutTablet
-	default:
-		return LayoutDesktop
-	}
-}
 
 // winWidth returns the reactive window width in DIPs when mounted, falling
 // back to the last recorded App.winW. Never panics when called outside a
@@ -75,7 +33,7 @@ func (a *App) winHeight() float32 {
 	return 0
 }
 
-func (a *App) layoutMode() LayoutMode { return layoutModeFor(a.winWidth()) }
+func (a *App) layoutMode() LayoutMode { return uikit.LayoutModeFor(a.winWidth()) }
 func (a *App) isPhone() bool          { return a.layoutMode() == LayoutPhone }
 func (a *App) isTablet() bool         { return a.layoutMode() == LayoutTablet }
 func (a *App) isDesktop() bool        { return a.layoutMode() == LayoutDesktop }
@@ -85,10 +43,10 @@ func (a *App) isDesktop() bool        { return a.layoutMode() == LayoutDesktop }
 func (a *App) isPhoneNow() bool {
 	if a.sig.ctx != nil {
 		if w := a.sig.ctx.Size().Peek().Width; w > 0 {
-			return layoutModeFor(w) == LayoutPhone
+			return uikit.LayoutModeFor(w) == LayoutPhone
 		}
 	}
-	return layoutModeFor(a.winW) == LayoutPhone
+	return uikit.LayoutModeFor(a.winW) == LayoutPhone
 }
 
 // isTouchNow is the non-reactive counterpart to isTouch for imperative
@@ -339,7 +297,7 @@ func (a *App) mobileTabBar() {
 		})
 		navSel := ui.NewSelector(activeScreen)
 		tabEls := map[Screen]ui.Element{}
-		phase := ui.NewAnimated(1, segmentSlide)
+		phase := ui.NewAnimated(1, uikit.SegmentSlide)
 		var from ui.Rect
 		var bar ui.Element
 		local := func(scr Screen) ui.Rect {
@@ -358,7 +316,7 @@ func (a *App) mobileTabBar() {
 		ui.Watch(activeScreen.Get, func(next, prev Screen) {
 			start := local(prev)
 			if phase.Peek() < 1 && !start.Empty() {
-				start = selectionBox(from, start, phase.Peek())
+				start = uikit.SelectionBox(from, start, phase.Peek())
 			}
 			from = start
 			target := local(next)
@@ -367,7 +325,7 @@ func (a *App) mobileTabBar() {
 				return
 			}
 			phase.Jump(0)
-			phase.Animate(1, controlMotion(c, "MobileTab", segmentSlide))
+			phase.Animate(1, uikit.ControlMotion(c, "MobileTab", uikit.SegmentSlide))
 		})
 		still := ui.NewMemo(func() bool { return phase.Get() >= 1 })
 
@@ -418,7 +376,7 @@ func (a *App) mobileTabBar() {
 					if target.Empty() {
 						return
 					}
-					r := selectionBox(from, target, t)
+					r := uikit.SelectionBox(from, target, t)
 					r.X += at.X
 					r.Y += at.Y
 					p.Fill(r, adaptiveInk.Track, radiusFull)

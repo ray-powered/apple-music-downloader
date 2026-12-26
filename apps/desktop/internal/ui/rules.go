@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -462,7 +463,7 @@ func (a *App) rulesList() {
 		_ = a.sig.revServer.Get()
 		return a.Store.Server.Rules == nil && a.Store.Server.RulesErr != ""
 	}, func() {
-		settingsNoticeRow("rule-load-err", func() {
+		uikit.SettingsNoticeRow("rule-load-err", func() {
 			ui.Text(func() string {
 				_ = a.sig.revRules.Get()
 				_ = a.sig.revServer.Get()
@@ -588,7 +589,7 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 				}),
 			)
 			ui.DynamicOn(subMemo.Get, func(sub string) {
-				metaText(sub, 11).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
+				uikit.MetaText(sub, 11).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 			})
 		})
 	}
@@ -605,13 +606,13 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 				if mk.total <= 1 {
 					return
 				}
-				moveSize := func() float32 { return pick[float32](a.isTouch(), 32, 26) }
+				moveSize := func() float32 { return uikit.Pick[float32](a.isTouch(), 32, 26) }
 				moveBtn := func(key, aria string, glyph *ui.SVG, disabled bool, delta int) {
 					b := ui.ButtonBase().Key(key).Label(aria).Disabled(disabled).Style(
 						style.Width(moveSize), style.Height(moveSize), style.Radius(radiusControl),
 						style.Align(style.Center), style.Justify(style.Center),
-						style.Cursor(pick(disabled, style.CursorDefault, style.CursorPointer)),
-						style.Opacity(pick[float32](disabled, 0.3, 1)),
+						style.Cursor(uikit.Pick(disabled, style.CursorDefault, style.CursorPointer)),
+						style.Opacity(uikit.Pick[float32](disabled, 0.3, 1)),
 						style.Hover(style.Background(adaptiveInk.Track)),
 					)
 					b.OnClick(func() {
@@ -629,11 +630,11 @@ func (a *App) ruleRow(item *ui.Store[ruleSnap]) {
 			onSig := ui.NewSignal(initR.Enabled)
 			ui.Watch(activeMemo.Get, func(v, _ bool) { onSig.Set(v) })
 			ui.DynamicOn(nameMemo.Get, func(curName string) {
-				toggle("rule-on-"+ruleID, onSig, locales.RuleToggleOn(curName)).OnChange(func() {
+				uikit.Toggle("rule-on-"+ruleID, onSig, locales.RuleToggleOn(curName)).OnChange(func() {
 					a.Store.SwitchRule(ruleID, item.Peek().Name, onSig.Peek())
 					a.Sync()
 				})
-				moreBtn := moreIconButton("rule-more-"+ruleID, func(m *ui.Menu) {
+				moreBtn := uikit.MoreIconButton("rule-more-"+ruleID, func(m *ui.Menu) {
 					m.Item(locales.HookEditEllipsis()).OnClick(func() {
 						a.EditRule(ruleID)
 					})
@@ -772,7 +773,7 @@ func (a *App) rulePresetGrid(d *ruleSheet, pickFn func(id string)) {
 			ui.Box().Style(style.Grow(1))
 			a.rulePromptButton()
 		})
-		label(locales.RulePresets())
+		uikit.Label(locales.RulePresets())
 		ui.Box().Style(style.Columns(func() style.TrackList {
 			if a.isPhone() {
 				return style.Repeat(1, style.Fr(1))
@@ -1081,7 +1082,7 @@ func (a *App) ruleDialog() {
 					)
 				}
 				return style.Of(
-					style.Width(style.Px(pick[float32](wide(), 1060, 700))),
+					style.Width(style.Px(uikit.Pick[float32](wide(), 1060, 700))),
 					style.MaxWidth(style.Percent(96)),
 					style.MaxHeight(style.Percent(90)),
 					style.Padding(padCard+4),
@@ -1167,7 +1168,7 @@ func (a *App) ruleDialog() {
 				if kind == "deleted" {
 					msg = locales.EditorConflictDeleted()
 				}
-				inlineBannerColumn("rule-conflict-banner", bannerWarn, style.Gap(8)).Children(func() {
+				uikit.InlineBannerColumn("rule-conflict-banner", bannerWarn, style.Gap(8)).Children(func() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 						ui.Icon(icWarn).Style(style.FontSize(14), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
 						ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Fg), style.Grow(1), style.Shrink(1), style.MinWidth(0))
@@ -1254,7 +1255,7 @@ func (a *App) ruleDialog() {
 					v := validation.Get()
 					return v.empty || v.summary.invalid
 				}, func(disabled bool) {
-					buttonOff(buttonPlain, locales.RuleCopyJSON(), nil, disabled).OnClick(func() {
+					uikit.ButtonOff(buttonPlain, locales.RuleCopyJSON(), nil, disabled).OnClick(func() {
 						if check, err := d.check(); err == nil {
 							if check.Kind == "bundle" && check.Bundle != nil {
 								a.copyRuleText(check.Bundle.JSON())
@@ -1273,7 +1274,7 @@ func (a *App) ruleDialog() {
 				return d.notice
 			}).Tooltip(func() string { _ = a.sig.revRuleForm.Get(); return d.err }).Style(style.FontSize(12), style.TextColor(func() style.Color {
 				_ = a.sig.revRuleForm.Get()
-				return pick(d.err != "", adaptiveInk.Bad, adaptiveInk.Muted)
+				return uikit.Pick(d.err != "", adaptiveInk.Bad, adaptiveInk.Muted)
 			}), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			button(buttonPlain, locales.ActionCancel(), nil).Disabled(slowFn).OnClick(a.CloseRuleSheet)
 			ui.Show(func() bool { return !isPicking() }, func() {
@@ -1295,13 +1296,13 @@ func (a *App) ruleDialog() {
 					}
 				}, func(state saveState) {
 					slow := state.slow
-					idle := pick(d.editing == "", locales.ActionAdd(), locales.ActionSave())
+					idle := uikit.Pick(d.editing == "", locales.ActionAdd(), locales.ActionSave())
 					if state.conflict == "deleted" {
 						idle = locales.ActionRecreate()
 					}
-					saving := pick(d.editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
-					verb := pick(slow, saving, idle)
-					buttonRooms(buttonPrimary, verb, nil, state.disabled, idle, saving).OnClick(func() {
+					saving := uikit.Pick(d.editing == "", locales.LibraryAddingEllipsis(), locales.FieldSaving())
+					verb := uikit.Pick(slow, saving, idle)
+					uikit.ButtonRooms(buttonPrimary, verb, nil, state.disabled, idle, saving).OnClick(func() {
 						a.saveRule(d)
 					})
 				})
@@ -1397,7 +1398,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 			return out
 		}
 		if len(draft.Conditions) > 0 && res.Matched != nil {
-			out.match = pick(*res.Matched, locales.RuleMatched(), locales.RuleUnmatched())
+			out.match = uikit.Pick(*res.Matched, locales.RuleMatched(), locales.RuleUnmatched())
 			out.unmatched = !*res.Matched
 		}
 		if res.BeforeAlbumFolder != res.AfterAlbumFolder {
@@ -1471,15 +1472,15 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 		pane.Style(style.Padding(6, 0, 0, 18), style.BorderWidth(0, 0, 0, 1), style.Width(388))
 	} else {
 		pane.Style(style.Padding(10, 0, 0, 0), style.BorderWidth(1, 0, 0, 0), style.Dynamic(func() style.Attr {
-			return style.Height(pick[float32](a.isDesktop(), 138, 156))
+			return style.Height(uikit.Pick[float32](a.isDesktop(), 138, 156))
 		}))
 	}
 	pane.Children(func() {
 		ui.Row().Style(style.Gap(12), style.MinHeight(28), style.Align(style.Center)).Children(func() {
-			label(locales.RulePreviewHeading())
+			uikit.Label(locales.RulePreviewHeading())
 			ui.Box().Style(style.Grow(1))
 			ui.Show(func() bool { return validate().result.Kind != "bundle" }, func() {
-				scope := ui.NewSignal(pick(d.allRules, 1, 0))
+				scope := ui.NewSignal(uikit.Pick(d.allRules, 1, 0))
 				toggle := settingsSegments("rule-preview-scope", scope, []string{locales.RuleCurrent(), locales.RuleCombined()})
 				toggle.OnChange(func() { d.allRules = scope.Peek() == 1; a.Sync() })
 			})
@@ -1495,9 +1496,9 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 				ui.Dynamic(func() {
 					s := result.Get()
 					ui.Row().Style(style.Height(28), style.Gap(8), style.Align(style.Center)).Children(func() {
-						ui.Text(s.summary.status).Tooltip(s.summary.status).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(pick(s.summary.failed, adaptiveInk.Bad, adaptiveInk.Fg)), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.Grow(1))
+						ui.Text(s.summary.status).Tooltip(s.summary.status).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(uikit.Pick(s.summary.failed, adaptiveInk.Bad, adaptiveInk.Fg)), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.Grow(1))
 						if s.summary.detail != "" {
-							button(buttonPlain, pick(s.summary.invalid, locales.RuleCopyError(), locales.RuleCopyDiff()), nil).OnClick(func() {
+							button(buttonPlain, uikit.Pick(s.summary.invalid, locales.RuleCopyError(), locales.RuleCopyDiff()), nil).OnClick(func() {
 								source := d.draft().Document().JSON()
 								if d.jsonMode {
 									source = d.text.Peek()
@@ -1505,7 +1506,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 								a.copyRuleText(outputrule.FormatFixPrompt(locales.Current(), source, s.summary.detail))
 							})
 						} else if s.match != "" {
-							metaText(s.match, 12)
+							uikit.MetaText(s.match, 12)
 						}
 					})
 					if s.bundle {
@@ -1529,7 +1530,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 										ui.Column().Style(style.Gap(4), style.Padding(0, 0, 0, 10)).Children(func() {
 											for _, tc := range br.tests {
 												ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-													ui.Icon(pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
+													ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
 													ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
 												})
 											}
@@ -1543,7 +1544,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 								ui.Text(locales.RuleBundleChainTests()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 								for _, tc := range s.tests {
 									ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-										ui.Icon(pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
+										ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
 										ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
 									})
 								}
@@ -1555,7 +1556,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 						ui.Column().Style(style.Gap(5)).Children(func() {
 							for _, tc := range s.tests {
 								ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
-									ui.Icon(pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
+									ui.Icon(uikit.Pick(tc.passed, icCheck, icWarn)).Style(style.NoShrink(true), style.FontSize(13), style.TextColor(uikit.Pick(tc.passed, adaptiveInk.OK, adaptiveInk.Bad)))
 									ui.Text(tc.name).Tooltip(tc.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.FontSize(12), style.TextColor(adaptiveInk.Fg))
 								})
 							}
@@ -1569,7 +1570,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 					}
 					if len(s.rows) == 0 {
 						if !s.unmatched {
-							metaText(pick(s.customSample, locales.RulePreviewNoChangeTrack(), locales.RulePreviewNoChange()), 12)
+							uikit.MetaText(uikit.Pick(s.customSample, locales.RulePreviewNoChangeTrack(), locales.RulePreviewNoChange()), 12)
 						}
 						return
 					}
@@ -1577,13 +1578,13 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 						ui.Column().Style(style.Gap(3)).Children(func() {
 							ui.Text(r.key).Tooltip(r.key).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
 							if r.before != "" {
-								mono(r.before, 11.5).Tooltip(r.before).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
+								uikit.Mono(r.before, 11.5).Tooltip(r.before).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
 							}
 							after := r.after
 							if after == "" {
 								after = "—"
 							}
-							mono(after, 12).Tooltip(after).Style(style.TextColor(adaptiveInk.Fg), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
+							uikit.Mono(after, 12).Tooltip(after).Style(style.TextColor(adaptiveInk.Fg), style.SingleLine(false), style.MaxLines(3), style.Ellipsis("…"))
 						})
 					}
 				})

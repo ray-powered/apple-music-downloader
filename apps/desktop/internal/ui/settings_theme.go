@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/themes"
@@ -472,7 +473,7 @@ func (a *App) themeSettingsBlock() {
 					if cancel {
 						text, glyph = locales.ActionCancel(), icCross
 					}
-					buttonRooms(buttonPlain, text, glyph, editing && !cancel, label, locales.ActionCancel()).OnClick(func() {
+					uikit.ButtonRooms(buttonPlain, text, glyph, editing && !cancel, label, locales.ActionCancel()).OnClick(func() {
 						if cancel {
 							a.confirmDiscardThemeDraft(a.closeThemeEditor)
 							return
@@ -687,7 +688,7 @@ func (a *App) themePairingRow() {
 			read := func() string {
 				_ = a.sig.revThemes.Get()
 				sel := a.activeThemeSelection()
-				return pick(dark, sel.DarkThemeID, sel.LightThemeID)
+				return uikit.Pick(dark, sel.DarkThemeID, sel.LightThemeID)
 			}
 			cur := ui.NewSignal(ui.Untrack(read))
 			ui.Watch(read, func(v, _ string) { cur.Set(v) })
@@ -729,7 +730,7 @@ func (a *App) themeStudio(c *ui.Context) {
 		bumpSignal(a.sig.revThemeDraft)
 	}
 
-	settingsCard().Style(style.Gap(14)).Children(func() {
+	uikit.SettingsCard().Style(style.Gap(14)).Children(func() {
 		// Studio Header: Name input + Dark/Light editing switch + live WCAG contrast + Save/Cancel.
 		ui.Row().Style(style.Gap(10), style.Wrap(true), style.Align(style.Center)).Children(func() {
 			nameIn := field("theme-studio-name", ed.nameSig, locales.SettingsThemeNamePlaceholder(), false)
@@ -797,7 +798,7 @@ func (a *App) themeStudio(c *ui.Context) {
 			ui.Row().Key(key).Style(style.MinWidth(0), style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(title).TooltipTruncated().Style(style.FontSize(12.5), style.FontWeight(500), style.Grow(1),
 					style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
-				ui.Text(func() string { return FormatHex(sig.Get()) }).Style(monoStyle(11), style.TextColor(adaptiveInk.Muted))
+				ui.Text(func() string { return FormatHex(sig.Get()) }).Style(uikit.MonoStyle(11), style.TextColor(adaptiveInk.Muted))
 				themeColorWell(sig, title, func() {
 					apply(FormatHex(sig.Peek()))
 					notifyDraft()
@@ -809,7 +810,7 @@ func (a *App) themeStudio(c *ui.Context) {
 				settingsHeading(locales.SettingsThemeCoreColors()).Style(style.Grow(1))
 				title := locales.SettingsThemeFollowOSAccent()
 				ui.Text(title).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
-				toggle("theme-system-accent", ed.osAccentSig, title).OnChange(func() {
+				uikit.Toggle("theme-system-accent", ed.osAccentSig, title).OnChange(func() {
 					if ed.osAccentSig.Peek() {
 						ed.activeColors().Accent = "system"
 						if acc := ui.Untrack(func() style.Color { return c.Preferences().Accent }); acc.IsSet() {
@@ -958,7 +959,7 @@ func (a *App) themeStudio(c *ui.Context) {
 								if up {
 									txt = locales.SettingsThemeUploading()
 								}
-								buttonRooms(buttonPlain, txt, icImage, up || a.PickImageFile == nil,
+								uikit.ButtonRooms(buttonPlain, txt, icImage, up || a.PickImageFile == nil,
 									locales.SettingsThemeChooseImage(), locales.SettingsThemeUploading(),
 								).OnClick(func() {
 									a.chooseAndUploadWallpaper(c)
@@ -983,7 +984,7 @@ func (a *App) themeStudio(c *ui.Context) {
 					readout := func() {
 						ui.Text(func() string {
 							return fmt.Sprintf("%.0f%s", math.Round(sig.Get()), unit)
-						}).Style(monoStyle(11.5), style.TextColor(adaptiveInk.Muted), style.Width(42), style.TextAlign(style.End), style.NoShrink(true))
+						}).Style(uikit.MonoStyle(11.5), style.TextColor(adaptiveInk.Muted), style.Width(42), style.TextAlign(style.End), style.NoShrink(true))
 					}
 					ui.DynamicOn(a.isPhone, func(phone bool) {
 						if phone {

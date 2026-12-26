@@ -17,6 +17,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -510,7 +511,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// so the foreground Liquid Glass prompt remains the sole sharp focal
 		// layer, then fade the prompt out before the dome finishes snapping
 		// back into full sharpness (zero double-sharp overlap).
-		promptDepth := a.deckReveal(func() bool { return !ec3Active() }, 260*time.Millisecond, revealEase)
+		promptDepth := a.deckReveal(func() bool { return !ec3Active() }, 260*time.Millisecond, uikit.RevealEase)
 		promptVisible := ui.NewMemo(func() bool { return !ec3Active() || promptDepth() > 0.01 }).Get
 		promptPhase := func() float32 { return textmorph.Smoothstep(0.32, 1.0, promptDepth()) }
 		scrimOpacity := func() float32 {
@@ -1037,7 +1038,7 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 				Style(
 					s.Height(32), s.Padding(0, 16), s.Radius(16),
 					s.Background(deckWhite.Alpha(0.94)), s.Align(s.Center), s.Justify(s.Center),
-					stPointerCursor, s.Hover(s.Opacity(0.90)), s.Pressed(s.Scale(0.97)),
+					uikit.StPointerCursor, s.Hover(s.Opacity(0.90)), s.Pressed(s.Scale(0.97)),
 					s.Disabled(s.Opacity(0.55)), ui.Animate(deckTouch),
 				)
 			btn.Children(func() {
@@ -1111,12 +1112,12 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 		})
 	})
 	ui.PopoverBase(trigger, open, func(panel ui.Element) {
-		panel.Style(a.fadeMotion(fadeEnter))
+		panel.Style(a.fadeMotion(uikit.FadeEnter))
 		card := ui.Column().Key("spatial-tuning-popover").Style(
 			s.Width(392), s.MaxWidth(func() s.Length { return s.Px(max(120, min(392, ui.Current().Size().Get().Width-24))) }), s.Padding(12), s.Gap(10), s.Radius(15),
 			s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.17)),
 			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, 0.34)}),
-			a.fadeMotion(fadeExit),
+			a.fadeMotion(uikit.FadeExit),
 		)
 		a.deckPopoverSurface(card)
 		card.Children(func() {
@@ -1229,9 +1230,9 @@ func spatialObjectsMask(count int) uint16 {
 
 func deckToggle(key string, on *ui.Signal[bool], name string) ui.Element {
 	c := ui.Current()
-	phase := ui.NewAnimated(pick[float32](on.Peek(), 1, 0), controlSlide)
+	phase := ui.NewAnimated(uikit.Pick[float32](on.Peek(), 1, 0), uikit.ControlSlide)
 	ui.Watch(on.Get, func(next, _ bool) {
-		phase.Animate(pick[float32](next, 1, 0), controlMotion(c, "Switch", controlSlide))
+		phase.Animate(uikit.Pick[float32](next, 1, 0), uikit.ControlMotion(c, "Switch", uikit.ControlSlide))
 	})
 	sw := ui.SwitchBase(on).Key(key).Label(name).Style(
 		s.Width(switchWidth), s.Height(20), s.Radius(radiusFull),
@@ -1245,7 +1246,7 @@ func deckToggle(key string, on *ui.Signal[bool], name string) ui.Element {
 		t := phase.Peek()
 		track := deckWhite.Alpha(.22).Mix(spatialui.SpatialGold, t)
 		p.Fill(r, track, radiusFull)
-		left, right := liquidSpan(2, 18, 16, 32, t, 14)
+		left, right := uikit.LiquidSpan(2, 18, 16, 32, t, 14)
 		p.Fill(ui.Rect{X: r.X + left, Y: r.Y + 2, W: right - left, H: 16}, s.RGB(255, 255, 255), radiusFull)
 	})
 	return sw
@@ -1301,7 +1302,7 @@ func spatialPopoverSlider(key, label string, labelW func() float32, val *ui.Sign
 				return 1
 			}
 			return 0
-		}, ctxSlowed(ui.Current(), ui.Animation{Duration: 145 * time.Millisecond, Ease: ui.EaseOut}))
+		}, uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 145 * time.Millisecond, Ease: ui.EaseOut}))
 		var sliderVals *shader.Values
 		track.Draw(func(paint *ui.Painter, r ui.Rect) {
 			k := touch.Peek()
@@ -1390,7 +1391,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 		s.Padding(2), s.Gap(2), deckGlass,
 	)
 	segs := make([]ui.Element, len(labels))
-	phase := ui.NewAnimated(1, controlSlide)
+	phase := ui.NewAnimated(1, uikit.ControlSlide)
 	var from ui.Rect
 	local := func(i int) ui.Rect {
 		if i < 0 || i >= len(segs) {
@@ -1407,7 +1408,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 		}
 		start := local(prev)
 		if phase.Peek() < 1 && !start.Empty() {
-			start = selectionBox(from, start, phase.Peek())
+			start = uikit.SelectionBox(from, start, phase.Peek())
 		}
 		from = start
 		target := local(next)
@@ -1416,7 +1417,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 			return
 		}
 		phase.Jump(0)
-		phase.Animate(1, controlMotion(c, "Selection", controlSlide))
+		phase.Animate(1, uikit.ControlMotion(c, "Selection", uikit.ControlSlide))
 	})
 	ui.Effect(func() {
 		_ = phase.Get()
@@ -1431,7 +1432,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 		if target.Empty() {
 			return
 		}
-		r := selectionBox(from, target, t)
+		r := uikit.SelectionBox(from, target, t)
 		r.X += at.X
 		r.Y += at.Y
 		p.Fill(r, deckWhite.Alpha(.93), r.H/2)
@@ -1566,7 +1567,7 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 		return m.SoloMask == 0 && (m.MuteMask&allMask()) == 0
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
-		strip := scrollXStrip("spatial-spectrum-scroll", func() {
+		strip := uikit.ScrollXStrip("spatial-spectrum-scroll", func() {
 			ui.Row().Key("spatial-ribbon").Style(
 				s.Height(spatialRibbonHeight), s.Padding(0, 12), s.Justify(s.Center), s.Align(s.Center), s.Gap(8),
 			).Children(func() {

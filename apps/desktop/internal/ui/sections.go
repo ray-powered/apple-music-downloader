@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
@@ -77,7 +78,7 @@ func (a *App) sectionAccountNotice(key string, show func() bool) {
 			_ = a.sig.revServer.Get()
 			return a.localAccountState() == localAccountAllDisabled
 		}
-		settingsNoticeRow(key, func() {
+		uikit.SettingsNoticeRow(key, func() {
 			ui.Icon(icInfo).Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 			ui.Text(func() string {
 				if allDisabled() {
@@ -330,7 +331,7 @@ func (a *App) remoteWrapperFields(fields []*configField) {
 	// here would steal focus from someone entering a token after the URL.
 	ui.Show(func() bool { return !configured() || a.remoteWrapperEnabled() }, func() {
 		ui.Column().Style(a.settingsReveal(), style.PaddingLeft(func() float32 {
-			return pick(configured(), float32(settingsChildInset), float32(0))
+			return uikit.Pick(configured(), float32(settingsChildInset), float32(0))
 		})).Children(func() {
 			ui.Show(configured, settingsChildGuide)
 			settingsRows(func() {
@@ -424,8 +425,8 @@ func (a *App) remoteWrapperStatusRow() {
 		}
 	}
 	isOpen := func() bool { return readStatus().show }
-	rwHeightAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: settingsRevealEase}
-	rwFadeAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: revealEase}
+	rwHeightAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.SettingsRevealEase}
+	rwFadeAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: uikit.RevealEase}
 	a.revealDrawer("remote-wrapper-status-clip", isOpen, rwHeightAnim, rwFadeAnim, style.Attr{}, func(openProg func() float32) {
 		cf := &a.Store.Config
 		var lastShown rwStatusKey
@@ -546,7 +547,7 @@ func (a *App) remoteWrapperStatusRow() {
 					a.Sync()
 				})
 				ui.Show(hasEnabledFn, func() {
-					sw := toggle("wrapper.enabled", enabledSig, locales.FieldWrapperEnabledLabel()).Disabled(enabledLockedFn).OnChange(func() {
+					sw := uikit.Toggle("wrapper.enabled", enabledSig, locales.FieldWrapperEnabledLabel()).Disabled(enabledLockedFn).OnChange(func() {
 						if !ui.Untrack(isOpen) || enabledLockedFn() {
 							enabledSig.Set(a.remoteWrapperEnabled())
 							return
@@ -651,7 +652,7 @@ func (a *App) facts(id string) {
 					ui.Text(f.value).Style(vAttrs...)
 					switch f.from {
 					case fromBuild:
-						chip(locales.SettingsBuiltIn(), style.Color{}).Style(style.NoShrink(true))
+						uikit.Chip(locales.SettingsBuiltIn(), style.Color{}).Style(style.NoShrink(true))
 					case fromConfig:
 						lbl := locales.SettingsStartup()
 						if fk.configPath != "" {
@@ -659,7 +660,7 @@ func (a *App) facts(id string) {
 						}
 						ui.Row().Style(style.NoShrink(true), style.Gap(4), style.Align(style.Center)).Tooltip(locales.SettingsConfigTooltip()).Children(func() {
 							ui.Icon(icLock).Style(style.FontSize(11), style.TextColor(adaptiveInk.Faint))
-							mono(lbl, 10.5).Style(style.TextColor(adaptiveInk.Faint))
+							uikit.Mono(lbl, 10.5).Style(style.TextColor(adaptiveInk.Faint))
 						})
 					}
 				})
@@ -858,7 +859,7 @@ func (a *App) storageAdviceCard() {
 		if ak.warn {
 			tone = bannerWarn
 		}
-		inlineBannerColumn("storage-advice", tone,
+		uikit.InlineBannerColumn("storage-advice", tone,
 			style.Background(bg), style.BorderWidth(1), style.BorderColor(border),
 		).Children(func() {
 			ui.Row().Style(style.Gap(7), style.Align(style.Center)).Children(func() {
@@ -867,7 +868,7 @@ func (a *App) storageAdviceCard() {
 			})
 			ui.Text(ak.body).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.45))
 			if ak.metrics != "" {
-				mono(ak.metrics, 11.5).Style(style.TextColor(adaptiveInk.Faint), a.revealMotion())
+				uikit.Mono(ak.metrics, 11.5).Style(style.TextColor(adaptiveInk.Faint), a.revealMotion())
 			}
 			if ak.probeErr != "" {
 				ui.Text(ak.probeErr).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.4), a.revealMotion())
@@ -887,7 +888,7 @@ func (a *App) storageAdviceCard() {
 							verb = locales.StorageActionRetestSpeed()
 						}
 						force := ak.metrics != ""
-						buttonRooms(buttonGhost, verb, nil, ak.testing, locales.StorageActionTestSpeed(), locales.StorageActionRetestSpeed(), locales.StorageActionTesting()).Style(style.Height(28)).OnClick(func() {
+						uikit.ButtonRooms(buttonGhost, verb, nil, ak.testing, locales.StorageActionTestSpeed(), locales.StorageActionRetestSpeed(), locales.StorageActionTesting()).Style(style.Height(28)).OnClick(func() {
 							if !sv.StorageProbe.Testing {
 								a.Store.ProbeStorage(force)
 								a.Sync()
@@ -925,7 +926,7 @@ func (a *App) logExportRow() {
 			canReveal: !isBrowser && !a.Demo && f.exportPath != "",
 		}
 	}, func(ek exportKey) {
-		settingsCard().Key("log-export").Children(func() {
+		uikit.SettingsCard().Key("log-export").Children(func() {
 			ui.Row().Style(style.Gap(12), style.Dynamic(func() style.Attr {
 				if settingsRowStacked() {
 					return style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(8))
@@ -940,7 +941,7 @@ func (a *App) logExportRow() {
 				if ek.wait {
 					verb, room = room, locales.ActionExportLogs()
 				}
-				buttonRoom(buttonPlain, verb, room, nil, ek.wait || ek.exporting).Style(style.NoShrink(true)).OnClick(func() {
+				uikit.ButtonRoom(buttonPlain, verb, room, nil, ek.wait || ek.exporting).Style(style.NoShrink(true)).OnClick(func() {
 					if f.exporting || a.Act == nil {
 						return
 					}
@@ -987,7 +988,7 @@ func (a *App) logExportRow() {
 									if copied {
 										copyVerb = locales.ActionCopied()
 									}
-									buttonRooms(buttonGhost, copyVerb, nil, false, locales.ActionCopyPath(), locales.ActionCopied()).
+									uikit.ButtonRooms(buttonGhost, copyVerb, nil, false, locales.ActionCopyPath(), locales.ActionCopied()).
 										Style(style.Height(26), style.NoShrink(true)).
 										Tooltip(savedPath).
 										OnClick(func() {
@@ -1091,7 +1092,7 @@ func (a *App) configFile() {
 							if ck.wait {
 								text = locales.ActionReloading()
 							}
-							buttonRooms(buttonPlain, text, nil, ck.wait, locales.ActionReload(), locales.ActionReloading()).Style(style.NoShrink(true)).OnClick(func() {
+							uikit.ButtonRooms(buttonPlain, text, nil, ck.wait, locales.ActionReload(), locales.ActionReloading()).Style(style.NoShrink(true)).OnClick(func() {
 								if !cf.Reloading {
 									a.Store.ReloadConfig()
 									a.Sync()
@@ -1173,7 +1174,7 @@ func (a *App) portableConfigRow() {
 				if pk.exportWait {
 					expLabel = locales.ActionExportingConfig()
 				}
-				buttonRooms(buttonPlain, expLabel, nil, pk.exportWait, locales.ActionExportConfig(), locales.ActionExportingConfig()).
+				uikit.ButtonRooms(buttonPlain, expLabel, nil, pk.exportWait, locales.ActionExportConfig(), locales.ActionExportingConfig()).
 					Disabled(pk.busy || a.Act == nil).
 					OnClick(func() {
 						if f.cfgExporting || f.cfgImporting || a.Act == nil {
@@ -1202,7 +1203,7 @@ func (a *App) portableConfigRow() {
 				if pk.importWait {
 					impLabel = locales.ActionImportingConfig()
 				}
-				buttonRooms(buttonPlain, impLabel, nil, pk.importWait, locales.ActionImportConfig(), locales.ActionImportingConfig()).
+				uikit.ButtonRooms(buttonPlain, impLabel, nil, pk.importWait, locales.ActionImportConfig(), locales.ActionImportingConfig()).
 					Disabled(pk.busy || a.Act == nil).
 					OnClick(func() {
 						if f.cfgExporting || f.cfgImporting || a.Act == nil {
@@ -1292,26 +1293,26 @@ func (a *App) logsCard(sv *store.Server, span int) ui.Element {
 		return ""
 	})
 	return statusCard("logs", span, icClock, locales.SettingsNavLogging(), func() {
-		chip(locales.SettingsLogs24h(), style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+		uikit.Chip(locales.SettingsLogs24h(), style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 	}, func() {
 		ui.DynamicOn(modeMemo.Get, func(mode int) {
 			switch mode {
 			case 3:
-				bigValue("—", "", 30)
+				uikit.BigValue("—", "", 30)
 				ui.Box().Style(style.Height(barsHeight))
 				cardFoot(locales.StatusLoadFailed())
 			case 0:
-				bigValue("—", "", 30)
+				uikit.BigValue("—", "", 30)
 				ui.Box().Style(style.Height(barsHeight))
 				cardFoot(locales.SettingsLogsNoSay())
 			case 1:
-				display(locales.SettingsLogsOff(), 24)
+				uikit.Display(locales.SettingsLogsOff(), 24)
 				ui.Box().Style(style.Height(barsHeight))
 				cardFoot(locales.SettingsLogsBufferZero())
 			default:
 				ui.Show(hasErrMemo.Get, func() {
 					ui.Row().Style(style.Align(style.Baseline), style.Gap(3)).Children(func() {
-						ui.Textf("%d%s", countMemo, plusMemo).Style(displayStyle(30), style.SingleLine(true))
+						ui.Textf("%d%s", countMemo, plusMemo).Style(uikit.DisplayStyle(30), style.SingleLine(true))
 						ui.Text(func() string { return locales.SettingsLogsErrorsUnit(countMemo.Get()) }).Style(style.FontSize(30*0.44), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 					})
 					barsLive(24, adaptiveInk.Bad, func(slot int) (float64, bool) {
@@ -1325,7 +1326,7 @@ func (a *App) logsCard(sv *store.Server, span int) ui.Element {
 						return ""
 					})
 				}, func() {
-					display(locales.SettingsLogsNoErrors(), 26)
+					uikit.Display(locales.SettingsLogsNoErrors(), 26)
 				})
 			}
 		})

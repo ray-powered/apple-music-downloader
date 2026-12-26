@@ -17,6 +17,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -133,7 +134,7 @@ func (a *App) lyricWait(c *ui.Context) func() float32 {
 		if wait.Peek() != to && p.pane.Peek() == lyricsPane {
 			a.beginMotionCapture("Lyrics loading", dur)
 		}
-		motion := a.tune.slowed(ui.Animation{Duration: dur, Ease: revealEase})
+		motion := a.tune.slowed(ui.Animation{Duration: dur, Ease: uikit.RevealEase})
 		if to == 1 {
 			soft.Jump(0)
 		} else if wait.Peek() > 0 {
@@ -285,9 +286,9 @@ func (a *App) lyricPage(c *ui.Context, lines []listening.Line, size ui.Size, sca
 	scroll := ui.NewScrollState()
 	list := ui.ScrollView().FractionalScroll().Key("lyrics").Style(s.Width(s.Fill), s.Height(s.Fill), reveal).TrackScroll(scroll)
 	installFade := func() {
-		values := edgeFade.NewValues()
-		values.Float(edgeFade.Uniform("Top"), size.Height*.16).Float(edgeFade.Uniform("Bottom"), size.Height*.21)
-		list.Effect(edgeFade.Effect(shader.Options{Values: values}))
+		values := uikit.EdgeFade.NewValues()
+		values.Float(uikit.EdgeFade.Uniform("Top"), size.Height*.16).Float(uikit.EdgeFade.Uniform("Bottom"), size.Height*.21)
+		list.Effect(uikit.EdgeFade.Effect(shader.Options{Values: values}))
 	}
 	// PreparingGPU only has a dependency during startup. Once the device
 	// is ready (or on a software host), the effect can be installed directly.

@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
-	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -368,7 +368,7 @@ func (a *App) miniControls(card, gap ui.Element, open *ui.Signal[bool]) {
 				})
 				keyed := openedByKey
 				wantTabSeq := openTabSeq
-				afterNextFrame(func() {
+				uikit.AfterNextFrame(func() {
 					if !open.Peek() || queue.Peek() || panel.FocusWithin() {
 						return
 					}
@@ -486,15 +486,15 @@ func (a *App) playerTitleSlot(sidebar func() bool, tc *titleClearance) {
 				if next.x == prev.x && next.w == prev.w {
 					return
 				}
-				anim := a.tune.slowed(ui.Animation{Duration: revealOutDuration, Ease: revealEase})
+				anim := a.tune.slowed(ui.Animation{Duration: revealOutDuration, Ease: uikit.RevealEase})
 				animX.Animate(next.x, anim)
 				animW.Animate(next.w, anim)
 			})
 			p.bindSpaceKey(ui.Row().Key("player-title")).Style(
 				s.Position(s.Absolute),
 				s.Top(func() s.Length { return s.Px((max(52, bar.Get().Height) - titlePlayerHeight) / 2) }),
-				s.Left(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, animX.Get(), target.Get().x)) }),
-				s.Width(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, animW.Get(), target.Get().w)) }),
+				s.Left(func() s.Length { return s.Px(uikit.SnapAnimatedHeight(c, animX.Get(), target.Get().x)) }),
+				s.Width(func() s.Length { return s.Px(uikit.SnapAnimatedHeight(c, animW.Get(), target.Get().w)) }),
 				s.Height(titlePlayerHeight),
 				s.Overflow(s.Clip),
 				s.Gap(8), s.Align(s.Center),

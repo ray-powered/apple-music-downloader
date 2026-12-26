@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/uikit"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/client"
 	"amdl/internal/testwait"
@@ -35,10 +36,10 @@ func TestScrollFadeDuringGPUPreparation(t *testing.T) {
 				stripe := func() ui.Element {
 					return ui.Box().Style(s.Width(12), s.Height(height), s.Background(s.RGB(255, 255, 255)))
 				}
-				stripe().Mask(scrollEdgeMask(height, top, bottom))
-				v := edgeFade.NewValues()
-				v.Float(edgeFadeTop, top).Float(edgeFadeBottom, bottom)
-				stripe().Effect(edgeFade.Effect(shader.Options{Values: v}))
+				stripe().Mask(uikit.ScrollEdgeMask(height, top, bottom))
+				v := uikit.EdgeFade.NewValues()
+				v.Float(uikit.EdgeFadeTop, top).Float(uikit.EdgeFadeBottom, bottom)
+				stripe().Effect(uikit.EdgeFade.Effect(shader.Options{Values: v}))
 			})
 		}, 24, height)
 		t.Cleanup(tt.Close)

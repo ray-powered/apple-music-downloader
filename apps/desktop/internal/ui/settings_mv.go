@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/drm"
 )
@@ -412,7 +413,7 @@ func (a *App) drmPoolHeaderRow() {
 		importOff := hk.importing || hk.count >= hk.maxCount || !hk.canPick || hk.locked
 		verifyOff := hk.verifying || hk.locked
 		renderImport := func() {
-			buttonRooms(buttonPlain, importLbl, icPlus, importOff,
+			uikit.ButtonRooms(buttonPlain, importLbl, icPlus, importOff,
 				locales.DrmPoolImport(), locales.DrmPoolImporting(), locales.DrmPoolLimitReached(),
 			).Key("drm-import-btn").Style(s.Height(30)).OnClick(func() {
 				if importOff {
@@ -426,7 +427,7 @@ func (a *App) drmPoolHeaderRow() {
 			if hk.verifying {
 				verLbl = locales.DrmPoolVerifying()
 			}
-			buttonRooms(buttonGhost, verLbl, nil, verifyOff,
+			uikit.ButtonRooms(buttonGhost, verLbl, nil, verifyOff,
 				locales.DrmPoolVerifyAll(), locales.DrmPoolVerifying(),
 			).Key("drm-verify-all-btn").Style(s.Height(30)).OnClick(func() {
 				if !verifyOff {
@@ -498,7 +499,7 @@ func (a *App) drmPoolEmptyRow() {
 				lbl = locales.DrmPoolImporting()
 			}
 			off := ek.importing || !ek.canPick || ek.locked
-			buttonRooms(buttonPlain, lbl, icPlus, off,
+			uikit.ButtonRooms(buttonPlain, lbl, icPlus, off,
 				locales.DrmPoolImport(), locales.DrmPoolImporting(),
 			).Key("drm-import-empty-btn").Style(s.Height(30), s.NoShrink(true)).OnClick(func() {
 				if !off {

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
@@ -216,7 +217,7 @@ func mediaCDNTrialSummary(p client.MediaCDNPreset) {
 		if timeout {
 			text.Tooltip(locales.CdnOptTimeoutDetail())
 		}
-		mono(mediaCDNTrials(p.Samples, p.Timeouts), 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+		uikit.Mono(mediaCDNTrials(p.Samples, p.Timeouts), 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 	})
 }
 
@@ -399,7 +400,7 @@ func (a *App) mediaCDNOptimizerDrawer(off func() bool) {
 
 	// Own the 10px top separation inside the clipped drawer (10 + 4 = 14) so
 	// mounting/unmounting under the Gap(0) fieldRow never snaps the sibling below.
-	a.revealDrawer("media-cdn-optimizer", isOpen, drawerHeightAnim, drawerFadeAnim, style.Of(style.Padding(14, 0, 2, 0), style.Gap(12)), func(openProg func() float32) {
+	a.revealDrawer("media-cdn-optimizer", isOpen, uikit.DrawerHeightAnim, uikit.DrawerFadeAnim, style.Of(style.Padding(14, 0, 2, 0), style.Gap(12)), func(openProg func() float32) {
 		// Top hairline fades in sync with openProg so nothing lingers on close.
 		ui.Box().Style(
 			style.Height(1),
@@ -576,7 +577,7 @@ func (a *App) mediaCDNOptimizerHeader(off func() bool) {
 			}
 			if hk.running {
 				if hk.total > 0 {
-					mono(fmt.Sprintf("%d / %d", hk.done, hk.total), 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
+					uikit.Mono(fmt.Sprintf("%d / %d", hk.done, hk.total), 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
 				}
 			} else {
 				if hk.hasVal && !hk.isOff {
@@ -584,7 +585,7 @@ func (a *App) mediaCDNOptimizerHeader(off func() bool) {
 						a.saveMediaCDNValue("")
 					})
 				}
-				buttonOff(buttonPlain, locales.CdnOptRetest(), nil, hk.isOff).Style(style.Height(28)).OnClick(func() {
+				uikit.ButtonOff(buttonPlain, locales.CdnOptRetest(), nil, hk.isOff).Style(style.Height(28)).OnClick(func() {
 					a.set.cdnOptAlternativesOpen = false
 					a.set.cdnOptRetried = false
 					a.Store.StartMediaCDNOptimize(a.currentMediaCDNValue())
@@ -604,7 +605,7 @@ func (a *App) mediaCDNApplyButton(preset client.MediaCDNPreset, applied, isOff b
 	if applied {
 		verb = locales.CdnOptApplied()
 	}
-	buttonRooms(btnKind, verb, nil, isOff || applied, locales.CdnOptApply(), locales.CdnOptApplied()).Style(style.Height(26)).OnClick(func() {
+	uikit.ButtonRooms(btnKind, verb, nil, isOff || applied, locales.CdnOptApply(), locales.CdnOptApplied()).Style(style.Height(26)).OnClick(func() {
 		if !applied && !isOff {
 			a.applyMediaCDNValue(preset.Value)
 		}
@@ -657,11 +658,11 @@ func (a *App) mediaCDNOptimizerPresets(off func() bool, alternatives bool) {
 							ui.Column().Key(p.ID).Style(style.Width(style.Fill), style.Padding(8, 10), style.Gap(6), style.Radius(radiusControl), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
 								ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 									ui.Text(mediaCDNPresetTitle(p.ID)).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true), style.Ellipsis("…"))
-									mono(fmt.Sprintf("%.1f MiB/s", p.PoolMBps), 12).Style(style.FontWeight(600), style.TextColor(mediaCDNSpeedInk(p.PoolMBps)), style.SingleLine(true), style.NoShrink(true))
+									uikit.Mono(fmt.Sprintf("%.1f MiB/s", p.PoolMBps), 12).Style(style.FontWeight(600), style.TextColor(mediaCDNSpeedInk(p.PoolMBps)), style.SingleLine(true), style.NoShrink(true))
 									a.mediaCDNApplyButton(p, mediaCDNValuesEqual(pk.curVal, p.Value), pk.isOff)
 								})
 								ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
-									mono(p.Value, 11).Style(style.Grow(1), style.MinWidth(0), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…")).Tooltip(p.Value)
+									uikit.Mono(p.Value, 11).Style(style.Grow(1), style.MinWidth(0), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…")).Tooltip(p.Value)
 									mediaCDNTrialSummary(p)
 								})
 							})
@@ -669,9 +670,9 @@ func (a *App) mediaCDNOptimizerPresets(off func() bool, alternatives bool) {
 						}
 						ui.Row().Key(p.ID).Style(style.Height(36), style.Align(style.Center), style.Gap(12)).Children(func() {
 							ui.Text(mediaCDNPresetTitle(p.ID)).Style(style.Width(96), style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Fg), style.SingleLine(true))
-							mono(p.Value, 11).Style(style.Grow(1), style.MinWidth(0), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…")).Tooltip(p.Value)
+							uikit.Mono(p.Value, 11).Style(style.Grow(1), style.MinWidth(0), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…")).Tooltip(p.Value)
 							mediaCDNTrialSummary(p)
-							mono(fmt.Sprintf("%.1f MiB/s", p.PoolMBps), 12).Style(style.Width(92), style.FontWeight(600), style.TextColor(mediaCDNSpeedInk(p.PoolMBps)), style.SingleLine(true))
+							uikit.Mono(fmt.Sprintf("%.1f MiB/s", p.PoolMBps), 12).Style(style.Width(92), style.FontWeight(600), style.TextColor(mediaCDNSpeedInk(p.PoolMBps)), style.SingleLine(true))
 							a.mediaCDNApplyButton(p, mediaCDNValuesEqual(pk.curVal, p.Value), pk.isOff)
 						})
 					}
@@ -729,8 +730,8 @@ func (a *App) mediaCDNOptimizerPresets(off func() bool, alternatives bool) {
 									rate, label = fmt.Sprintf("%.1f", preset.PoolMBps), locales.CdnOptMedian()
 								}
 								ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
-									mono(rate, 16).Style(style.FontWeight(650), style.TextColor(mediaCDNSpeedInk(preset.PoolMBps)))
-									mono("MiB/s", 11).Style(style.TextColor(adaptiveInk.Muted))
+									uikit.Mono(rate, 16).Style(style.FontWeight(650), style.TextColor(mediaCDNSpeedInk(preset.PoolMBps)))
+									uikit.Mono("MiB/s", 11).Style(style.TextColor(adaptiveInk.Muted))
 									ui.Box().Style(style.Grow(1))
 									ui.Text(label).Style(style.FontSize(11), style.TextColor(adaptiveInk.Faint))
 								})
@@ -742,15 +743,15 @@ func (a *App) mediaCDNOptimizerPresets(off func() bool, alternatives bool) {
 									}
 									ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 										ui.Text(locales.CdnOptParallel()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
-										mono(rates, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+										uikit.Mono(rates, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 									})
 								}
 							} else if preset.BestMS > 0 {
-								mono(strconv.FormatInt(preset.BestMS, 10)+" ms", 15).Style(style.TextColor(adaptiveInk.Fg))
+								uikit.Mono(strconv.FormatInt(preset.BestMS, 10)+" ms", 15).Style(style.TextColor(adaptiveInk.Fg))
 								ui.Text(locales.CdnOptPresetLatencyDesc()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 							}
 							ui.Box().Style(style.Height(1), style.Background(adaptiveInk.Line))
-							mono(route, 11).Style(style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…")).Tooltip(route)
+							uikit.Mono(route, 11).Style(style.TextColor(adaptiveInk.Faint), style.SingleLine(true), style.Ellipsis("…")).Tooltip(route)
 						})
 					}
 				})
@@ -763,7 +764,7 @@ func mediaCDNToggle(key, title string, open bool, onClick func()) {
 	ui.ButtonBase().Key(key).Label(title).Style(
 		style.Height(26), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer),
 	).OnClick(onClick).Children(func() {
-		ui.Icon(pick(open, icChevronUp, icChevron)).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+		ui.Icon(uikit.Pick(open, icChevronUp, icChevron)).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 	})
 }
@@ -880,7 +881,7 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 										style.Direction(style.Vertical),
 										style.Align(style.Stretch),
 										style.Radius(radiusInner),
-										stPointerCursor,
+										uikit.StPointerCursor,
 										style.Hover(style.Background(adaptiveInk.Track)),
 									)
 									if selected {
@@ -900,12 +901,12 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 													ui.Box().Style(style.Width(6), style.Height(6), style.Radius(radiusFull), style.Background(adaptiveInk.Line2))
 												}
 											})
-											mono(n.IP, 11.5).Style(style.TextColor(adaptiveInk.Fg), style.NoShrink(true))
+											uikit.Mono(n.IP, 11.5).Style(style.TextColor(adaptiveInk.Fg), style.NoShrink(true))
 											ui.Text(mediaCDNProviderLabel(n)).Style(
 												style.FontSize(11), style.TextColor(adaptiveInk.Muted),
 												style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0),
 											)
-											mono(strconv.FormatInt(n.LatencyMS, 10)+" ms", 11.5).Style(style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+											uikit.Mono(strconv.FormatInt(n.LatencyMS, 10)+" ms", 11.5).Style(style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 										})
 										ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 											if n.HotCache != "" {
@@ -913,17 +914,17 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 												if n.HotCache == "miss" {
 													cColor = adaptiveInk.Warn
 												}
-												mono(strings.ToUpper(n.HotCache), 9.5).Style(style.FontWeight(600), style.TextColor(cColor), style.NoShrink(true))
+												uikit.Mono(strings.ToUpper(n.HotCache), 9.5).Style(style.FontWeight(600), style.TextColor(cColor), style.NoShrink(true))
 											}
 											if n.SpeedMBps > 0 {
-												mono(fmt.Sprintf("%.1f MiB/s", n.SpeedMBps), 11.5).Style(
+												uikit.Mono(fmt.Sprintf("%.1f MiB/s", n.SpeedMBps), 11.5).Style(
 													style.FontWeight(600), style.TextColor(mediaCDNSpeedInk(n.SpeedMBps)), style.NoShrink(true),
 												)
 											} else {
-												mono("—", 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
+												uikit.Mono("—", 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
 											}
 											if nk.showCold && n.ColdCache == "miss" && n.ColdMBps > 0 {
-												mono(fmt.Sprintf("%.1f", n.ColdMBps), 11).Style(
+												uikit.Mono(fmt.Sprintf("%.1f", n.ColdMBps), 11).Style(
 													style.TextColor(mediaCDNColdInk(n.ColdMBps)), style.NoShrink(true),
 												)
 											}
@@ -974,7 +975,7 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 									style.Gap(10),
 									style.Radius(radiusInner),
 									style.Align(style.Center),
-									stPointerCursor,
+									uikit.StPointerCursor,
 									style.Hover(style.Background(adaptiveInk.Track)),
 								)
 								if selected {
@@ -991,7 +992,7 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 											ui.Icon(icCheck).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Accent))
 										}
 									})
-									mono(n.IP, 11.5).Style(style.Width(122), style.TextColor(adaptiveInk.Fg), style.NoShrink(true))
+									uikit.Mono(n.IP, 11.5).Style(style.Width(122), style.TextColor(adaptiveInk.Fg), style.NoShrink(true))
 									ui.Text(mediaCDNProviderLabel(n)).Style(
 										style.FontSize(11.5),
 										style.TextColor(adaptiveInk.Muted),
@@ -1000,7 +1001,7 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 										style.Grow(1),
 										style.MinWidth(0),
 									)
-									mono(strconv.FormatInt(n.LatencyMS, 10)+" ms", 11.5).Style(
+									uikit.Mono(strconv.FormatInt(n.LatencyMS, 10)+" ms", 11.5).Style(
 										style.Width(48),
 										style.TextAlign(style.End),
 										style.TextColor(adaptiveInk.Muted),
@@ -1012,21 +1013,21 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 											if n.HotCache == "miss" {
 												cColor = adaptiveInk.Warn
 											}
-											mono(strings.ToUpper(n.HotCache), 9.5).Style(style.FontWeight(600), style.TextColor(cColor), style.NoShrink(true))
+											uikit.Mono(strings.ToUpper(n.HotCache), 9.5).Style(style.FontWeight(600), style.TextColor(cColor), style.NoShrink(true))
 										}
 										if n.SpeedMBps > 0 {
-											mono(fmt.Sprintf("%.1f MiB/s", n.SpeedMBps), 11.5).Style(
+											uikit.Mono(fmt.Sprintf("%.1f MiB/s", n.SpeedMBps), 11.5).Style(
 												style.FontWeight(600),
 												style.TextColor(mediaCDNSpeedInk(n.SpeedMBps)),
 												style.NoShrink(true),
 											)
 										} else {
-											mono("—", 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
+											uikit.Mono("—", 11.5).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
 										}
 									})
 									if nk.showCold {
 										if n.ColdCache == "miss" && n.ColdMBps > 0 {
-											mono(fmt.Sprintf("%.1f MiB/s", n.ColdMBps), 11.5).Style(
+											uikit.Mono(fmt.Sprintf("%.1f MiB/s", n.ColdMBps), 11.5).Style(
 												style.Width(80),
 												style.TextAlign(style.End),
 												style.FontWeight(600),
@@ -1038,7 +1039,7 @@ func (a *App) mediaCDNOptimizerNodes(off func() bool) {
 											if n.ColdCache == "hit" {
 												label = "HIT"
 											}
-											mono(label, 11.5).Style(
+											uikit.Mono(label, 11.5).Style(
 												style.Width(80),
 												style.TextAlign(style.End),
 												style.TextColor(adaptiveInk.Faint),

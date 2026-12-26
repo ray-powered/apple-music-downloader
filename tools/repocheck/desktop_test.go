@@ -415,10 +415,10 @@ func repocheckOnlyFiles() map[string]bool {
 // allowed to assemble base card/banner/well/input surfaces from raw ui.Row /
 // ui.Column / ui.Box elements.
 var desktopPrimitiveFiles = map[string]bool{
-	"primitives.go":        true,
-	"parts.go":             true,
-	"styles.go":            true,
-	"theme.go":             true,
+	"uikit/primitives.go":  true,
+	"uikit/parts.go":       true,
+	"uikit/styles.go":      true,
+	"theme/theme.go":       true,
 	"settings_controls.go": true,
 	"states.go":            true,
 	"scroll.go":            true,
@@ -532,8 +532,8 @@ func TestDesktopUIRadiusTokenGate(t *testing.T) {
 	files := walkDesktopUIGoFiles(t, uiDir)
 
 	skip := map[string]bool{
-		"theme.go":             true,
-		"primitives.go":        true,
+		"theme/theme.go":       true,
+		"uikit/primitives.go":  true,
 		"settings_controls.go": true,
 	}
 
@@ -1050,7 +1050,7 @@ func TestDesktopScrollViewPrimitiveGate(t *testing.T) {
 
 	for _, file := range files {
 		name := file.rel
-		if name == "scroll.go" {
+		if name == "scroll.go" || name == "uikit/scroll.go" {
 			continue
 		}
 		if !matchesOnlyFile(only, name) {

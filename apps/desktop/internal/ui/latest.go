@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -179,7 +180,7 @@ func (a *App) latestHero(initial *store.Job, compact bool) {
 func (a *App) recentWall(compact func() bool, holdWhile func() bool) {
 	c := ui.Current()
 	winSize := c.Size()
-	padX := func() float32 { return pick[float32](a.isPhone(), 16, 28) }
+	padX := func() float32 { return uikit.Pick[float32](a.isPhone(), 16, 28) }
 	maxCoverSlots := ui.NewMemo(func() int {
 		size := float32(wallTile)
 		if compact() {
@@ -294,7 +295,7 @@ func (a *App) wallCover(item *ui.Store[wallJobSnap], size float32) {
 	})
 	hover := ui.NewSignal(false)
 	lift := ui.AnimateTo(func() float32 {
-		return pick[float32](hover.Get(), 1, 0)
+		return uikit.Pick[float32](hover.Get(), 1, 0)
 	}, ui.Snappy)
 	t := ui.ButtonBase().Key(jobID).Style(
 		s.Width(size), s.Height(size), s.Cursor(s.CursorPointer),

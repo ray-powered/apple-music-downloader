@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
-	"amdl/apps/desktop/internal/ui/orderlist"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -116,8 +116,8 @@ func glassRow() ui.Element {
 func transportTarget(b ui.Element, size float32) ui.Element {
 	return b.Group().Style(
 		s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/2), s.Justify(s.Center), s.Align(s.Center),
-		stPointerCursor, s.Pressed(s.Opacity(.64)), ui.Animate(&ui.Transition{
-			Animation: ctxSlowed(ui.Current(), ui.Animation{Duration: 85 * time.Millisecond, Ease: ui.EaseOut}), Opacity: true, Colors: true,
+		uikit.StPointerCursor, s.Pressed(s.Opacity(.64)), ui.Animate(&ui.Transition{
+			Animation: uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 85 * time.Millisecond, Ease: ui.EaseOut}), Opacity: true, Colors: true,
 		}))
 }
 
@@ -133,7 +133,7 @@ func transportHover() s.Attr {
 
 func glyphHover(duration time.Duration, pose ...s.Attr) s.Attr {
 	return s.Of(s.GroupHover(pose...), ui.Animate(&ui.Transition{
-		Animation: ctxSlowed(ui.Current(), ui.Animation{Duration: duration, Ease: ui.EaseOut}), Pose: true,
+		Animation: uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: duration, Ease: ui.EaseOut}), Pose: true,
 	}))
 }
 
@@ -302,7 +302,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 				av := spatialAvail.Get()
 				return av == spatialAvailable || (av == spatialProbing && isSpatial())
 			})
-			spatialBtnReveal := a.deckReveal(spatialBtnVisible.Get, 220*time.Millisecond, revealEase)
+			spatialBtnReveal := a.deckReveal(spatialBtnVisible.Get, 220*time.Millisecond, uikit.RevealEase)
 			// Match split's exact 440 ms total duration so entering/leaving Spatial
 			// Stage shares the same calm cadence as opening/closing Lyrics or Queue.
 			// Drive spatialReveal linearly and apply per-phase easing below so neither
@@ -677,7 +677,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 						if spatialBtnVisible.Get() {
 							target = spatialSlotFull
 						}
-						return orderlist.SnapAnimatedHeight(c, spatialBtnReveal()*spatialSlotFull, target)
+						return uikit.SnapAnimatedHeight(c, spatialBtnReveal()*spatialSlotFull, target)
 					}
 					ui.Row().
 						Hidden(spatialGone).IgnoreInput(spatialHidden).AccessHidden(spatialHidden).

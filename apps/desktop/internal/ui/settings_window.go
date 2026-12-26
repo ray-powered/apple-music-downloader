@@ -500,7 +500,7 @@ func (m *settingsWindow) Place(_, h float32) {
 			y += scrollFade
 			maxY += scrollFade
 		}
-		m.sc.edges(y, maxY)
+		m.sc.Edges(y, maxY)
 	}
 	m.top, m.landed, m.crossing = top, true, false
 	m.held = settingsBurst{}

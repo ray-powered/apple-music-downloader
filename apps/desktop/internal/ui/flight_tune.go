@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 const (
@@ -119,22 +120,6 @@ func (r *motionRecorder) frac() float32 {
 		return 1
 	}
 	return textmorph.Unit(float32(r.currentAt()) / float32(r.duration))
-}
-
-func ctxSlowed(c *ui.Context, anim ui.Animation) ui.Animation {
-	return controlMotion(c, "", anim)
-}
-
-// A control can be part of a longer recording (e.g. a search tab also
-// moves the results). Never truncate that clip for the shorter gesture.
-func controlMotion(c *ui.Context, label string, anim ui.Animation) ui.Animation {
-	if a := windowApp(c); a != nil {
-		if label != "" && a.tune.open && !a.tune.rec.isRecording() {
-			a.beginMotionCapture(label, anim.Duration)
-		}
-		return a.tune.slowed(anim)
-	}
-	return anim
 }
 
 // motionTune holds global motion debugging settings (Ctrl+Option+M) as well as
@@ -816,13 +801,13 @@ func (a *App) tunePanel() {
 									playIcon = icPause
 									playLabel = "Pause playback"
 								}
-								buttonOff(buttonGhost, "", playIcon, !canPlay).Key("motion-play").Label(playLabel).
+								uikit.ButtonOff(buttonGhost, "", playIcon, !canPlay).Key("motion-play").Label(playLabel).
 									Style(style.Width(26), style.Height(24), style.Padding(0), style.Justify(style.Center)).
 									OnClick(a.toggleMotionPlay)
-								buttonOff(buttonGhost, "", icBack, !hasFrames).Key("motion-prev").Label("Previous frame").
+								uikit.ButtonOff(buttonGhost, "", icBack, !hasFrames).Key("motion-prev").Label("Previous frame").
 									Style(style.Width(26), style.Height(24), style.Padding(0), style.Justify(style.Center)).
 									OnClick(func() { a.stepMotionFrame(-1) })
-								buttonOff(buttonGhost, "", icForward, !hasFrames).Key("motion-next").Label("Next frame").
+								uikit.ButtonOff(buttonGhost, "", icForward, !hasFrames).Key("motion-next").Label("Next frame").
 									Style(style.Width(26), style.Height(24), style.Padding(0), style.Justify(style.Center)).
 									OnClick(func() { a.stepMotionFrame(1) })
 							})

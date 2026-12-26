@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -186,7 +187,7 @@ func (a *App) browserFilesPromptBanner() {
 		).Children(func() {
 			ui.DynamicOn(a.isPhone, func(phone bool) {
 				if phone {
-					inlineBannerColumn("browser-files-prompt-banner", bannerWarn,
+					uikit.InlineBannerColumn("browser-files-prompt-banner", bannerWarn,
 						style.Radius(radiusTile), style.Padding(12, 14), style.Gap(10),
 					).Children(func() {
 						ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.Center)).Children(func() {
@@ -211,7 +212,7 @@ func (a *App) browserFilesPromptBanner() {
 					})
 					return
 				}
-				inlineBanner("browser-files-prompt-banner", bannerWarn,
+				uikit.InlineBanner("browser-files-prompt-banner", bannerWarn,
 					style.Radius(radiusTile), style.Padding(10, 14), style.Gap(12), style.Align(style.Center),
 				).Children(func() {
 					ui.Icon(icDisk).Style(style.FontSize(15), style.TextColor(adaptiveInk.Warn), style.NoShrink(true))
@@ -321,7 +322,7 @@ func (a *App) browserFilesRow(files *BrowserFiles) {
 					if change {
 						label = locales.FieldConfirmFolderVerb()
 					}
-					buttonRooms(buttonPlain, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
+					uikit.ButtonRooms(buttonPlain, label, nil, false, locales.BrowserFilesChoose(), locales.FieldConfirmFolderVerb()).
 						Style(style.Padding(0, 8)).
 						Disabled(busy).OnClick(run(files.Pick))
 				})

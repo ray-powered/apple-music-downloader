@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -259,7 +260,7 @@ func (a *App) followWidth(w float32) {
 	if w >= sidebarFits {
 		a.openNarrow = false
 	}
-	if layoutModeFor(w) != LayoutTablet {
+	if uikit.LayoutModeFor(w) != LayoutTablet {
 		a.closeSidebarDrawer()
 	}
 }
@@ -500,7 +501,7 @@ func (a *App) updateSlot() {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 						ui.Text(uk.title).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
 						if uk.sub != "" {
-							metaText(uk.sub, 10.5).Style(style.TextColor(subFg), style.SingleLine(true), style.Ellipsis("…"))
+							uikit.MetaText(uk.sub, 10.5).Style(style.TextColor(subFg), style.SingleLine(true), style.Ellipsis("…"))
 						}
 					})
 				})
@@ -813,5 +814,5 @@ func (a *App) nowCard(j *store.Job) {
 // fills in a Draw callback so pointer movement across sidebar items takes
 // MyGo's paint-only fast path without rebuilding the whole view.
 func paintSideFill(b ui.Element, rest, hover style.Color) {
-	paintHoverBg(b, rest, hover, adaptiveInk.TrackPressed, radiusControl)
+	uikit.PaintHoverBg(b, rest, hover, adaptiveInk.TrackPressed, radiusControl)
 }

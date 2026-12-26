@@ -6,6 +6,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/setup"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -34,7 +35,7 @@ func (a *App) setupRemote() {
 		a.Sync()
 	}
 
-	card().Style(
+	uikit.Card().Style(
 		style.Padding(0), style.Gap(0), style.Radius(radiusTile),
 		style.BorderWidth(1), style.BorderColor(adaptiveInk.Line),
 	).Children(func() {
@@ -197,7 +198,7 @@ func remoteRow(key, title string, l setup.Line, required bool) {
 	}
 	var action func()
 	if required && st != setup.Ready && st != setup.Unchecked {
-		action = func() { pill(pillWarn, nil, locales.SetupOnTheServer()) }
+		action = func() { uikit.Pill(pillWarn, nil, locales.SetupOnTheServer()) }
 	}
 	setupRow(key, st, title, l.Text, false, action, nil)
 }

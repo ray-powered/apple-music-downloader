@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/internal/widgets"
 )
@@ -69,134 +70,6 @@ func (a *App) watchScroll(key string, st *ui.ScrollState) {
 	})
 }
 
-// edgeFadeSource fades what an element draws to nothing towards its top over
-// Top DIPs, and towards its bottom over Bottom, 0 for an edge that stays:
-// what goes under the edge thins out over whatever is behind, a backdrop
-// lit by an album or a plain ground.
-const edgeFadeSource = `package main
-
-var Top float
-var Bottom float
-
-func faded(pos vec2, color vec4) vec4 {
-	k := 1.0
-	if Top > 0 {
-		k *= smoothstep(0, Top, pos.y)
-	}
-	if Bottom > 0 {
-		k *= smoothstep(0, Bottom, rectSize().y-pos.y)
-	}
-	return color * k
-}
-`
-
-var edgeFade = widgets.MustPrepareShader(edgeFadeSource + `
-func ColorEffect(pos vec2, color vec4) vec4 {
-	return faded(pos, color)
-}
-`)
-
-// A fixed-point blend loses the wallpaper's dither behind translucent
-// surfaces. Mix the premultiplied layer with the live wallpaper in float,
-// after any edge fades, and quantize only the final colour.
-// Transpose the noise so it is not correlated with the wallpaper's own.
-var wallpaperGlass = widgets.MustCompileBackdrop(edgeFadeSource + `
-func ColorEffect(pos vec2, color vec4) vec4 {
-	fg := faded(pos, color)
-	if fg.a <= 0 || fg.a >= 1 {
-		return fg
-	}
-	bg := backdropAt(pos)
-	if bg.a < 1 {
-		return fg
-	}
-	return finishBackdrop(fg + bg * (1 - fg.a), pos.yx * pixelScale())
-}
-`)
-
-// wallpaperGlassFill composites a uniform translucent surface color directly
-// against the live wallpaper in float32 with IGN dithering, matching
-// wallpaperGlass bit-for-bit without allocating an offscreen FBO or wrapping
-// animated child subtrees (such as the sidebar's downloading StageBar).
-var wallpaperGlassFill = widgets.MustCompileBackdrop(`package main
-
-var Tint vec4
-
-func Fragment(dst vec4, pos vec2) vec4 {
-	fg := vec4(Tint.rgb * Tint.a, Tint.a)
-	if fg.a <= 0 || fg.a >= 1 {
-		return fg
-	}
-	bg := backdropAt(pos)
-	if bg.a < 1 {
-		return fg
-	}
-	return finishBackdrop(fg + bg * (1 - fg.a), pos.yx * pixelScale())
-}
-`)
-
-var wgfTint = wallpaperGlassFill.Uniform("Tint")
-
-// wallpaperEdgeFade paints only the narrow top or bottom edge-fade strip
-// (<=28 DIP) over a wallpaper-backed ScrollView by reconstructing the exact
-// wallpaper color (+ dim veil + optional translucent panel tint) at
-// premultiplied alpha (1 - smoothstep). Because (1-k)*W + k*(fg + W*(1-fg.a))
-// == k*fg + W*(1 - k*fg.a), this matches full-viewport edgeFade algebraically
-// with zero offscreen FBO and zero readBackdrop, keeping MyGo's copyMoved
-// scroll ink reuse active across the entire ScrollView.
-var wallpaperEdgeFade = widgets.MustPrepareShader(`package main
-
-var StripOrigin vec2
-var TexMap vec4
-var Ground vec4
-var Veil vec4
-var PanelTint vec4
-var IsSharp float
-var IsBottom float
-var Opacity float
-
-func Fragment(dst vec4, pos vec2) vec4 {
-	cover := Opacity
-	if IsBottom >= -0.5 {
-		h := max(rectSize().y, 1.0)
-		d := pos.y
-		if IsBottom > 0.5 {
-			d = h - pos.y
-		}
-		cover = (1.0 - smoothstep(0.0, h, d)) * Opacity
-	}
-	if cover <= 0.001 {
-		return vec4(0.0)
-	}
-	u := (StripOrigin + pos) * TexMap.xy + TexMap.zw
-	col := vec3(0.0)
-	if IsSharp > 0.5 {
-		s := image0Sample(u)
-		col = s.rgb + Ground.rgb * (1.0 - s.a)
-	} else {
-		col = (image0Sample(u).rgb * 256.0 + image1Sample(u).rgb) / 257.0
-	}
-	col = mix(col, Veil.rgb, Veil.a)
-	if PanelTint.a > 0.001 {
-		col = mix(col, PanelTint.rgb, PanelTint.a)
-	}
-	n := (fract(52.982919 * fract(dot(dst.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0
-	col = clamp(col + vec3(n), vec3(0.0), vec3(1.0))
-	return vec4(col * cover, cover)
-}
-`)
-
-var (
-	wefStripOrigin = wallpaperEdgeFade.Uniform("StripOrigin")
-	wefTexMap      = wallpaperEdgeFade.Uniform("TexMap")
-	wefGround      = wallpaperEdgeFade.Uniform("Ground")
-	wefVeil        = wallpaperEdgeFade.Uniform("Veil")
-	wefPanelTint   = wallpaperEdgeFade.Uniform("PanelTint")
-	wefIsSharp     = wallpaperEdgeFade.Uniform("IsSharp")
-	wefIsBottom    = wallpaperEdgeFade.Uniform("IsBottom")
-	wefOpacity     = wallpaperEdgeFade.Uniform("Opacity")
-)
-
 // glassTintSurface paints a uniform translucent surface color on el directly
 // over the wallpaper in float32 (zero offscreen FBO). When wallpaperLayer has
 // a settled presented texture, it composites directly via wallpaperEdgeFade
@@ -206,8 +79,8 @@ var (
 func (a *App) glassTintSurface(el ui.Element, tint func() s.Color) {
 	c := ui.Current()
 	rootSize := c.Root().Size()
-	fillVals := wallpaperGlassFill.NewValues()
-	directVals := wallpaperEdgeFade.NewValues()
+	fillVals := uikit.WallpaperGlassFill.NewValues()
+	directVals := uikit.WallpaperEdgeFade.NewValues()
 	var (
 		active  bool
 		curTint s.Color
@@ -227,7 +100,7 @@ func (a *App) glassTintSurface(el ui.Element, tint func() s.Color) {
 			return
 		}
 		curTint = tint()
-		fillVals.Color(wgfTint, curTint)
+		fillVals.Color(uikit.WgfTint, curTint)
 		if !active {
 			active = true
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -249,18 +122,18 @@ func (a *App) glassTintSurface(el ui.Element, tint func() s.Color) {
 						imgs = [4]*ui.Bitmap{ws.Hi}
 					}
 					directVals.
-						Vec2(wefStripOrigin, r.X-rootRect.X, r.Y-rootRect.Y).
-						Vec4(wefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
-						Color(wefGround, ws.Ground).
-						Color(wefVeil, ws.Veil).
-						Color(wefPanelTint, panelTint).
-						Float(wefIsSharp, isSharp).
-						Float(wefIsBottom, -1).
-						Float(wefOpacity, 1)
-					wallpaperEdgeFade.Draw(p, r, shader.Options{Values: directVals, Images: imgs})
+						Vec2(uikit.WefStripOrigin, r.X-rootRect.X, r.Y-rootRect.Y).
+						Vec4(uikit.WefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
+						Color(uikit.WefGround, ws.Ground).
+						Color(uikit.WefVeil, ws.Veil).
+						Color(uikit.WefPanelTint, panelTint).
+						Float(uikit.WefIsSharp, isSharp).
+						Float(uikit.WefIsBottom, -1).
+						Float(uikit.WefOpacity, 1)
+					uikit.WallpaperEdgeFade.Draw(p, r, shader.Options{Values: directVals, Images: imgs})
 					return
 				}
-				wallpaperGlassFill.Draw(p, r, shader.Options{Values: fillVals})
+				uikit.WallpaperGlassFill.Draw(p, r, shader.Options{Values: fillVals})
 			})
 		} else {
 			el.Repaint()
@@ -276,7 +149,7 @@ func (a *App) glassSurface(el ui.Element) {
 		return a.wallpaperCards() && !c.PreparingGPU()
 	}, func(enabled, prev bool) {
 		if enabled {
-			el.Effect(wallpaperGlass.Effect(shader.Options{}))
+			el.Effect(uikit.WallpaperGlass.Effect(shader.Options{}))
 		} else if prev {
 			el.Effect(nil)
 		}
@@ -294,7 +167,7 @@ func (a *App) wallpaperScrimSurface(el ui.Element) {
 		return a.hasWallpaper(c) && !c.PreparingGPU()
 	}, func(enabled, prev bool) {
 		if enabled {
-			el.Effect(wallpaperGlass.Effect(shader.Options{}))
+			el.Effect(uikit.WallpaperGlass.Effect(shader.Options{}))
 		} else if prev {
 			el.Effect(nil)
 		}
@@ -357,23 +230,6 @@ func (a *App) dialogWidth(desktop float32) s.Attr {
 	})
 }
 
-// dialogFocusRingBleed matches MyGo's default outward focus ring extent
-// (FocusRingOffset=1 + FocusRingWidth=2 = 3 DIP). dialogScroll expands the
-// scroll clip rect by this margin and pads content back by the same amount so
-// edge-aligned controls keep their exact layout bounds without clipped rings.
-const dialogFocusRingBleed = 3
-
-// dialogScroll creates a vertical ScrollView for dialog, sheet, and popover
-// bodies with 3 DIP outward clip bleed so focus rings on edge controls are
-// never clipped. Inside a stretched Column, omit style.Width(style.Fill) so
-// Margin(-dialogFocusRingBleed) expands symmetrically past both edges.
-func dialogScroll(key any, extra ...s.Attr) ui.Element {
-	attrs := make([]s.Attr, 0, len(extra)+2)
-	attrs = append(attrs, s.Margin(-dialogFocusRingBleed), s.Padding(dialogFocusRingBleed))
-	attrs = append(attrs, extra...)
-	return withOptionalKey(ui.ScrollView(), key).Style(attrs...)
-}
-
 func (a *App) wallpaperCards() bool {
 	c := ui.Current()
 	_ = a.sig.revThemes.Get()
@@ -383,24 +239,12 @@ func (a *App) wallpaperCards() bool {
 	return ThemeHasWallpaperFor(th, dark) && ThemeBackgroundCardOpacityFor(th, dark) < 1
 }
 
-var (
-	edgeFadeTop    = edgeFade.Uniform("Top")
-	edgeFadeBottom = edgeFade.Uniform("Bottom")
-)
-
 // scrollArea is a vertical scroll container: its children keep gutter
 // clear at their trailing edge (scrollGutter for a list that runs to it, 0
 // for content with room of its own), and an edge with more beyond it fades
 // out (edgeFade, with EdgeFades). Size the area it returns, as by Grow.
 func (a *App) scrollArea(key string, gutter float32, children func()) ui.Element {
 	return a.scrollPane(key, gutter, func(scrollViewport) { children() })
-}
-
-type scrollViewport struct {
-	ui.Element
-	// ScrollState reports the position after presentation. A view that
-	// anchors during layout can also set the edges for this first paint.
-	edges func(y, maxY float32)
 }
 
 // scrollPane also gives children the scroll view itself, for anchoring
@@ -449,18 +293,6 @@ func (a *App) scrollPane(key string, gutter float32, children func(scrollViewpor
 // have more beyond them (edgeFade, with EdgeFades).
 func (a *App) fadeEdges(sc ui.Element, st *ui.ScrollState) {
 	a.scrollEffectInset(sc, st, false, false, false, 0, 0)
-}
-
-// scrollEdgeBands returns top and bottom edge-fade heights, excluding static
-// list padding so short lists and scrolled-to-end items stay crisp.
-func scrollEdgeBands(y, maxY, padTop, padBottom float32) (top, bottom float32) {
-	if rem := y - padTop; rem > 1 {
-		top = min(scrollFade, scrollFadeRamp*rem)
-	}
-	if rem := maxY - y - padBottom; rem > 1 {
-		bottom = min(scrollFade, scrollFadeRamp*rem)
-	}
-	return top, bottom
 }
 
 // scrollGlassEdgeFade keeps float32-dithered wallpaperGlass on settled side
@@ -574,18 +406,18 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 				}
 				drawStrip := func(vals **shader.Values, strip ui.Rect, isBottom float32) {
 					if *vals == nil {
-						*vals = wallpaperEdgeFade.NewValues()
+						*vals = uikit.WallpaperEdgeFade.NewValues()
 					}
 					(*vals).
-						Vec2(wefStripOrigin, strip.X-rootRect.X, strip.Y-rootRect.Y).
-						Vec4(wefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
-						Color(wefGround, ws.Ground).
-						Color(wefVeil, ws.Veil).
-						Color(wefPanelTint, panelTint).
-						Float(wefIsSharp, isSharp).
-						Float(wefIsBottom, isBottom).
-						Float(wefOpacity, 1)
-					wallpaperEdgeFade.Draw(p, strip, shader.Options{Values: *vals, Images: imgs})
+						Vec2(uikit.WefStripOrigin, strip.X-rootRect.X, strip.Y-rootRect.Y).
+						Vec4(uikit.WefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
+						Color(uikit.WefGround, ws.Ground).
+						Color(uikit.WefVeil, ws.Veil).
+						Color(uikit.WefPanelTint, panelTint).
+						Float(uikit.WefIsSharp, isSharp).
+						Float(uikit.WefIsBottom, isBottom).
+						Float(uikit.WefOpacity, 1)
+					uikit.WallpaperEdgeFade.Draw(p, strip, shader.Options{Values: *vals, Images: imgs})
 				}
 				if top > 0 {
 					drawStrip(&topVals, ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}, 0)
@@ -606,13 +438,13 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 	update := func(y, maxY float32, canShow, wall bool, nextBG s.Color, themeRev, draftRev, presRev uint64, rsz ui.Size, dark, preparing bool) {
 		var nextTop, nextBottom float32
 		if canShow && a.sig.edgeFades.Peek() {
-			nextTop, nextBottom = scrollEdgeBands(y, maxY, padTop, padBottom)
+			nextTop, nextBottom = uikit.ScrollEdgeBands(y, maxY, padTop, padBottom)
 		}
 		bgChanged := canShow && (!hasGrad || nextBG != bg)
 		if bgChanged {
 			bg = nextBG
-			topGrad = scrollFadeGradient(bg, true)
-			botGrad = scrollFadeGradient(bg, false)
+			topGrad = uikit.ScrollFadeGradient(bg, true)
+			botGrad = uikit.ScrollFadeGradient(bg, false)
 			hasGrad = true
 		}
 		resolved := nextBG
@@ -682,19 +514,6 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 	}
 }
 
-func scrollFadeGradient(bg s.Color, top bool) ui.LinearGradient {
-	stops := make([]ui.GradientStop, 0, 9)
-	for i := 0; i <= 8; i++ {
-		t := float32(i) / 8
-		k := t * t * (3 - 2*t)
-		if top {
-			k = 1 - k
-		}
-		stops = append(stops, ui.GradientStop{At: t, Color: bg.Alpha(k)})
-	}
-	return ui.LinearGradient{Angle: 180, Stops: stops}
-}
-
 func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid, hasOverlay bool, padTop, padBottom float32) func(float32, float32) {
 	c := ui.Current()
 	var lastHeight float32
@@ -724,12 +543,12 @@ func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid,
 		var fx *shader.Shader
 		var top, bottom float32
 		if a.sig.edgeFades.Peek() {
-			top, bottom = scrollEdgeBands(y, maxY, padTop, padBottom)
+			top, bottom = uikit.ScrollEdgeBands(y, maxY, padTop, padBottom)
 		}
 		if glass != nil && glass() {
-			fx = wallpaperGlass
+			fx = uikit.WallpaperGlass
 		} else if !c.PreparingGPU() && (top > 0 || bottom > 0) && !skipEdgeFade {
-			fx = edgeFade
+			fx = uikit.EdgeFade
 		}
 		// Ordinary fades keep child paint reuse.
 		var h float32
@@ -777,26 +596,6 @@ func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid,
 		}
 	})
 	return paint
-}
-
-// scrollEdgeMask samples the same smoothstep as faded in edgeFadeSource.
-// Only the first and last few DIPs fall outside the fully opaque span.
-func scrollEdgeMask(height, top, bottom float32) ui.Mask {
-	var stops []ui.GradientStop
-	add := func(at, t float32) {
-		stops = append(stops, ui.GradientStop{At: at, Color: s.RGBA(255, 255, 255, t*t*(3-2*t))})
-	}
-	span := max(height, top+bottom)
-	const steps = 8
-	for i := 0; top > 0 && i <= steps; i++ {
-		t := float32(i) / steps
-		add(t*top/span, t)
-	}
-	for i := steps; bottom > 0 && i >= 0; i-- {
-		t := float32(i) / steps
-		add(1-t*bottom/span, t)
-	}
-	return ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: stops}}
 }
 
 // noteView notes sc, a scroll container of a screen the album page flies

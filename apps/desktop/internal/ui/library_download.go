@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -264,7 +265,7 @@ func (a *App) libraryBulkDownloadDialog() {
 									ui.Row().Style(style.Align(style.Center)).Children(func() {
 										ui.Text(row.label).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted))
 										ui.Spacer()
-										mono(strconv.Itoa(row.count), 12.5).Style(style.FontWeight(500), style.TextColor(row.color))
+										uikit.Mono(strconv.Itoa(row.count), 12.5).Style(style.FontWeight(500), style.TextColor(row.color))
 									})
 								}
 							})
@@ -291,7 +292,7 @@ func (a *App) libraryBulkDownloadDialog() {
 				if busy {
 					confirmLabel, roomLabel = roomLabel, confirmLabel
 				}
-				buttonRoom(buttonPrimary, confirmLabel, roomLabel, nil, st.loading || busy || !st.hasPreview || st.eligible == 0).OnClick(func() {
+				uikit.ButtonRoom(buttonPrimary, confirmLabel, roomLabel, nil, st.loading || busy || !st.hasPreview || st.eligible == 0).OnClick(func() {
 					s.ConfirmAppleBulkDownload()
 					a.Sync()
 				})

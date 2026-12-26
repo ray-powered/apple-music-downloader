@@ -12,51 +12,25 @@ import (
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
 	"amdl/internal/domain"
 )
 
-// The album screen's track list, in DIPs. The album's songs, a download's own
-// tracks, and the loading skeleton share the same row metrics (trackInset,
-// trackPadY, trackNamesHeight, trackStateWidth, scrollGutter) so every column
-// and hairline keeps its exact place when the album is read.
-const (
-	// trackRowHeight matches a mounted track row: 2*trackInset(6) +
-	// 2*trackPadY(16) + trackNamesHeight(33) + bottom hairline(1) = 56 DIPs.
-	trackRowHeight = 56
-	// trackControl is the round control at a row's end.
-	trackControl = 28
-	// trackPadX is a track row's horizontal inset, trackNumber is the number's
-	// column, and trackLead is a row's room before its title: padding, number
-	// and gap.
-	trackPadX         = 4
-	trackNumber       = 28
-	trackNumberMobile = 22
-	trackLead         = trackPadX + trackNumber + 16
-	// trackLength is the length's column.
-	trackLength = 44
-	// trackNamesHeight is a title over the line under it: 17 for the title,
-	// 2 between, 14 for the line, as the type sets them.
-	trackNamesHeight = 33
-	// discRevealDuration is how long multi-disc section headers take to expand
-	// into place when a page transitions from an optimistic single-disc view.
-	discRevealDuration = 280 * time.Millisecond
-)
-
 var (
 	trackPaneTransitionSpec = ui.Transition{
-		Animation:    searchSwitchIn,
+		Animation:    uikit.SearchSwitchIn,
 		Opacity:      true,
 		Pose:         true,
-		ExitDuration: searchSwitchOut.Duration,
-		ExitEase:     searchSwitchOut.Ease,
+		ExitDuration: uikit.SearchSwitchOut.Duration,
+		ExitEase:     uikit.SearchSwitchOut.Ease,
 		ExitDelay:    -1,
 	}
-	trackPaneExit           = style.Exit(searchExitBlur)
+	trackPaneExit           = style.Exit(uikit.SearchExitBlur)
 	trackPaneTransitionAttr = style.Of(
-		fadeEnter,
+		uikit.FadeEnter,
 		trackPaneExit,
 		ui.Animate(&trackPaneTransitionSpec),
 	)
@@ -217,14 +191,14 @@ func (a *App) maybeStartDiscReveal(discCount int) {
 	}
 	var delay time.Duration
 	if optKind == "skeleton" {
-		delay = a.tune.scaleDuration(searchSwitchIn.Delay)
+		delay = a.tune.scaleDuration(uikit.SearchSwitchIn.Delay)
 	}
 	dur := a.tune.scaleDuration(discRevealDuration)
 	a.discReveal.start(c, delay, dur)
 	if !a.tune.rec.recording {
 		virtualDur := discRevealDuration + 80*time.Millisecond
 		if optKind == "skeleton" {
-			virtualDur += searchSwitchIn.Delay
+			virtualDur += uikit.SearchSwitchIn.Delay
 		}
 		a.beginMotionCapture("Disc headers", virtualDur)
 	}
@@ -245,7 +219,7 @@ func (a *App) trackPaneTransition(el ui.Element) {
 			return a.scaledAttr(
 				trackPaneTransitionAttr,
 				trackPaneTransitionSpec,
-				fadeEnter,
+				uikit.FadeEnter,
 				trackPaneExit,
 			)
 		}
@@ -260,7 +234,7 @@ func (a *App) trackSkeletonRow(i int) {
 			style.BorderColor(adaptiveInk.Line),
 			style.BorderWidth(0, 0, 1, 0),
 		).Children(func() {
-			ui.Row().Style(stTrackRow).Children(func() {
+			ui.Row().Style(uikit.StTrackRow).Children(func() {
 				ui.Row().Style(style.Width(trackNumber), style.Justify(style.Center)).Children(func() {
 					skeleton(18, 10)
 				})
@@ -542,7 +516,7 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 					wantSeq := pendingSeq
 					pendingKey = ""
 					if a.Screen == ScreenAlbum && !a.focusMovedAway(listCtx, wantSeq, list.Element) {
-						afterNextFrame(func() {
+						uikit.AfterNextFrame(func() {
 							if a.Screen == ScreenAlbum && rowEl.Valid() && !a.focusMovedAway(listCtx, wantSeq, list.Element) {
 								rowEl.Focus(ui.FocusOptions{PreventScroll: true, FocusVisible: true})
 							}
@@ -583,7 +557,7 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 								return textmorph.Unit((p - 0.35) / 0.65)
 							}),
 						).Children(func() {
-							label(locales.AlbumDiscNumber(r.disc))
+							uikit.Label(locales.AlbumDiscNumber(r.disc))
 						})
 					})
 					return
@@ -1075,7 +1049,7 @@ func (a *App) trackLine(live *albumLiveCache, initial client.AlbumTrack, curTrac
 		style.BorderWidth(0, 0, 1, 0),
 	).Children(func() {
 		row := ui.Row().Style(
-			stTrackRow,
+			uikit.StTrackRow,
 			style.Background(func() style.Color {
 				switch bgMemo.Get() {
 				case 2:
@@ -1089,7 +1063,7 @@ func (a *App) trackLine(live *albumLiveCache, initial client.AlbumTrack, curTrac
 			style.When(hoverableMemo.Get, style.Hover(style.Background(adaptiveInk.Fg.Alpha(0.055)))),
 		).Group()
 		row.Children(func() {
-			n := mono(strconv.Itoa(initial.TrackNumber), 12).Style(
+			n := uikit.Mono(strconv.Itoa(initial.TrackNumber), 12).Style(
 				style.TextColor(func() style.Color {
 					if doneNumMemo.Get() {
 						return adaptiveInk.Muted
@@ -1168,7 +1142,7 @@ func trackNamesStyledFn(title func() string, explicit bool, titleCol func() styl
 // trackDuration is a song's length in its column, "" where it is not
 // known (songLength).
 func trackDuration(length string) {
-	mono(length, 12).Style(style.TextColor(adaptiveInk.Muted), style.Width(trackLength), style.TextAlign(style.End))
+	uikit.Mono(length, 12).Style(style.TextColor(adaptiveInk.Muted), style.Width(trackLength), style.TextAlign(style.End))
 }
 
 // trackDurationFn is trackDuration for a reactive length closure.
@@ -1187,7 +1161,7 @@ func waiting(it *domain.JobItem) bool {
 // touch devices where hover is unavailable.
 func (a *App) trackDownload(th client.SearchHit) {
 	b := ui.ButtonBase().Key("download").Style(
-		stTrackDownloadBtn,
+		uikit.StTrackDownloadBtn,
 		style.Dynamic(func() style.Attr {
 			if a.isPhone() {
 				return style.Of(
@@ -1272,7 +1246,7 @@ func (a *App) pageTracksMobile(accent func() style.Color) {
 							top = 4
 						}
 						ui.Row().Key(r.key).Style(style.Height(26), style.PaddingStart(trackNumberMobile+10), style.Margin(top, 0, 2, 0), style.Align(style.Center)).Children(func() {
-							label(locales.AlbumDiscNumber(r.disc))
+							uikit.Label(locales.AlbumDiscNumber(r.disc))
 						})
 						return
 					}
@@ -1569,7 +1543,7 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 				}
 			})
 			rowBtn.Children(func() {
-				mono(strconv.Itoa(initial.TrackNumber), 12).Style(
+				uikit.Mono(strconv.Itoa(initial.TrackNumber), 12).Style(
 					style.TextColor(func() style.Color {
 						if isCurrent() {
 							return adaptiveInk.Accent
@@ -1629,7 +1603,7 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 					})
 				})
 				if dur != "" {
-					mono(dur, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+					uikit.Mono(dur, 11.5).Style(style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 				}
 			})
 			ui.DynamicOn(func() uint8 { return metaMemo.Get().stateMode }, func(mode uint8) {

@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -55,12 +56,12 @@ func (a *App) searchRegion() {
 			if regions[idx] == s.SearchRegion() {
 				return
 			}
-			a.beginSearchRegionSlide(switchDir(prev, idx))
+			a.beginSearchRegionSlide(uikit.SwitchDir(prev, idx))
 			s.SetSearchRegion(regions[idx])
 			a.Sync()
 		})
 		if len(regions) == 2 {
-			track, _ := segmented("search-region", sel, labels, nil)
+			track, _ := uikit.Segmented("search-region", sel, labels, nil)
 			track.FocusGroup(ui.Horizontal)
 			track.OnShortcut(0, ui.KeyUp, a.requestFieldFocus)
 			track.OnShortcut(0, ui.KeyDown, func() { a.enterResults(false) })
@@ -104,7 +105,7 @@ func regionMenu(sel *ui.Signal[int], regions, labels []string) {
 		panel.Style(
 			style.Padding(padControl), style.Gap(1), style.MinWidth(184),
 			style.MaxWidth(style.Percent(92)),
-			popoverPanelFrame(radiusMenu),
+			uikit.PopoverPanelFrame(radiusMenu),
 		)
 		renderItems := func() {
 			for i, l := range labels {

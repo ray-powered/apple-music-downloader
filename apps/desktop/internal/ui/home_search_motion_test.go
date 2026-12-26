@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 )
 
@@ -904,7 +905,7 @@ func TestSearchSubtabReturnBoundedLayersAndCrossDeBlur(t *testing.T) {
 	// Open Songs (48 items), settle, then return Songs -> Overview.
 	var sample func(int)
 	var entering []float64
-	if searchSwitchBlur == 0 {
+	if uikit.SearchSwitchBlur == 0 {
 		line, ok := tt.Find(a.tileLine(albums[0]))
 		if !ok {
 			t.Fatal("Overview missing the first album's artist line")
@@ -926,7 +927,7 @@ func TestSearchSubtabReturnBoundedLayersAndCrossDeBlur(t *testing.T) {
 	if songPeak == 0 {
 		t.Fatalf("Songs -> Overview: expected group layers, got 0")
 	}
-	if searchSwitchBlur == 0 {
+	if uikit.SearchSwitchBlur == 0 {
 		if len(entering) != 3 || !(entering[0] > entering[1] && entering[1] > entering[2] && entering[2] > 0) {
 			t.Fatalf("Songs -> Overview: expected uninterrupted album fade while the heading crosses, differences=%v layers=%d", entering, songLate)
 		}

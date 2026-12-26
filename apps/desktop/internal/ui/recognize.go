@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -158,7 +159,7 @@ func (a *App) recognizeScreen() {
 
 	ui.Show(offline.Get, a.offlineBanner)
 	ui.Row().Style(style.Height(recognizeHeaderHeight), style.Align(style.Center), style.Gap(8), style.Dynamic(func() style.Attr {
-		return style.Padding(0, pick[float32](a.isPhone(), 16, heroPad))
+		return style.Padding(0, uikit.Pick[float32](a.isPhone(), 16, heroPad))
 	})).Children(func() {
 		ui.Show(func() bool { return match.Get() != nil }, func() {
 			recognizeTool(locales.NavRecognize(), icBack, false).OnClick(func() {
@@ -166,7 +167,7 @@ func (a *App) recognizeScreen() {
 				a.SyncStore()
 			})
 		}, func() {
-			display(locales.NavRecognize(), 22).Style(style.SingleLine(true))
+			uikit.Display(locales.NavRecognize(), 22).Style(style.SingleLine(true))
 		})
 		ui.Spacer()
 		ui.Show(func() bool { return match.Get() != nil }, func() {
@@ -241,7 +242,7 @@ func (a *App) recognizeScreen() {
 			style.Align(style.Center), style.Justify(style.Center), style.Radius(radiusCard), style.Background(adaptiveInk.AccentSoft),
 			style.BorderWidth(2), style.BorderColor(adaptiveInk.Accent), a.fadePresence(),
 		).Children(func() {
-			card().Style(style.Padding(14, 24), style.Radius(radiusFull)).Children(func() { display(locales.RecognizeEmptyHint(), 16) })
+			uikit.Card().Style(style.Padding(14, 24), style.Radius(radiusFull)).Children(func() { uikit.Display(locales.RecognizeEmptyHint(), 16) })
 		})
 	})
 }
@@ -249,8 +250,8 @@ func (a *App) recognizeScreen() {
 // The secondary controls use the same height and surface as the source
 // selector. At narrow widths retain the accessible name on the icon alone.
 func recognizeTool(label string, icon *ui.SVG, compact bool, rooms ...string) ui.Element {
-	height := func() style.Length { return style.Px(pick[float32](phoneLayout(), 38, groupRow)) }
-	b := buttonRooms(buttonPlain, pick(compact, "", label), icon, false, rooms...).Style(
+	height := func() style.Length { return style.Px(uikit.Pick[float32](uikit.PhoneLayout(), 38, groupRow)) }
+	b := uikit.ButtonRooms(buttonPlain, uikit.Pick(compact, "", label), icon, false, rooms...).Style(
 		style.Radius(radiusFull), style.BorderWidth(0), style.Background(adaptiveInk.Wash),
 		style.Hover(style.Background(adaptiveInk.Track)),
 		style.Height(height),
@@ -265,11 +266,11 @@ func (a *App) recognizeAgain(source *ui.Signal[int], offline func() bool) {
 	ui.DynamicOn(func() bool { return a.pageWidth() < 800 }, func(compact bool) {
 		if a.StartAudioCapture != nil {
 			if a.systemAudioSupported() && !compact {
-				segmented("recognize-source-top", source, []string{locales.RecognizeSourceMic(), a.systemAudioLabel()}, nil)
+				uikit.Segmented("recognize-source-top", source, []string{locales.RecognizeSourceMic(), a.systemAudioLabel()}, nil)
 			}
 			ui.DynamicOn(source.Get, func(i int) {
 				src := a.effectiveRecognizeSource(AudioCaptureSource(i))
-				ic := pick(src == AudioCaptureSystem, icHeadset, icMic)
+				ic := uikit.Pick(src == AudioCaptureSystem, icHeadset, icMic)
 				recognizeTool(locales.RecognizeListenAgain(), ic, compact).
 					Disabled(offline).OnClick(func() { a.startLiveRecognition(a.resolveRecognizeSource(source)) })
 			})
@@ -352,11 +353,11 @@ func (a *App) recognizeTitle() string {
 	switch {
 	case r.Listening:
 		if r.ListenSource == "system" {
-			return pick(a.SystemAudioIsTabOnly, locales.RecognizeListeningTabTitle(), locales.RecognizeListeningSystemTitle())
+			return uikit.Pick(a.SystemAudioIsTabOnly, locales.RecognizeListeningTabTitle(), locales.RecognizeListeningSystemTitle())
 		}
 		return locales.RecognizeListeningTitle()
 	case r.Busy:
-		return pick(r.Stage == "decoding", locales.RecognizeDecoding(), locales.RecognizeMatching())
+		return uikit.Pick(r.Stage == "decoding", locales.RecognizeDecoding(), locales.RecognizeMatching())
 	case r.Result != nil && !r.Result.Matched:
 		return locales.RecognizeNoMatchTitle()
 	case a.StartAudioCapture == nil:
@@ -413,11 +414,11 @@ func (a *App) recognizeSources(source *ui.Signal[int], offline func() bool) {
 	ui.Row().Style(style.Align(style.Center), style.Gap(10)).Children(func() {
 		system := a.systemAudioSupported()
 		if system {
-			segmented("recognize-source", source, []string{locales.RecognizeSourceMic(), a.systemAudioLabel()}, nil)
+			uikit.Segmented("recognize-source", source, []string{locales.RecognizeSourceMic(), a.systemAudioLabel()}, nil)
 		}
 		if a.PickRecognizeFile != nil {
 			ui.DynamicOn(func() bool { return a.pageWidth() < 410 && system }, func(compact bool) {
-				tip := pick(a.ReadRecognizePath != nil, locales.RecognizeEmptyHint(), locales.RecognizeDropHint())
+				tip := uikit.Pick(a.ReadRecognizePath != nil, locales.RecognizeEmptyHint(), locales.RecognizeDropHint())
 				recognizeTool(locales.RecognizeChooseAnother(), icFolder, compact).Label(locales.RecognizePickFile()).Tooltip(tip).Disabled(offline).OnClick(a.triggerRecognizePick)
 			})
 		}
@@ -446,7 +447,7 @@ func (a *App) recognizeAutoPlayToggle(on *ui.Signal[bool]) {
 			style.Align(style.Center), style.Justify(style.Center),
 			style.Padding(12, 0, 0, 0), style.Gap(8),
 		).Children(func() {
-			toggle("recognize-autoplay-switch", on, locales.RecognizeAutoPlay())
+			uikit.Toggle("recognize-autoplay-switch", on, locales.RecognizeAutoPlay())
 			ui.Text(locales.RecognizeAutoPlay()).Style(
 				style.FontSize(12.5), style.FontWeight(500),
 				style.TextColor(adaptiveInk.Muted), style.SingleLine(true),

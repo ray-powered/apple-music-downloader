@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/config"
 )
@@ -97,7 +98,7 @@ func (a *App) editableCombo(spec editableComboSpec) {
 	box.Children(func() {
 		in = ui.TextInputBase(text).Placeholder(spec.placeholder)
 		in.Key(spec.key).Label(spec.title).Role(ui.RoleComboBox).Expanded(open.Get).HasPopup(ui.PopupListBox).
-			Disabled(off).FocusRing(false).Style(stSingleLineInput, style.Padding(0, fieldPadX), style.FontSize(12.5))
+			Disabled(off).FocusRing(false).Style(uikit.StSingleLineInput, style.Padding(0, fieldPadX), style.FontSize(12.5))
 		if spec.unit != "" {
 			showUnit := spec.showUnit
 			if showUnit == nil {
@@ -106,7 +107,7 @@ func (a *App) editableCombo(spec editableComboSpec) {
 			ui.Show(func() bool {
 				return showUnit(in.Focused(), text.Get(), spec.saved())
 			}, func() {
-				fieldBoxAdornment(func() { focusInputFrame(c, box, in) }, style.Pad(0, fieldUnitGap, 0, 0), func() {
+				fieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, fieldUnitGap, 0, 0), func() {
 					ui.Text(spec.unit).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 				}).Disabled(off)
 			})
@@ -115,14 +116,14 @@ func (a *App) editableCombo(spec editableComboSpec) {
 		bindSelectA11yWith(sel.Trigger, spec.title, open.Get, shown, in)
 		sel.Trigger.Key(spec.key+"-presets").Label(spec.title).KeepFocus().Disabled(off).FocusRing(false).Style(
 			style.Width(32), style.Height(style.Fill), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center),
-			stPointerCursor, style.Radius(0, radiusControl, radiusControl, 0),
+			uikit.StPointerCursor, style.Radius(0, radiusControl, radiusControl, 0),
 			style.Hover(style.Background(adaptiveInk.Wash)),
 		).Children(func() {
 			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(7), style.Bottom(7), style.Width(1), style.Background(adaptiveInk.Line))
 			ui.Icon(icChevron).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
 		})
 	})
-	bindInputFocusFrame(box, in.Element, radiusControl, inputFrameBorderHitSlop, func() bool { return in.Focused() || sel.Trigger.FocusVisible() })
+	uikit.BindInputFocusFrame(box, in.Element, radiusControl, inputFrameBorderHitSlop, func() bool { return in.Focused() || sel.Trigger.FocusVisible() })
 
 	ui.Watch(shown, func(v, _ string) { text.Set(v) })
 

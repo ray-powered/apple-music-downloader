@@ -13,6 +13,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/playerrpc"
@@ -1215,9 +1216,9 @@ func (a *App) videoQualityBadge(open, moreOpen *ui.Signal[bool], openAccountSett
 				lbl, gold := videoStreamTriggerBadge(p.VideoQuality.Get(), p.VideoStreamID.Get(), p.VideoStreams.Get())
 				return badge{text: lbl, gold: gold}
 			}, func(b badge) {
-				ui.Row().Style(stTagBase, s.When(p.VideoSwitching.Get, s.Opacity(.52))).Children(func() {
+				ui.Row().Style(uikit.StTagBase, s.When(p.VideoSwitching.Get, s.Opacity(.52))).Children(func() {
 					if !b.gold {
-						tagText(b.text, deckMuted)
+						uikit.TagText(b.text, deckMuted)
 						return
 					}
 					goldTagText(b.text)

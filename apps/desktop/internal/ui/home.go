@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -715,7 +716,7 @@ func (a *App) homeField(width func() float32) {
 						style.Padding(3, 7, 3, 7), style.Margin(0, 6, 0, 0),
 						style.Radius(radiusInner), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
 					).Children(func() {
-						mono(shortcutLabel, 11).Style(style.TextColor(adaptiveInk.Muted))
+						uikit.Mono(shortcutLabel, 11).Style(style.TextColor(adaptiveInk.Muted))
 					})
 				})
 			})

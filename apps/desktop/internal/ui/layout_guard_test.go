@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -58,7 +59,7 @@ func TestCJKAndBrightCoverLayoutInvariants(t *testing.T) {
 
 			var wantTagW float32
 			measureTT := stillTester(func() {
-				wantTagW = tagTextWidth("ALAC 24/96")
+				wantTagW = uikit.TagTextWidth("ALAC 24/96")
 			}, 400, 80)
 			measureTT.SetLocale(tc.locale)
 			measureTT.Frame()

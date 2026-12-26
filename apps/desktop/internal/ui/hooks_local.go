@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/hooks"
@@ -113,7 +114,7 @@ func (a *App) saveCommand(d *hookSheet, name string, w client.HookWrite) {
 		}
 		e.TimeoutSeconds = n
 	}
-	e.Protocol = pick(d.choiceSigs["protocol"].Peek() == 1, hooks.ProtocolJSONL, "")
+	e.Protocol = uikit.Pick(d.choiceSigs["protocol"].Peek() == 1, hooks.ProtocolJSONL, "")
 	now := time.Now()
 	if c := a.uiCtx(); c != nil {
 		now = c.Now()

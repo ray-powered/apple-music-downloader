@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -229,7 +230,7 @@ func (a *App) ruleFormChanged(d *ruleSheet) {
 func ruleFieldTitle(text string) {
 	ui.Text(text).Style(
 		style.Dynamic(func() style.Attr {
-			if phoneLayout() {
+			if uikit.PhoneLayout() {
 				return style.Of(style.Width(style.Auto))
 			}
 			return style.Of(style.Width(124), style.NoShrink(true))
@@ -257,12 +258,12 @@ func (a *App) ruleConditions(d *ruleSheet) {
 	d.ensureState()
 	a.ruleSection(locales.RuleConditions(), func() {
 		if len(d.conditions) == 0 {
-			metaText(locales.RuleAlways(), 12)
+			uikit.MetaText(locales.RuleAlways(), 12)
 		}
 		if len(d.conditions) > 1 {
-			match := ui.NewSignal(pick(d.match == "any", 1, 0))
-			selector, _ := segmented("rule-match", match, []string{locales.RuleAll(), locales.RuleAny()}, nil)
-			selector.OnChange(func() { d.match = pick(match.Peek() == 1, "any", "all"); a.ruleFormChanged(d) })
+			match := ui.NewSignal(uikit.Pick(d.match == "any", 1, 0))
+			selector, _ := uikit.Segmented("rule-match", match, []string{locales.RuleAll(), locales.RuleAny()}, nil)
+			selector.OnChange(func() { d.match = uikit.Pick(match.Peek() == 1, "any", "all"); a.ruleFormChanged(d) })
 		}
 		button(buttonPlain, locales.RuleAddCondition(), icPlus).Key("rule-add-condition").OnClick(func() {
 			d.conditions = append(d.conditions, outputrule.Condition{Field: "album", Op: "contains"})
@@ -374,7 +375,7 @@ func (a *App) ruleConditions(d *ruleSheet) {
 		}
 		ui.DynamicOn(a.isPhone, func(phone bool) {
 			if phone {
-				insetWell(key, style.Width(style.Fill), style.Padding(8), style.Gap(8), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
+				uikit.InsetWell(key, style.Width(style.Fill), style.Padding(8), style.Gap(8), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
 					renderFieldSel(true)
 					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 						renderOpSel(true)
@@ -399,15 +400,15 @@ func (a *App) ruleConditions(d *ruleSheet) {
 func ruleIcon(key, title string, ic *ui.SVG, disabled bool, fn func()) {
 	ui.ButtonBase().Key(key).Label(title).Tooltip(title).Disabled(disabled).Style(
 		style.Dynamic(func() style.Attr {
-			if phoneLayout() {
+			if uikit.PhoneLayout() {
 				return style.Of(style.Width(32), style.Height(32))
 			}
 			return style.Of(style.Width(26), style.Height(26))
 		}),
 		style.Radius(radiusControl),
 		style.Align(style.Center), style.Justify(style.Center),
-		style.Cursor(pick(disabled, style.CursorDefault, style.CursorPointer)),
-		style.Opacity(pick[float32](disabled, 0.3, 1)), style.Hover(style.Background(adaptiveInk.Track)),
+		style.Cursor(uikit.Pick(disabled, style.CursorDefault, style.CursorPointer)),
+		style.Opacity(uikit.Pick[float32](disabled, 0.3, 1)), style.Hover(style.Background(adaptiveInk.Track)),
 	).OnClick(fn).Children(func() { ui.Icon(ic).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted)) })
 }
 
@@ -557,7 +558,7 @@ func (a *App) ruleMapEntries(d *ruleSheet, index int, prefix string) {
 				}
 				ui.DynamicOn(a.isPhone, func(phone bool) {
 					if phone {
-						insetWell(rowKey, style.Width(style.Fill), style.Padding(8), style.Gap(6), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
+						uikit.InsetWell(rowKey, style.Width(style.Fill), style.Padding(8), style.Gap(6), style.Background(adaptiveInk.Raise2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line)).Children(func() {
 							renderFrom()
 							ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
 								renderTo()
@@ -645,7 +646,7 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 					if c.Preferences().ReduceMotion {
 						return style.Attr{}
 					}
-					return a.scaledAttr(stageBlurEnterFadeAttr, stageSwitchEnterTransition, fadeEnter, style.Exit(searchExitBlur))
+					return a.scaledAttr(uikit.StageBlurEnterFadeAttr, uikit.StageSwitchEnterTransition, uikit.FadeEnter, style.Exit(uikit.SearchExitBlur))
 				}))
 			}
 		}
@@ -671,7 +672,7 @@ func (a *App) ruleActionField(d *ruleSheet, index int, prefix string, p client.R
 					labels[i] = name(ch)
 				}
 				// Finish the selection in one pass with the destination rows.
-				track, _ := segmentedWithMotion(key, idx, labels, labels, nil, nil, ui.Animation{Duration: switchIn.Duration, Ease: ui.EaseOut})
+				track, _ := uikit.SegmentedWithMotion(key, idx, labels, labels, nil, nil, ui.Animation{Duration: uikit.SwitchIn.Duration, Ease: ui.EaseOut})
 				track.OnChange(func() {
 					if i := idx.Peek(); i >= 0 && i < len(f.Choices) {
 						update(f.Choices[i])
@@ -759,9 +760,9 @@ func ruleSelect(key, title, value string, options []string, name func(string) st
 		ui.Icon(icChevron).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted))
 	})
 	sel.Popup(func(panel ui.Element) {
-		panel.Style(style.MinWidth(210), style.Padding(padControl), style.Gap(1), popoverPanelFrame(radiusMenu))
+		panel.Style(style.MinWidth(210), style.Padding(padControl), style.Gap(1), uikit.PopoverPanelFrame(radiusMenu))
 		for _, o := range options {
-			styleSelectItem(sel.Item(o), name(o), func() bool { return v.Get() == o })
+			uikit.StyleSelectItem(sel.Item(o), name(o), func() bool { return v.Get() == o })
 		}
 	})
 	trigger.OnChange(func() { change(v.Peek()) })

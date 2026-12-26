@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
@@ -419,18 +420,6 @@ func savedDir(j *store.Job) string {
 	return ""
 }
 
-// The track list's columns and rows, in DIPs.
-const (
-	// trackStateWidth is the state column's width, which its longest label
-	// ("Preparing", "Cancelled") fits.
-	trackStateWidth = 104
-	// trackInset is the room between a row's hairline and its highlight,
-	// so two highlighted rows stand apart; the highlight's own padding
-	// keeps the row as tall as an idle one.
-	trackInset = 3
-	trackPadY  = 11 - trackInset
-)
-
 // pageWidth is the width of the page beside the sidebar when pushed open.
 // During desktop sidebar open/close animations it tracks the animated sidebar
 // width synchronously so centered screens (like Settings) never jump by
@@ -538,7 +527,7 @@ func (a *App) trackList(accent func() s.Color, bar *ui.Animated) {
 				wantSeq := pendingSeq
 				pendingID = ""
 				if a.Screen == ScreenAlbum && !a.focusMovedAway(listCtx, wantSeq, list.Element) {
-					afterNextFrame(func() {
+					uikit.AfterNextFrame(func() {
 						if a.Screen == ScreenAlbum && rowEl.Valid() && !a.focusMovedAway(listCtx, wantSeq, list.Element) {
 							rowEl.Focus(ui.FocusOptions{PreventScroll: true, FocusVisible: true})
 						}
@@ -763,7 +752,7 @@ func (a *App) trackRow(initial domain.JobItem, r ui.ListRow, accent func() s.Col
 		s.BorderWidth(0, 0, 1, 0),
 	).Children(func() {
 		row := ui.Row().Style(
-			stTrackRow,
+			uikit.StTrackRow,
 			s.Background(func() s.Color {
 				switch bgMemo.Get() {
 				case 2:
@@ -1105,7 +1094,7 @@ func (a *App) activity(jobID string, width func() float32) {
 		s.Padding(16, 20), s.Gap(4), s.BorderColor(adaptiveInk.Line), s.BorderWidth(0, 0, 0, 1),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(8), s.Margin(0, 0, 6, 0)).Children(func() {
-			label(locales.DetailActivity()).Style(s.Grow(1))
+			uikit.Label(locales.DetailActivity()).Style(s.Grow(1))
 			ui.DynamicOn(func() string {
 				_ = a.sig.revJobStatus.Get()
 				_ = a.sig.revAlbum.Get()
@@ -1138,7 +1127,7 @@ func (a *App) activity(jobID string, width func() float32) {
 			list := ui.List(items, func(e activityEntry) int64 { return e.key }, func(e activityEntry, _ ui.ListRow) {
 				ev := e.ev
 				ui.Row().Key(e.key).Style(s.Width(s.Fill), s.Padding(6, scrollGutter, 6, 0), s.Gap(10), s.Align(s.Start)).Children(func() {
-					mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(62), s.NoShrink(true))
+					uikit.Mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(62), s.NoShrink(true))
 					col := adaptiveInk.Fg
 					switch ev.Kind {
 					case store.ActivityWarn:
@@ -1166,7 +1155,7 @@ func (a *App) activity(jobID string, width func() float32) {
 			return a.BrowserFiles == nil && j != nil && !j.IsMusicVideo() && savedDir(j) != ""
 		}, func() {
 			ui.Column().Style(s.Gap(4), s.Padding(10, 0, 0, 0), s.BorderColor(adaptiveInk.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
-				label(locales.DetailSavedTo())
+				uikit.Label(locales.DetailSavedTo())
 				ui.Text(func() string {
 					_ = a.jobRev(jobID)
 					j := curJob()
@@ -1442,7 +1431,7 @@ func (a *App) activityMobile(jobID string) {
 				s.Width(s.Fill), s.Padding(8, 0), s.Gap(10), s.Align(s.Start),
 				s.BorderColor(adaptiveInk.Line), s.BorderWidth(0, 0, 1, 0),
 			).Children(func() {
-				mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(58), s.NoShrink(true))
+				uikit.Mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(58), s.NoShrink(true))
 				col := adaptiveInk.Fg
 				switch ev.Kind {
 				case store.ActivityWarn:
@@ -1459,7 +1448,7 @@ func (a *App) activityMobile(jobID string) {
 			return a.BrowserFiles == nil && j != nil && savedDir(j) != ""
 		}, func() {
 			ui.Column().Style(s.Gap(4), s.Padding(12, 0, 0, 0)).Children(func() {
-				label(locales.DetailSavedTo())
+				uikit.Label(locales.DetailSavedTo())
 				ui.Text(func() string {
 					_ = a.jobRev(jobID)
 					j := curJob()

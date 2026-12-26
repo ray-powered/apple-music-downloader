@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 // The wave is decoration. Only the central button takes focus or captures a
@@ -25,7 +26,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 	field.Children(func() {
 		key = ui.ButtonBase().Key("recognize-medallion").Label(label).Disabled(disabled).
 			Style(style.Width(side), style.Height(side), style.Radius(radiusFull),
-				stPointerCursor, style.Hover(style.Scale(1.035)),
+				uikit.StPointerCursor, style.Hover(style.Scale(1.035)),
 				style.Pressed(style.Scale(.96)), ui.Animate(&ui.Transition{
 					Animation: ui.Animation{Duration: 140 * time.Millisecond, Ease: ui.EaseOut}, Pose: true,
 				})).OnClick(click)
@@ -33,7 +34,7 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 	// A level change invalidates paint only. Decay between packets on the
 	// frame clock, never on a timer or by rebuilding the surrounding layout.
 	level := ui.NewAnimated(0, ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut})
-	active := ui.NewAnimated(0, controlSlide)
+	active := ui.NewAnimated(0, uikit.ControlSlide)
 	ui.Effect(func() {
 		_ = a.sig.revRecognize.Get()
 		target := float32(0)
@@ -48,9 +49,9 @@ func (a *App) recognizeWaveButton(diameter func() float32, label func() string, 
 	})
 	ui.Watch(func() bool { _ = a.sig.revRecognize.Get(); return r.Listening || r.Busy }, func(on, _ bool) {
 		if c.Preferences().ReduceMotion || !a.PageMotion {
-			active.Jump(pick[float32](on, 1, 0))
+			active.Jump(uikit.Pick[float32](on, 1, 0))
 		} else {
-			active.Set(pick[float32](on, 1, 0))
+			active.Set(uikit.Pick[float32](on, 1, 0))
 		}
 	})
 	ui.Effect(func() {
@@ -143,7 +144,7 @@ func drawRecognizeWave(p *ui.Painter, box ui.Rect, path *ui.Path, amp float32, p
 	aqua := accent.Mix(style.RGB(12, 202, 248), .88)
 	lilac := accent.Mix(style.RGB(171, 99, 252), .85)
 	white := style.RGB(255, 255, 255)
-	power := pick[float32](p.Theme().Dark, .32, .24) + .10*amp
+	power := uikit.Pick[float32](p.Theme().Dark, .32, .24) + .10*amp
 	for i, color := range []style.Color{aqua, lilac} {
 		sign := float32(i*2 - 1)
 		x := cx + sign*box.W*(.15+.03*float32(math.Sin(phase)))

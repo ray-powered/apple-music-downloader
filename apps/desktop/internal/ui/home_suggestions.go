@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 type suggestionMenu struct {
@@ -65,7 +67,7 @@ func (a *App) fieldSuggestions(in *ui.TextAreaElement, height func() float32) {
 		ui.Column().Key("search-suggestions").KeepFocus().Style(
 			style.Position(style.Absolute), style.Left(0), style.Right(0),
 			style.Top(func() style.Length { return style.Px(height() + 8) }),
-			popoverPanelFrame(radiusTile), style.Padding(padTile-1), style.Gap(2), a.fadePresence(),
+			uikit.PopoverPanelFrame(radiusTile), style.Padding(padTile-1), style.Gap(2), a.fadePresence(),
 		).Children(func() {
 			for i, term := range m.terms {
 				ui.ButtonBase().TabStop(false).Label(term).Style(

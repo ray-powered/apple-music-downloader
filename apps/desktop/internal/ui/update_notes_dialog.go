@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
@@ -174,7 +175,7 @@ func (a *App) updateNotesDialog() {
 					if len(parsed.Versions) > 1 {
 						metaParts = append(metaParts, locales.UpdatesNotesMultiVersion(fmt.Sprint(len(parsed.Versions))))
 					}
-					metaText(strings.Join(metaParts, " · "), 11.5).Style(
+					uikit.MetaText(strings.Join(metaParts, " · "), 11.5).Style(
 						style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"),
 					)
 				})
@@ -184,7 +185,7 @@ func (a *App) updateNotesDialog() {
 						for i, code := range availLocs {
 							labels[i] = notesLocaleLabel(code)
 						}
-						segmented("update-notes-lang", langIdx, labels, nil)
+						uikit.Segmented("update-notes-lang", langIdx, labels, nil)
 					}
 					ui.ButtonBase().Key("update-notes-close").Label(locales.ActionClose()).Style(
 						style.Width(28), style.Height(28), style.Radius(radiusControl),
@@ -212,7 +213,7 @@ func (a *App) updateNotesDialog() {
 					bannerText = locales.UpdatesManualInstallBannerAutoPaused()
 				}
 				ui.Box().Style(style.Width(style.Fill), style.Padding(12, padX, 0, padX), style.NoShrink(true)).Children(func() {
-					inlineBanner("update-notes-breaking-banner", tone,
+					uikit.InlineBanner("update-notes-breaking-banner", tone,
 						style.Padding(10, 12),
 						style.BorderWidth(1),
 						style.BorderColor(border),
@@ -251,7 +252,7 @@ func (a *App) updateNotesDialog() {
 						return idx
 					}, func(idx int) {
 						if parsed.Empty() || idx < 0 || idx >= len(availLocs) {
-							inlineBanner("update-notes-empty", bannerNeutral,
+							uikit.InlineBanner("update-notes-empty", bannerNeutral,
 								style.Padding(14, 16),
 								style.BorderWidth(1),
 								style.BorderColor(adaptiveInk.Line),
@@ -278,7 +279,7 @@ func (a *App) updateNotesDialog() {
 								renderReleaseSectionCard(i, sec, mdOpts)
 							}
 						} else if strings.TrimSpace(loc.Raw) != "" && strings.TrimSpace(loc.Summary) == "" {
-							insetWell("update-notes-raw",
+							uikit.InsetWell("update-notes-raw",
 								style.Width(style.Fill),
 								style.Padding(12, 14),
 								style.BorderWidth(1),
@@ -368,11 +369,11 @@ func (a *App) updateNotesDialog() {
 func releaseLevelPill(level updater.ReleaseLevel) ui.Element {
 	switch level {
 	case updater.LevelBreaking:
-		return pill(pillBad, icWarn, locales.UpdatesLevelBreaking())
+		return uikit.Pill(pillBad, icWarn, locales.UpdatesLevelBreaking())
 	case updater.LevelImportant:
-		return pill(pillWarn, icInfo, locales.UpdatesLevelImportant())
+		return uikit.Pill(pillWarn, icInfo, locales.UpdatesLevelImportant())
 	default:
-		return pill(pillRun, icDown, locales.UpdatesLevelStandard())
+		return uikit.Pill(pillRun, icDown, locales.UpdatesLevelStandard())
 	}
 }
 
@@ -413,7 +414,7 @@ func renderReleaseSectionCard(idx int, sec updater.ReleaseSection, mdOpts *markd
 		ic = icCheck
 	}
 
-	inlineBannerColumn(fmt.Sprintf("notes-sec-%d-%s", idx, sec.Kind), tone,
+	uikit.InlineBannerColumn(fmt.Sprintf("notes-sec-%d-%s", idx, sec.Kind), tone,
 		style.Padding(12, 14),
 		style.Gap(8),
 		style.BorderWidth(1),
@@ -426,7 +427,7 @@ func renderReleaseSectionCard(idx int, sec updater.ReleaseSection, mdOpts *markd
 				style.Grow(1), style.Shrink(1), style.MinWidth(0),
 			)
 			if sec.Version != "" {
-				chip("v"+sec.Version, titleFg)
+				uikit.Chip("v"+sec.Version, titleFg)
 			}
 		})
 		markdown.View(sec.Markdown, mdOpts)

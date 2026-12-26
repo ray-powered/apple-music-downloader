@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
@@ -41,7 +42,7 @@ func TestRevealDrawerClosingBlocksInputAndReopensCleanly(t *testing.T) {
 					style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(320),
 				)
 				wrapperEl.Children(func() {
-					a.revealDrawer("test-drawer", open.Get, drawerHeightAnim, drawerFadeAnim, style.Padding(8), func(_ func() float32) {
+					a.revealDrawer("test-drawer", open.Get, uikit.DrawerHeightAnim, uikit.DrawerFadeAnim, style.Padding(8), func(_ func() float32) {
 						ui.ButtonBase().Key("drawer-btn").Label("Drawer Action").Style(
 							style.Width(280), style.Height(40),
 						).OnClick(func() {

@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -101,7 +102,7 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 						return s.Px(31)
 					}),
 					s.Padding(0, 10), s.Align(s.Center), s.Gap(10), s.Radius(10),
-					stPointerCursor, s.Focused(s.Background(deckWash)), s.Hover(s.Background(deckWash)), s.Disabled(s.Opacity(.42)))
+					uikit.StPointerCursor, s.Focused(s.Background(deckWash)), s.Hover(s.Background(deckWash)), s.Disabled(s.Opacity(.42)))
 				item.Children(func() {
 					ui.Text(choice.label).Style(s.TextColor(deckWhite), s.FontSize(13), s.FontWeight(550), s.Grow(1))
 					ui.Icon(icCheck).Style(s.FontSize(13), s.TextColor(deckWhite), s.When(func() bool { return effective.Get() != choice.value }, s.Opacity(0)))

@@ -56,8 +56,9 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"ui/screens.go", "Element.Blur"}:        1, // guarded runtime.GOOS != "js" (underScreen flight blur)
 
 		// --- style.Blur (all guarded by searchSwitchBlur==0 or runtime.GOOS != "js") ---
-		{"ui/queue.go", "style.Blur"}:         2, // queue-depart ghost: Blur(0) enter + departBlur (0 on js / wallpaper)
-		{"ui/switch_motion.go", "style.Blur"}: 4, // uses searchSwitchBlur (0 on js); stageBlurOutMotion short-circuits on js
+		{"ui/queue.go", "style.Blur"}:               2, // queue-depart ghost: Blur(0) enter + departBlur (0 on js / wallpaper)
+		{"ui/switch_motion.go", "style.Blur"}:       2, // App-bound motion, skipped on js
+		{"ui/uikit/switch_motion.go", "style.Blur"}: 2, // uses searchSwitchBlur (0 on js); stageBlurOutMotion short-circuits on js
 
 		// --- Element.Material (Liquid Glass backdrop capture + blur) ---
 		{"ui/home_links.go", "Element.Material"}:     1, // floating omnibox download dock (1 instance when links queued)
@@ -90,7 +91,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 
 		// --- MustCompileBackdrop (backdrop-sampling fragment shaders) ---
 		{"ui/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
-		{"ui/scroll.go", "MustCompileBackdrop"}:          2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
+		{"ui/uikit/scroll.go", "MustCompileBackdrop"}:    2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
 		{"ui/wallpaper/layer.go", "MustCompileBackdrop"}: 1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
 		{"widgets/glow.go", "MustCompileBackdrop"}:       2, // glowOverBackdrop & feather (wallpaper ambient glow)
 		{"widgets/prism_glow.go", "MustCompileBackdrop"}: 1, // setup wizard prism backdrop (one-time onboarding)

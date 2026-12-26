@@ -13,6 +13,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -296,7 +297,7 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 				return 1
 			}
 			return 0
-		}, ctxSlowed(ui.Current(), ui.Animation{Duration: 145 * time.Millisecond, Ease: ui.EaseOut}))
+		}, uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 145 * time.Millisecond, Ease: ui.EaseOut}))
 		track.OnPointer(func(e ui.PointerEvent) {
 			switch e.Kind {
 			case ui.PointerPress:

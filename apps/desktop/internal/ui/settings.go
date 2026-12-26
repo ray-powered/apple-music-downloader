@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -529,7 +530,7 @@ func (a *App) mobileSettingsIndex(available func() bool) {
 			}),
 			style.Gap(14),
 		).Children(func() {
-			display(locales.NavSettings(), 24).Role(ui.RoleHeading).Level(1).Style(style.SingleLine(true))
+			uikit.Display(locales.NavSettings(), 24).Role(ui.RoleHeading).Level(1).Style(style.SingleLine(true))
 			ui.Show(a.mobileSettingsUtilityVisible, a.mobileSettingsUtilityCard)
 			settingsGroups(available, func(group settingsNavGroup) {
 				var pages []settingsPage
@@ -548,7 +549,7 @@ func (a *App) mobileSettingsIndex(available func() bool) {
 							style.SingleLine(true), style.Padding(4, 4, 0, 4),
 						)
 					}
-					settingsCard().Style(style.Padding(0), style.Gap(0), style.Overflow(style.Clip)).Children(func() {
+					uikit.SettingsCard().Style(style.Padding(0), style.Gap(0), style.Overflow(style.Clip)).Children(func() {
 						ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
 							for _, p := range pages {
 								a.mobileSettingsNavRow(p)
@@ -626,7 +627,7 @@ func (a *App) mobileSettingsUtilityCard() {
 		return a.serverState()
 	}
 
-	settingsCard().Key("settings-mobile-utility").Style(style.Padding(0), style.Gap(0), style.Overflow(style.Clip)).Children(func() {
+	uikit.SettingsCard().Key("settings-mobile-utility").Style(style.Padding(0), style.Gap(0), style.Overflow(style.Clip)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill)).Dividers(style.Rule{Width: 1, Color: adaptiveInk.Line}).Children(func() {
 			// Server connection status row.
 			if a.BrowserDemo == nil && a.BrowserFiles == nil {
@@ -704,7 +705,7 @@ func (a *App) mobileSettingsUtilityCard() {
 						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 							ui.Text(uk.title).Style(style.FontSize(13.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
 							if uk.sub != "" {
-								metaText(uk.sub, 11.5).Style(style.TextColor(accentFg), style.SingleLine(true), style.Ellipsis("…"))
+								uikit.MetaText(uk.sub, 11.5).Style(style.TextColor(accentFg), style.SingleLine(true), style.Ellipsis("…"))
 							}
 						})
 						ui.Icon(icForward).Style(style.FontSize(13), style.TextColor(accentFg), style.NoShrink(true))
@@ -725,7 +726,7 @@ func (a *App) mobileSettingsUtilityCard() {
 				}, func() {
 					row := ui.ButtonBase().Key("mobile-util-browser-files").Label(locales.BrowserFilesResume()).Style(
 						style.Width(style.Fill), style.MinHeight(52), style.Padding(9, 14), style.Gap(12),
-						style.Align(style.Center), style.Justify(style.Start), stPointerCursor,
+						style.Align(style.Center), style.Justify(style.Start), uikit.StPointerCursor,
 						style.Background(adaptiveInk.WarnSoft),
 						style.Hover(style.Background(adaptiveInk.Track)),
 						style.Pressed(style.Background(adaptiveInk.TrackPressed)),
@@ -1074,7 +1075,7 @@ func (a *App) restartBar(width func() float32) {
 						if restarting {
 							text = locales.ActionRestarting()
 						}
-						buttonRoom(buttonPrimary, text, locales.ActionRestarting(), nil, restarting).OnClick(func() {
+						uikit.ButtonRoom(buttonPrimary, text, locales.ActionRestarting(), nil, restarting).OnClick(func() {
 							if !cf.Restarting {
 								s.RestartServer()
 								a.Sync()
@@ -1253,7 +1254,7 @@ func (a *App) settingsSection(p settingsPage, body func()) {
 		})
 		ui.Row().Style(style.Height(settingsHeadingHeight), style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Icon(p.icon).Style(style.FontSize(16), style.TextColor(func() style.Color { return bpMemo.Get().muted }))
-			head := display(p.label(), 20).Role(ui.RoleHeading).Level(1).TabStop(false).Style(
+			head := uikit.Display(p.label(), 20).Role(ui.RoleHeading).Level(1).TabStop(false).Style(
 				style.SingleLine(true),
 				style.TextColor(func() style.Color { return bpMemo.Get().fg }),
 			)
@@ -1267,7 +1268,7 @@ func (a *App) settingsSection(p settingsPage, body func()) {
 				wantSeq := f.focusSectionSeq
 				f.focusSection = ""
 				f.focusSectionKey = false
-				afterNextFrame(func() {
+				uikit.AfterNextFrame(func() {
 					if a.inputSeq != wantSeq || a.Screen != ScreenSettings || (c != nil && c.FocusInOverlay()) {
 						return
 					}
@@ -1283,7 +1284,7 @@ func (a *App) settingsSection(p settingsPage, body func()) {
 				}, func() {
 					ui.Box().Style(style.Grow(1))
 					btn := ui.ButtonBase().Group().Style(
-						stBtnGhost,
+						uikit.StBtnGhost,
 						style.Dynamic(func() style.Attr {
 							bp := bpMemo.Get()
 							if !bp.inverted {
@@ -1301,7 +1302,7 @@ func (a *App) settingsSection(p settingsPage, body func()) {
 							style.Dynamic(func() style.Attr {
 								bp := bpMemo.Get()
 								if !bp.inverted {
-									return stGhostChildInk
+									return uikit.StGhostChildInk
 								}
 								return style.Of(
 									style.TextColor(bp.muted),
@@ -1364,7 +1365,7 @@ func (f *settingsForm) rememberViewport(y, height float32) {
 
 // A long jump across sections should finish on its last moving frame.
 // A spring can sit on the penultimate pixel before settling on the target.
-var settingsGlide = ui.Animation{Duration: 360 * time.Millisecond, Ease: revealEase}
+var settingsGlide = ui.Animation{Duration: 360 * time.Millisecond, Ease: uikit.RevealEase}
 
 // followSections keeps a pinned section at the top until the user scrolls,
 // and else marks in the navigation the section at the top of the page.
@@ -1743,7 +1744,7 @@ func fieldBoxAdornment(focus func(), pad style.Edges, children func()) ui.Elemen
 		style.Align(style.Center),
 		style.Padding(pad),
 		style.NoShrink(true),
-		stTextCursor,
+		uikit.StTextCursor,
 	).Children(children)
 }
 
@@ -1754,7 +1755,7 @@ func fieldBoxShell(key, label string, value *ui.Signal[string], placeholder stri
 	box = inputRowBox("",
 		style.Grow(1),
 		style.Height(func() style.Length {
-			if phoneLayout() {
+			if uikit.PhoneLayout() {
 				return style.Px(40)
 			}
 			return style.Px(32)
@@ -1768,7 +1769,7 @@ func fieldBoxShell(key, label string, value *ui.Signal[string], placeholder stri
 			fontAttr = style.Of(style.Font(MonoFont), style.FontSize(12))
 		}
 		in.Key(key).FocusRing(false).Style(
-			stSingleLineInput,
+			uikit.StSingleLineInput,
 			style.Padding(inPad),
 			fontAttr,
 		)
@@ -1779,7 +1780,7 @@ func fieldBoxShell(key, label string, value *ui.Signal[string], placeholder stri
 			trailing(box, in)
 		}
 	})
-	bindInputFocusFrame(box, in.Element, radiusControl, inputFrameBorderHitSlop, in.Focused)
+	uikit.BindInputFocusFrame(box, in.Element, radiusControl, inputFrameBorderHitSlop, in.Focused)
 	return box, in
 }
 
@@ -1795,7 +1796,7 @@ func fieldBoxUnitLabeled(key, label string, value *ui.Signal[string], placeholde
 	}
 	c := ui.Current()
 	return fieldBoxShell(key, label, value, placeholder, monoFace, style.Pad(0, fieldUnitGap, 0, fieldPadX), style.Pad(0), func(box ui.Element, in *ui.TextInputElement) {
-		fieldBoxAdornment(func() { focusInputFrame(c, box, in) }, style.Pad(0, fieldPadX, 0, 0), func() {
+		fieldBoxAdornment(func() { uikit.FocusInputFrame(c, box, in) }, style.Pad(0, fieldPadX, 0, 0), func() {
 			ui.Text(unit).Style(style.FontSize(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 		})
 	})
@@ -1819,14 +1820,14 @@ func fieldBoxSecretLabeled(key, label string, value *ui.Signal[string], shown *u
 			}
 			ui.ButtonBase().Key(key+"-eye").Label(lbl).Style(
 				style.Dynamic(func() style.Attr {
-					if phoneLayout() {
+					if uikit.PhoneLayout() {
 						return style.Of(style.Width(34), style.Height(34))
 					}
 					return style.Of(style.Width(26), style.Height(26))
 				}),
 				style.Radius(radiusInner),
 				style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-				stPointerCursor, style.Hover(style.Background(adaptiveInk.Wash)),
+				uikit.StPointerCursor, style.Hover(style.Background(adaptiveInk.Wash)),
 			).OnClick(func() {
 				shown.Set(!shown.Peek())
 			}).Children(func() {

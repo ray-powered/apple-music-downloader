@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -252,10 +253,10 @@ func TestInputDisabledCursorsRealScreensAndModals(t *testing.T) {
 
 	tt := stillTester(func() {
 		ui.Column().Style(style.Width(420), style.Padding(20), style.Gap(8)).Children(func() {
-			btnOff = buttonOff(buttonPrimary, "BtnOff", nil, true).OnClick(func() { clicks++ })
+			btnOff = uikit.ButtonOff(buttonPrimary, "BtnOff", nil, true).OnClick(func() { clicks++ })
 			btnOn = button(buttonPrimary, "BtnOn", nil).OnClick(func() { clicks++ })
-			swOff = toggle("sw-off", swSig, "SwOff").Disabled(off)
-			swOn = toggle("sw-on", ui.NewSignal(false), "SwOn")
+			swOff = uikit.Toggle("sw-off", swSig, "SwOff").Disabled(off)
+			swOn = uikit.Toggle("sw-on", ui.NewSignal(false), "SwOn")
 			selOff = settingsSelect("sel-off", "SelOff", 180, selSig, []settingsChoice{{value: "a", label: "Alpha"}, {value: "b", label: "Beta"}}).Disabled(off)
 			a.editableCombo(editableComboSpec{
 				key: "combo-off", title: "ComboOff", unit: "px", off: off.Get,

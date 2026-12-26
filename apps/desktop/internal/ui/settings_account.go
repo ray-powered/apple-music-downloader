@@ -8,6 +8,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/credstore"
@@ -155,7 +156,7 @@ func (a *App) accountSession() {
 		if m == loginCardNone {
 			return
 		}
-		settingsCard().Key("account-login").Style(style.Gap(12)).Children(func() {
+		uikit.SettingsCard().Key("account-login").Style(style.Gap(12)).Children(func() {
 			switch m {
 			case loginCardCode:
 				a.codeStep()
@@ -265,7 +266,7 @@ func (a *App) accountProtectionIndicator() {
 			return
 		}
 		text, icCol := credentialProtectionCopy(snap.mode, snap.encrypted, snap.degradedReason)
-		settingsNoticeRow("account-credential-protection", func() {
+		uikit.SettingsNoticeRow("account-credential-protection", func() {
 			ui.Icon(icLock).Style(style.FontSize(14), style.TextColor(icCol), style.NoShrink(true))
 			ui.Text(text).TooltipTruncated().Style(
 				style.Grow(1), style.Shrink(1), style.MinWidth(0),
@@ -423,7 +424,7 @@ func (a *App) credentials(another bool) {
 				if wait {
 					text = locales.ActionLoggingIn()
 				}
-				buttonRooms(buttonPrimary, text, nil, false, locales.ActionLogIn(), locales.ActionLoggingIn()).Disabled(func() bool {
+				uikit.ButtonRooms(buttonPrimary, text, nil, false, locales.ActionLogIn(), locales.ActionLoggingIn()).Disabled(func() bool {
 					return f.userSig.Get() == "" || f.passSig.Get() == "" || waitFn()
 				}).Style(style.Height(32)).OnClick(submit)
 			})
@@ -468,7 +469,7 @@ func (a *App) codeStep() {
 			if wait {
 				text = locales.ActionVerifying()
 			}
-			buttonRooms(buttonPrimary, text, nil, false, locales.ActionVerify(), locales.ActionVerifying()).Disabled(func() bool {
+			uikit.ButtonRooms(buttonPrimary, text, nil, false, locales.ActionVerify(), locales.ActionVerifying()).Disabled(func() bool {
 				return !sixDigits(f.codeSig.Get()) || waitFn()
 			}).Style(style.Height(32)).OnClick(submit)
 			// While the code is checked, Cancel ends that check; either way the
@@ -477,7 +478,7 @@ func (a *App) codeStep() {
 			if wait {
 				again = locales.ActionCancel()
 			}
-			buttonRooms(buttonGhost, again, nil, false, locales.ActionStartOver(), locales.ActionCancel()).Style(style.Height(32)).OnClick(func() {
+			uikit.ButtonRooms(buttonGhost, again, nil, false, locales.ActionStartOver(), locales.ActionCancel()).Style(style.Height(32)).OnClick(func() {
 				a.Store.CancelLogin()
 				f.code = ""
 				f.codeSig.Set("")
@@ -673,10 +674,10 @@ func (a *App) deviceSlotRow(sl client.DeviceSlot, removingGUID string) {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Wrap(true)).Children(func() {
 				ui.Text(title).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				if sl.IsCurrentDevice {
-					chip(locales.AccountDeviceCurrent(), adaptiveInk.OK).Style(style.NoShrink(true))
+					uikit.Chip(locales.AccountDeviceCurrent(), adaptiveInk.OK).Style(style.NoShrink(true))
 				}
 				if !sl.Removable {
-					chip(locales.AccountDeviceLocked(sl.DaysRemaining), adaptiveInk.Warn).Style(style.NoShrink(true))
+					uikit.Chip(locales.AccountDeviceLocked(sl.DaysRemaining), adaptiveInk.Warn).Style(style.NoShrink(true))
 				}
 			})
 			ui.Text(strings.Join(meta, " · ")).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
@@ -687,7 +688,7 @@ func (a *App) deviceSlotRow(sl client.DeviceSlot, removingGUID string) {
 			if busy {
 				label = locales.AccountDeviceUnbinding()
 			}
-			buttonRooms(buttonPlain, label, nil, false, locales.AccountDeviceUnbind(), locales.AccountDeviceUnbinding()).Disabled(func() bool {
+			uikit.ButtonRooms(buttonPlain, label, nil, false, locales.AccountDeviceUnbind(), locales.AccountDeviceUnbinding()).Disabled(func() bool {
 				return removingGUID != ""
 			}).OnClick(func() {
 				a.Store.RemoveDeviceSlot(sl.GUID, title)
@@ -723,7 +724,7 @@ func (a *App) loginErrorBlock(fontSize float32, animate bool, read func() (code,
 				ui.Text(d.summary).Style(style.FontSize(fontSize), style.TextColor(adaptiveInk.Bad), style.LineHeight(1.45))
 			}
 			if d.detail != "" {
-				mono(d.detail, fontSize-1).Style(
+				uikit.Mono(d.detail, fontSize-1).Style(
 					style.TextColor(adaptiveInk.Muted),
 					style.LineHeight(1.4),
 					style.Width(style.Fill),

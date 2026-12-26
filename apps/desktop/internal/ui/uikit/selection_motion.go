@@ -1,4 +1,4 @@
-package ui
+package uikit
 
 import (
 	"time"
@@ -6,37 +6,38 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 )
 
 var (
-	segmentSlide = ui.Animation{Duration: 280 * time.Millisecond, Ease: selectionEase}
-	controlSlide = ui.Animation{Duration: 230 * time.Millisecond, Ease: selectionEase}
+	SegmentSlide = ui.Animation{Duration: 280 * time.Millisecond, Ease: SelectionEase}
+	ControlSlide = ui.Animation{Duration: 230 * time.Millisecond, Ease: SelectionEase}
 )
 
-func selectionEase(t float32) float32 {
+func SelectionEase(t float32) float32 {
 	return 1 - (1-t)*(1-t)*(1+1.25*t)
 }
 
 // The leading edge leaves first and the trailing edge catches up. Limit the
 // stretch by BOTH distances so neither edge can pass its destination, even
 // when switching between labels of very different widths.
-func liquidSpan(lo, hi, toLo, toHi, t, limit float32) (float32, float32) {
+func LiquidSpan(lo, hi, toLo, toHi, t, limit float32) (float32, float32) {
 	d := max(0, min(toLo-lo, toHi-hi), min(lo-toLo, hi-toHi))
 	pull := min(limit, d*.94) * t * (1 - t)
 	return textmorph.Lerp(lo, toLo, t) - pull, textmorph.Lerp(hi, toHi, t) + pull
 }
 
-func selectionBox(from, to ui.Rect, t float32) ui.Rect {
+func SelectionBox(from, to ui.Rect, t float32) ui.Rect {
 	if t >= 1 {
 		return to
 	}
-	x, end := liquidSpan(from.X, from.X+from.W, to.X, to.X+to.W, t, 60)
+	x, end := LiquidSpan(from.X, from.X+from.W, to.X, to.X+to.W, t, 60)
 	return ui.Rect{X: x, Y: textmorph.Lerp(from.Y, to.Y, t), W: end - x, H: textmorph.Lerp(from.H, to.H, t)}
 }
 
 // Only the travelling fill is custom painted. At rest (including the first
 // layout and reduced motion) the selected item owns its normal background.
-func segmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Element, labels []func() string, motion ui.Animation) func() bool {
+func SegmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Element, labels []func() string, motion ui.Animation) func() bool {
 	c := ui.Current()
 	phase := ui.NewAnimated(1, motion)
 	var from ui.Rect
@@ -80,7 +81,7 @@ func segmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Elem
 		}
 		start := local(prev)
 		if phase.Peek() < 1 && !start.Empty() {
-			start = selectionBox(from, start, phase.Peek())
+			start = SelectionBox(from, start, phase.Peek())
 		}
 		from = start
 		target := local(next)
@@ -89,7 +90,7 @@ func segmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Elem
 			return
 		}
 		phase.Jump(0)
-		phase.Animate(1, controlMotion(c, "Selection", motion))
+		phase.Animate(1, ControlMotion(c, "Selection", motion))
 	})
 	ui.Effect(func() {
 		_ = phase.Get()
@@ -106,10 +107,10 @@ func segmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Elem
 		if target.Empty() {
 			return
 		}
-		r := selectionBox(from, target, t)
+		r := SelectionBox(from, target, t)
 		r.X += at.X
 		r.Y += at.Y
-		p.Fill(r, adaptiveInk.Pill, radiusFull)
+		p.Fill(r, uitheme.AdaptiveInk.Pill, uitheme.RadiusFull)
 		parent := track.LayoutBounds()
 		p.Clip(r, r.H/2, func() {
 			for i, seg := range segs {
@@ -121,10 +122,10 @@ func segmentSelection(track ui.Element, selected *ui.Signal[int], segs []ui.Elem
 					cached := &layouts[i]
 					if cached.layout == nil || cached.label != label || cached.locale != locale || cached.scale != scale {
 						cached.label, cached.locale, cached.scale = label, locale, scale
-						cached.layout = p.ShapeText(label, segmentLabel, 0)
+						cached.layout = p.ShapeText(label, SegmentLabel, 0)
 					}
 					l := cached.layout
-					p.Text(l, b.X+(b.W-l.Width)/2, b.Y+(b.H-l.Height)/2, adaptiveInk.PillInk)
+					p.Text(l, b.X+(b.W-l.Width)/2, b.Y+(b.H-l.Height)/2, uitheme.AdaptiveInk.PillInk)
 				}
 			}
 		})

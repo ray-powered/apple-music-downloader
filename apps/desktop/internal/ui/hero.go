@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 // heroLayout is the head of the album screen: the cover's side, the
@@ -112,8 +113,8 @@ func (l heroLayout) statMetrics() (size, lineHeight float32) {
 func (l heroLayout) statRowHeight(c *ui.Context) float32 {
 	size, lineH := l.statMetrics()
 	fixed := style.FixedLineHeight(lineH)
-	value := c.ShapeText("1.1", style.Of(metaStyle(size), style.FontWeight(600), fixed), 0)
-	unit := c.ShapeText(" GB", style.Of(metaStyle(statUnitSize), fixed), 0)
+	value := c.ShapeText("1.1", style.Of(uikit.MetaStyle(size), style.FontWeight(600), fixed), 0)
+	unit := c.ShapeText(" GB", style.Of(uikit.MetaStyle(statUnitSize), fixed), 0)
 	if len(value.Lines) == 0 || len(unit.Lines) == 0 {
 		return lineH
 	}
@@ -132,7 +133,7 @@ func (l heroLayout) titleHeightBudget(c *ui.Context, artist string) float32 {
 	}
 	kickerH := c.ShapeText("ALBUM", style.Of(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.77)), 0).Height
 	statValH := l.statRowHeight(c)
-	progTextH := c.ShapeText("40 / 40", style.Of(metaStyle(12), style.SingleLine(true)), 0).Height
+	progTextH := c.ShapeText("40 / 40", style.Of(uikit.MetaStyle(12), style.SingleLine(true)), 0).Height
 	bandH := (kickerH + 2 + statValH) + 12 + (8 + 5 + progTextH)
 	fixedH := kickerH + heroTopGap + heroTopGap + heroColGap + bandH
 	if len(heroBudgets) >= 16 {
@@ -260,7 +261,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 				ui.DynamicOn(func() string {
 					return spec().kicker
 				}, func(kicker string) {
-					kickerEl := label(kicker).Key("kicker:" + kicker).Style(style.TextColor(labelCol))
+					kickerEl := uikit.Label(kicker).Key("kicker:" + kicker).Style(style.TextColor(labelCol))
 					a.restFadeTransition(kickerEl)
 					a.flyLabel(kickerEl, kicker, labelCol)
 				})
@@ -270,9 +271,9 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 					size, wrapped := l.titleSize(a.uiCtx(), h.title, h.byline.text)
 					return titleKey{raw: h.title, wrapped: wrapped, size: size}
 				}, func(tk titleKey) {
-					titleEl := display(tk.wrapped, tk.size).Key("title:"+tk.raw).Style(style.TextColor(titleCol), style.MaxLines(2), style.Ellipsis("…"))
+					titleEl := uikit.Display(tk.wrapped, tk.size).Key("title:"+tk.raw).Style(style.TextColor(titleCol), style.MaxLines(2), style.Ellipsis("…"))
 					a.restFadeTransition(titleEl)
-					a.flyText(titleEl, partTitle, displaySpan(tk.raw, tk.size), titleCol, roomFn)
+					a.flyText(titleEl, partTitle, uikit.DisplaySpan(tk.raw, tk.size), titleCol, roomFn)
 				})
 				ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(true), style.MinWidth(0)).Children(func() {
 					ui.DynamicOn(func() string { return spec().byline.text }, func(name string) {
@@ -340,7 +341,7 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 							ui.For(func() []string {
 								return spec().hints
 							}, func(q string) string { return q }, func(q string) {
-								el := tagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
+								el := uikit.TagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
 								a.restFadeTransition(el)
 							})
 							type alacBadgeKey struct {
@@ -356,9 +357,9 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 								}
 								var el ui.Element
 								if ak.warn {
-									el = warnTag(ak.badge).Key("alac-damage")
+									el = uikit.WarnTag(ak.badge).Key("alac-damage")
 								} else {
-									el = tagFn(ak.badge, false, metaCol).Key("alac-damage")
+									el = uikit.TagFn(ak.badge, false, metaCol).Key("alac-damage")
 								}
 								a.restFadeTransition(el)
 								a.flyPill(el, partALAC, ak.badge, ak.warn, metaCol)
@@ -376,9 +377,9 @@ func (a *App) collectionHero(layoutFn func() heroLayout, hcLive *heroColorsLive,
 								}
 								var el ui.Element
 								if fb.warn {
-									el = warnTag(fb.badge).Key("codec-fallback")
+									el = uikit.WarnTag(fb.badge).Key("codec-fallback")
 								} else {
-									el = tagFn(fb.badge, false, metaCol).Key("codec-fallback")
+									el = uikit.TagFn(fb.badge, false, metaCol).Key("codec-fallback")
 								}
 								a.restFadeTransition(el)
 								a.flyPill(el, partFallback, fb.badge, fb.warn, metaCol)
@@ -451,12 +452,12 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 				if kicker == "" {
 					return
 				}
-				label(kicker).Key("kicker:"+kicker).Style(style.TextColor(labelCol), style.TextAlign(style.Center))
+				uikit.Label(kicker).Key("kicker:"+kicker).Style(style.TextColor(labelCol), style.TextAlign(style.Center))
 			})
 			ui.DynamicOn(func() string {
 				return spec().title
 			}, func(title string) {
-				display(title, 21).Key("title:"+title).Style(
+				uikit.Display(title, 21).Key("title:"+title).Style(
 					style.TextColor(titleCol),
 					style.TextAlign(style.Center),
 					style.MaxLines(2),
@@ -499,7 +500,7 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 				ui.For(func() []string {
 					return spec().hints
 				}, func(q string) string { return q }, func(q string) {
-					tagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
+					uikit.TagFn(localizeQualityHint(q), q == "Hi-Res Lossless", metaCol).Key("tag:" + q)
 				})
 				type alacBadgeKey struct {
 					badge string
@@ -513,9 +514,9 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 						return
 					}
 					if ak.warn {
-						warnTag(ak.badge).Key("alac-damage")
+						uikit.WarnTag(ak.badge).Key("alac-damage")
 					} else {
-						tagFn(ak.badge, false, metaCol).Key("alac-damage")
+						uikit.TagFn(ak.badge, false, metaCol).Key("alac-damage")
 					}
 				})
 				type fallbackKey struct {
@@ -530,9 +531,9 @@ func (a *App) collectionHeroMobile(hcLive *heroColorsLive, spec func() heroSpec,
 						return
 					}
 					if fb.warn {
-						warnTag(fb.badge).Key("codec-fallback")
+						uikit.WarnTag(fb.badge).Key("codec-fallback")
 					} else {
-						tagFn(fb.badge, false, metaCol).Key("codec-fallback")
+						uikit.TagFn(fb.badge, false, metaCol).Key("codec-fallback")
 					}
 				})
 				ui.Show(func() bool {
@@ -558,33 +559,33 @@ var (
 		Opacity:      true,
 		Pose:         true,
 		Size:         true,
-		ExitDuration: switchOut.Duration,
-		ExitEase:     switchOut.Ease,
+		ExitDuration: uikit.SwitchOut.Duration,
+		ExitEase:     uikit.SwitchOut.Ease,
 	}
 	// heroColorsLive owns color changes, including an immediate jump on
 	// theme changes. A second tween here leaves dark text on dark ground.
 	fadeSwapTransition = ui.Transition{
-		Animation:    switchIn,
+		Animation:    uikit.SwitchIn,
 		Opacity:      true,
 		Pose:         true,
-		ExitDuration: switchOut.Duration,
-		ExitEase:     switchOut.Ease,
+		ExitDuration: uikit.SwitchOut.Duration,
+		ExitEase:     uikit.SwitchOut.Ease,
 		ExitDelay:    -1,
 	}
-	fadeSwapAttr  = style.Of(fadeBoth, ui.Animate(&fadeSwapTransition))
+	fadeSwapAttr  = style.Of(uikit.FadeBoth, ui.Animate(&fadeSwapTransition))
 	barMotionAttr = style.Of(
 		style.Enter(barGone),
 		style.Exit(barGone),
 		ui.Animate(&barTransition),
 	)
 	statSuffixTransitionSpec = ui.Transition{
-		Animation:    ui.Animation{Duration: 180 * time.Millisecond, Ease: revealEase},
+		Animation:    ui.Animation{Duration: 180 * time.Millisecond, Ease: uikit.RevealEase},
 		Opacity:      true,
 		ExitDuration: 120 * time.Millisecond,
 		ExitEase:     ui.EaseOut,
 	}
 	statSuffixAttr = style.Of(
-		fadeBoth,
+		uikit.FadeBoth,
 		ui.Animate(&statSuffixTransitionSpec),
 	)
 )
@@ -596,14 +597,14 @@ var (
 // switchIn), not at once. While the tag itself flies from a match under the
 // page, flyTags owns it.
 func (a *App) qualityTag(q string, hi bool, fg func() style.Color) ui.Element {
-	el := tagFn(q, hi, fg).Key("quality:" + q)
+	el := uikit.TagFn(q, hi, fg).Key("quality:" + q)
 	if a.PageMotion {
 		el.Style(style.Dynamic(func() style.Attr {
 			_ = a.sig.fly.Get()
 			_ = a.sig.screen.Get()
 			_ = a.sig.revTune.Get()
 			if a.pageCanSwapFade() && !a.tagFlies() {
-				return a.scaledAttr(fadeSwapAttr, fadeSwapTransition, fadeBoth)
+				return a.scaledAttr(fadeSwapAttr, fadeSwapTransition, uikit.FadeBoth)
 			}
 			return ui.Animate(nil)
 		}))
@@ -629,7 +630,7 @@ func (a *App) barMotion() style.Attr {
 }
 
 // barIn is how the head's bar opens: switchIn's time and ease, at once.
-var barIn = ui.Animation{Duration: switchIn.Duration, Ease: switchIn.Ease}
+var barIn = ui.Animation{Duration: uikit.SwitchIn.Duration, Ease: uikit.SwitchIn.Ease}
 
 // barGone is the head's bar where it is not: no room, risen a little, clear.
 var barGone = style.Of(style.Opacity(0), style.Y(6), style.Collapse(true))
@@ -668,7 +669,7 @@ func (a *App) restFadeTransition(el ui.Element) {
 			return a.scaledAttr(
 				fadeSwapAttr,
 				fadeSwapTransition,
-				fadeBoth,
+				uikit.FadeBoth,
 			)
 		}
 		return ui.Animate(nil)
@@ -691,7 +692,7 @@ func (a *App) statSuffixTransition(el ui.Element) {
 			return a.scaledAttr(
 				statSuffixAttr,
 				statSuffixTransitionSpec,
-				fadeBoth,
+				uikit.FadeBoth,
 			)
 		}
 		return ui.Animate(nil)

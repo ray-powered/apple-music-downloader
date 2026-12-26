@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
 )
@@ -67,7 +68,7 @@ func (a *App) hookProgressSlot() {
 						}
 						msg := strings.Join(strings.Fields(r[0].Message), " ")
 						if len(r) > 1 {
-							return r[0].Hook + pick(msg != "", " · "+msg, "")
+							return r[0].Hook + uikit.Pick(msg != "", " · "+msg, "")
 						}
 						if msg == "" {
 							return locales.HookRunning()

@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -66,8 +67,8 @@ func TestLongArtistHeroTagsStayFullAndPageClampsArtist(t *testing.T) {
 	// Measure the unshrunk widths of the two tags once.
 	var wantQualityW, wantTracksW float32
 	stillTester(func() {
-		wantQualityW = tagTextWidth("ALAC 16/44.1")
-		wantTracksW = tagTextWidth("8 tracks")
+		wantQualityW = uikit.TagTextWidth("ALAC 16/44.1")
+		wantTracksW = uikit.TagTextWidth("8 tracks")
 	}, 400, 100).Frame()
 
 	for _, status := range []domain.JobStatus{domain.JobCompleted, domain.JobRunning} {
@@ -525,7 +526,7 @@ func TestWordMorphRespectsMaxLinesAndSingleLineHeight(t *testing.T) {
 			Box:      ui.Rect{W: w24 * 0.65, H: heroTitleCompact * 1.15},
 		}
 		dst := ui.Rect{W: textmorph.TitleWidth(title, 26) * 0.8, H: 26 * 2.2}
-		if _, ok := textmorph.WordMorph(compactSrc, displaySpan(title, 26), dst); ok {
+		if _, ok := textmorph.WordMorph(compactSrc, uikit.DisplaySpan(title, 26), dst); ok {
 			t.Errorf("wordMorph activated on single-line compact source (maxLines=1)")
 		}
 
@@ -536,7 +537,7 @@ func TestWordMorphRespectsMaxLinesAndSingleLineHeight(t *testing.T) {
 			Box:  ui.Rect{W: textmorph.TitleWidth(title, heroTitle) * 0.65, H: heroTitle * 1.15},
 		}
 		dst2 := ui.Rect{W: textmorph.TitleWidth(title, 36) + 10, H: 36 * 1.15}
-		if _, ok := textmorph.WordMorph(singleHeightSrc, displaySpan(title, 36), dst2); ok {
+		if _, ok := textmorph.WordMorph(singleHeightSrc, uikit.DisplaySpan(title, 36), dst2); ok {
 			t.Errorf("wordMorph split a single-line box height across multiple lines")
 		}
 
@@ -547,7 +548,7 @@ func TestWordMorphRespectsMaxLinesAndSingleLineHeight(t *testing.T) {
 			MaxLines: 2,
 			Box:      ui.Rect{W: textmorph.TitleWidth(title, heroTitle) * 0.65, H: heroTitle * 2.2},
 		}
-		if _, ok := textmorph.WordMorph(twoLineSrc, displaySpan(title, 36), dst2); !ok {
+		if _, ok := textmorph.WordMorph(twoLineSrc, uikit.DisplaySpan(title, 36), dst2); !ok {
 			t.Errorf("expected genuine 2-line to 1-line title to still use wordMorph")
 		}
 	}, 400, 100).Frame()
@@ -589,7 +590,7 @@ func TestWordMorphMergesSameLineRunsAndMatchesShapedCaret(t *testing.T) {
 				Box:      ui.Rect{W: srcW, H: srcLay.Height},
 			}
 			dst := ui.Rect{W: dstW, H: dstLay.Height}
-			wf, ok := textmorph.WordMorphWith(c, src, displaySpan(title, 36), dst)
+			wf, ok := textmorph.WordMorphWith(c, src, uikit.DisplaySpan(title, 36), dst)
 			if !ok {
 				t.Fatalf("%q: expected wordMorph to activate (src=%q, dst=%q)", title, srcWrapped, dstWrapped)
 			}

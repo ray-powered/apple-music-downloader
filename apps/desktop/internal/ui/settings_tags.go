@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/config"
 )
@@ -72,7 +73,7 @@ func (a *App) tagSettings(f *configField) {
 						}
 					}
 					return fmt.Sprintf("%d / %d", enabled, len(f.options))
-				}).Style(monoStyle(12), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
+				}).Style(uikit.MonoStyle(12), style.TextColor(adaptiveInk.Muted), style.NoShrink(true))
 			})
 			a.tagField(f, off)
 			a.groupFieldStatus([]*configField{f})
@@ -91,7 +92,7 @@ func (a *App) tagField(f *configField, off func() bool) {
 			for _, opt := range f.options {
 				key := valueText(opt.value)
 				on := func() bool { return !slices.Contains(strs(a.configVal(f.key)), key) }
-				b := ui.ButtonBase().Key(key).Label(key).Checked(on).Disabled(off).Style(style.Height(27), style.Justify(style.Start), style.Align(style.Center), style.Gap(7), stPointerCursor)
+				b := ui.ButtonBase().Key(key).Label(key).Checked(on).Disabled(off).Style(style.Height(27), style.Justify(style.Start), style.Align(style.Center), style.Gap(7), uikit.StPointerCursor)
 				b.OnClick(func() {
 					a.setEmbeddedTag(key, !on())
 				})
@@ -105,7 +106,7 @@ func (a *App) tagField(f *configField, off func() bool) {
 							return 0
 						}))
 					})
-					mono(key, 11.5)
+					uikit.Mono(key, 11.5)
 				})
 			}
 		})

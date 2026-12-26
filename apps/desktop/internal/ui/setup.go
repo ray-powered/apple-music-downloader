@@ -9,7 +9,7 @@ import (
 	"amdl/apps/desktop/internal/brand"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/setup"
-	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -347,7 +347,7 @@ func (a *App) setupScreen() {
 						keyed := a.setupReturnKeyed
 						wantSeq := a.setupFocusSeq
 						setupCtx := ui.Current()
-						afterNextFrame(func() {
+						uikit.AfterNextFrame(func() {
 							if a.inputSeq != wantSeq || (setupCtx != nil && setupCtx.FocusInOverlay()) {
 								return
 							}
@@ -541,7 +541,7 @@ func (a *App) setupHeroFn(remote bool, copyFn func() (title, subtitle string)) {
 					t, sub := copyFn()
 					return [2]string{t, sub}
 				}, func(v [2]string) {
-					display(v[0], 24).Style(style.TextAlign(style.Center), style.Padding(4, 0, 0, 0))
+					uikit.Display(v[0], 24).Style(style.TextAlign(style.Center), style.Padding(4, 0, 0, 0))
 					if v[1] != "" {
 						ui.Text(v[1]).Style(style.FontSize(13), style.TextColor(adaptiveInk.Muted), style.TextAlign(style.Center), style.LineHeight(1.5))
 					}
@@ -569,7 +569,7 @@ func (a *App) setupAnimatedHeight(key string, body func()) {
 			if !seeded.Get() || a.NoMotion || c.Preferences().ReduceMotion || h <= 0 {
 				return style.Auto
 			}
-			return style.Px(orderlist.SnapAnimatedHeight(c, h, heightAnim.Target()))
+			return style.Px(uikit.SnapAnimatedHeight(c, h, heightAnim.Target()))
 		}),
 	)
 	clip.Children(func() {
@@ -600,7 +600,7 @@ func (a *App) setupAnimatedHeight(key string, body func()) {
 // icon well, title + subtitle, and optional right-side action or status badge.
 func setupInfoRow(key string, ic *ui.SVG, wellBg, icColor style.Color, title, sub string, monoSub bool, right func()) {
 	ui.Row().Key(key).Style(style.MinHeight(64), style.Padding(12, 16, 12, 16), style.Gap(14), style.Align(style.Center)).Children(func() {
-		iconWell(36, wellBg).Children(func() {
+		uikit.IconWell(36, wellBg).Children(func() {
 			ui.Icon(ic).Style(style.FontSize(16), style.TextColor(icColor))
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
@@ -808,7 +808,7 @@ func setupRowFn(key string, st setup.State, title string, statusFn func() string
 			ui.Column().Style(
 				style.Dynamic(func() style.Attr {
 					padStart := float32(48)
-					if layoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
+					if uikit.LayoutModeFor(ui.Current().Size().Get().Width) == LayoutPhone {
 						padStart = 16
 					}
 					return style.Padding(0, 16, 16, padStart)

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
@@ -554,7 +555,7 @@ func lockChip(src string) {
 	}
 	row.Children(func() {
 		ui.Icon(icLock).Style(style.FontSize(11), style.TextColor(adaptiveInk.Faint))
-		mono(lockLabel(src), 10.5).Style(style.TextColor(adaptiveInk.Faint))
+		uikit.Mono(lockLabel(src), 10.5).Style(style.TextColor(adaptiveInk.Faint))
 	})
 }
 
@@ -824,7 +825,7 @@ func (a *App) flacPNGWarningBanner(fieldKey string) {
 		}
 		return true
 	}, func() {
-		inlineBanner("flac-png-warn-"+fieldKey, bannerWarn,
+		uikit.InlineBanner("flac-png-warn-"+fieldKey, bannerWarn,
 			style.Padding(7, 10, 7, 11),
 			a.settingsReveal(),
 		).Children(func() {
@@ -882,7 +883,7 @@ func (a *App) flacMigrationPromptBanner(f *configField) {
 		return true
 	}
 	ui.Show(show, func() {
-		inlineBanner("flac-migrate-prompt", bannerAccent,
+		uikit.InlineBanner("flac-migrate-prompt", bannerAccent,
 			style.Padding(7, 10, 7, 11),
 			a.settingsReveal(),
 		).Children(func() {
@@ -913,7 +914,7 @@ func (a *App) flacMigrationPromptBanner(f *configField) {
 				if active {
 					lbl = progLbl
 				}
-				buttonRooms(buttonPlain, lbl, nil, false, openLbl, progLbl).Key("open-flac-migration-guide").Style(
+				uikit.ButtonRooms(buttonPlain, lbl, nil, false, openLbl, progLbl).Key("open-flac-migration-guide").Style(
 					style.Height(28), style.Padding(0, 10), style.NoShrink(true),
 				).OnClick(func() {
 					a.OpenUpgradeToolGuide(client.UpgradeToolALACToFLAC, false)
@@ -942,7 +943,7 @@ func (a *App) fieldControl(f *configField, off func() bool) {
 		enabled := func() bool { return !slices.Contains(strs(a.configVal(f.key)), alacBrokenTagName) }
 		on := ui.NewSignal(ui.Untrack(enabled))
 		ui.Watch(enabled, func(v, _ bool) { on.Set(v) })
-		toggle(alacBrokenTagName, on, f.Label()).Disabled(off).OnChange(func() {
+		uikit.Toggle(alacBrokenTagName, on, f.Label()).Disabled(off).OnChange(func() {
 			a.setEmbeddedTag(alacBrokenTagName, on.Peek())
 		})
 	case fieldSwitch:
@@ -954,7 +955,7 @@ func (a *App) fieldControl(f *configField, off func() bool) {
 		}, func(v, _ bool) {
 			sig.Set(v)
 		})
-		toggle(f.key, sig, f.Label()).Disabled(off).OnChange(func() {
+		uikit.Toggle(f.key, sig, f.Label()).Disabled(off).OnChange(func() {
 			next := sig.Peek()
 			if f.key == "library_sync.enabled" && next {
 				sig.Set(false)
@@ -1384,7 +1385,7 @@ func (a *App) pathField(f *configField, off func() bool) {
 						verb = locales.CdnOptClose()
 					}
 				}
-				buttonRooms(buttonPlain, verb, nil, bk.isOff, locales.CdnOptTrigger(), locales.ActionCancel(), locales.CdnOptClose()).KeepFocus().Style(style.Height(32)).OnClick(func() {
+				uikit.ButtonRooms(buttonPlain, verb, nil, bk.isOff, locales.CdnOptTrigger(), locales.ActionCancel(), locales.CdnOptClose()).KeepFocus().Style(style.Height(32)).OnClick(func() {
 					if ui.Untrack(off) {
 						return
 					}
@@ -1416,7 +1417,7 @@ func (a *App) pathField(f *configField, off func() bool) {
 				if bk.testing {
 					verb = locales.ActionTesting()
 				}
-				buttonRooms(buttonPlain, verb, nil, bk.isOff || bk.testing, rooms...).KeepFocus().Style(style.Height(32)).OnClick(func() {
+				uikit.ButtonRooms(buttonPlain, verb, nil, bk.isOff || bk.testing, rooms...).KeepFocus().Style(style.Height(32)).OnClick(func() {
 					if ui.Untrack(off) || cf.Probes[f.key].Testing {
 						return
 					}
@@ -1443,7 +1444,7 @@ func (a *App) pathField(f *configField, off func() bool) {
 				})
 			}
 			if bk.choose {
-				buttonOff(buttonPlain, locales.ActionChooseEllipsis(), nil, bk.isOff).KeepFocus().Style(style.Height(32)).OnClick(func() {
+				uikit.ButtonOff(buttonPlain, locales.ActionChooseEllipsis(), nil, bk.isOff).KeepFocus().Style(style.Height(32)).OnClick(func() {
 					if ui.Untrack(off) {
 						return
 					}
@@ -1475,7 +1476,7 @@ func (a *App) pathField(f *configField, off func() bool) {
 			}
 			switch {
 			case bk.showApply:
-				buttonOff(buttonPrimary, locales.ActionApplyEllipsis(), nil, bk.isOff).Style(style.Height(32)).OnClick(func() {
+				uikit.ButtonOff(buttonPrimary, locales.ActionApplyEllipsis(), nil, bk.isOff).Style(style.Height(32)).OnClick(func() {
 					if ui.Untrack(off) {
 						return
 					}
@@ -1587,8 +1588,8 @@ func (a *App) tokenField(f *configField, off func() bool) {
 			})
 		})
 		ui.DynamicOn(shown.Get, func(visible bool) {
-			label := pick(visible, locales.ActionHide(), locales.ActionShow())
-			buttonRooms(buttonPlain, label, nil, false, wrapperActionLabels()...).Key(f.key + "-visibility").KeepFocus().Style(style.Height(32)).OnClick(func() {
+			label := uikit.Pick(visible, locales.ActionHide(), locales.ActionShow())
+			uikit.ButtonRooms(buttonPlain, label, nil, false, wrapperActionLabels()...).Key(f.key + "-visibility").KeepFocus().Style(style.Height(32)).OnClick(func() {
 				shown.Set(!shown.Peek())
 			})
 		})
@@ -1622,7 +1623,7 @@ func (a *App) setField(f *configField, off func() bool) {
 			}
 			b := ui.ButtonBase().Key(v).Role(ui.RoleToggleButton).Label(lbl).Checked(isOn).Disabled(off).Style(
 				style.Height(28), style.Padding(0, 10, 0, 10), style.Radius(radiusControl),
-				style.Align(style.Center), stPointerCursor,
+				style.Align(style.Center), uikit.StPointerCursor,
 				style.BorderWidth(1),
 				style.Background(adaptiveInk.Raise2), style.BorderColor(adaptiveInk.Line2),
 				style.Checked(style.Background(adaptiveInk.AccentSoft), style.BorderColor(adaptiveInk.Accent)),
@@ -1688,7 +1689,7 @@ func (a *App) confirmDialog() {
 		bodyEl := ui.Text(pc.body).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
 		panel.DescribedBy(bodyEl)
 		if pc.detail != "" {
-			mono(pc.detail, 12).Style(style.TextColor(adaptiveInk.Fg), style.MaxLines(3), style.Ellipsis("…"))
+			uikit.Mono(pc.detail, 12).Style(style.TextColor(adaptiveInk.Fg), style.MaxLines(3), style.Ellipsis("…"))
 		}
 		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(6, 0, 0, 0)).Children(func() {
 			button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() {

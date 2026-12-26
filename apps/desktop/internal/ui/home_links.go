@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -211,23 +212,23 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 		ui.DynamicOn(pillKey, func(pk linkPillKey) {
 			switch pk.kind {
 			case linkPillNotConnected:
-				pill(pillWait, nil, locales.LinkNotConnected())
+				uikit.Pill(pillWait, nil, locales.LinkNotConnected())
 			case linkPillLookingUp:
-				pill(pillWait, nil, locales.LinkLookingUp())
+				uikit.Pill(pillWait, nil, locales.LinkLookingUp())
 			case linkPillUnsupported:
-				pill(pillBad, icCross, locales.LinkNotSupported())
+				uikit.Pill(pillBad, icCross, locales.LinkNotSupported())
 			case linkPillNotFound:
-				pill(pillBad, icCross, locales.LinkNotFound())
+				uikit.Pill(pillBad, icCross, locales.LinkNotFound())
 			case linkPillFailed:
-				pill(pillBad, icCross, locales.LinkLookupFailed())
+				uikit.Pill(pillBad, icCross, locales.LinkLookupFailed())
 			case linkPillRunning:
 				if pk.openable && !inButton {
 					ui.ButtonBase().Key("open-running").Style(style.Radius(radiusInner), style.Cursor(style.CursorPointer)).
 						Label(locales.TileInQueueOpenLabel()).OnClick(openLink).Children(func() {
-						pill(pillRun, icClock, locales.LinkAlreadyRunning())
+						uikit.Pill(pillRun, icClock, locales.LinkAlreadyRunning())
 					})
 				} else {
-					pill(pillWarn, icWarn, locales.LinkAlreadyRunning())
+					uikit.Pill(pillWarn, icWarn, locales.LinkAlreadyRunning())
 				}
 			case linkPillHeld:
 				if pk.openable && !inButton {
@@ -236,16 +237,16 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 					).Label(func() string {
 						return locales.LinkOpenInLibrary(textMemo.Get()[0])
 					}).Tooltip(locales.LinkOpenInLibraryTip()).OnClick(openLink)
-					btn.Children(func() { pill(pillWait, icCheck, locales.LinkInYourLibrary()) })
+					btn.Children(func() { uikit.Pill(pillWait, icCheck, locales.LinkInYourLibrary()) })
 				} else {
-					pill(pillWait, icCheck, locales.LinkInYourLibrary())
+					uikit.Pill(pillWait, icCheck, locales.LinkInYourLibrary())
 				}
 			case linkPillNoShelves:
-				pill(pillWarn, icWarn, locales.LinkNoShelvesSelected())
+				uikit.Pill(pillWarn, icWarn, locales.LinkNoShelvesSelected())
 			case linkPillRefused:
-				pill(pillBad, icCross, locales.LinkRefused())
+				uikit.Pill(pillBad, icCross, locales.LinkRefused())
 			default:
-				pill(pillOK, icCheck, locales.LinkReady())
+				uikit.Pill(pillOK, icCheck, locales.LinkReady())
 			}
 		})
 	}
@@ -1056,7 +1057,7 @@ func (a *App) dock(width func() float32) {
 					}),
 					style.Radius(radiusFull),
 					style.Align(style.Center), style.Justify(style.Center),
-					style.Background(adaptiveInk.Pill), stPointerCursor,
+					style.Background(adaptiveInk.Pill), uikit.StPointerCursor,
 					style.Hover(style.Opacity(0.92)),
 					style.Disabled(style.Opacity(0.45)),
 				).Disabled(func() bool { return !isReady() }).Label(buttonText)
@@ -1074,7 +1075,7 @@ func (a *App) dock(width func() float32) {
 						style.FontWeight(650), style.TextColor(adaptiveInk.PillInk), style.SingleLine(true),
 					)
 					ui.Show(func() bool { return !a.isTouch() }, func() {
-						mono(submitLabel, 11).Style(style.TextColor(adaptiveInk.PillInk.Alpha(0.6)))
+						uikit.Mono(submitLabel, 11).Style(style.TextColor(adaptiveInk.PillInk.Alpha(0.6)))
 					})
 				})
 			})

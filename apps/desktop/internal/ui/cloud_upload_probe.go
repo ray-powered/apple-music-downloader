@@ -15,6 +15,7 @@ import (
 	"github.com/SyngUp/amcore-hiro-go/cloudlibrary"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/cloudprobe"
 	"amdl/internal/domain"
 )
@@ -307,7 +308,7 @@ func (m *cloudAlbumMetaFields) applyToRemaining(it *cloudUploadItem) {
 	apply(dst.comment, tags.Comment, m.comment, m.baseComment)
 	apply(dst.year, year, m.year, m.baseYear)
 	if comp := m.compilation.Peek(); comp != m.baseComp && comp != 0 && (dst.compilation.Peek() == 1) == tags.Compilation {
-		dst.compilation.Set(pick(comp == 2, 1, 0))
+		dst.compilation.Set(uikit.Pick(comp == 2, 1, 0))
 	}
 }
 

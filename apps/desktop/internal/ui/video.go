@@ -12,6 +12,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -82,7 +83,7 @@ func (a *App) videoFileText(r *store.Record, j *store.Job) string {
 // parent's square art alone when the catalog supplied no independent poster.
 func (a *App) embeddedVideoArt(url, parent string) {
 	if url == "" || url == parent {
-		metaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted))
+		uikit.MetaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted))
 		return
 	}
 	widgets.Cover{
@@ -117,7 +118,7 @@ func (a *App) embeddedVideoPlayable(url, parent, id string, index int, item stri
 				Size: 56, Wide: true, Color: 1, Radius: radiusInner, Placeholder: adaptiveInk.Wash,
 			}.Show().Style(s.NoShrink(true))
 		} else {
-			badge := metaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted), s.Width(28), s.TextAlign(s.Center))
+			badge := uikit.MetaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted), s.Width(28), s.TextAlign(s.Center))
 			badge.Style(
 				s.When(canPlay, s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0))),
 				s.When(func() bool { return canPlay() && current() }, s.Opacity(0)),

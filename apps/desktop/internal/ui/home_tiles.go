@@ -15,27 +15,12 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 	"amdl/internal/format"
-)
-
-// The result grids, in DIPs.
-const (
-	// tileGap is the room between tiles, and tileMin the narrowest tile
-	// before a row holds one fewer.
-	tileGap = 16
-	tileMin = 160
-	// songMin is the narrowest song card before a row holds one fewer.
-	songMin = 300
-	// songHeight is a song card's height around its padTile-inset cover.
-	songHeight         = 64
-	videoTileMin       = 260
-	videoRadius        = 14
-	videoCaptionGap    = 9
-	videoCaptionHeight = 40
 )
 
 // A video always keeps its landscape column.
@@ -1370,7 +1355,7 @@ func (m markLook) style(el ui.Element) {
 
 func (m markLook) glyph() {
 	if m.text != "" {
-		mono(m.text, 11).Style(mygostyle.FontWeight(700), mygostyle.TextColor(m.fg), mygostyle.SingleLine(true))
+		uikit.Mono(m.text, 11).Style(mygostyle.FontWeight(700), mygostyle.TextColor(m.fg), mygostyle.SingleLine(true))
 		return
 	}
 	if m.ic == nil {
@@ -1583,7 +1568,7 @@ func (a *App) songCard(h client.SearchHit, liveHit func() client.SearchHit, key 
 	}
 
 	cardAttrs := []mygostyle.Attr{
-		stSongCardBase,
+		uikit.StSongCardBase,
 		mygostyle.Width(func() mygostyle.Length { return mygostyle.Px(width()) }),
 	}
 	if withCardMotion && !inArtistLayer {

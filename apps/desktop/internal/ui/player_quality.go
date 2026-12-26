@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/ui/orderlist"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
@@ -689,8 +690,8 @@ func effectiveTrackStreamsList(st listening.Status, list []playerstate.TrackStre
 
 func goldTagText(text string) {
 	ui.Box().Children(func() {
-		tagText(text, s.Hex("#efc579"))
-		tagText(text, s.Hex("#fff4d1")).AccessHidden(true).PassThrough(true).
+		uikit.TagText(text, s.Hex("#efc579"))
+		uikit.TagText(text, s.Hex("#fff4d1")).AccessHidden(true).PassThrough(true).
 			Style(s.Position(s.Absolute), s.Left(0), s.Top(0)).
 			Mask(ui.Mask{Image: ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
 				{At: 0, Color: s.Transparent}, {At: .55, Color: deckWhite}, {At: 1, Color: s.Transparent},
@@ -754,9 +755,9 @@ func (a *App) qualityBadge() {
 				s.GroupPressed(s.Scale(.97)), ui.Animate(deckTouch),
 			).Children(func() {
 				ui.DynamicOn(badgeInfo.Get, func(b badge) {
-					ui.Row().Style(stTagBase).Children(func() {
+					ui.Row().Style(uikit.StTagBase).Children(func() {
 						if !b.gold {
-							tagText(b.text, deckMuted)
+							uikit.TagText(b.text, deckMuted)
 							return
 						}
 						goldTagText(b.text)
@@ -967,7 +968,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 
 		box := ui.Box().Key("player-quality-order").Ref(&d.box).FocusGroup(ui.Vertical).Style(
 			s.Width(s.Fill),
-			s.Height(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
+			s.Height(func() s.Length { return s.Px(uikit.SnapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
 		)
 		box.OnDragMove(func(v playerCodecDrag, at ui.Point) {
 			if string(v) != d.item {

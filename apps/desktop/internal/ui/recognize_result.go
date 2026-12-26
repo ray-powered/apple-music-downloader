@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -41,7 +42,7 @@ func (a *App) recognizeMatchView(res *client.RecognizeResult) {
 	})
 	qualities := qualityHints(h.AudioTraits)
 	ui.DynamicOn(a.isPhone, func(phone bool) {
-		pad := pick[float32](phone, 16, heroPad)
+		pad := uikit.Pick[float32](phone, 16, heroPad)
 		ui.Column().Key("recognize-result").Style(style.Width(style.Fill), style.Dynamic(func() style.Attr { return style.Padding(24, pad, 36+a.pageBottomInset(), pad) }), style.Gap(36)).Children(func() {
 			row := ui.Row().Style(style.Width(style.Fill), style.Gap(32), style.Align(style.Center))
 			if phone {
@@ -68,7 +69,7 @@ func (a *App) recognizeMatchView(res *client.RecognizeResult) {
 							style.SingleLine(true), style.Shrink(1), style.Ellipsis("…")).TooltipTruncated()
 					})
 					ui.Row().Style(style.Align(style.Center), style.Gap(8), style.MaxWidth(style.Percent(100))).Children(func() {
-						title := display(h.Name, 32).Style(style.Shrink(1), style.MaxLines(2), style.Ellipsis("…")).TooltipTruncated()
+						title := uikit.Display(h.Name, 32).Style(style.Shrink(1), style.MaxLines(2), style.Ellipsis("…")).TooltipTruncated()
 						if phone {
 							title.Style(style.TextAlign(style.Center))
 						} else {
@@ -85,7 +86,7 @@ func (a *App) recognizeMatchView(res *client.RecognizeResult) {
 							}
 							if h.AlbumName != "" {
 								if byline.text != "" {
-									metaText("·", 16)
+									uikit.MetaText("·", 16)
 								}
 								album := ui.Text(h.AlbumName).Style(style.FontSize(16), style.Shrink(1), style.MinWidth(0), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…")).TooltipTruncated()
 								if h.AlbumID != "" {
@@ -95,12 +96,12 @@ func (a *App) recognizeMatchView(res *client.RecognizeResult) {
 						})
 					}
 					ui.Show(func() bool { return facts.Get() != "" || len(qualities) > 0 }, func() {
-						ui.Row().Style(style.Align(style.Center), style.Gap(10), style.MaxWidth(style.Percent(100)), style.Wrap(true), style.Justify(pick(phone, style.Center, style.Start))).Children(func() {
+						ui.Row().Style(style.Align(style.Center), style.Gap(10), style.MaxWidth(style.Percent(100)), style.Wrap(true), style.Justify(uikit.Pick(phone, style.Center, style.Start))).Children(func() {
 							for _, q := range qualities {
-								tagFn(localizeQualityHint(q), q == "Hi-Res Lossless", func() style.Color { return adaptiveInk.Muted })
+								uikit.TagFn(localizeQualityHint(q), q == "Hi-Res Lossless", func() style.Color { return adaptiveInk.Muted })
 							}
 							ui.Show(func() bool { return facts.Get() != "" }, func() {
-								ui.Text(facts.Get).Style(metaStyle(13), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
+								ui.Text(facts.Get).Style(uikit.MetaStyle(13), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 							})
 						})
 					})
@@ -122,9 +123,9 @@ func (a *App) recognizeActions(song *client.SearchHit, h client.SearchHit, store
 		} else {
 			b = recognizeTool(label, icon, false)
 		}
-		return b.Style(style.Height(40), style.Padding(0, pick[float32](phone, 14, 20)), style.MinWidth(pick[float32](phone, 84, 104)))
+		return b.Style(style.Height(40), style.Padding(0, uikit.Pick[float32](phone, 14, 20)), style.MinWidth(uikit.Pick[float32](phone, 84, 104)))
 	}
-	ui.Row().Style(style.Padding(10, 0, 0, 0), style.Gap(8), style.Align(style.Center), style.Justify(pick(phone, style.Center, style.Start)), style.Wrap(true), style.MaxWidth(style.Percent(100))).Children(func() {
+	ui.Row().Style(style.Padding(10, 0, 0, 0), style.Gap(8), style.Align(style.Center), style.Justify(uikit.Pick(phone, style.Center, style.Start)), style.Wrap(true), style.MaxWidth(style.Percent(100))).Children(func() {
 		if song == nil {
 			action(true, locales.RecognizeSearchCatalog(), icSearch).OnClick(func() {
 				a.clearSearchSelection()
@@ -165,11 +166,11 @@ func (a *App) recognizeDownloadAction(song client.SearchHit, primary, phone bool
 		}
 		var b ui.Element
 		if primary {
-			b = buttonRooms(buttonPill, label, icDown, disabled, rooms...)
+			b = uikit.ButtonRooms(buttonPill, label, icDown, disabled, rooms...)
 		} else {
 			b = recognizeTool(label, icDown, false, rooms...).Disabled(disabled)
 		}
-		b.Style(style.Height(40), style.Padding(0, pick[float32](phone, 14, 20)), style.MinWidth(pick[float32](phone, 84, 104))).
+		b.Style(style.Height(40), style.Padding(0, uikit.Pick[float32](phone, 14, 20)), style.MinWidth(uikit.Pick[float32](phone, 84, 104))).
 			OnClick(func() {
 				if !disabled {
 					a.openOrDownload(song)
@@ -270,13 +271,13 @@ func (a *App) recognizeEditions(editions []client.SearchHit, songName string, pa
 	count := min(len(editions), recognizeCollapsedEditions)
 	ui.Column().Style(style.Width(style.Fill), style.Gap(14)).Children(func() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
-			display(locales.RecognizeOtherEditions(), 19).Style(style.SingleLine(true))
+			uikit.Display(locales.RecognizeOtherEditions(), 19).Style(style.SingleLine(true))
 			ui.Spacer()
 			if count < len(editions) {
 				more := locales.RecognizeShowMoreEditions(fmt.Sprint(len(editions) - count))
 				less := locales.RecognizeShowLessEditions()
 				ui.DynamicOn(expanded.Get, func(show bool) {
-					recognizeTool(pick(show, less, more), pick(show, icChevronUp, icChevron), false, more, less).
+					recognizeTool(uikit.Pick(show, less, more), uikit.Pick(show, icChevronUp, icChevron), false, more, less).
 						OnClick(func() { expanded.Set(!show) })
 				})
 			}
@@ -316,7 +317,7 @@ func (a *App) recognizeEditions(editions []client.SearchHit, songName string, pa
 							baseFacts, editionHit := recognizeFacts(details...), h
 							ui.Text(func() string {
 								return recognizeFacts(baseFacts, a.recognizeOwnershipText(editionHit))
-							}).Style(metaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.FixedLineHeight(tileSubLineH)).TooltipTruncated()
+							}).Style(uikit.MetaStyle(12), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"), style.FixedLineHeight(tileSubLineH)).TooltipTruncated()
 						})
 					})
 				})
@@ -330,11 +331,11 @@ func (a *App) recognizeHistory() {
 	ui.DynamicOn(func() bool { return a.pageWidth() < 800 }, func(compact bool) {
 		trigger := recognizeTool(locales.RecognizeHistory(), icClock, compact).OnClick(func() { open.Set(!open.Peek()) })
 		ui.PopoverBase(trigger, open, func(panel ui.Element) {
-			panel.Style(a.fadeMotion(fadeEnter))
-			card().Key("recognize-history").Style(style.Width(func() style.Length { return style.Px(min(382, a.winWidth()-32)) }),
-				style.Padding(14), style.Gap(8), a.fadeMotion(fadeExit)).Children(func() {
+			panel.Style(a.fadeMotion(uikit.FadeEnter))
+			uikit.Card().Key("recognize-history").Style(style.Width(func() style.Length { return style.Px(min(382, a.winWidth()-32)) }),
+				style.Padding(14), style.Gap(8), a.fadeMotion(uikit.FadeExit)).Children(func() {
 				ui.Row().Style(style.Align(style.Center)).Children(func() {
-					display(locales.RecognizeHistory(), 16)
+					uikit.Display(locales.RecognizeHistory(), 16)
 					ui.Spacer()
 					recognizeTool(locales.RecognizeClearHistory(), nil, false).OnClick(func() {
 						open.Set(false)
@@ -373,8 +374,8 @@ func (a *App) recognizeHistoryRow(i int, entry store.RecognizeHistoryEntry, dism
 		}.Show()
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			tileTitle(title, 1)
-			metaText(sub, 12).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
+			uikit.MetaText(sub, 12).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		metaText(a.recognizeSourceDisplay(entry.FileName, entry.Source), 12).Style(style.TextColor(adaptiveInk.Muted), style.MaxWidth(88), style.SingleLine(true), style.Ellipsis("…")).TooltipTruncated()
+		uikit.MetaText(a.recognizeSourceDisplay(entry.FileName, entry.Source), 12).Style(style.TextColor(adaptiveInk.Muted), style.MaxWidth(88), style.SingleLine(true), style.Ellipsis("…")).TooltipTruncated()
 	})
 }

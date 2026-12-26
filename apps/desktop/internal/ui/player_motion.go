@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -410,9 +411,9 @@ var modeMotion = ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.CubicBe
 // on the fixed hit target while only the glyph moves.
 func modeKey(key string, size, glyphSize float32, on func() bool, press func(), glyph func(*ui.Animated)) ui.Element {
 	c := ui.Current()
-	selected := ui.NewAnimated(pick[float32](ui.Untrack(on), 1, 0), modeMotion)
+	selected := ui.NewAnimated(uikit.Pick[float32](ui.Untrack(on), 1, 0), modeMotion)
 	ui.Watch(on, func(active, _ bool) {
-		selected.Animate(pick[float32](active, 1, 0), controlMotion(c, key, modeMotion))
+		selected.Animate(uikit.Pick[float32](active, 1, 0), uikit.ControlMotion(c, key, modeMotion))
 	})
 	b := transportKey(key, size, press).Checked(on)
 	b.Children(func() {
@@ -457,12 +458,12 @@ func (p *Playback) repeatKeySized(key string, size, glyphSize float32) ui.Elemen
 	// angle on rapid cycles, without replacing the focused button or rotating 1.
 	turns := ui.NewAnimated(0, modeMotion)
 	ui.Watch(repeat, func(_, _ int) {
-		turns.Animate(turns.Target()+1, controlMotion(c, "Repeat", modeMotion))
+		turns.Animate(turns.Target()+1, uikit.ControlMotion(c, "Repeat", modeMotion))
 	})
 	return modeKey(key, size, glyphSize, func() bool { return repeat() != 0 }, func() {
 		p.Send("repeat", float64((p.status.Peek().Repeat+2)%3))
 	}, func(selected *ui.Animated) {
-		mark := ui.AnimateTo(func() float32 { return pick[float32](one(), 1, 0) }, ctxSlowed(c, modeMotion))
+		mark := ui.AnimateTo(func() float32 { return uikit.Pick[float32](one(), 1, 0) }, uikit.CtxSlowed(c, modeMotion))
 		arrows := ui.Box().Style(s.Width(glyphSize), s.Height(glyphSize), transportHover())
 		arrows.Draw(func(paint *ui.Painter, r ui.Rect) {
 			drawRepeat(paint, r, turns.Peek(), deckWhite.Alpha(textmorph.Lerp(.76, 1, selected.Peek())))
@@ -470,7 +471,7 @@ func (p *Playback) repeatKeySized(key string, size, glyphSize float32) ui.Elemen
 		ui.Effect(func() { _ = turns.Get(); _ = selected.Get(); arrows.Repaint() })
 		ui.Icon(icRepeatOne).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.FontSize(glyphSize), transportHover(),
 			ui.LiveOpacity(mark.Get), ui.LivePose(func() s.Transform { return s.Transform{Scale: textmorph.Lerp(.5, 1, mark.Get())} }))
-	}).Label(func() string { return pick(one(), locales.PlayerRepeatOne(), locales.PlayerRepeat()) })
+	}).Label(func() string { return uikit.Pick(one(), locales.PlayerRepeatOne(), locales.PlayerRepeat()) })
 }
 
 // Rotate the path before rasterizing. A rotated bitmap changes sharpness
@@ -499,7 +500,7 @@ func (p *Playback) transportIcon(size float32, ink s.Color) {
 			return 1
 		}
 		return -1
-	}, ctxSlowed(ui.Current(), ui.Animation{Duration: 290 * time.Millisecond, Ease: ui.CubicBezier(.22, 0, .16, 1)}))
+	}, uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 290 * time.Millisecond, Ease: ui.CubicBezier(.22, 0, .16, 1)}))
 	amount := func() float32 { v := phase.Get(); return max(v, -v) }
 	ui.Icon(func() *ui.SVG {
 		if phase.Get() > 0 {
@@ -518,7 +519,7 @@ func (p *Playback) skipKey(key, label string, edge, size float32, ink s.Color, d
 	if direction < 0 {
 		ic = icSkipLeft
 	}
-	steps := ui.NewAnimated(0, ctxSlowed(ui.Current(), ui.Animation{Duration: 300 * time.Millisecond, Ease: ui.CubicBezier(.28, .04, .21, 1)}))
+	steps := ui.NewAnimated(0, uikit.CtxSlowed(ui.Current(), ui.Animation{Duration: 300 * time.Millisecond, Ease: ui.CubicBezier(.28, .04, .21, 1)}))
 	b := transportKey(key, edge, func() {
 		// Each integer has the same pose. Retarget from the current
 		// fraction on a fast second click instead of resetting the arrows.
