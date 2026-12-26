@@ -13,6 +13,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -1176,7 +1177,7 @@ func (a *App) appleSongsFor(acct string, curFilter func() string, filterCache *a
 				a.appleRow(read)
 			}
 		}).EstimatedRowHeight(appleSongRowHeight)
-		prepareAppleRows(list)
+		uikit.PrepareAppleRows(list)
 		listEl := list.Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Key("apple-" + key).TrackScroll(st)
 		a.bindScrollbar(listEl)
 		a.watchScroll("apple-"+key, st)
@@ -1186,23 +1187,6 @@ func (a *App) appleSongsFor(acct string, curFilter func() string, filterCache *a
 }
 
 const appleSongRowHeight = 58
-
-// Build the viewport before the two rows kept for Tab and screen readers.
-// When the width changes, the rows reflow and need the same treatment.
-func prepareAppleRows[T any, K comparable](list *ui.ListElement[T, K]) {
-	prepared := false
-	list.Overscan(0)
-	list.OnWidth(func(float32) {
-		prepared = false
-		list.Overscan(0)
-	})
-	ui.AfterFrame(func() {
-		if !prepared {
-			prepared = true
-			list.Overscan(2)
-		}
-	})
-}
 
 // appleGridGapY is the room between two rows of the Apple grid, as between
 // home's rows of tiles.
@@ -1314,7 +1298,7 @@ func (a *App) appleGridFor(acct, kind string, curFilter func() string, filterCac
 				}
 			})
 		}).EstimatedRowHeight(appleGridEstimatedRowHeightFor(kind, ui.Untrack(a.pageWidth)))
-		prepareAppleRows(list)
+		uikit.PrepareAppleRows(list)
 		list.OnWidth(func(w float32) {
 			list.EstimatedRowHeight(appleGridEstimatedRowHeightFor(kind, w))
 		})
@@ -1904,7 +1888,7 @@ func (a *App) appleRow(curItem func() domain.AppleLibraryItem) {
 			if phone {
 				// The cover and title share a single play target on phones.
 				playable := func() bool {
-					return a.Player != nil && a.canPlaySong(appleSongHit(curItem()))
+					return a.Player != nil && a.canPlaySong(playerui.AppleSongHit(curItem()))
 				}
 				stateLabel := func() string {
 					if playable() {
@@ -1930,7 +1914,7 @@ func (a *App) appleRow(curItem func() domain.AppleLibraryItem) {
 					)
 				btn.OnClick(func() {
 					cur := curItem()
-					if a.Player != nil && a.canPlaySong(appleSongHit(cur)) {
+					if a.Player != nil && a.canPlaySong(playerui.AppleSongHit(cur)) {
 						a.playAppleLibrarySong(cur)
 					}
 				})

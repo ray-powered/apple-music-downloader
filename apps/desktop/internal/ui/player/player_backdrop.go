@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"time"
@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
@@ -80,15 +81,15 @@ const (
 	playerBackdropCPUFPS float32 = 20
 )
 
-func playerBackdropFPS(accelerated bool) float32 {
+func PlayerBackdropFPS(accelerated bool) float32 {
 	if accelerated {
 		return playerBackdropGPUFPS
 	}
 	return playerBackdropCPUFPS
 }
 
-func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, coverShadow func() float32, artwork func() ui.Rect) {
-	c, p := ui.Current(), a.Player
+func (a View) PlayerBackdrop(layer ui.Element, travel *ui.Animated, split, coverShadow func() float32, artwork func() ui.Rect) {
+	c, p := ui.Current(), a.Player()
 	hidden := c.WindowHidden()
 	var last time.Time
 	var phase float32
@@ -122,10 +123,10 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 				phase += float32(dt.Seconds())
 			}
 			last = now
-			paint.AnimationFrameRate(playerBackdropFPS(gpu))
+			paint.AnimationFrameRate(PlayerBackdropFPS(gpu))
 		}
 		v.Color(oldColor, from.color).Color(newColor, to.color).Float(clock, phase).Float(mix, blend.Peek())
-		p.Light = playerLightSnap{
+		p.Light = spatialui.PlayerLightSnap{
 			Prev:     prev,
 			Cur:      cur,
 			OldColor: from.color,
@@ -162,7 +163,7 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 	})
 	ui.DynamicOn(func() string { return p.Current().Cover }, func(url string) {
 		// Share the mini player's existing small thumbnail.
-		img, release := a.holdArt(url, 76)
+		img, release := a.HoldArt(url, 76)
 		if release != nil {
 			ui.OnCleanup(release)
 		}
@@ -200,7 +201,7 @@ func (a *App) playerBackdrop(layer ui.Element, travel *ui.Animated, split, cover
 	})
 	ui.Effect(func() {
 		// Spatial keeps the album colors behind its transparent canvas but needs no drift.
-		moving = p.Playing() && !hidden.Get() && !a.NoMotion && (p.pane.Get() != spatialPane || coverShadow() > 0)
+		moving = p.Playing() && !hidden.Get() && !a.NoMotion() && (p.Pane.Get() != SpatialPane || coverShadow() > 0)
 		last = time.Time{}
 		layer.Repaint()
 	})

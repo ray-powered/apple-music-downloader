@@ -255,7 +255,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 						}
 					})
 					ui.Row().Children(func() {
-						monoFn(func() string {
+						uikit.MonoFn(func() string {
 							_ = a.recordRev(ref)
 							_ = a.sig.revQueue.Get()
 							r := curRecord()

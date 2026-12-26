@@ -454,6 +454,8 @@ func ApplyTheme(k *Tokens) {
 	c.SetTheme(t)
 }
 
+var ActiveUIFont string
+
 // Palette is an album's colors from the catalog: a background and four text
 // colors, hex without "#". Zero when the catalog had none.
 type Palette struct {

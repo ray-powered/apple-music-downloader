@@ -883,7 +883,7 @@ func TestMobilePlayerMiniBarFullscreenAndOrigin(t *testing.T) {
 	if mini.Y+mini.H > tabTop+0.5 {
 		t.Errorf("mobile-player-bar (bottom=%.1f) overlaps mobile-tab-bar (top=%.1f)", mini.Y+mini.H, tabTop)
 	}
-	if !p.origin.Valid() {
+	if !p.Origin.Valid() {
 		t.Fatal("p.origin invalid on 390x844 before expand")
 	}
 
@@ -892,7 +892,7 @@ func TestMobilePlayerMiniBarFullscreenAndOrigin(t *testing.T) {
 		t.Fatalf("expand fullscreen player: %v", err)
 	}
 	mobileSettleFrames(tt, 6)
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatal("tapping mini player did not expand fullscreen player")
 	}
 	assertNoHorizontalOverflowAccess(t, tt, "player-portrait", 390)
@@ -960,7 +960,7 @@ func TestMobilePlayerMiniBarFullscreenAndOrigin(t *testing.T) {
 		t.Fatalf("collapse fullscreen player: %v", err)
 	}
 	mobileSettleFrames(tt, 6)
-	if p.expanded.Peek() {
+	if p.Expanded.Peek() {
 		t.Fatal("fullscreen player did not collapse")
 	}
 
@@ -968,7 +968,7 @@ func TestMobilePlayerMiniBarFullscreenAndOrigin(t *testing.T) {
 	for _, sz := range [][2]float32{{768, 1024}, {1280, 800}, {390, 844}} {
 		tt.Resize(sz[0], sz[1])
 		mobileSettleFrames(tt, 5)
-		if !p.origin.Valid() {
+		if !p.Origin.Valid() {
 			t.Errorf("p.origin became invalid after resize to %.0fx%.0f", sz[0], sz[1])
 		}
 		assertZeroUntracked(t, tt, fmt.Sprintf("player-origin-%.0fx%.0f", sz[0], sz[1]))
@@ -982,7 +982,7 @@ func TestMobilePlayerMiniBarFullscreenAndOrigin(t *testing.T) {
 		t.Fatalf("re-collapse after breakpoint crossings: %v", err)
 	}
 	mobileSettleFrames(tt, 6)
-	if p.expanded.Peek() {
+	if p.Expanded.Peek() {
 		t.Fatal("player failed to collapse cleanly after breakpoint crossings")
 	}
 	assertZeroUntracked(t, tt, "player-mobile-final")
@@ -1125,7 +1125,7 @@ func TestPlayerSpatialRibbonDesktopCenteredAndSliderHeight(t *testing.T) {
 	p, cleanup := mobilePlaybackWithSpatial()
 	defer cleanup()
 	a.Player = p
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -1168,7 +1168,7 @@ func TestPlayerSpatialRibbonDesktopCenteredAndSliderHeight(t *testing.T) {
 	// zero horizontal overflow.
 	tt.Resize(390, 844)
 	mobileSettleFrames(tt, 6)
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatal("player collapsed unexpectedly on resize to 390x844")
 	}
 	assertNoHorizontalOverflowAccess(t, tt, "spatial-ribbon-mobile", 390)

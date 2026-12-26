@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/orderlist"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
@@ -597,15 +598,15 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 						}
 						if a.Player != nil {
 							t := ui.Untrack(lookupTrack)
-							restricted := albumTrackRightsRestricted(t, nil)
+							restricted := playerui.AlbumTrackRightsRestricted(t, nil)
 							if t.Kind == "music-video" {
 								if a.Player.CanPlayVideo() && !restricted {
 									a.playAlbum(r.trackIdx)
 								}
-							} else if a.Player.Enabled() && isPlayableAlbumTrack(t) && !restricted {
-								entry := albumEntry(s.Search.Album.ID, r.trackIdx)
-								if a.Player.matchesTrack(t.ID, entry, a.isFirstAlbumTrackOccurrence(r.trackIdx, t.ID)) {
-									a.Player.toggle()
+							} else if a.Player.Enabled() && playerui.IsPlayableAlbumTrack(t) && !restricted {
+								entry := playerui.AlbumEntry(s.Search.Album.ID, r.trackIdx)
+								if a.Player.MatchesTrack(t.ID, entry, a.isFirstAlbumTrackOccurrence(r.trackIdx, t.ID)) {
+									a.Player.Toggle()
 								} else {
 									a.playAlbum(r.trackIdx)
 								}
@@ -616,8 +617,8 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 						if !rowEl.Focused() {
 							return false
 						}
-						if !k.Repeat && a.Player != nil && a.Player.active() {
-							a.Player.toggle()
+						if !k.Repeat && a.Player != nil && a.Player.Active() {
+							a.Player.Toggle()
 						}
 						return true
 					}
@@ -763,20 +764,6 @@ func (a *App) albumTrackLive(live *albumLiveCache, t client.AlbumTrack, trackIdx
 	return albumArtist, albumMark, listed, m, nextLit
 }
 
-// albumFacts are what the album screen shows of an album: the album once
-// read, else the hit it opened from.
-type albumFacts struct {
-	title, artist, artwork, genre, releaseDate string
-	traits                                     []string
-	explicit                                   bool
-	tracks                                     int
-	pal                                        Palette
-	// motion is the album's motion cover once it is read, and motionPal
-	// that cover's own palette (jobPalette says why).
-	motion    string
-	motionPal Palette
-}
-
 // albumPageHit returns p.Hit enriched with the resolved release track count
 // and audio traits once SearchReady, adding back WithheldCount when tracks come
 // from len(p.Album.Tracks) (available tracks) so MarkTotal never subtracts
@@ -801,35 +788,6 @@ func (a *App) albumPageHit(p *store.AlbumPage) client.SearchHit {
 		}
 	}
 	return h
-}
-
-func albumOf(p *store.AlbumPage) albumFacts {
-	h := p.Hit
-	f := albumFacts{title: h.Name, artist: h.ArtistName, artwork: h.ArtworkURL, genre: h.Genre, traits: h.AudioTraits,
-		explicit: h.ContentRating == "explicit", tracks: h.TrackCount, pal: uikit.HitPalette(h)}
-	date := h.ReleaseDate
-	if p.Status == store.SearchReady {
-		al := p.Album
-		f.title = uikit.FirstNonEmptyStr(al.Title, f.title)
-		f.artist = uikit.FirstNonEmptyStr(al.ArtistName, f.artist)
-		f.artwork = uikit.FirstNonEmptyStr(al.ArtworkURL, f.artwork)
-		f.genre = uikit.FirstNonEmptyStr(al.Genre, f.genre)
-		date = uikit.FirstNonEmptyStr(al.ReleaseDate, date)
-		if len(al.AudioTraits) > 0 {
-			f.traits = al.AudioTraits
-		}
-		f.explicit = f.explicit || al.ContentRating == "explicit"
-		f.tracks = len(al.Tracks)
-		if pal := ParsePalette(al.ArtworkBgColor, al.ArtworkTextColor1, al.ArtworkTextColor2, al.ArtworkTextColor3, al.ArtworkTextColor4); pal.OK {
-			f.pal = pal
-		}
-		if f.motion = al.MotionArtworkURL; f.motion != "" {
-			f.motionPal = ParsePalette(al.MotionArtworkBgColor, al.MotionArtworkTextColor1, al.MotionArtworkTextColor2, al.MotionArtworkTextColor3, al.MotionArtworkTextColor4)
-		}
-	}
-	f.releaseDate = date
-	f.title = uikit.FirstNonEmptyStr(f.title, locales.KindAlbum())
-	return f
 }
 
 // releaseDateForms formats an ISO-8601 release date into its dot-separated
@@ -969,7 +927,7 @@ func (a *App) trackLine(live *albumLiveCache, initial client.AlbumTrack, curTrac
 			bgKind:     bg,
 			hoverable:  !lit && m.mark == store.MarkNone && m.item == nil && t.State != domain.AudioUnavailable && !wait && !queued,
 			doneNum:    m.mark == store.MarkDone,
-			restricted: albumTrackRightsRestricted(t, m.item),
+			restricted: playerui.AlbumTrackRightsRestricted(t, m.item),
 			subCol:     subCol,
 			stateMode:  mode,
 			stateDisp:  disp,
@@ -1073,7 +1031,7 @@ func (a *App) trackLine(live *albumLiveCache, initial client.AlbumTrack, curTrac
 				style.Width(trackNumber), style.TextAlign(style.Center),
 			)
 			if initial.Kind != "music-video" {
-				a.playerNumber(n, initial.ID, trackIdx, "", func() bool { return isPlayableAlbumTrack(curTrack()) && !restrictedMemo.Get() })
+				a.playerNumber(n, initial.ID, trackIdx, "", func() bool { return playerui.IsPlayableAlbumTrack(curTrack()) && !restrictedMemo.Get() })
 			} else {
 				a.embeddedVideoPlayable(initial.ArtworkURL, s.Search.Album.Album.ArtworkURL, initial.ID, trackIdx, "", func() bool { return !restrictedMemo.Get() })
 			}
@@ -1147,7 +1105,7 @@ func trackDuration(length string) {
 
 // trackDurationFn is trackDuration for a reactive length closure.
 func trackDurationFn(length func() string) {
-	monoFn(length, 12).Style(style.TextColor(adaptiveInk.Muted), style.Width(trackLength), style.TextAlign(style.End))
+	uikit.MonoFn(length, 12).Style(style.TextColor(adaptiveInk.Muted), style.Width(trackLength), style.TextAlign(style.End))
 }
 
 // waiting reports a track of a running job that has not started yet; nil
@@ -1445,7 +1403,7 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 		return mobileMeta{
 			bgKind:     bg,
 			doneNum:    m.mark == store.MarkDone,
-			restricted: albumTrackRightsRestricted(t, m.item),
+			restricted: playerui.AlbumTrackRightsRestricted(t, m.item),
 			subCol:     subCol,
 			stateMode:  mode,
 			stateDisp:  disp,
@@ -1481,12 +1439,12 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 	dur := a.songLength(initial.DurationMS)
 
 	canPlay := func() bool {
-		return a.Player != nil && a.Player.Enabled() && isPlayableAlbumTrack(curTrack()) && !metaMemo.Get().restricted
+		return a.Player != nil && a.Player.Enabled() && playerui.IsPlayableAlbumTrack(curTrack()) && !metaMemo.Get().restricted
 	}
-	entry := albumEntry(a.Store.Search.Album.ID, trackIdx)
+	entry := playerui.AlbumEntry(a.Store.Search.Album.ID, trackIdx)
 	firstOccurrence := a.isFirstAlbumTrackOccurrence(trackIdx, initial.ID)
 	isCurrent := func() bool {
-		return a.Player != nil && a.Player.matchesTrack(initial.ID, entry, firstOccurrence)
+		return a.Player != nil && a.Player.MatchesTrack(initial.ID, entry, firstOccurrence)
 	}
 
 	ui.Column().Key(rowKey).Style(
@@ -1537,7 +1495,7 @@ func (a *App) trackLineMobile(live *albumLiveCache, initial client.AlbumTrack, c
 					return
 				}
 				if isCurrent() {
-					a.Player.toggle()
+					a.Player.Toggle()
 				} else {
 					a.playAlbum(trackIdx)
 				}

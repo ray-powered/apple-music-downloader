@@ -21,7 +21,7 @@ func expandedPlayerTester(t *testing.T, w, h float32) (*App, *ui.Tester) {
 	p, cleanup := mobilePlaybackWithSpatial()
 	t.Cleanup(cleanup)
 	a.Player = p
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := stillTester(a.View, w, h)
 	t.Cleanup(tt.Close)
 	tt.SetScale(1)
@@ -98,7 +98,7 @@ func TestPlayerPanesRoundTrip(t *testing.T) {
 	click(locales.PlayerQueue())
 	click(locales.PlayerQueue())
 	resize(1280, 800)
-	if a.Player.pane.Peek() != closedPane || tt.HasText("Second Movement") {
+	if a.Player.Pane.Peek() != closedPane || tt.HasText("Second Movement") {
 		t.Error("closed queue reopened on desktop")
 	}
 	resize(390, 844)
@@ -196,27 +196,27 @@ func TestPortraitPaneReleasesMiniCover(t *testing.T) {
 	ui.TakeTurn(t)
 	a, tt := expandedPlayerTester(t, 390, 844)
 	p := a.Player
-	if !p.present.Peek() {
+	if !p.Present.Peek() {
 		t.Fatal("cover did not take over mini artwork")
 	}
-	p.togglePortraitPane(spatialPane)
+	p.TogglePortraitPane(spatialPane)
 	mobileSettleFrames(tt, 4)
-	if p.portraitActivePane() != spatialPane {
-		t.Fatalf("spatial pane did not open: %v", p.portraitActivePane())
+	if p.PortraitActivePane() != spatialPane {
+		t.Fatalf("spatial pane did not open: %v", p.PortraitActivePane())
 	}
 	a.exitSpatialPane()
 	mobileSettleFrames(tt, 4)
-	if !p.present.Peek() || p.portraitActivePane() != closedPane {
-		t.Errorf("auto-exit lost original cover, pane=%v", p.portraitActivePane())
+	if !p.Present.Peek() || p.PortraitActivePane() != closedPane {
+		t.Errorf("auto-exit lost original cover, pane=%v", p.PortraitActivePane())
 	}
-	p.togglePortraitPane(queuePane)
+	p.TogglePortraitPane(queuePane)
 	mobileSettleFrames(tt, 4)
-	if p.present.Peek() {
+	if p.Present.Peek() {
 		t.Error("queue without artwork still hides the mini cover")
 	}
 	tt.Resize(1280, 800)
 	mobileSettleFrames(tt, 4)
-	if !p.present.Peek() {
+	if !p.Present.Peek() {
 		t.Error("desktop cover did not resume ownership")
 	}
 }
@@ -286,7 +286,7 @@ func TestPortraitLyricOptionsOpenAndIsolateFromDesktop(t *testing.T) {
 	if _, ok := findOpt(locales.PlayerPronunciation()); !ok {
 		t.Fatalf("keyboard Enter did not open portrait %q menu", locales.PlayerLyricDetail())
 	}
-	a.Player.togglePortraitPane(queuePane)
+	a.Player.TogglePortraitPane(queuePane)
 	mobileSettleFrames(tt, 4)
 	if _, ok := findOpt(locales.PlayerPronunciation()); ok {
 		t.Fatal("portrait lyric options survived pane switch")
@@ -334,26 +334,26 @@ func TestPlayerEmptyUpdateAndPortraitVolumeClearance(t *testing.T) {
 				} {
 					p.Update(st)
 					tt.Frame()
-					if !p.expanded.Peek() || !p.present.Peek() {
+					if !p.Expanded.Peek() || !p.Present.Peek() {
 						t.Fatalf("active status %+v collapsed fullscreen", st)
 					}
 				}
 				p.Update(listening.Status{})
 				mobileSettleFrames(tt, 2)
-				if p.expanded.Peek() || p.present.Peek() || a.playerExpanded() {
-					t.Fatalf("empty status leaked fullscreen: expanded=%v present=%v", p.expanded.Peek(), p.present.Peek())
+				if p.Expanded.Peek() || p.Present.Peek() || a.playerExpanded() {
+					t.Fatalf("empty status leaked fullscreen: expanded=%v present=%v", p.Expanded.Peek(), p.Present.Peek())
 				}
 				p.Begin(tracks, listening.Start{})
 				p.Update(listening.Status{ID: "tr-1", Playing: true, Duration: time.Minute, Volume: 0.7})
 				mobileSettleFrames(tt, 4)
-				if p.expanded.Peek() || p.present.Peek() {
+				if p.Expanded.Peek() || p.Present.Peek() {
 					t.Fatal("next Begin snapped fullscreen open")
 				}
 				if err := tt.Click(locales.PlayerNow()); err != nil {
 					t.Fatal(err)
 				}
 				mobileSettleFrames(tt, 4)
-				if !p.expanded.Peek() || !p.present.Peek() {
+				if !p.Expanded.Peek() || !p.Present.Peek() {
 					t.Fatal("re-expand after empty status failed")
 				}
 			})
@@ -377,7 +377,7 @@ func TestPlayerEmptyUpdateAndPortraitVolumeClearance(t *testing.T) {
 			{699, 900, 1, 0, 0, 0, true},
 			{820, 650, 1.25, 0, 0, 0, true},
 		} {
-			a.Player.togglePortraitPane(closedPane)
+			a.Player.TogglePortraitPane(closedPane)
 			tt.SetZoom(tc.zoom)
 			tt.SetInsets(tc.top, 0, tc.bot, 0)
 			tt.Resize(tc.w, tc.h)
@@ -399,14 +399,14 @@ func TestPlayerEmptyUpdateAndPortraitVolumeClearance(t *testing.T) {
 				cmds = nil
 				tt.ClickAt(ui.Point{X: lyr.Bounds.Center().X, Y: vol.Bounds.Y + vol.Bounds.H - 4})
 				mobileSettleFrames(tt, 2)
-				if len(cmds) == 0 || a.Player.portraitActivePane() != closedPane {
-					t.Errorf("%.0fx%.0f@%.2f: volume click hijacked: cmds=%v pane=%v", tc.w, tc.h, tc.zoom, cmds, a.Player.portraitActivePane())
+				if len(cmds) == 0 || a.Player.PortraitActivePane() != closedPane {
+					t.Errorf("%.0fx%.0f@%.2f: volume click hijacked: cmds=%v pane=%v", tc.w, tc.h, tc.zoom, cmds, a.Player.PortraitActivePane())
 				}
 				cmds = nil
 				tt.ClickAt(ui.Point{X: lyr.Bounds.Center().X, Y: lyr.Bounds.Y + 4})
 				mobileSettleFrames(tt, 2)
-				if len(cmds) != 0 || a.Player.portraitActivePane() != lyricsPane {
-					t.Errorf("%.0fx%.0f@%.2f: lyrics click failed: cmds=%v pane=%v", tc.w, tc.h, tc.zoom, cmds, a.Player.portraitActivePane())
+				if len(cmds) != 0 || a.Player.PortraitActivePane() != lyricsPane {
+					t.Errorf("%.0fx%.0f@%.2f: lyrics click failed: cmds=%v pane=%v", tc.w, tc.h, tc.zoom, cmds, a.Player.PortraitActivePane())
 				}
 			}
 		}

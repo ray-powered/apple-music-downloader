@@ -219,7 +219,7 @@ func (a *App) start(d *downloadAsk) {
 			replaceSlots = &confirmed
 		}
 	}
-	s.ResetWithReplaceSlots(ref, songs, d.codecOrder(), replaceSlots, hitName(d.hit))
+	s.ResetWithReplaceSlots(ref, songs, d.codecOrder(), replaceSlots, uikit.HitName(d.hit))
 }
 
 // downloadSheet asks what download waits on: its quality, or whether to
@@ -240,7 +240,7 @@ func (a *App) downloadSheet() {
 			if d == nil {
 				return locales.ActionDownload()
 			}
-			name := clip(hitName(d.hit), 44)
+			name := clip(uikit.HitName(d.hit), 44)
 			if d.again == store.MarkDone {
 				return locales.DownloadSheetTitleAgain(name)
 			}
@@ -277,7 +277,7 @@ func (a *App) downloadSheet() {
 				a.inspectDownloadOverwrite(d, true)
 			})
 
-			name := clip(hitName(d.hit), 44)
+			name := clip(uikit.HitName(d.hit), 44)
 			title := locales.DownloadSheetTitle(name)
 			if d.again == store.MarkDone {
 				title = locales.DownloadSheetTitleAgain(name)

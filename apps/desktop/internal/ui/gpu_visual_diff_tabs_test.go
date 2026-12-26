@@ -18,8 +18,6 @@ import (
 	"amdl/internal/domain"
 )
 
-// Semantic, group-aware tab & segmented control crawler (reuses shared tree/region/token helpers).
-
 type gpuDiffTabItem struct {
 	NodeID                                uint64
 	Role                                  ui.AccessRole
@@ -451,7 +449,7 @@ func TestGPUDiffTabsContract(t *testing.T) {
 		ids = append(ids, qIDs[1]...)
 
 		pa, pArt, _ := gpuDiffNewPlayerApp(t, "dark", true, true)
-		pa.Player.expanded.Set(true)
+		pa.Player.Expanded.Set(true)
 		ptt := ui.NewTester(pa.View, 1280, 800)
 		gpuDiffConfigureTester(ptt, "dark", 1, true)
 		gpuDiffSettleWithArt(pArt, ptt, 5)

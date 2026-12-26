@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 )
 
@@ -85,7 +86,7 @@ var heroTitles = make(map[heroTitleKey]heroTitleResult)
 var heroBudgets = make(map[heroMetricsKey]float32)
 
 func (l heroLayout) metricsKey(c *ui.Context) heroMetricsKey {
-	return heroMetricsKey{weak.Make(c), c.Locale(), c.Theme().Font, activeUIFont, c.Scale().Get(), c.Zoom(), l.compact}
+	return heroMetricsKey{weak.Make(c), c.Locale(), c.Theme().Font, uitheme.ActiveUIFont, c.Scale().Get(), c.Zoom(), l.compact}
 }
 
 const statUnitSize = 14

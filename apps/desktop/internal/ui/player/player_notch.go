@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"time"
@@ -8,6 +8,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -176,26 +177,26 @@ func notchShape(cx, w, h, flare, foot float32) *ui.Path {
 // falling back to AMDL's signature periwinkle accent.
 func notchBarColor(tr listening.Track) s.Color {
 	black := s.RGB(0, 0, 0)
-	if pal := ParsePalette(tr.Background, "", "", "", ""); pal.OK {
-		c := pal.Bg.Mix(deckWhite, 0.38)
-		if Contrast(c, black) < 5.0 {
-			c = pal.Bg.Mix(deckWhite, 0.68)
+	if pal := uitheme.ParsePalette(tr.Background, "", "", "", ""); pal.OK {
+		c := pal.Bg.Mix(DeckWhite, 0.38)
+		if uitheme.Contrast(c, black) < 5.0 {
+			c = pal.Bg.Mix(DeckWhite, 0.68)
 		}
 		return c
 	}
-	return DarkTokens.Accent.Mix(deckWhite, 0.35)
+	return uitheme.DarkTokens.Accent.Mix(DeckWhite, 0.35)
 }
 
 // NotchView renders AMDL's macOS Notch Player inside the transparent top-edge
 // panel window, replacing every interactive control with AMDL's own playback
 // iconography, capsule SDF scrubber, monospace timestamps, and glass mode pills.
-func (a *App) NotchView(n *NotchState) {
-	a.ensureSignals()
+func (a View) NotchView(n *NotchState) {
+	a.EnsureSignals()
 	n.Ensure()
 	c := ui.Current()
-	a.syncTextsLocale()
-	ui.OnCleanup(func() { a.forgetTheme(c) })
-	a.syncTheme(c)
+	a.SyncTextsLocale()
+	ui.OnCleanup(func() { a.ForgetTheme(c) })
+	a.SyncTheme(c)
 	ui.Watch(func() struct {
 		mode     string
 		themes   uint64
@@ -204,8 +205,8 @@ func (a *App) NotchView(n *NotchState) {
 		font     string
 	} {
 		_ = c.Locale()
-		_ = a.sig.revSettingsForm.Get()
-		_ = a.sig.appRuntime.Get()
+		_ = a.RevSettingsForm().Get()
+		_ = a.RuntimeSettings()
 		return struct {
 			mode     string
 			themes   uint64
@@ -213,11 +214,11 @@ func (a *App) NotchView(n *NotchState) {
 			osAccent s.Color
 			font     string
 		}{
-			mode:     a.sig.theme.Get(),
-			themes:   a.sig.revThemes.Get(),
-			draft:    a.sig.revThemeDraft.Get(),
+			mode:     a.Theme().Get(),
+			themes:   a.RevThemes().Get(),
+			draft:    a.RevThemeDraft().Get(),
 			osAccent: c.Preferences().Accent,
-			font:     a.effectiveUIFont(),
+			font:     a.EffectiveUIFont(),
 		}
 	}, func(_, _ struct {
 		mode     string
@@ -226,31 +227,31 @@ func (a *App) NotchView(n *NotchState) {
 		osAccent s.Color
 		font     string
 	}) {
-		a.syncTheme(c)
+		a.SyncTheme(c)
 	})
-	a.registerDarkMemo(c)
+	a.RegisterDarkMemo(c)
 
 	ui.DynamicOn(c.Locale, func(string) {
-		a.syncTextsLocale()
+		a.SyncTextsLocale()
 		a.notchContent(n)
 	})
 }
 
-func (a *App) notchContent(n *NotchState) {
+func (a View) notchContent(n *NotchState) {
 	c := ui.Current()
-	p := a.Player
+	p := a.Player()
 	c.Root().Style(s.Background(s.Transparent))
 
 	// Match Ringo's Dynamic Island spring feel for organic expand/retract motion.
 	spring := ui.Animation{Spring: ui.SpringOptions{Duration: 520 * time.Millisecond, Bounce: 0.22}}
-	if !a.PageMotion || a.NoMotion {
+	if !a.PageMotion() || a.NoMotion() {
 		spring = ui.Animation{}
 	} else {
-		spring = a.tune.slowed(spring)
+		spring = a.Slowed(spring)
 	}
 
 	hasTrack := func() bool {
-		return p != nil && p.active()
+		return p != nil && p.Active()
 	}
 	wAnim := ui.AnimateTo(func() float32 {
 		_ = n.rev.Get()
@@ -318,7 +319,7 @@ func (a *App) notchContent(n *NotchState) {
 			s.Left(func() float32 { return size.Get().Width/2 - max(0, wAnim.Get())/2 }),
 			s.Width(func() float32 { return max(0, wAnim.Get()) }),
 			s.Height(func() float32 { return max(0, hAnim.Get()) }),
-			s.Overflow(s.Clip), s.TextColor(deckWhite),
+			s.Overflow(s.Clip), s.TextColor(DeckWhite),
 			s.Dynamic(func() s.Attr {
 				open := max(0, openAnim.Get())
 				hello := max(0, helloAnim.Get())
@@ -328,7 +329,7 @@ func (a *App) notchContent(n *NotchState) {
 		)
 		body.Children(func() {
 			curID := func() string {
-				if p == nil || !p.active() {
+				if p == nil || !p.Active() {
 					return ""
 				}
 				if id := p.Current().ID; id != "" {
@@ -351,30 +352,30 @@ func (a *App) notchContent(n *NotchState) {
 	})
 }
 
-func (a *App) notchCover(size, radius float32) {
-	p := a.Player
+func (a View) notchCover(size, radius float32) {
+	p := a.Player()
 	widgets.ShowCover(func() widgets.Cover {
 		tr := p.Current()
 		var preview ui.ImageSource
-		if a.Art != nil {
-			preview = a.Art.Preview(tr.Cover)
+		if a.Art() != nil {
+			preview = a.Art().Preview(tr.Cover)
 		}
 		return widgets.Cover{
 			ArtTemplate: tr.Cover,
 			ArtPx:       max(96, int(size*2)),
 			Image:       preview,
-			HoldArt:     a.holdArt,
-			ArtKey:      artKey,
-			Placeholder: deckWhite.Alpha(0.10),
+			HoldArt:     a.HoldArt,
+			ArtKey:      a.ArtKey,
+			Placeholder: DeckWhite.Alpha(0.10),
 			Size:        size,
 			Radius:      radius,
 			Color:       1,
-			Border:      deckWhite.Alpha(0.12),
+			Border:      DeckWhite.Alpha(0.12),
 		}
 	})
 }
 
-func (a *App) notchCompact(n *NotchState, activityAnim, openAnim *ui.Animated) {
+func (a View) notchCompact(n *NotchState, activityAnim, openAnim *ui.Animated) {
 	shown := func() float32 { return min(1, max(0, activityAnim.Get()*(1-openAnim.Get()))) }
 	ui.Show(func() bool { return shown() >= 0.02 }, func() {
 		side := max(12, n.H0-12)
@@ -391,12 +392,12 @@ func (a *App) notchCompact(n *NotchState, activityAnim, openAnim *ui.Animated) {
 	})
 }
 
-func (a *App) notchLevels(n *NotchState, w, h float32, count int, fps float32) {
-	p := a.Player
+func (a View) notchLevels(n *NotchState, w, h float32, count int, fps float32) {
+	p := a.Player()
 	box := ui.Box().Style(s.Width(w), s.Height(h), s.NoShrink(true)).Draw(func(paint *ui.Painter, r ui.Rect) {
 		var tr listening.Track
 		if p != nil {
-			tr = p.current.Peek()
+			tr = p.CurrentSignal.Peek()
 		}
 		barColor := notchBarColor(tr)
 		var lv [playerstate.SpectrumBands]float32
@@ -411,13 +412,13 @@ func (a *App) notchLevels(n *NotchState, w, h float32, count int, fps float32) {
 		n.bars.step(paint.Now(), lv, live)
 		drawNotchBars(paint, r, &n.bars, count, barColor, 2.5)
 		visible := n.WindowVisible == nil || n.WindowVisible()
-		if (live || n.bars.group(0, playerstate.SpectrumBands) > 0.01) && visible && !a.NoMotion {
+		if (live || n.bars.group(0, playerstate.SpectrumBands) > 0.01) && visible && !a.NoMotion() {
 			paint.AnimationFrameRate(fps)
 		}
 	})
 	ui.Effect(func() {
 		if p != nil {
-			_ = p.status.Get()
+			_ = p.Status.Get()
 			_ = p.Playing()
 			_ = p.Current()
 		}
@@ -426,18 +427,18 @@ func (a *App) notchLevels(n *NotchState, w, h float32, count int, fps float32) {
 	})
 }
 
-func (a *App) notchExpanded(n *NotchState, openAnim, wAnim *ui.Animated) {
-	p := a.Player
+func (a View) notchExpanded(n *NotchState, openAnim, wAnim *ui.Animated) {
+	p := a.Player()
 	openMain := func(expand bool) {
 		if n.OnOpenMain != nil {
 			n.OnOpenMain(expand)
 			return
 		}
 		if expand && p != nil {
-			p.expanded.Set(true)
+			p.Expanded.Set(true)
 		}
-		if a.Act != nil {
-			a.Act.ShowWindow()
+		if a.Actions() != nil {
+			a.Actions().ShowWindow()
 		}
 	}
 	col := ui.Column().Key("notch-expanded").Style(
@@ -455,14 +456,14 @@ func (a *App) notchExpanded(n *NotchState, openAnim, wAnim *ui.Animated) {
 				s.Width(60), s.Height(60), s.Radius(10), s.NoShrink(true),
 				s.Cursor(s.CursorPointer),
 				s.Hover(s.Scale(1.04)), s.Pressed(s.Scale(0.98)),
-				ui.Animate(deckTouch),
+				ui.Animate(DeckTouch),
 			).FocusRing(false).OnClick(func() { openMain(true) })
 			cov.Children(func() {
 				a.notchCover(60, 10)
 			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 				ui.Text(func() string { return p.Current().Title }).Style(
-					s.FontSize(14.5), s.FontWeight(700), s.TextColor(deckWhite),
+					s.FontSize(14.5), s.FontWeight(700), s.TextColor(DeckWhite),
 					s.SingleLine(true), s.Ellipsis("…"),
 				)
 				a.notchSubtitle(openMain)
@@ -479,12 +480,12 @@ func (a *App) notchExpanded(n *NotchState, openAnim, wAnim *ui.Animated) {
 	})
 }
 
-func (a *App) notchSubtitle(openMain func(expand bool)) {
-	p := a.Player
-	resolved := a.resolveTrackCredits(p.Current)
-	bylineMemo := ui.NewMemoFunc(func() artistByline {
-		return trackArtistByline(resolved())
-	}, artistByline.Equal)
+func (a View) notchSubtitle(openMain func(expand bool)) {
+	p := a.Player()
+	resolved := a.ResolveTrackCredits(p.Current)
+	bylineMemo := ui.NewMemoFunc(func() uikit.ArtistByline {
+		return uikit.TrackArtistByline(resolved())
+	}, uikit.ArtistByline.Equal)
 	type notchSubMode uint8
 	const (
 		notchSubArtist notchSubMode = iota
@@ -493,7 +494,7 @@ func (a *App) notchSubtitle(openMain func(expand bool)) {
 		notchSubLoading
 	)
 	ui.DynamicOn(func() notchSubMode {
-		st := p.status.Get()
+		st := p.Status.Get()
 		switch {
 		case p.failed():
 			return notchSubFailed
@@ -510,19 +511,19 @@ func (a *App) notchSubtitle(openMain func(expand bool)) {
 		case notchSubFailed:
 			ui.Text(p.artistOrError).Style(textStyle, s.TextColor(s.Hex("#ffe2d9")))
 		case notchSubSlow:
-			ui.Text(locales.PlayerSlowConnection()).Style(textStyle, s.TextColor(DarkTokens.Warn))
+			ui.Text(locales.PlayerSlowConnection()).Style(textStyle, s.TextColor(uitheme.DarkTokens.Warn))
 		case notchSubLoading:
-			ui.Text(locales.PlayerNotchBuffering()).Style(textStyle, s.TextColor(deckMuted))
+			ui.Text(locales.PlayerNotchBuffering()).Style(textStyle, s.TextColor(DeckMuted))
 		default:
 			ui.Dynamic(func() {
 				b := bylineMemo.Get()
 				if b.Text == "" {
-					ui.Text(" ").Style(textStyle, s.TextColor(deckMuted))
+					ui.Text(" ").Style(textStyle, s.TextColor(DeckMuted))
 					return
 				}
-				a.playerArtistLinks("notch-artist", b, textStyle, s.Of(s.MinWidth(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start)), false, nil, func(cr client.ArtistCredit) {
-					p.expanded.Set(false)
-					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.Storefront)
+				a.PlayerArtistLinks("notch-artist", b, textStyle, s.Of(s.MinWidth(0), s.MaxWidth(s.Fill), s.AlignSelf(s.Start)), false, nil, func(cr client.ArtistCredit) {
+					p.Expanded.Set(false)
+					a.OpenArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, b.Storefront)
 					openMain(false)
 				}, nil)
 			})
@@ -530,29 +531,29 @@ func (a *App) notchSubtitle(openMain func(expand bool)) {
 	})
 }
 
-func (a *App) notchTransport() {
-	p := a.Player
+func (a View) notchTransport() {
+	p := a.Player()
 	ui.Row().Key("notch-transport").Style(
 		s.Width(s.Fill), s.Height(42), s.Align(s.Center), s.Justify(s.Center), s.Gap(20),
 	).Children(func() {
 		p.shuffleKeySized("notch-shuffle", 32, 16)
-		p.skipKey("notch-previous", locales.PlayerPrevious(), 36, 20, deckWhite, -1, p.Previous)
+		p.skipKey("notch-previous", locales.PlayerPrevious(), 36, 20, DeckWhite, -1, p.Previous)
 		label := func() string {
 			if p.Playing() {
 				return locales.PlayerPause()
 			}
 			return locales.PlayerPlay()
 		}
-		toggle := transportKey("notch-toggle", 42, p.toggle).Label(label).FocusRing(false)
+		toggle := transportKey("notch-toggle", 42, p.Toggle).Label(label).FocusRing(false)
 		toggle.Children(func() {
-			p.transportIcon(25, deckWhite)
+			p.transportIcon(25, DeckWhite)
 		})
-		p.skipKey("notch-next", locales.PlayerNext(), 36, 20, deckWhite, 1, func() { p.Send("next", 0) })
+		p.skipKey("notch-next", locales.PlayerNext(), 36, 20, DeckWhite, 1, func() { p.Send("next", 0) })
 		p.repeatKeySized("notch-repeat", 32, 16)
 	})
 }
 
-func (a *App) notchHello(n *NotchState, helloAnim, openAnim, wAnim *ui.Animated) {
+func (a View) notchHello(n *NotchState, helloAnim, openAnim, wAnim *ui.Animated) {
 	shown := func() float32 { return min(1, max(0, helloAnim.Get()*(1-openAnim.Get()))) }
 	ui.Show(func() bool { return shown() >= 0.02 }, func() {
 		ui.Row().Key("notch-hello").Style(
@@ -568,8 +569,8 @@ func (a *App) notchHello(n *NotchState, helloAnim, openAnim, wAnim *ui.Animated)
 				title, hint = locales.PlayerNotchGreetTopTitle(), locales.PlayerNotchGreetTopHint()
 			}
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(700), s.TextColor(deckWhite), s.SingleLine(true), s.Ellipsis("…"))
-				ui.Text(hint).Style(s.FontSize(11.5), s.TextColor(deckMuted), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(700), s.TextColor(DeckWhite), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Text(hint).Style(s.FontSize(11.5), s.TextColor(DeckMuted), s.SingleLine(true), s.Ellipsis("…"))
 			})
 			b := notchPillButton("notch-keep", locales.PlayerNotchTurnOn(), locales.PlayerNotchTurnOnLabel(), func() {
 				if n.OnKeep != nil {
@@ -581,7 +582,7 @@ func (a *App) notchHello(n *NotchState, helloAnim, openAnim, wAnim *ui.Animated)
 	})
 }
 
-func (a *App) notchIdle(n *NotchState, openAnim, wAnim *ui.Animated) {
+func (a View) notchIdle(n *NotchState, openAnim, wAnim *ui.Animated) {
 	ui.Show(func() bool { return openAnim.Get() >= 0.02 }, func() {
 		ui.Row().Key("notch-idle").Style(
 			s.Position(s.Absolute),
@@ -594,17 +595,17 @@ func (a *App) notchIdle(n *NotchState, openAnim, wAnim *ui.Animated) {
 				s.Width(36), s.Height(36), s.Radius(10), s.NoShrink(true),
 				deckGlass, s.Align(s.Center), s.Justify(s.Center),
 			).Children(func() {
-				ui.Icon(icHeadset).Style(s.FontSize(18), s.TextColor(deckWhite))
+				ui.Icon(uitheme.IcHeadset).Style(s.FontSize(18), s.TextColor(DeckWhite))
 			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text("AMDL").Style(s.FontSize(14), s.FontWeight(700), s.TextColor(deckWhite), s.SingleLine(true))
-				ui.Text(locales.PlayerNotchNotPlaying()).Style(s.FontSize(12), s.TextColor(deckMuted), s.SingleLine(true))
+				ui.Text("AMDL").Style(s.FontSize(14), s.FontWeight(700), s.TextColor(DeckWhite), s.SingleLine(true))
+				ui.Text(locales.PlayerNotchNotPlaying()).Style(s.FontSize(12), s.TextColor(DeckMuted), s.SingleLine(true))
 			})
 			notchPillButton("notch-open", locales.PlayerNotchOpen(), locales.ActionOpenAMDL(), func() {
 				if n.OnOpenMain != nil {
 					n.OnOpenMain(false)
-				} else if a.Act != nil {
-					a.Act.ShowWindow()
+				} else if a.Actions() != nil {
+					a.Actions().ShowWindow()
 				}
 			})
 		})
@@ -615,14 +616,14 @@ func (a *App) notchIdle(n *NotchState, openAnim, wAnim *ui.Animated) {
 // notch surface (matching AMDL's dark-mode Pill / PillInk tokens).
 func notchPillButton(key, text, label string, click func()) ui.Element {
 	b := ui.ButtonBase().Key(key).Label(label).FocusRing(false).Style(
-		s.Height(28), s.Padding(0, 14), s.Radius(radiusFull), s.NoShrink(true),
+		s.Height(28), s.Padding(0, 14), s.Radius(uitheme.RadiusFull), s.NoShrink(true),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(DarkTokens.Pill),
+		s.Background(uitheme.DarkTokens.Pill),
 		s.Hover(s.Opacity(0.92)), s.Pressed(s.Opacity(0.80)),
-		ui.Animate(deckTouch),
+		ui.Animate(DeckTouch),
 	).OnClick(click)
 	b.Children(func() {
-		ui.Text(text).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(DarkTokens.PillInk), s.SingleLine(true))
+		ui.Text(text).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(uitheme.DarkTokens.PillInk), s.SingleLine(true))
 	})
 	return b
 }

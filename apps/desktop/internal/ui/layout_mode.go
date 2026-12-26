@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -207,7 +208,7 @@ func (a *App) mobileTabBarShown() bool {
 // mobilePlayerVisible reports whether the floating bottom mini-player pill is
 // rendered above the phone tab bar.
 func (a *App) mobilePlayerVisible() bool {
-	return a.mobileTabBarShown() && a.Player != nil && a.Player.active()
+	return a.mobileTabBarShown() && a.Player != nil && a.Player.Active()
 }
 
 // pageBottomInset returns the extra bottom clearance needed inside page scroll
@@ -232,8 +233,8 @@ func (a *App) pageBottomInset() float32 {
 func (a *App) overlayBottomInset() float32 {
 	base := a.effectiveSafeArea().Bottom
 	if a.playerExpanded() {
-		if a.Player.pane.Get() == spatialPane && !a.Player.Current().IsVideo {
-			if narrowPlayer(a.uiCtx().Size().Get()) {
+		if a.Player.Pane.Get() == spatialPane && !a.Player.Current().IsVideo {
+			if playerui.NarrowPlayer(a.uiCtx().Size().Get()) {
 				base += portraitSpatialInset
 			}
 			if a.isSpatialEC3Active() {

@@ -837,7 +837,7 @@ func (a *App) queueDragGhost() {
 					}
 				})
 				ui.Row().Children(func() {
-					monoFn(func() string {
+					uikit.MonoFn(func() string {
 						_ = a.jobRev(d.item)
 						_ = a.sig.revJobStatus.Get()
 						_ = a.sig.revQueueDrag.Get()

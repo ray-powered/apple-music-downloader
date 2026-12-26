@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 )
 
@@ -39,15 +40,15 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 
 	const w, h = 540, 150
 	tt := ui.NewTester(func() {
-		if face.layout == nil {
-			face = shapeLyric(line, 34, 480)
+		if face.Layout == nil {
+			face = playerui.ShapeLyric(line, 34, 480)
 		}
 		box := ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			m := lyricMix{translation: transSig.Peek()}
+			m := lyricMix{Translation: transSig.Peek()}
 			// Simulate live animated row container height during 300ms translation expand.
-			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.height(m)}
-			paintDepth(rb, p, textRect, face, m, sigmaSig.Peek(), opSig.Peek())
+			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.Height(m)}
+			playerui.PaintDepth(rb, p, textRect, face, m, sigmaSig.Peek(), opSig.Peek())
 		})
 		ui.Effect(func() {
 			_ = sigmaSig.Get()
@@ -122,7 +123,7 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		}
 		return sum
 	}
-	extraTop := int(24 + face.layout.Height + face.font*.08)
+	extraTop := int(24 + face.Layout.Height + face.Font*.08)
 	for _, weight := range []float32{0.15, 0.35, 0.50} {
 		transSig.Set(weight)
 		tt.Frame()
@@ -166,11 +167,11 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		skipHeadlessPixelProbe(t)
 		haloTT := ui.NewTester(func() {
 			ui.Box().Style(s.Width(w), s.Height(h), s.Background(s.Hex("#000000"))).Children(func() {
-				row := ui.Box().Style(s.Position(s.Absolute), s.Left(30), s.Top(24), s.Width(480), s.Height(face.layout.Height))
-				row.Blur(float64(face.font * .18))
+				row := ui.Box().Style(s.Position(s.Absolute), s.Left(30), s.Top(24), s.Width(480), s.Height(face.Layout.Height))
+				row.Blur(float64(face.Font * .18))
 				row.Children(func() {
 					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
-						face.paint(p, r, 750*time.Millisecond, 1, 1, true)
+						face.Paint(p, r, 750*time.Millisecond, 1, 1, true)
 					})
 				})
 			})
@@ -185,7 +186,7 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		// Far ahead of the 750ms frontier (well into "lights up the stage" starting
 		// at 1100ms), zero unsung-text bloom may appear.
 		var unsungLit int
-		unsungStartX := int(30 + face.spans[2].box.X + 40)
+		unsungStartX := int(30 + face.Spans[2].Box.X + 40)
 		if unsungStartX < 0 || unsungStartX >= w {
 			t.Fatalf("empty unsung region at x=%d, width=%d", unsungStartX, w)
 		}
@@ -208,8 +209,8 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 	cpuTT := ui.NewTester(func() {
 		ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.layout.Height}
-			paintDepth(cpuRB, p, textRect, face, lyricMix{}, 2.5, 0.7)
+			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.Layout.Height}
+			playerui.PaintDepth(cpuRB, p, textRect, face, lyricMix{}, 2.5, 0.7)
 		})
 	}, w, h)
 	defer cpuTT.Close()
@@ -241,13 +242,13 @@ func TestLyricHoverTransitionHasNoBrightnessDipOrSnap(t *testing.T) {
 
 	const w, h = 560, 110
 	tt := ui.NewTester(func() {
-		if face.layout == nil {
-			face = shapeLyric(line, 36, 500)
+		if face.Layout == nil {
+			face = playerui.ShapeLyric(line, 36, 500)
 		}
 		box := ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			textRect := ui.Rect{X: 30, Y: 28, W: 500, H: face.layout.Height}
-			paintDepth(rb, p, textRect, face, lyricMix{}, sigmaSig.Peek(), 1.0)
+			textRect := ui.Rect{X: 30, Y: 28, W: 500, H: face.Layout.Height}
+			playerui.PaintDepth(rb, p, textRect, face, lyricMix{}, sigmaSig.Peek(), 1.0)
 		})
 		ui.Effect(func() {
 			_ = sigmaSig.Get()

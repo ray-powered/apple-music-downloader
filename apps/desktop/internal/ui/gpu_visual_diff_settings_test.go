@@ -115,7 +115,7 @@ func checkGPUDiffSettingsArrival(a *App, tt *ui.Tester, pg settingsPage) gpuDiff
 		}
 	}
 	add(a.Screen != ScreenSettings, "OTHER_SCREEN")
-	add(a.Player != nil && a.Player.expanded.Peek(), "PLAYER_OVERLAY")
+	add(a.Player != nil && a.Player.Expanded.Peek(), "PLAYER_OVERLAY")
 	add(hasMod, "MODAL")
 	add(!a.showSettingsPage(pg), "UNSUPPORTED")
 	add(!mounted, "UNMOUNTED")
@@ -287,7 +287,7 @@ func TestGPUDiffSettingsArrivalAndIsolation(t *testing.T) {
 			revert()
 			gpuDiffSettle(tt, 5)
 		}
-		checkBad("PLAYER_OVERLAY", func() { a.Player.expanded.Set(true) }, func() { a.Player.expanded.Set(false) })
+		checkBad("PLAYER_OVERLAY", func() { a.Player.Expanded.Set(true) }, func() { a.Player.Expanded.Set(false) })
 		checkBad("SCROLL", func() { tt.SetReduceMotion(false); a.scrollState("settings").ScrollTo(0, 0, settingsGlide) }, func() { tt.SetReduceMotion(true); a.GoSettings("account") })
 		checkBad("OTHER_SCREEN", func() { a.Go(ScreenHome) }, func() { a.GoSettings("account") })
 		for _, n := range tt.AccessAll() {

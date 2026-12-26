@@ -423,7 +423,7 @@ func (a *App) wallpaperCanvasContrast(th *themes.Theme, dark bool, osAccent styl
 // stays anchored to what is playing; when nothing is playing, it falls back
 // cleanly to the focused screen context and then to active/recent download jobs.
 func (a *App) currentWallpaperCoverTpl() string {
-	if p := a.Player; p != nil && p.active() {
+	if p := a.Player; p != nil && p.Active() {
 		if cur := p.Current(); cur.Cover != "" {
 			return cur.Cover
 		}

@@ -21,17 +21,12 @@ import (
 	"amdl/internal/format"
 )
 
-// monoFn is mono for reactive text closures.
-func monoFn(fn func() string, size float32) ui.Element {
-	return ui.Text(fn).Style(uikit.MonoStyle(size))
-}
-
 // metaTextFn is metaText for reactive text closures.
 func metaTextFn(fn func() string, size float32) ui.Element {
 	if isCJK() {
 		return ui.Text(fn).Style(uikit.MetaCJKStyle(size))
 	}
-	return monoFn(fn, size)
+	return uikit.MonoFn(fn, size)
 }
 
 // displayFn is display for reactive text closures.
@@ -555,17 +550,6 @@ func jobQuality(j *store.Job) string {
 		}
 	}
 	return ""
-}
-
-// isHiRes gives a quality the gold tag: the design gilds every 24-bit lossless,
-// 24/48 included.
-func isHiRes(q string) bool {
-	return strings.HasPrefix(q, "ALAC 24/") || strings.HasPrefix(q, "FLAC 24/")
-}
-
-// Share both the full label and the queue's gold treatment with Now Playing.
-func qualitySpec(codec string, depth, rate, bitrate int) (string, bool) {
-	return format.LongQuality(codec, depth, rate, bitrate), isHiRes(format.Quality(codec, depth, rate, bitrate))
 }
 
 // The window heights, in DIPs, below which the queue's top gives up room
@@ -2013,7 +1997,7 @@ func (a *App) pausedHeader() {
 		})
 		badge, ink := uikit.TagBox(0, adaptiveInk.Muted)
 		badge.Key("paused-count-badge").Children(func() {
-			monoFn(func() string {
+			uikit.MonoFn(func() string {
 				return fmt.Sprint(countMemo.Get())
 			}, 11).Style(style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink))
 		})
@@ -2238,7 +2222,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 					return notePair{text: note, col: col}
 				})
 				ui.Row().Children(func() {
-					monoFn(countText.Get, 11).Style(style.TextColor(adaptiveInk.Muted))
+					uikit.MonoFn(countText.Get, 11).Style(style.TextColor(adaptiveInk.Muted))
 					ui.Spacer()
 					metaTextFn(func() string {
 						return noteMemo.Get().text

@@ -60,6 +60,9 @@ const trackLead = uikit.TrackLead
 const trackLength = uikit.TrackLength
 const trackNamesHeight = uikit.TrackNamesHeight
 const discRevealDuration = uikit.DiscRevealDuration
+
+type albumFacts = uikit.AlbumFacts
+
 const tabletOverlayBreakpoint = uikit.TabletOverlayBreakpoint
 const mobileTabBarHeight = uikit.MobileTabBarHeight
 const mobileTabBarBottom = uikit.MobileTabBarBottom
@@ -113,6 +116,7 @@ type pendingChange = uikit.PendingChange
 const revealInDuration = uikit.RevealInDuration
 const revealOutDuration = uikit.RevealOutDuration
 
+type titleClearance = uikit.TitleClearance
 type pillKind = uikit.PillKind
 
 const pillRun = uikit.PillRun
@@ -129,8 +133,9 @@ const buttonGhost = uikit.ButtonGhost
 const buttonOnArt = uikit.ButtonOnArt
 
 func button(kind buttonKind, text string, ic *ui.SVG) ui.Element { return uikit.Button(kind, text, ic) }
+func bumpSignal(sig *ui.Signal[uint64])                          { uikit.BumpSignal(sig) }
 
-const switchWidth = uikit.SwitchWidth
+const toggleSize = uikit.ToggleSize
 const nowHeight = uikit.NowHeight
 const nowGap = uikit.NowGap
 const settingsChildInset = uikit.SettingsChildInset
@@ -142,6 +147,9 @@ type settingsChoice = uikit.SettingsChoice
 type settingsRichChoice = uikit.SettingsRichChoice
 
 const settingsMenuInset = uikit.SettingsMenuInset
+
+type editableComboSpec = uikit.EditableComboSpec
+
 const switchSlideDuration = uikit.SwitchSlideDuration
 const switchSlideCaptureWindow = uikit.SwitchSlideCaptureWindow
 const stageSwitchCaptureWindow = uikit.StageSwitchCaptureWindow
@@ -156,6 +164,7 @@ const stageEnterLeft = uikit.StageEnterLeft
 
 type switchSlide = uikit.SwitchSlide
 
+const statusDelay = uikit.StatusDelay
 const mobileSettingsPadX = uikit.MobileSettingsPadX
 
 func fieldBox(key string, value *ui.Signal[string], placeholder string, monoFace bool) (box ui.Element, in *ui.TextInputElement) {

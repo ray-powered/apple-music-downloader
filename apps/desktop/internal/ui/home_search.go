@@ -1968,7 +1968,7 @@ func (a *App) computeRovingHitKey() string {
 // hitAnnouncement formats a concise localized screen-reader announcement for a
 // keyboard-navigated search result card.
 func (a *App) hitAnnouncement(h client.SearchHit) string {
-	name := hitName(h)
+	name := uikit.HitName(h)
 	if name == "" {
 		name = h.Name
 	}

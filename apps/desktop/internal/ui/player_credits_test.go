@@ -67,7 +67,7 @@ func TestNowPlayingCreditsOpenExactCatalogPagesInSongStorefront(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if p.expanded.Peek() || !p.Playing() || p.State.Peek().Position != 12*time.Second {
+		if p.Expanded.Peek() || !p.Playing() || p.State.Peek().Position != 12*time.Second {
 			t.Fatalf("link interrupted playback: %+v", p.State.Peek())
 		}
 	}
@@ -104,7 +104,7 @@ func TestNowPlayingRejectsLateSongCredits(t *testing.T) {
 			return track
 		}
 		p.Begin([]listening.Track{{ID: "101", Title: "First", Album: "No ID", Storefront: "jp"}, {ID: "102", Title: "Second", Album: "New", Artist: "New artist", ArtistID: "200", AlbumID: "333", Storefront: "us"}}, listening.Start{})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 		tt := stillTester(a.View, 1100, 720)
 		defer tt.Close()
 		tt.Frame()
@@ -278,7 +278,7 @@ func TestNowPlayingSplitsMultipleCreditedArtists(t *testing.T) {
 	}
 	p.Begin([]listening.Track{track}, listening.Start{})
 	p.Update(listening.Status{ID: track.ID, Playing: true, Position: 5 * time.Second})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -303,19 +303,19 @@ func TestNowPlayingSplitsMultipleCreditedArtists(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if p.expanded.Peek() || !p.Playing() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "11" {
-		t.Fatalf("first artist link failed: screen=%v artist=%s expanded=%v playing=%v", a.Screen, a.Store.Search.Artist.ID, p.expanded.Peek(), p.Playing())
+	if p.Expanded.Peek() || !p.Playing() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "11" {
+		t.Fatalf("first artist link failed: screen=%v artist=%s expanded=%v playing=%v", a.Screen, a.Store.Search.Artist.ID, p.Expanded.Peek(), p.Playing())
 	}
 	run(func() bool { return a.Store.Search.Artist.Status == store.SearchReady })
 
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	waitForSplit()
 	if err := tt.Click("C"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if p.expanded.Peek() || !p.Playing() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "22" {
-		t.Fatalf("second artist link failed: screen=%v artist=%s expanded=%v playing=%v", a.Screen, a.Store.Search.Artist.ID, p.expanded.Peek(), p.Playing())
+	if p.Expanded.Peek() || !p.Playing() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "22" {
+		t.Fatalf("second artist link failed: screen=%v artist=%s expanded=%v playing=%v", a.Screen, a.Store.Search.Artist.ID, p.Expanded.Peek(), p.Playing())
 	}
 	run(func() bool { return a.Store.Search.Artist.Status == store.SearchReady })
 	if len(opened) != 2 || opened[0] != "11:jp" || opened[1] != "22:jp" {
@@ -342,7 +342,7 @@ func TestVideoDeckAndNotchSplitMultipleCreditedArtists(t *testing.T) {
 		}
 		p.Begin([]listening.Track{mv}, listening.Start{})
 		p.Update(listening.Status{ID: mv.ID, Playing: false, Duration: time.Minute})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 		tt := stillTester(a.View, 1280, 800)
 		defer tt.Close()
 		tt.Frame()
@@ -356,7 +356,7 @@ func TestVideoDeckAndNotchSplitMultipleCreditedArtists(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if p.expanded.Peek() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "22" {
+		if p.Expanded.Peek() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "22" {
 			t.Fatalf("video deck second artist opened %s (screen=%v)", a.Store.Search.Artist.ID, a.Screen)
 		}
 		run(func() bool { return a.Store.Search.Artist.Status == store.SearchReady })
@@ -454,7 +454,7 @@ func TestPlayerSingleCreditAliasPreservesDisplayTextAndOpensArtist(t *testing.T)
 	}
 	p.Begin([]listening.Track{track}, listening.Start{})
 	p.Update(listening.Status{ID: track.ID, Playing: true, Duration: time.Minute})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()

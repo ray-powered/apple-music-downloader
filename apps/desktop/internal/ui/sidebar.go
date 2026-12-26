@@ -162,22 +162,6 @@ func controlsBand(bar ui.TitleBar) float32 {
 	return 52
 }
 
-// toggleRight is where the sidebar button ends, from the window's left:
-// beside the traffic lights, or in from the edge where there are none.
-func toggleRight(bar ui.TitleBar) float32 {
-	return toggleLeft(bar) + toggleSize
-}
-
-func toggleLeft(bar ui.TitleBar) float32 {
-	if bar.Left > 0 {
-		return bar.Left + 4
-	}
-	return 12
-}
-
-// toggleSize is the sidebar button's side.
-const toggleSize = 28
-
 // sidebarToggle is the sidebar button. It floats over the window's top-left
 // corner beside the traffic lights, so it stays put while the sidebar
 // opens and closes under it, as the system apps' does.
@@ -219,7 +203,7 @@ func (a *App) sidebarToggle() {
 				style.Width(toggleSize), style.Height(toggleSize),
 				style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Center),
 				style.Position(style.Absolute),
-				style.Left(func() style.Length { return style.Px(toggleLeft(bar.Get())) }),
+				style.Left(func() style.Length { return style.Px(uikit.ToggleLeft(bar.Get())) }),
 				style.Top(func() style.Length { return style.Px((controlsBand(bar.Get()) - toggleSize) / 2) }),
 				style.Hover(style.Background(adaptiveInk.Track)),
 				style.Pressed(style.Background(adaptiveInk.TrackPressed)),

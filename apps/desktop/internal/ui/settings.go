@@ -185,11 +185,6 @@ func (f *settingsForm) ensureSignals() {
 	}
 }
 
-// statusDelay is how long a request runs before the screen says it is under
-// way: one that answers sooner shows its answer alone, with no flash of the
-// waiting state.
-const statusDelay = 250 * time.Millisecond
-
 // settingsWarmCap bounds how long a first entry into Settings waits on the
 // previous screen for the initial Server/Config snapshot before falling through
 // to Settings' isomorphic skeleton. Local and LAN/Wasm backends typically

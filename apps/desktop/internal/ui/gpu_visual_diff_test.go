@@ -1068,7 +1068,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 	// 14. Fullscreen Player: default, closed-pane, queue-pane, slider drags, mute click, 390->1280 & pane roundtrips
 	if sess.wantSuite("desktop", []string{"player", "actions", "drag"}, "player-deck-1280", "player-deck-seek-drag-1280", "player-deck-volume-drag-1280", "player-deck-queue-open-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, false, false)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -1125,7 +1125,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 	// Clean fresh closed-pane desktop peer (no prior drag mutations!)
 	if sess.wantSuite("desktop", []string{"player"}, "player-deck-closed-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, false, false)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -1151,7 +1151,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 	// 15. Fullscreen Player mounted at 390 then widened to 1280 (self-parity vs player-deck-1280)
 	if sess.wantSuite("desktop", []string{"player", "roundtrip"}, "roundtrip-player-deck-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, false, false)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 390, 844)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 5)
@@ -1170,7 +1170,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 	// 16. Fullscreen Player pane state after closing queue on 390 and widening (self-parity vs player-deck-closed-1280!)
 	if sess.wantSuite("desktop", []string{"player", "roundtrip"}, "roundtrip-player-panes-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, false, false)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 5)
@@ -1202,7 +1202,7 @@ func runGPUDiffAllSuites(sess *gpuDiffSession, theme string) {
 	// 17. Dolby Atmos 16-ch Spatial Stage + Toast + Orbit/FP toggle + Mute All/Restore + 3D Drag + Tuning popover
 	if sess.wantSuite("desktop", []string{"player", "spatial", "actions", "tabs", "drag"}, "player-spatial-16ch-toast-1280", "player-spatial-mute-all-1280", "player-spatial-1280", "player-spatial-drag-orbit-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, true, true)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 5)

@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"runtime"
 	"sync"
 
 	"github.com/egoist/mygo/ui"
@@ -24,6 +25,28 @@ func windowApp(c *ui.Context) Window {
 	v, _ := appsByContext.Load(c)
 	a, _ := v.(Window)
 	return a
+}
+
+// CaptionGap is the room kept between the title bar's buttons and the window
+// buttons at its right. Windows' caption buttons are 46 wide and take
+// the hover over their whole box, so a button 8 from them is a slip away
+// from Close; the other systems' controls are small and round.
+var CaptionGap = captionGapFor(runtime.GOOS)
+
+func captionGapFor(goos string) float32 {
+	if goos == "windows" {
+		return 16
+	}
+	return 8
+}
+
+// TitleClearance tracks the active album title bar's leading (Back) and
+// trailing (actions) widths so the centered title-bar mini player can stay
+// fixed at window center whenever space permits and yield cleanly only when
+// narrow windows would otherwise collide with the buttons.
+type TitleClearance struct {
+	LeftOwner, RightOwner ui.Element
+	LeftW, RightW         *ui.Signal[float32]
 }
 
 // Window supplies window-specific behavior to shared controls.

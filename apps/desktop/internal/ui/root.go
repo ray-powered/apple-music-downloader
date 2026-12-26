@@ -284,8 +284,8 @@ func (a *App) View() {
 		return max(0, winSize.Get().Width-sideWidth())
 	}
 	titleClear := &titleClearance{
-		leftW:  ui.NewSignal(float32(0)),
-		rightW: ui.NewSignal(float32(0)),
+		LeftW:  ui.NewSignal(float32(0)),
+		RightW: ui.NewSignal(float32(0)),
 	}
 
 	root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -483,28 +483,6 @@ func (a *App) shortcuts() {
 	})
 }
 
-// captionGap is the room kept between the title bar's buttons and the window
-// buttons at its right. Windows' caption buttons are 46 wide and take
-// the hover over their whole box, so a button 8 from them is a slip away
-// from Close; the other systems' controls are small and round.
-var captionGap = captionGapFor(runtime.GOOS)
-
-func captionGapFor(goos string) float32 {
-	if goos == "windows" {
-		return 16
-	}
-	return 8
-}
-
-// titleClearance tracks the active album title bar's leading (Back) and
-// trailing (actions) widths so the centered title-bar mini player can stay
-// fixed at window center whenever space permits and yield cleanly only when
-// narrow windows would otherwise collide with the buttons.
-type titleClearance struct {
-	leftOwner, rightOwner ui.Element
-	leftW, rightW         *ui.Signal[float32]
-}
-
 // titleBar is the content's top strip, which drags the window, clear of
 // the window controls; with the sidebar closed it keeps the traffic lights
 // and the sidebar button (sidebarToggle) on the content's own ground, and
@@ -535,14 +513,14 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 				if a.isStandaloneVideoScreen() {
 					minPad = a.videoDetailPadX()
 				}
-				return max(minPad, toggleRight(bar.Get())+10-sideWidth())
+				return max(minPad, uikit.ToggleRight(bar.Get())+10-sideWidth())
 			}),
 			s.PaddingEnd(func() float32 {
 				if a.isPhone() {
 					return 12
 				}
 				if r := bar.Get().Right; r > 0 {
-					return r + captionGap
+					return r + uikit.CaptionGap
 				}
 				if a.isStandaloneVideoScreen() {
 					return a.videoDetailPadX()
@@ -556,17 +534,17 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 			ui.Show(album, func() {
 				backWrap := ui.Row().Style(s.Align(s.Center), s.MinWidth(0), s.Shrink(1))
 				if tc != nil {
-					tc.leftOwner = backWrap
+					tc.LeftOwner = backWrap
 					backSize := backWrap.Size()
 					ui.Watch(backSize.Get, func(sz, _ ui.Size) {
-						if tc.leftOwner == backWrap {
-							tc.leftW.Set(sz.Width)
+						if tc.LeftOwner == backWrap {
+							tc.LeftW.Set(sz.Width)
 						}
 					})
 					ui.OnCleanup(func() {
-						if tc.leftOwner == backWrap {
-							tc.leftOwner = ui.Element{}
-							tc.leftW.Set(0)
+						if tc.LeftOwner == backWrap {
+							tc.LeftOwner = ui.Element{}
+							tc.LeftW.Set(0)
 						}
 					})
 				}
@@ -635,17 +613,17 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 			ui.Show(album, func() {
 				acts := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true))
 				if tc != nil {
-					tc.rightOwner = acts
+					tc.RightOwner = acts
 					actsSize := acts.Size()
 					ui.Watch(actsSize.Get, func(sz, _ ui.Size) {
-						if tc.rightOwner == acts {
-							tc.rightW.Set(sz.Width)
+						if tc.RightOwner == acts {
+							tc.RightW.Set(sz.Width)
 						}
 					})
 					ui.OnCleanup(func() {
-						if tc.rightOwner == acts {
-							tc.rightOwner = ui.Element{}
-							tc.rightW.Set(0)
+						if tc.RightOwner == acts {
+							tc.RightOwner = ui.Element{}
+							tc.RightW.Set(0)
 						}
 					})
 				}

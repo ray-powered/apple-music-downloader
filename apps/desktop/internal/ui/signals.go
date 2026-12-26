@@ -737,10 +737,6 @@ func (a *App) syncAppFields() {
 	a.syncSearchSel()
 }
 
-func bumpSignal(sig *ui.Signal[uint64]) {
-	sig.Set(sig.Peek() + 1)
-}
-
 func (a *App) flushStoreDelta(delta store.DirtyDelta) {
 	if delta.Empty() {
 		return

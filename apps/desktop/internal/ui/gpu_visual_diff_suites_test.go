@@ -473,7 +473,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 				{Slot: playerstate.SlotHigh, Codec: "aac", BitRate: 256000, SampleRate: 44100},
 			}, nil
 		}
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -896,7 +896,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 
 		// Mobile 390x844 Portrait Fullscreen Player (Now Playing | Lyrics | Queue | Spatial)
 		tt.Resize(390, 844)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		gpuDiffSettleWithArt(art, tt, 6)
 		sess.capture(tt, gpuDiffCaptureOpts{
 			ID: "mobile-player-portrait-390", Group: "mobile", Kind: "screen", Tags: []string{"mobile", "player"},
@@ -920,7 +920,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		}
 
 		// Mobile Settings Level 1 -> Level 2 drill-down + Safe Area / Soft Keyboard inset!
-		a.Player.expanded.Set(false)
+		a.Player.Expanded.Set(false)
 		a.GoSettings("status")
 		gpuDiffSettle(tt, 5)
 		sess.capture(tt, gpuDiffCaptureOpts{

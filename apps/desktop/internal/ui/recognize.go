@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -71,11 +72,11 @@ func (h *recognizePlayback) isPlaying(p *Playback) bool {
 	if p == nil {
 		return false
 	}
-	h.observe(p.current.Peek().ID, p.playing.Peek(), p.State.Peek().Failure != "")
-	if h.trackID != "" && h.trackID == p.current.Peek().ID && len(h.pending) > 0 {
+	h.observe(p.CurrentSignal.Peek().ID, p.PlayingSignal.Peek(), p.State.Peek().Failure != "")
+	if h.trackID != "" && h.trackID == p.CurrentSignal.Peek().ID && len(h.pending) > 0 {
 		return h.pending[len(h.pending)-1]
 	}
-	return p.playing.Peek()
+	return p.PlayingSignal.Peek()
 }
 
 func (h *recognizePlayback) enqueue(p *Playback, trackID string, wantPlaying bool) {
@@ -89,7 +90,7 @@ func (h *recognizePlayback) enqueue(p *Playback, trackID string, wantPlaying boo
 	} else {
 		p.Pause()
 	}
-	h.observe(p.current.Peek().ID, p.playing.Peek(), p.State.Peek().Failure != "")
+	h.observe(p.CurrentSignal.Peek().ID, p.PlayingSignal.Peek(), p.State.Peek().Failure != "")
 }
 
 func (a *App) watchRecognizePlayback() {
@@ -102,7 +103,7 @@ func (a *App) watchRecognizePlayback() {
 		playing, failed bool
 	}
 	ui.Watch(func() echo {
-		return echo{p.current.Get().ID, p.playing.Get(), p.status.Get().Failure != ""}
+		return echo{p.CurrentSignal.Get().ID, p.PlayingSignal.Get(), p.Status.Get().Failure != ""}
 	}, func(next, _ echo) { a.micPlayback.observe(next.id, next.playing, next.failed) })
 }
 
@@ -119,7 +120,7 @@ func (a *App) startLiveRecognition(source AudioCaptureSource) {
 	// audio so it does not interfere with recognition, and resume when done.
 	var pausedTrackID string
 	if a.micPlayback.isPlaying(a.Player) {
-		if id := a.Player.current.Peek().ID; id != "" {
+		if id := a.Player.CurrentSignal.Peek().ID; id != "" {
 			pausedTrackID = id
 			a.micPlayback.enqueue(a.Player, id, false)
 		}
@@ -130,7 +131,7 @@ func (a *App) startLiveRecognition(source AudioCaptureSource) {
 			return
 		}
 		resumedPlayer = true
-		if a.Player.current.Peek().ID == pausedTrackID && !a.micPlayback.isPlaying(a.Player) {
+		if a.Player.CurrentSignal.Peek().ID == pausedTrackID && !a.micPlayback.isPlaying(a.Player) {
 			a.micPlayback.enqueue(a.Player, pausedTrackID, true)
 		}
 	}
@@ -301,7 +302,7 @@ func (a *App) startLiveRecognition(source AudioCaptureSource) {
 }
 
 func (a *App) canPlaySongPeek(h client.SearchHit) bool {
-	if a.Player == nil || !a.Player.Available.Peek() || !isPlayableSongID(h.ID) {
+	if a.Player == nil || !a.Player.Available.Peek() || !playerui.IsPlayableSongID(h.ID) {
 		return false
 	}
 	if a.Store == nil {

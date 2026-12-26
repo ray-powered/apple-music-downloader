@@ -12,6 +12,7 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -72,11 +73,11 @@ func TestAppleLibraryPlaysWithoutOpeningDetails(t *testing.T) {
 			tt.Advance(300 * time.Millisecond)
 			hover := captureForPixelCheck(t, tt, bounds)
 			tt.ClickAt(play.Center())
-			if !p.active() || p.Current().Cover != item.ArtworkURL || !p.State.Peek().Loading {
+			if !p.Active() || p.Current().Cover != item.ArtworkURL || !p.State.Peek().Loading {
 				t.Fatalf("click did not select %s before network delivery: %+v", item.Name, p.Current())
 			}
 			run(func() bool { return starts > 0 || a.Store.Notice.Error })
-			if !p.active() || a.Screen != ScreenLibrary || a.Store.Search.Album.ID != "" {
+			if !p.Active() || a.Screen != ScreenLibrary || a.Store.Search.Album.ID != "" {
 				t.Fatalf("play opened a page or failed: screen=%v notice=%v", a.Screen, a.Store.Notice)
 			}
 			track := p.Current()
@@ -85,24 +86,24 @@ func TestAppleLibraryPlaysWithoutOpeningDetails(t *testing.T) {
 			}
 			switch kind {
 			case "albums":
-				if track.Origin.Kind != listening.OriginAlbum || track.AlbumID != item.CatalogID || len(p.original) != item.TrackCount {
-					t.Fatalf("album: %+v (%d tracks)", track, len(p.original))
+				if track.Origin.Kind != listening.OriginAlbum || track.AlbumID != item.CatalogID || len(p.Original) != item.TrackCount {
+					t.Fatalf("album: %+v (%d tracks)", track, len(p.Original))
 				}
 			case "playlists":
-				if track.Origin.Kind != listening.OriginPlaylist || track.Origin.ID != item.ID || len(p.original) != item.TrackCount {
-					t.Fatalf("library playlist: %+v (%d tracks)", track, len(p.original))
+				if track.Origin.Kind != listening.OriginPlaylist || track.Origin.ID != item.ID || len(p.Original) != item.TrackCount {
+					t.Fatalf("library playlist: %+v (%d tracks)", track, len(p.Original))
 				}
 			case "songs":
 				playableCount := 0
 				for _, it := range a.Store.Library.Apple.Items {
-					if a.canPlaySong(appleSongHit(it)) {
+					if a.canPlaySong(playerui.AppleSongHit(it)) {
 						playableCount++
 					}
 				}
 				if track.ID != item.CatalogID || track.Album != item.AlbumName ||
-					track.Entry != appleSongEntry(a.appleLibraryAccount(), item) ||
-					len(p.original) != playableCount || playableCount < 2 || !p.HasNext() {
-					t.Fatalf("song: %+v (queue=%d want=%d hasNext=%t)", track, len(p.original), playableCount, p.HasNext())
+					track.Entry != playerui.AppleSongEntry(a.appleLibraryAccount(), item) ||
+					len(p.Original) != playableCount || playableCount < 2 || !p.HasNext() {
+					t.Fatalf("song: %+v (queue=%d want=%d hasNext=%t)", track, len(p.Original), playableCount, p.HasNext())
 				}
 			}
 			type playShots struct {
@@ -226,16 +227,16 @@ func TestAppleLibrarySongsQueueFilteredAndRestart(t *testing.T) {
 			if starts != 1 {
 				t.Fatalf("starts = %d, want 1", starts)
 			}
-			if len(p.original) != 3 {
-				t.Fatalf("queued %d tracks, want 3 playable filtered tracks: %+v", len(p.original), p.original)
+			if len(p.Original) != 3 {
+				t.Fatalf("queued %d tracks, want 3 playable filtered tracks: %+v", len(p.Original), p.Original)
 			}
-			if p.original[0].ID != "1001" || p.original[1].ID != "1003" || p.original[2].ID != "1003" {
-				t.Fatalf("unexpected queue IDs: %+v", p.original)
+			if p.Original[0].ID != "1001" || p.Original[1].ID != "1003" || p.Original[2].ID != "1003" {
+				t.Fatalf("unexpected queue IDs: %+v", p.Original)
 			}
-			if p.original[1].Entry == p.original[2].Entry || p.original[1].Entry == "" {
-				t.Fatalf("duplicate catalog IDs did not get distinct non-empty Entry keys: %q vs %q", p.original[1].Entry, p.original[2].Entry)
+			if p.Original[1].Entry == p.Original[2].Entry || p.Original[1].Entry == "" {
+				t.Fatalf("duplicate catalog IDs did not get distinct non-empty Entry keys: %q vs %q", p.Original[1].Entry, p.Original[2].Entry)
 			}
-			if p.State.Peek().Index != 1 || p.Current().Entry != p.original[1].Entry || !p.HasNext() {
+			if p.State.Peek().Index != 1 || p.Current().Entry != p.Original[1].Entry || !p.HasNext() {
 				t.Fatalf("started at wrong index/entry: index=%d current=%+v hasNext=%t", p.State.Peek().Index, p.Current(), p.HasNext())
 			}
 			if a.appleSongCurrent(songs[4]) {
@@ -254,7 +255,7 @@ func TestAppleLibrarySongsQueueFilteredAndRestart(t *testing.T) {
 
 			// Clicking a different song starts a new queue at its index.
 			clickSong("Echo One", locales.PlayerPlay())
-			if starts != 4 || p.State.Peek().Index != 0 || p.Current().Entry != p.original[0].Entry {
+			if starts != 4 || p.State.Peek().Index != 0 || p.Current().Entry != p.Original[0].Entry {
 				t.Fatalf("switching to Echo One failed: starts=%d index=%d current=%+v", starts, p.State.Peek().Index, p.Current())
 			}
 		})
@@ -393,7 +394,7 @@ func TestLibraryPlayReadCannotReplaceNewerSelection(t *testing.T) {
 	a.Player = p
 	p.Available.Set(true)
 	p.Play = p.Begin
-	p.play([]listening.Track{{ID: "10", Title: "Old"}}, 0)
+	p.PlayQueue([]listening.Track{{ID: "10", Title: "Old"}}, 0)
 	p.Update(listening.Status{ID: "10", Playing: true, Position: time.Minute, Repeat: 2, Volume: .4})
 	p.Lines.Set([]listening.Line{{}})
 	item := domain.AppleLibraryItem{CatalogID: "123", Name: "New - EP", ArtworkURL: "new.jpg"}
@@ -408,13 +409,13 @@ func TestLibraryPlayReadCannotReplaceNewerSelection(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("album read did not start")
 	}
-	p.play([]listening.Track{{ID: "456"}}, 0)
+	p.PlayQueue([]listening.Track{{ID: "456"}}, 0)
 	select {
 	case <-stopped:
 	case <-time.After(2 * time.Second):
 		t.Fatal("new song did not cancel the outstanding read")
 	}
-	if p.Current().ID != "456" || p.cancelPlayRead != nil {
+	if p.Current().ID != "456" || p.CancelPlayRead != nil {
 		t.Fatal("new selection lost to the old album")
 	}
 }
@@ -445,9 +446,9 @@ func TestLibraryPlaylistPlayUsesAccountCopyAndSkipsUnplayable(t *testing.T) {
 	if p.Current().Title != h.Name {
 		t.Fatalf("playlist title was treated as an album: %q", p.Current().Title)
 	}
-	run(func() bool { return p.cancelPlayRead == nil })
-	if p.Current().Origin != want || len(p.original) != 2 || p.original[0].Entry == p.original[1].Entry || p.Current().Title != "First" {
-		t.Fatalf("playlist: %+v, notice: %v", p.original, a.Store.Notice)
+	run(func() bool { return p.CancelPlayRead == nil })
+	if p.Current().Origin != want || len(p.Original) != 2 || p.Original[0].Entry == p.Original[1].Entry || p.Current().Title != "First" {
+		t.Fatalf("playlist: %+v, notice: %v", p.Original, a.Store.Notice)
 	}
 }
 
@@ -466,27 +467,27 @@ func TestLibraryPlayCanPauseResumeAndStopBeforeDelivery(t *testing.T) {
 	p.Play = p.Begin
 	h := client.SearchHit{Type: "album", ID: "123", Name: "Collection - Single", ArtworkURL: "cover"}
 	a.playApplePage(h, store.PageSource{})
-	p.toggle()
-	if p.Playing() || p.cancelPlayRead != nil || p.Current().Cover != h.ArtworkURL {
+	p.Toggle()
+	if p.Playing() || p.CancelPlayRead != nil || p.Current().Cover != h.ArtworkURL {
 		t.Fatal("pending pause should keep the selection but cancel its start")
 	}
-	p.toggle()
+	p.Toggle()
 	if p.Current().Title != "Collection" {
 		t.Fatalf("resumed preview restored the raw album title: %q", p.Current().Title)
 	}
-	run(func() bool { return p.cancelPlayRead == nil })
+	run(func() bool { return p.CancelPlayRead == nil })
 	if p.Current().ID != "42" || !p.Playing() {
 		t.Fatal("resume did not resolve the selected album")
 	}
 	a.playApplePage(h, store.PageSource{})
 	p.Clear()
-	if p.active() || p.resumePage != nil || p.cancelPlayRead != nil {
+	if p.Active() || p.ResumePage != nil || p.CancelPlayRead != nil {
 		t.Fatal("stop left a deferred start behind")
 	}
 	a.playApplePage(h, store.PageSource{})
 	a.Store.Library.AppleAccount = "another"
-	run(func() bool { return p.cancelPlayRead == nil })
-	if p.active() {
+	run(func() bool { return p.CancelPlayRead == nil })
+	if p.Active() {
 		t.Fatal("old account's read survived switching accounts")
 	}
 }
@@ -506,10 +507,10 @@ func TestEmptyLibraryPlayDoesNotRevivePreviousSong(t *testing.T) {
 	a.Player = p
 	p.Available.Set(true)
 	p.Play = p.Begin
-	p.play([]listening.Track{{ID: "456"}}, 0)
+	p.PlayQueue([]listening.Track{{ID: "456"}}, 0)
 	a.playApplePage(client.SearchHit{Type: "album", ID: "123"}, store.PageSource{})
-	run(func() bool { return p.cancelPlayRead == nil })
-	if p.active() || p.Playing() || p.State.Peek().Loading || !a.Store.Notice.Error {
+	run(func() bool { return p.CancelPlayRead == nil })
+	if p.Active() || p.Playing() || p.State.Peek().Loading || !a.Store.Notice.Error {
 		t.Fatalf("empty album left playback active or failed silently: %+v, %+v", p.Current(), a.Store.Notice)
 	}
 }
@@ -580,10 +581,10 @@ func TestAppleLibraryMusicVideoQuickPlayCarriesAccountAndWorksWithoutURL(t *test
 		tt.Frame()
 		if len(started) != 1 || !started[0].IsVideo || started[0].ID != tc.wantID ||
 			started[0].Account != "jp-library" || started[0].Storefront != "jp" ||
-			start.Account != "jp-library" || start.Storefront != "jp" || !p.expanded.Peek() {
-			t.Fatalf("%s: started=%+v start=%+v expanded=%t", tc.name, started, start, p.expanded.Peek())
+			start.Account != "jp-library" || start.Storefront != "jp" || !p.Expanded.Peek() {
+			t.Fatalf("%s: started=%+v start=%+v expanded=%t", tc.name, started, start, p.Expanded.Peek())
 		}
-		p.expanded.Set(false)
+		p.Expanded.Set(false)
 		tt.Frame()
 	}
 	p.Available.Set(false)

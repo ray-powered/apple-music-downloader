@@ -4,6 +4,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/SyngUp/amcore-hiro-go/ampapi"
+
+	"amdl/apps/desktop/internal/listening"
 	"amdl/internal/client"
 )
 
@@ -62,4 +65,39 @@ func (b ArtistByline) WithCredits(credits []client.ArtistCredit) ArtistByline {
 
 func (b ArtistByline) Equal(o ArtistByline) bool {
 	return b.Text == o.Text && b.Storefront == o.Storefront && b.lastSeparator == o.lastSeparator && slices.Equal(b.Credits, o.Credits)
+}
+
+func clientCredits(src []ampapi.ArtistCredit) []client.ArtistCredit {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make([]client.ArtistCredit, len(src))
+	for i, cr := range src {
+		out[i] = client.ArtistCredit{ID: cr.ID, Name: cr.Name}
+	}
+	return out
+}
+
+func AmpCredits(src []client.ArtistCredit) []ampapi.ArtistCredit {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make([]ampapi.ArtistCredit, len(src))
+	for i, cr := range src {
+		out[i] = ampapi.ArtistCredit{ID: cr.ID, Name: cr.Name}
+	}
+	return out
+}
+
+// TrackArtistByline builds clickable artist segments for a playback track
+// using the same conservative credit rules as album and queue heroes.
+func TrackArtistByline(t listening.Track) ArtistByline {
+	b := ArtistByline{Text: t.Artist, Storefront: t.Storefront}
+	if len(t.ArtistCredits) > 0 {
+		return b.WithCredits(clientCredits(t.ArtistCredits))
+	}
+	if t.Artist != "" && ampapi.IsCatalogID(t.ArtistID) {
+		b.Credits = []client.ArtistCredit{{ID: t.ArtistID, Name: t.Artist}}
+	}
+	return b
 }

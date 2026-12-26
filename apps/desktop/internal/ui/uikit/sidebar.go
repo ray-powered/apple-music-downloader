@@ -7,6 +7,22 @@ import (
 	uitheme "amdl/apps/desktop/internal/ui/theme"
 )
 
+// ToggleRight is where the sidebar button ends, from the window's left:
+// beside the traffic lights, or in from the edge where there are none.
+func ToggleRight(bar ui.TitleBar) float32 {
+	return ToggleLeft(bar) + ToggleSize
+}
+
+func ToggleLeft(bar ui.TitleBar) float32 {
+	if bar.Left > 0 {
+		return bar.Left + 4
+	}
+	return 12
+}
+
+// ToggleSize is the sidebar button's side.
+const ToggleSize = 28
+
 // NowHeight is the height of the card of the job downloading now, and
 // NowGap the room between it and the connection card under it: its slot
 // opens and closes over both, upward into the empty room under the

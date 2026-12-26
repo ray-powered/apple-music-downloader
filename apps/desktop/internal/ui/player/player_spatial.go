@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"fmt"
@@ -17,34 +17,35 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
 var (
 	deckActiveInk   = s.Hex("#222636")
-	deckSegLabelSty = s.Of(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
+	DeckSegLabelSty = s.Of(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
 )
 
-func (a *App) spatialControl() *playerstate.SpatialControl {
-	if a.Player == nil {
+func (a View) SpatialControl() *playerstate.SpatialControl {
+	if a.Player() == nil {
 		return nil
 	}
-	return a.Player.status.Peek().Spatial
+	return a.Player().Status.Peek().Spatial
 }
 
-func (a *App) spatialControlLive() *playerstate.SpatialControl {
-	if a.Player == nil {
+func (a View) spatialControlLive() *playerstate.SpatialControl {
+	if a.Player() == nil {
 		return nil
 	}
-	return a.Player.status.Get().Spatial
+	return a.Player().Status.Get().Spatial
 }
 
-func (a *App) isSpatialEC3Active() bool {
-	if a.Player == nil {
+func (a View) IsSpatialEC3Active() bool {
+	if a.Player() == nil {
 		return false
 	}
-	return isSpatialEC3Status(a.Player.status.Get())
+	return isSpatialEC3Status(a.Player().Status.Get())
 }
 
 func atmosEC3TargetFromStreams(streams []playerstate.TrackStream) (playerstate.StreamSwitch, bool) {
@@ -61,15 +62,15 @@ func atmosEC3TargetFromStreams(streams []playerstate.TrackStream) (playerstate.S
 	return playerstate.StreamSwitch{}, false
 }
 
-func (a *App) atmosEC3Target() (playerstate.StreamSwitch, bool) {
-	if a.Player == nil {
+func (a View) atmosEC3Target() (playerstate.StreamSwitch, bool) {
+	if a.Player() == nil {
 		return playerstate.StreamSwitch{}, false
 	}
-	st := a.Player.status.Get()
-	return atmosEC3TargetFromStreams(a.Player.effectiveTrackStreams(st))
+	st := a.Player().Status.Get()
+	return atmosEC3TargetFromStreams(a.Player().effectiveTrackStreams(st))
 }
 
-func (a *App) hasAtmosEC3Stream() bool {
+func (a View) hasAtmosEC3Stream() bool {
 	_, ok := a.atmosEC3Target()
 	return ok
 }
@@ -94,8 +95,8 @@ func isSpatialEC3Status(st listening.Status) bool {
 	return false
 }
 
-func (a *App) evaluateSpatialAvailability(cur listening.Track, st listening.Status, streams []playerstate.TrackStream, resolved, failed string, loading bool) spatialAvailability {
-	p := a.Player
+func (a View) evaluateSpatialAvailability(cur listening.Track, st listening.Status, streams []playerstate.TrackStream, resolved, failed string, loading bool) spatialAvailability {
+	p := a.Player()
 	if p == nil {
 		return spatialUnavailable
 	}
@@ -132,12 +133,12 @@ func (a *App) evaluateSpatialAvailability(cur listening.Track, st listening.Stat
 // spatialAvailability combines frame-0 catalog track traits with authoritative
 // stream inventory (including downloaded local EC-3 files) to decide whether
 // the active track can enter the interactive Dolby Atmos 3D stage.
-func (a *App) spatialAvailability() spatialAvailability {
-	p := a.Player
+func (a View) spatialAvailability() spatialAvailability {
+	p := a.Player()
 	if p == nil {
 		return spatialUnavailable
 	}
-	st := p.status.Get()
+	st := p.Status.Get()
 	return a.evaluateSpatialAvailability(
 		p.Current(),
 		st,
@@ -152,8 +153,8 @@ func (a *App) spatialAvailability() spatialAvailability {
 // frosted-glass acoustic tuning controls, slim 16-channel spectrum solo ribbon,
 // and calm bottom controls dock. Persistent Collapse, Volume, and Pane Switcher
 // pills remain owned by nowPlaying so they stay pixel-locked across transitions.
-func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bottom float32, travel *ui.Animated, stagePose func() s.Transform, paneOpacity func() float32, stageOpacity func() float32, stageBlur func() float64, cache *spatialStageCache) {
-	p := a.Player
+func (a View) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bottom float32, travel *ui.Animated, stagePose func() s.Transform, paneOpacity func() float32, stageOpacity func() float32, stageBlur func() float64, cache *spatialui.SpatialStageCache) {
+	p := a.Player()
 	c := ui.Current()
 	hidden := c.WindowHidden()
 	stage := spatialui.NewSpatialStageState(cache)
@@ -161,13 +162,13 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	tuningOpen := ui.NewSignal(false)
 	headTrackOn := ui.NewSignal(false)
 
-	prefs := a.Settings.Spatial.Normalized()
+	prefs := a.Settings().Spatial.Normalized()
 	headSig := ui.NewSignal(prefs.Head)
 	roomSig := ui.NewSignal(prefs.Room)
 	dynSig := ui.NewSignal(prefs.Dynamics)
 	// Memoize stream-type predicates so playback clock ticks in p.State do not
 	// re-evaluate a dozen UI bindings or copy SceneSnapshot repeatedly.
-	ec3Active := ui.NewMemo(a.isSpatialEC3Active).Get
+	ec3Active := ui.NewMemo(a.IsSpatialEC3Active).Get
 	hasAtmos := ui.NewMemo(a.hasAtmosEC3Stream).Get
 
 	syncFromCtrl := func(ctrl *playerstate.SpatialControl) {
@@ -214,10 +215,10 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			Room:     spatial.BinauralRoom(room),
 			Dynamics: dyn,
 		}
-		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetBinaural != nil {
+		if ctrl := a.SpatialControl(); ctrl != nil && ctrl.SetBinaural != nil {
 			_ = ctrl.SetBinaural(opts)
 		}
-		a.changePlayback(func(next *mode.Settings) {
+		a.ChangePlayback(func(next *mode.Settings) {
 			next.Spatial.Head = head
 			next.Spatial.Room = room
 			next.Spatial.Dynamics = dyn
@@ -225,7 +226,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	}
 
 	pushPose := func(o spatial.Orientation) {
-		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetOrientation != nil {
+		if ctrl := a.SpatialControl(); ctrl != nil && ctrl.SetOrientation != nil {
 			_ = ctrl.SetOrientation(o)
 		}
 		if headTrackOn.Peek() {
@@ -239,14 +240,14 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			HeightScale: float32(stage.Height.Peek()),
 			Focus:       float32(stage.Focus.Peek()),
 		}
-		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetTuning != nil {
+		if ctrl := a.SpatialControl(); ctrl != nil && ctrl.SetTuning != nil {
 			_ = ctrl.SetTuning(t)
 		}
 	}
 
 	applyMix := func(mix spatial.ObjectMix) {
 		stage.MixSig.Set(mix)
-		if ctrl := a.spatialControl(); ctrl != nil && ctrl.SetObjectMix != nil {
+		if ctrl := a.SpatialControl(); ctrl != nil && ctrl.SetObjectMix != nil {
 			ctrl.SetObjectMix(mix)
 		}
 	}
@@ -314,7 +315,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		stage.ResetView()
 		stage.Focus.Set(0)
 		stage.Height.Set(1.0)
-		if ctrl := a.spatialControl(); ctrl != nil {
+		if ctrl := a.SpatialControl(); ctrl != nil {
 			if ctrl.HeadTrackActive != nil && ctrl.HeadTrackActive() && ctrl.RecenterHead != nil {
 				ctrl.RecenterHead()
 			} else if ctrl.SetOrientation != nil {
@@ -336,15 +337,15 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		}
 	}
 	ui.Watch(func() bool {
-		return p.pane.Get() == spatialPane && p.expanded.Get()
+		return p.Pane.Get() == SpatialPane && p.Expanded.Get()
 	}, func(active, _ bool) {
-		ctrl := a.spatialControl()
+		ctrl := a.SpatialControl()
 		setInteractive(ctrl, active)
 		if active {
 			syncFromCtrl(ctrl)
-			if cur := p.current.Peek(); cur.ID != "" {
+			if cur := p.CurrentSignal.Peek(); cur.ID != "" {
 				a.ensureTrackStreams(cur)
-			} else if id := p.status.Peek().ID; id != "" {
+			} else if id := p.Status.Peek().ID; id != "" {
 				a.ensureTrackStreams(listening.Track{ID: id})
 			}
 		} else {
@@ -364,8 +365,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		ok     bool
 	}
 	ui.Watch(func() autoSwitchKey {
-		active := p.pane.Get() == spatialPane && p.expanded.Get()
-		id := p.status.Get().ID
+		active := p.Pane.Get() == SpatialPane && p.Expanded.Get()
+		id := p.Status.Get().ID
 		isEC3 := ec3Active()
 		target, canAtmos := a.atmosEC3Target()
 		switching := p.SwitchingStream.Get().Slot
@@ -381,14 +382,14 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		p.SwitchStream(k.target)
 	})
 	ui.Watch(a.spatialControlLive, func(ctrl, _ *playerstate.SpatialControl) {
-		active := p.pane.Peek() == spatialPane && p.expanded.Peek()
+		active := p.Pane.Peek() == SpatialPane && p.Expanded.Peek()
 		setInteractive(ctrl, active)
 		if active {
 			syncFromCtrl(ctrl)
 		}
 	})
-	lastSongID := p.status.Peek().ID
-	ui.Watch(func() string { return p.status.Get().ID }, func(nextID, _ string) {
+	lastSongID := p.Status.Peek().ID
+	ui.Watch(func() string { return p.Status.Get().ID }, func(nextID, _ string) {
 		if nextID == lastSongID {
 			return
 		}
@@ -399,8 +400,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		stage.HasSnap = false
 		stage.SceneActive.Set(false)
 		stage.ObjCount.Set(0)
-		if p.pane.Peek() == spatialPane && nextID != "" {
-			if cur := p.current.Peek(); cur.ID != "" {
+		if p.Pane.Peek() == SpatialPane && nextID != "" {
+			if cur := p.CurrentSignal.Peek(); cur.ID != "" {
 				a.ensureTrackStreams(cur)
 			} else {
 				a.ensureTrackStreams(listening.Track{ID: nextID})
@@ -413,10 +414,10 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 
 	root := ui.Column().Key("spatial-stage").Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-		s.TextColor(deckWhite),
+		s.TextColor(DeckWhite),
 	)
 	root.OnKey(func(e ui.KeyEvent) bool {
-		if p.pane.Peek() != spatialPane {
+		if p.Pane.Peek() != SpatialPane {
 			return false
 		}
 		key := e.Physical
@@ -511,7 +512,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// so the foreground Liquid Glass prompt remains the sole sharp focal
 		// layer, then fade the prompt out before the dome finishes snapping
 		// back into full sharpness (zero double-sharp overlap).
-		promptDepth := a.deckReveal(func() bool { return !ec3Active() }, 260*time.Millisecond, uikit.RevealEase)
+		promptDepth := a.DeckReveal(func() bool { return !ec3Active() }, 260*time.Millisecond, uikit.RevealEase)
 		promptVisible := ui.NewMemo(func() bool { return !ec3Active() || promptDepth() > 0.01 }).Get
 		promptPhase := func() float32 { return textmorph.Smoothstep(0.32, 1.0, promptDepth()) }
 		scrimOpacity := func() float32 {
@@ -575,7 +576,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		}
 		stage.CanvasEl = canvas
 		canvas.Draw(func(paint *ui.Painter, r ui.Rect) {
-			ctrl := a.spatialControl()
+			ctrl := a.SpatialControl()
 			var snap spatial.SceneSnapshot
 			var hasSnap bool
 			if ctrl != nil && ctrl.Scene != nil {
@@ -643,7 +644,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 					}
 				}
 			}
-			if !fading && needAnim && p.pane.Peek() == spatialPane && p.expanded.Peek() && !hidden.Peek() && !a.NoMotion {
+			if !fading && needAnim && p.Pane.Peek() == SpatialPane && p.Expanded.Peek() && !hidden.Peek() && !a.NoMotion() {
 				// EC-3 JOC access units update at 31.25 Hz (1536/48000 s).
 				// Pace passive rendering at 30 fps on both desktop and Wasm
 				// (in lockstep with the 30 fps ambient backdrop), and boost
@@ -668,8 +669,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// control changes while idling at 0 fps.
 		ui.Effect(func() {
 			_ = p.Playing()
-			_ = p.pane.Get()
-			_ = p.expanded.Get()
+			_ = p.Pane.Get()
+			_ = p.Expanded.Get()
 			_ = ec3Active()
 			_ = stage.Tour.Get()
 			_ = stage.FirstPerson.Get()
@@ -819,12 +820,12 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 		// clears nowPlaying's persistent Collapse & Volume pills and exits in
 		// exact deckPart(.48, -10) lockstep with them).
 		narrowStage := func() bool {
-			return narrowPlayer(c.Size().Get())
+			return NarrowPlayer(c.Size().Get())
 		}
 		topChrome := ui.Row().Style(
 			s.Dynamic(func() s.Attr {
 				if narrowStage() {
-					sa := a.effectiveSafeArea()
+					sa := a.EffectiveSafeArea()
 					return s.Of(
 						s.Height(sa.Top+60),
 						s.Padding(sa.Top+8, 12+sa.Right, 8, 12+sa.Left+deckCapsule+8),
@@ -832,8 +833,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 				}
 				return s.Of(
 					s.Height(header()),
-					s.PaddingStart(max(20, bar.Get().Left+captionGap)+deckCapsule+12),
-					s.PaddingEnd(max(20, bar.Get().Right+captionGap)+174+10),
+					s.PaddingStart(max(20, bar.Get().Left+uikit.CaptionGap)+deckCapsule+12),
+					s.PaddingEnd(max(20, bar.Get().Right+uikit.CaptionGap)+174+10),
 				)
 			}),
 			s.Align(s.Center), s.Gap(8),
@@ -847,12 +848,12 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			).Children(func() {
 				ui.Box().Style(s.Width(30), s.Height(30), s.Radius(7), s.Overflow(s.Clip), s.NoShrink(true)).Children(func() {
 					ui.DynamicOn(func() string { return p.Current().Cover }, func(string) {
-						a.playerCover(p.current.Peek(), 30)
+						a.playerCover(p.CurrentSignal.Peek(), 30)
 					})
 				})
 				ui.Column().Style(s.Shrink(1), s.When(narrowStage, s.Grow(1)), s.MinWidth(0), s.Gap(1)).Children(func() {
 					ui.Text(func() string { return p.Current().Title }).TooltipTruncated().Style(
-						s.FontSize(13), s.FontWeight(650), s.TextColor(deckWhite), s.SingleLine(true), s.Ellipsis("…"),
+						s.FontSize(13), s.FontWeight(650), s.TextColor(DeckWhite), s.SingleLine(true), s.Ellipsis("…"),
 					)
 					ui.Text(func() string {
 						if st := stage.StatusText.Get(); st != "" && ec3Active() {
@@ -861,7 +862,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 						return p.Current().Artist
 					}).TooltipTruncated().Style(
 						s.FontSize(11), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true), s.Ellipsis("…"),
-						s.TextColor(deckMuted), s.When(ec3Active, s.TextColor(spatialui.SpatialGold.Alpha(0.92))),
+						s.TextColor(DeckMuted), s.When(ec3Active, s.TextColor(spatialui.SpatialGold.Alpha(0.92))),
 					)
 				})
 			})
@@ -882,7 +883,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 						return ctrl != nil && ctrl.HeadTrackSupported != nil && ctrl.HeadTrackSupported()
 					}, func() {
 						spatialGlassToggle("spatial-headtrack", locales.PlayerSpatialHeadTrack(), headTrackOn.Get, func() {
-							ctrl := a.spatialControl()
+							ctrl := a.SpatialControl()
 							if ctrl == nil || ctrl.SetHeadTracking == nil {
 								return
 							}
@@ -911,8 +912,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 			s.Width(s.Fill),
 			s.Dynamic(func() s.Attr {
 				if narrowStage() {
-					sa := a.effectiveSafeArea()
-					return s.Padding(0, sa.Right, portraitSpatialInset+sa.Bottom, sa.Left)
+					sa := a.EffectiveSafeArea()
+					return s.Padding(0, sa.Right, PortraitSpatialInset+sa.Bottom, sa.Left)
 				}
 				return s.Attr{}
 			}),
@@ -960,7 +961,7 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 						}, pushTuning, resetAllPose)
 						ui.Show(func() bool { return !narrowStage() }, func() {
 							ui.Text(stage.PoseText.Get).Style(
-								s.FontSize(11.5), s.TextColor(deckMuted), s.FontFeatures("tnum"),
+								s.FontSize(11.5), s.TextColor(DeckMuted), s.FontFeatures("tnum"),
 								s.MinWidth(74), s.SingleLine(true), s.TextAlign(s.End),
 							)
 						})
@@ -972,8 +973,8 @@ func (a *App) spatialStage(header func() float32, bar ui.Reader[ui.TitleBar], bo
 	})
 }
 
-func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
-	p := a.Player
+func (a View) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
+	p := a.Player()
 	switching := func() bool { return p.SwitchingStream.Get().Slot != "" }
 	loading := func() bool { return p.streamsLoading.Get() || switching() }
 	// Freeze shape and text once EC-3 becomes active so the exiting glass
@@ -1005,26 +1006,26 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 		pill := ui.Row().Key("spatial-prompt-pill").Style(
 			s.Align(s.Center), s.Justify(s.Center), s.Gap(9),
 			s.Height(42), s.Padding(0, 18), s.Radius(21),
-			s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.17)),
+			s.BorderWidth(1), s.BorderColor(DeckWhite.Alpha(.17)),
 			s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Color: s.RGBA(0, 0, 0, 0.36)}),
 		)
 		a.deckPopoverSurface(pill)
 		pill.Children(func() {
-			ui.Icon(icSpatial).Style(s.FontSize(17), s.TextColor(spatialui.SpatialGold))
-			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(deckWhite.Alpha(0.92)), s.SingleLine(true))
+			ui.Icon(uitheme.IcSpatial).Style(s.FontSize(17), s.TextColor(spatialui.SpatialGold))
+			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(DeckWhite.Alpha(0.92)), s.SingleLine(true))
 		})
 	})
 	ui.Show(showAction, func() {
 		card := ui.Column().Key("spatial-prompt-card").Style(
 			s.Align(s.Center), s.Gap(12),
 			s.Padding(20, 26), s.Radius(18),
-			s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.17)),
+			s.BorderWidth(1), s.BorderColor(DeckWhite.Alpha(.17)),
 			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.38)}),
 		)
 		a.deckPopoverSurface(card)
 		card.Children(func() {
-			ui.Icon(icSpatial).Style(s.FontSize(26), s.TextColor(spatialui.SpatialGold.Alpha(0.94)))
-			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(deckWhite.Alpha(0.92)), s.SingleLine(true))
+			ui.Icon(uitheme.IcSpatial).Style(s.FontSize(26), s.TextColor(spatialui.SpatialGold.Alpha(0.94)))
+			ui.Text(promptText).Style(s.FontSize(13.5), s.FontWeight(550), s.TextColor(DeckWhite.Alpha(0.92)), s.SingleLine(true))
 			btn := ui.ButtonBase().Key("spatial-switch-atmos").Label(locales.PlayerSpatialSwitchAction()).
 				Disabled(switching).
 				OnClick(func() {
@@ -1037,9 +1038,9 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 				}).
 				Style(
 					s.Height(32), s.Padding(0, 16), s.Radius(16),
-					s.Background(deckWhite.Alpha(0.94)), s.Align(s.Center), s.Justify(s.Center),
+					s.Background(DeckWhite.Alpha(0.94)), s.Align(s.Center), s.Justify(s.Center),
 					uikit.StPointerCursor, s.Hover(s.Opacity(0.90)), s.Pressed(s.Scale(0.97)),
-					s.Disabled(s.Opacity(0.55)), ui.Animate(deckTouch),
+					s.Disabled(s.Opacity(0.55)), ui.Animate(DeckTouch),
 				)
 			btn.Children(func() {
 				ui.Text(locales.PlayerSpatialSwitchAction()).Style(s.FontSize(13), s.FontWeight(650), s.TextColor(s.Hex("#181d2c")), s.SingleLine(true))
@@ -1048,76 +1049,76 @@ func (a *App) spatialNonEC3Prompt(ec3Active, hasAtmos func() bool) {
 	})
 }
 
-func (a *App) spatialCompactPlayButton() {
-	p := a.Player
-	glassRow().Children(func() {
+func (a View) spatialCompactPlayButton() {
+	p := a.Player()
+	GlassRow().Children(func() {
 		playLabel := func() string {
 			if p.Playing() {
 				return locales.PlayerPause()
 			}
 			return locales.PlayerPlay()
 		}
-		transportKey("spatial-toggle", deckButton, p.toggle).Label(playLabel).Children(func() {
-			p.transportIcon(18, deckWhite)
+		transportKey("spatial-toggle", deckButton, p.Toggle).Label(playLabel).Children(func() {
+			p.transportIcon(18, DeckWhite)
 		})
 	})
 }
 
-func (a *App) spatialMiniTransport() {
-	p := a.Player
-	glassRow().Style(s.Gap(2)).Children(func() {
-		p.skipKey("spatial-prev", locales.PlayerPrevious(), deckButton, 16, deckWhite, -1, p.Previous)
+func (a View) spatialMiniTransport() {
+	p := a.Player()
+	GlassRow().Style(s.Gap(2)).Children(func() {
+		p.skipKey("spatial-prev", locales.PlayerPrevious(), deckButton, 16, DeckWhite, -1, p.Previous)
 		playLabel := func() string {
 			if p.Playing() {
 				return locales.PlayerPause()
 			}
 			return locales.PlayerPlay()
 		}
-		transportKey("spatial-toggle", deckButton, p.toggle).Label(playLabel).Children(func() {
-			p.transportIcon(18, deckWhite)
+		transportKey("spatial-toggle", deckButton, p.Toggle).Label(playLabel).Children(func() {
+			p.transportIcon(18, DeckWhite)
 		})
-		p.skipKey("spatial-next", locales.PlayerNext(), deckButton, 16, deckWhite, 1, func() { p.Send("next", 0) })
+		p.skipKey("spatial-next", locales.PlayerNext(), deckButton, 16, DeckWhite, 1, func() { p.Send("next", 0) })
 	})
 }
 
 // spatialTuningPopover consolidates secondary spatial stage controls (Tour,
 // Walk, Focus, Height, Room externalization, Dynamics, Reset, and concise
 // gesture guide) into a single frosted Liquid Glass AMDL popover.
-func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[bool], headTrackOn *ui.Signal[bool], roomSig *ui.Signal[string], dynSig *ui.Signal[bool], onPickRoom func(string), onToggleDyn func(bool), pushTuning func(), resetAllPose func()) {
+func (a View) spatialTuningPopover(stage *spatialui.SpatialStageState, open *ui.Signal[bool], headTrackOn *ui.Signal[bool], roomSig *ui.Signal[string], dynSig *ui.Signal[bool], onPickRoom func(string), onToggleDyn func(bool), pushTuning func(), resetAllPose func()) {
 	hasActiveTuning := func() bool {
 		return stage.Tour.Get() || stage.Walk.Get() || stage.Focus.Get() > 0.01 || stage.Height.Get() > 1.05 || roomSig.Get() != ""
 	}
 	var trigger ui.Element
-	glassRow().Children(func() {
+	GlassRow().Children(func() {
 		trigger = ui.ButtonBase().Key("spatial-tuning").Label(locales.PlayerSpatialControls()).
 			Checked(open.Get).
 			OnClick(func() { open.Set(!open.Peek()) }).
 			Style(
 				s.Height(deckButton), s.Padding(0, 11), s.Radius(deckButton/2),
 				s.Gap(6), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				s.When(open.Get, s.Background(deckWhite.Alpha(.93))),
-				s.When(func() bool { return !open.Get() }, s.Hover(s.Background(deckWhite.Alpha(.10)))),
-				s.Pressed(s.Opacity(.72)), ui.Animate(deckTouch),
+				s.When(open.Get, s.Background(DeckWhite.Alpha(.93))),
+				s.When(func() bool { return !open.Get() }, s.Hover(s.Background(DeckWhite.Alpha(.10)))),
+				s.Pressed(s.Opacity(.72)), ui.Animate(DeckTouch),
 			)
 		trigger.Children(func() {
-			ui.Icon(icSliders).Style(
-				s.FontSize(14), s.TextColor(deckWhite),
+			ui.Icon(uitheme.IcSliders).Style(
+				s.FontSize(14), s.TextColor(DeckWhite),
 				s.When(func() bool { return !open.Get() && hasActiveTuning() }, s.TextColor(spatialui.SpatialGold)),
 				s.When(open.Get, s.TextColor(deckActiveInk)),
 			)
 			ui.Text(locales.PlayerSpatialControls()).Style(
-				deckSegLabelSty,
-				s.TextColor(deckWhite), s.When(open.Get, s.TextColor(deckActiveInk)),
+				DeckSegLabelSty,
+				s.TextColor(DeckWhite), s.When(open.Get, s.TextColor(deckActiveInk)),
 			)
 		})
 	})
 	ui.PopoverBase(trigger, open, func(panel ui.Element) {
-		panel.Style(a.fadeMotion(uikit.FadeEnter))
+		panel.Style(a.FadeMotion(uikit.FadeEnter))
 		card := ui.Column().Key("spatial-tuning-popover").Style(
 			s.Width(392), s.MaxWidth(func() s.Length { return s.Px(max(120, min(392, ui.Current().Size().Get().Width-24))) }), s.Padding(12), s.Gap(10), s.Radius(15),
-			s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.17)),
+			s.BorderWidth(1), s.BorderColor(DeckWhite.Alpha(.17)),
 			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, 0.34)}),
-			a.fadeMotion(uikit.FadeExit),
+			a.FadeMotion(uikit.FadeExit),
 		)
 		a.deckPopoverSurface(card)
 		card.Children(func() {
@@ -1140,7 +1141,7 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 					return ctrl != nil && ctrl.HeadTrackSupported != nil && ctrl.HeadTrackSupported()
 				}, func() {
 					spatialPopoverToggle("spatial-headtrack-pop", locales.PlayerSpatialHeadTrack(), headTrackOn.Get, func() {
-						ctrl := a.spatialControl()
+						ctrl := a.SpatialControl()
 						if ctrl == nil || ctrl.SetHeadTracking == nil {
 							return
 						}
@@ -1157,15 +1158,15 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 				btn := ui.ButtonBase().Key("spatial-reset").Label(locales.PlayerSpatialReset()).OnClick(resetAllPose).Style(
 					s.Height(deckButton), s.Padding(0, 12), s.Radius(deckButton/2),
 					s.Background(deckWash), s.Align(s.Center), s.Justify(s.Center),
-					s.Cursor(s.CursorPointer), s.Hover(s.Background(deckWhite.Alpha(.18))), s.Pressed(s.Opacity(.72)),
-					ui.Animate(deckTouch),
+					s.Cursor(s.CursorPointer), s.Hover(s.Background(DeckWhite.Alpha(.18))), s.Pressed(s.Opacity(.72)),
+					ui.Animate(DeckTouch),
 				)
 				btn.Children(func() {
-					ui.Text(locales.PlayerSpatialReset()).Style(deckSegLabelSty, s.TextColor(deckWhite))
+					ui.Text(locales.PlayerSpatialReset()).Style(DeckSegLabelSty, s.TextColor(DeckWhite))
 				})
 			})
 			// Hairline divider.
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(deckWhite.Alpha(.10)))
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(DeckWhite.Alpha(.10)))
 			// Focus & Height sliders (matching player_slider.go expanding-capsule style).
 			// Size the shared label column to fit both localized slider labels
 			// (e.g. Japanese "フォーカス") without truncation while keeping tracks aligned.
@@ -1186,23 +1187,23 @@ func (a *App) spatialTuningPopover(stage *spatialStageState, open *ui.Signal[boo
 				return fmt.Sprintf("%.1f×", v)
 			}, pushTuning)
 			// Hairline divider.
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(deckWhite.Alpha(.10)))
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(DeckWhite.Alpha(.10)))
 			// Acoustic rendering controls (Room externalization + Dynamics).
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-				ui.Text(locales.PlayerSpatialRoom()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(deckWhite.Alpha(.88)), s.MinWidth(44), s.NoShrink(true), s.SingleLine(true))
+				ui.Text(locales.PlayerSpatialRoom()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(DeckWhite.Alpha(.88)), s.MinWidth(44), s.NoShrink(true), s.SingleLine(true))
 				ui.Spacer()
 				spatialRoomSegmented(roomSig, onPickRoom)
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-				ui.Text(locales.PlayerSpatialDynamics()).AccessHidden(true).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(deckWhite.Alpha(.88)), s.SingleLine(true))
+				ui.Text(locales.PlayerSpatialDynamics()).AccessHidden(true).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(DeckWhite.Alpha(.88)), s.SingleLine(true))
 				ui.Spacer()
 				sw := deckToggle("spatial-dynamics", dynSig, locales.PlayerSpatialDynamics())
 				sw.OnChange(func() { onToggleDyn(dynSig.Peek()) })
 			})
 			// Concise single-line gesture footer inside the popover.
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(deckWhite.Alpha(.10)))
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(DeckWhite.Alpha(.10)))
 			ui.Text(locales.PlayerSpatialHint()).Style(
-				s.FontSize(10.5), s.TextColor(deckMuted.Alpha(.78)), s.LineHeight(1.35),
+				s.FontSize(10.5), s.TextColor(DeckMuted.Alpha(.78)), s.LineHeight(1.35),
 			)
 		})
 	}, ui.Placement{Side: ui.SideTop, Align: s.Center, Offset: 68, EdgeMargin: 16})
@@ -1235,7 +1236,7 @@ func deckToggle(key string, on *ui.Signal[bool], name string) ui.Element {
 		phase.Animate(uikit.Pick[float32](next, 1, 0), uikit.ControlMotion(c, "Switch", uikit.ControlSlide))
 	})
 	sw := ui.SwitchBase(on).Key(key).Label(name).Style(
-		s.Width(switchWidth), s.Height(20), s.Radius(radiusFull),
+		s.Width(uikit.SwitchWidth), s.Height(20), s.Radius(uitheme.RadiusFull),
 		s.Cursor(s.CursorPointer),
 	)
 	ui.Effect(func() {
@@ -1244,10 +1245,10 @@ func deckToggle(key string, on *ui.Signal[bool], name string) ui.Element {
 	})
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		t := phase.Peek()
-		track := deckWhite.Alpha(.22).Mix(spatialui.SpatialGold, t)
-		p.Fill(r, track, radiusFull)
+		track := DeckWhite.Alpha(.22).Mix(spatialui.SpatialGold, t)
+		p.Fill(r, track, uitheme.RadiusFull)
 		left, right := uikit.LiquidSpan(2, 18, 16, 32, t, 14)
-		p.Fill(ui.Rect{X: r.X + left, Y: r.Y + 2, W: right - left, H: 16}, s.RGB(255, 255, 255), radiusFull)
+		p.Fill(ui.Rect{X: r.X + left, Y: r.Y + 2, W: right - left, H: 16}, s.RGB(255, 255, 255), uitheme.RadiusFull)
 	})
 	return sw
 }
@@ -1257,14 +1258,14 @@ func spatialPopoverToggle(key, label string, active func() bool, click func()) {
 		s.Height(deckButton), s.Padding(0, 12), s.Radius(deckButton/2),
 		s.Background(deckWash),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.When(active, s.Background(deckWhite.Alpha(.93))),
-		s.When(func() bool { return !active() }, s.Hover(s.Background(deckWhite.Alpha(.18)))),
-		s.Pressed(s.Opacity(.72)), ui.Animate(deckTouch),
+		s.When(active, s.Background(DeckWhite.Alpha(.93))),
+		s.When(func() bool { return !active() }, s.Hover(s.Background(DeckWhite.Alpha(.18)))),
+		s.Pressed(s.Opacity(.72)), ui.Animate(DeckTouch),
 	)
 	b.Children(func() {
 		ui.Text(label).Style(
-			deckSegLabelSty,
-			s.TextColor(deckWhite), s.When(active, s.TextColor(deckActiveInk)),
+			DeckSegLabelSty,
+			s.TextColor(DeckWhite), s.When(active, s.TextColor(deckActiveInk)),
 		)
 	})
 }
@@ -1274,7 +1275,7 @@ func spatialPopoverToggle(key, label string, active func() bool, click func()) {
 func spatialPopoverSlider(key, label string, labelW func() float32, val *ui.Signal[float64], minV, maxV, step float64, formatVal func(float64) string, onChange func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 		ui.Text(label).AccessHidden(true).Style(
-			s.FontSize(12), s.FontWeight(600), s.TextColor(deckWhite.Alpha(.88)),
+			s.FontSize(12), s.FontWeight(600), s.TextColor(DeckWhite.Alpha(.88)),
 			s.Width(func() s.Length { return s.Px(labelW()) }), s.NoShrink(true), s.SingleLine(true),
 		)
 		const inset = float32(5)
@@ -1313,18 +1314,18 @@ func spatialPopoverSlider(key, label string, labelW func() float32, val *ui.Sign
 			r.X += inset
 			r.W = max(0, r.W-2*inset)
 			frac := spatialui.Clamp32(float32((val.Peek()-minV)/(maxV-minV)), 0, 1)
-			paintCapsuleSlider(paint, &sliderVals, r, h, frac, deckWhite.Alpha(.26+.04*k), deckWhite.Alpha(.90+.10*min(1, k)))
+			PaintCapsuleSlider(paint, &sliderVals, r, h, frac, DeckWhite.Alpha(.26+.04*k), DeckWhite.Alpha(.90+.10*min(1, k)))
 		})
 		ui.Effect(func() { _ = val.Get(); _ = touch.Get(); track.Repaint() })
 		ui.Text(func() string { return formatVal(val.Get()) }).Style(
-			s.FontSize(11.5), s.TextColor(deckMuted), s.FontFeatures("tnum"), s.MinWidth(40), s.NoShrink(true), s.TextAlign(s.End), s.SingleLine(true),
+			s.FontSize(11.5), s.TextColor(DeckMuted), s.FontFeatures("tnum"), s.MinWidth(40), s.NoShrink(true), s.TextAlign(s.End), s.SingleLine(true),
 		)
 	})
 }
 
-func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal[bool], onPick func(string)) {
+func (a View) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal[bool], onPick func(string)) {
 	models := spatial.HeadModels()
-	glassRow().Children(func() {
+	GlassRow().Children(func() {
 		sel := ui.SelectBaseOpen(headSig, open)
 		headLabel := func() string {
 			id := headSig.Get()
@@ -1338,25 +1339,25 @@ func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal
 		trig := sel.Trigger.Key("spatial-head-model").Label(locales.PlayerSpatialHeadModel()).Style(
 			s.Height(deckButton), s.Padding(0, 10), s.Radius(deckButton/2), s.Gap(5),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.When(open.Get, s.Background(deckWhite.Alpha(.18))),
-			s.When(func() bool { return !open.Get() }, s.Hover(s.Background(deckWhite.Alpha(.10)))),
-			ui.Animate(deckTouch),
+			s.When(open.Get, s.Background(DeckWhite.Alpha(.18))),
+			s.When(func() bool { return !open.Get() }, s.Hover(s.Background(DeckWhite.Alpha(.10)))),
+			ui.Animate(DeckTouch),
 		)
 		uikit.BindSelectA11y(trig, locales.PlayerSpatialHeadModel(), open.Get, headLabel)
 		trig.OnChange(func() {
 			onPick(headSig.Peek())
 		})
 		trig.Children(func() {
-			ui.Icon(icHeadset).Style(s.FontSize(14), s.TextColor(deckMuted))
+			ui.Icon(uitheme.IcHeadset).Style(s.FontSize(14), s.TextColor(DeckMuted))
 			ui.Text(func() string { return headSig.Get() }).Style(
-				deckSegLabelSty, s.TextColor(deckWhite), s.FontFeatures("tnum"), s.MinWidth(24),
+				DeckSegLabelSty, s.TextColor(DeckWhite), s.FontFeatures("tnum"), s.MinWidth(24),
 			)
-			ui.Icon(icChevron).Style(s.FontSize(11), s.TextColor(deckMuted))
+			ui.Icon(uitheme.IcChevron).Style(s.FontSize(11), s.TextColor(DeckMuted))
 		})
 		sel.Popup(func(panel ui.Element) {
 			panel.Style(
 				s.Width(244), s.MaxWidth(func() s.Length { return s.Px(max(120, min(244, ui.Current().Size().Get().Width-24))) }), s.MaxHeight(340), s.Padding(5), s.Gap(2), s.Radius(14),
-				s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.17)),
+				s.BorderWidth(1), s.BorderColor(DeckWhite.Alpha(.17)),
 				s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.RGBA(0, 0, 0, 0.34)}),
 			)
 			a.deckPopoverSurface(panel)
@@ -1369,9 +1370,9 @@ func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal
 							s.Cursor(s.CursorPointer), s.Hover(s.Background(deckWash)), s.Focused(s.Background(deckWash)),
 						)
 						item.Children(func() {
-							ui.Text(model.ID).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(deckWhite), s.Width(32), s.FontFeatures("tnum"), s.SingleLine(true))
-							ui.Text(model.Name).Style(s.FontSize(12), s.TextColor(deckMuted), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
-							ui.Icon(icCheck).Style(s.FontSize(12), s.TextColor(spatialui.SpatialGold), s.When(func() bool { return headSig.Get() != model.ID }, s.Opacity(0)))
+							ui.Text(model.ID).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(DeckWhite), s.Width(32), s.FontFeatures("tnum"), s.SingleLine(true))
+							ui.Text(model.Name).Style(s.FontSize(12), s.TextColor(DeckMuted), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
+							ui.Icon(uitheme.IcCheck).Style(s.FontSize(12), s.TextColor(spatialui.SpatialGold), s.When(func() bool { return headSig.Get() != model.ID }, s.Opacity(0)))
 						})
 					}
 				})
@@ -1380,10 +1381,10 @@ func (a *App) spatialHeadModelPicker(headSig *ui.Signal[string], open *ui.Signal
 	})
 }
 
-// deckSegments renders a glass segmented capsule matching AMDL's exact
+// DeckSegments renders a glass segmented capsule matching AMDL's exact
 // glassRow (3px uniform inset on every edge, deckButton=32px tall inner pills)
 // plus AMDL's liquid selectionBox sliding indicator & clipped ink wipe.
-func deckSegments(key string, selected *ui.Signal[int], labels []func() string, onPick func(int)) {
+func DeckSegments(key string, selected *ui.Signal[int], labels []func() string, onPick func(int)) {
 	c := ui.Current()
 	parts := ui.SegmentedBase(selected)
 	track := parts.Group.Key(key).Style(
@@ -1435,7 +1436,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 		r := uikit.SelectionBox(from, target, t)
 		r.X += at.X
 		r.Y += at.Y
-		p.Fill(r, deckWhite.Alpha(.93), r.H/2)
+		p.Fill(r, DeckWhite.Alpha(.93), r.H/2)
 		parent := track.LayoutBounds()
 		p.Clip(r, r.H/2, func() {
 			for i, seg := range segs {
@@ -1443,7 +1444,7 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 				b.X += at.X - parent.X
 				b.Y += at.Y - parent.Y
 				if !r.Intersect(b).Empty() {
-					l := p.ShapeText(labels[i](), deckSegLabelSty, 0)
+					l := p.ShapeText(labels[i](), DeckSegLabelSty, 0)
 					p.Text(l, b.X+(b.W-l.Width)/2, b.Y+(b.H-l.Height)/2, deckActiveInk)
 				}
 			}
@@ -1459,18 +1460,18 @@ func deckSegments(key string, selected *ui.Signal[int], labels []func() string, 
 			seg := parts.Segment().Style(
 				s.Height(deckButton), s.Padding(0, 11), s.Radius(deckButton/2),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				s.When(func() bool { return isSel() && still() }, s.Background(deckWhite.Alpha(.93))),
-				s.When(func() bool { return !isSel() }, s.Hover(s.Background(deckWhite.Alpha(.10)))),
+				s.When(func() bool { return isSel() && still() }, s.Background(DeckWhite.Alpha(.93))),
+				s.When(func() bool { return !isSel() }, s.Hover(s.Background(DeckWhite.Alpha(.10)))),
 			)
 			segs[idx] = seg
 			seg.Children(func() {
 				ui.Text(labelFn).Style(
-					deckSegLabelSty,
+					DeckSegLabelSty,
 					s.TextColor(func() s.Color {
 						if isSel() && still() {
 							return deckActiveInk
 						}
-						return deckWhite
+						return DeckWhite
 					}),
 				)
 			})
@@ -1505,7 +1506,7 @@ func spatialRoomSegmented(roomSig *ui.Signal[string], onPick func(string)) {
 			sel.Set(idx)
 		}
 	})
-	deckSegments("spatial-room", sel, labels, func(idx int) {
+	DeckSegments("spatial-room", sel, labels, func(idx int) {
 		if idx >= 0 && idx < len(ids) && ids[idx] != roomSig.Peek() {
 			onPick(ids[idx])
 		}
@@ -1529,7 +1530,7 @@ func spatialViewSegmented(fpv *ui.Signal[bool]) {
 			sel.Set(idx)
 		}
 	})
-	deckSegments("spatial-view", sel, labels, func(idx int) {
+	DeckSegments("spatial-view", sel, labels, func(idx int) {
 		want := idx == 1
 		if want != fpv.Peek() {
 			fpv.Set(want)
@@ -1538,18 +1539,18 @@ func spatialViewSegmented(fpv *ui.Signal[bool]) {
 }
 
 func spatialGlassToggle(key, label string, active func() bool, click func()) {
-	glassRow().Children(func() {
+	GlassRow().Children(func() {
 		b := ui.ButtonBase().Key(key).Label(label).Checked(active).OnClick(click).Style(
 			s.Height(deckButton), s.Padding(0, 11), s.Radius(deckButton/2),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.When(active, s.Background(deckWhite.Alpha(.93))),
-			s.When(func() bool { return !active() }, s.Hover(s.Background(deckWhite.Alpha(.10)))),
-			s.Pressed(s.Opacity(.72)), ui.Animate(deckTouch),
+			s.When(active, s.Background(DeckWhite.Alpha(.93))),
+			s.When(func() bool { return !active() }, s.Hover(s.Background(DeckWhite.Alpha(.10)))),
+			s.Pressed(s.Opacity(.72)), ui.Animate(DeckTouch),
 		)
 		b.Children(func() {
 			ui.Text(label).Style(
-				deckSegLabelSty,
-				s.TextColor(deckWhite), s.When(active, s.TextColor(deckActiveInk)),
+				DeckSegLabelSty,
+				s.TextColor(DeckWhite), s.When(active, s.TextColor(deckActiveInk)),
 			)
 		})
 	})
@@ -1559,7 +1560,7 @@ func spatialGlassToggle(key, label string, active func() bool, click func()) {
 // matching glassRow's exact 3px uniform inset and deckButton=32px inner height:
 // click any column to toggle its ON/OFF audible state (3D canvas orbs remain
 // Solo/focus), right-click or Alt-click to Solo, hover to spotlight.
-func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, toggleSolo func(int), applyMix func(spatial.ObjectMix)) {
+func (a View) spatialSpectrumRibbon(stage *spatialui.SpatialStageState, toggleChannel, toggleSolo func(int), applyMix func(spatial.ObjectMix)) {
 	c := ui.Current()
 	allMask := func() uint16 { return spatialObjectsMask(stage.ObjCount.Get()) }
 	allOn := func() bool {
@@ -1569,9 +1570,9 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
 		strip := uikit.ScrollXStrip("spatial-spectrum-scroll", func() {
 			ui.Row().Key("spatial-ribbon").Style(
-				s.Height(spatialRibbonHeight), s.Padding(0, 12), s.Justify(s.Center), s.Align(s.Center), s.Gap(8),
+				s.Height(SpatialRibbonHeight), s.Padding(0, 12), s.Justify(s.Center), s.Align(s.Center), s.Gap(8),
 			).Children(func() {
-				bar := glassRow().Style(s.Gap(2))
+				bar := GlassRow().Style(s.Gap(2))
 				bar.Children(func() {
 					for i := range spatial.MaxObjects {
 						idx := i
@@ -1648,7 +1649,7 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 									paint.Fill(r, spatialui.SpatialGold.Alpha(0.24), r.H/2)
 									paint.Border(r, spatialui.SpatialGold.Alpha(0.88), 1.2, r.H/2)
 								} else if isHov {
-									paint.Fill(r, deckWhite.Alpha(.12), r.H/2)
+									paint.Fill(r, DeckWhite.Alpha(.12), r.H/2)
 								}
 
 								// Rising luminous acoustic level bar clipped inside pill geometry.
@@ -1668,7 +1669,7 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 								if isSolo {
 									paint.Fill(ui.Rect{X: r.X + r.W/2 - 2.5, Y: r.Y + r.H - 5, W: 5, H: 2.5}, spatialui.SpatialGold, 1.25)
 								} else if !audible {
-									paint.Fill(ui.Rect{X: r.X + r.W/2 - 4, Y: r.Y + r.H - 4.5, W: 8, H: 1.5}, deckWhite.Alpha(0.32), 0.75)
+									paint.Fill(ui.Rect{X: r.X + r.W/2 - 4, Y: r.Y + r.H - 4.5, W: 8, H: 1.5}, DeckWhite.Alpha(0.32), 0.75)
 								}
 							})
 							colBtn.Children(func() {
@@ -1689,19 +1690,19 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 											return spatialui.SpatialGoldHi
 										}
 										if !audibleOn() {
-											return deckWhite.Alpha(0.30)
+											return DeckWhite.Alpha(0.30)
 										}
 										if isLFE {
 											return spatialui.SpatialGold.Alpha(0.95)
 										}
-										return deckWhite.Alpha(0.86)
+										return DeckWhite.Alpha(0.86)
 									}),
 								)
 							})
 						})
 					}
 					// Inline hairline divider + Mute All / Restore All bulk toggle (symmetric width across states).
-					ui.Box().Style(s.Width(1), s.Height(18), s.Margin(0, 4), s.Background(deckWhite.Alpha(.14)))
+					ui.Box().Style(s.Width(1), s.Height(18), s.Margin(0, 4), s.Background(DeckWhite.Alpha(.14)))
 					bulkLabel := func() string {
 						if allOn() {
 							return locales.PlayerSpatialMuteAll()
@@ -1727,13 +1728,13 @@ func (a *App) spatialSpectrumRibbon(stage *spatialStageState, toggleChannel, tog
 						Style(
 							s.Height(deckButton), s.Padding(0, 11), s.Radius(deckButton/2),
 							s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-							s.Hover(s.Background(deckWhite.Alpha(.10))),
-							s.Pressed(s.Opacity(.72)), ui.Animate(deckTouch),
+							s.Hover(s.Background(DeckWhite.Alpha(.10))),
+							s.Pressed(s.Opacity(.72)), ui.Animate(DeckTouch),
 						)
 					bulk.Children(func() {
 						ui.Text(bulkLabel).Style(
 							bulkFont, s.MinWidth(bulkMinW), s.TextAlign(s.Center),
-							s.TextColor(deckMuted), s.When(func() bool { return !allOn() }, s.TextColor(spatialui.SpatialGold)),
+							s.TextColor(DeckMuted), s.When(func() bool { return !allOn() }, s.TextColor(spatialui.SpatialGold)),
 						)
 					})
 				})

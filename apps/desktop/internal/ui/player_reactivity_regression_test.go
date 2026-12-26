@@ -111,30 +111,6 @@ func TestReactivityFixesWallpaperSettingsSliderAndQueueGlide(t *testing.T) {
 	})
 }
 
-func TestSearchPlaybackMatchesAlbumRowByCatalogID(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	p := NewPlayback()
-	p.Begin([]listening.Track{{ID: "song-42", Entry: "", Title: "Search Song", Artist: "Band"}}, listening.Start{})
-	if !p.matchesTrack("song-42", "album:alb-1:0", true) {
-		t.Fatal("search-started track with empty Entry should match first album row with same catalog ID")
-	}
-	if p.matchesTrack("song-42", "album:alb-1:5", false) {
-		t.Fatal("search-started track with empty Entry should not double-highlight duplicate occurrence")
-	}
-	if p.matchesTrack("song-99", "album:alb-1:0", true) {
-		t.Fatal("unrelated catalog ID must not match")
-	}
-	// When Entry is populated, exact Entry matching stays strict for duplicate rows.
-	p.Begin([]listening.Track{{ID: "song-42", Entry: "album:alb-1:5", Title: "Search Song", Artist: "Band"}}, listening.Start{})
-	if p.matchesTrack("song-42", "album:alb-1:0", true) {
-		t.Fatal("exact Entry playback must not match different row occurrence")
-	}
-	if !p.matchesTrack("song-42", "album:alb-1:5", false) {
-		t.Fatal("exact Entry playback must match its own occurrence")
-	}
-}
-
 func TestNowPlayingOpensAwakeAndFailedLyricsShowsClearState(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -148,7 +124,7 @@ func TestNowPlayingOpensAwakeAndFailedLyricsShowsClearState(t *testing.T) {
 		a.Player = p
 		p.Begin([]listening.Track{{ID: "tr-err", Title: "Locked Song", Artist: "Band", Duration: 3 * time.Minute}}, listening.Start{})
 		p.Update(listening.Status{ID: "tr-err", Failure: "account"})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 
 		tt := ui.NewTester(a.View, 1280, 840)
 		defer tt.Close()
@@ -188,7 +164,7 @@ func TestLyricOptionsDisabledChoiceClearsFakeCheckmarkPreservingPref(t *testing.
 		}, listening.Start{})
 		p.Update(listening.Status{ID: "jp-1", Index: 0, Playing: true, Duration: 3 * time.Minute})
 		p.Lines.Set([]listening.Line{{Text: "桜", Pronunciation: "sakura", At: time.Second}})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 
 		tt := stillTester(a.View, 1280, 840)
 		defer tt.Close()
@@ -271,7 +247,7 @@ func TestPlayerQualityHidesLocalWhenRemoteAndPopoversDismissCleanly(t *testing.T
 
 		// Expand Now Playing: Local slot must be hidden when RemoteSource is true,
 		// and lyric options must mutually exclude the quality popover.
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 		tt.Advance(time.Second)
 		if err := tt.Click("ALAC 16-bit · 44.1 kHz"); err != nil {
 			t.Fatalf("open quality popover: %v", err)
@@ -281,14 +257,14 @@ func TestPlayerQualityHidesLocalWhenRemoteAndPopoversDismissCleanly(t *testing.T
 		if _, ok := tt.Find(locales.PlayerLocal()); ok {
 			t.Fatal("SlotLocal must be hidden in remote playback quality menu")
 		}
-		if !p.qualityOpen.Peek() {
+		if !p.QualityOpen.Peek() {
 			t.Fatal("qualityOpen signal should be true while quality popover is open")
 		}
 		if err := tt.Click(locales.PlayerLyricDetail()); err != nil {
 			t.Fatalf("open lyric detail while quality popover open: %v", err)
 		}
 		tt.Frame()
-		if p.qualityOpen.Peek() {
+		if p.QualityOpen.Peek() {
 			t.Fatal("opening lyric detail must close quality popover")
 		}
 	})
@@ -309,7 +285,7 @@ func TestVideoDeckShowsPluginDiagnosticOverlayAndMVQueueBadge(t *testing.T) {
 	}, listening.Start{Volume: 0.7})
 	p.VideoErrorDetail.Set(`No URI handler implemented for "http"`)
 	p.Update(listening.Status{ID: "mv-1", Index: 0, Failure: "video_plugin"})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 840)
 	defer tt.Close()
@@ -323,7 +299,7 @@ func TestVideoDeckShowsPluginDiagnosticOverlayAndMVQueueBadge(t *testing.T) {
 	}
 	// Verify MV badge in audio player queue for video entries.
 	p.Update(listening.Status{ID: "tr-2", Index: 1, Playing: true, Duration: 3 * time.Minute})
-	p.selectPane(queuePane)
+	p.SelectPane(queuePane)
 	tt.Frame()
 	if !tt.HasText("MV") {
 		t.Fatalf("player queue missing MV badge for video entry; texts=%v", tt.Texts())

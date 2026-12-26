@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/fontpack"
 )
@@ -40,8 +41,6 @@ func (a *App) effectiveUIFont() string {
 	return uiFontFamily(a.Settings.Font, locales.Current(), ready)
 }
 
-var activeUIFont string
-
 type appliedTheme struct {
 	mode     string
 	alpha    float32
@@ -74,7 +73,7 @@ func (a *App) syncThemeAlpha(c *ui.Context, scrollbarAlpha float32) {
 	}
 	osAccent := ui.Untrack(func() style.Color { return c.Preferences().Accent })
 	uiFont := a.effectiveUIFont()
-	activeUIFont = uiFont
+	uitheme.ActiveUIFont = uiFont
 	want := appliedTheme{
 		mode:     mode,
 		alpha:    scrollbarAlpha,

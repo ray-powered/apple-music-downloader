@@ -968,7 +968,7 @@ func (a *App) hitTile(h client.SearchHit, liveHit func() client.SearchHit, key s
 				mygostyle.Gap(6), mygostyle.Align(mygostyle.Center),
 				mygostyle.MaxWidth(func() mygostyle.Length { return mygostyle.Px(size()) }),
 			).Children(func() {
-				uikit.TileTitle(hitName(h), 1).Style(mygostyle.Shrink(1))
+				uikit.TileTitle(uikit.HitName(h), 1).Style(mygostyle.Shrink(1))
 				if h.ContentRating == "explicit" {
 					uikit.ExplicitBadge()
 				}
@@ -1738,16 +1738,6 @@ func releaseKindBadge(h client.SearchHit) string {
 		return locales.MediaKind(kind)
 	}
 	return ""
-}
-
-// hitName is what a hit is called: an album's title without its kind's
-// suffix (store.AlbumKind), as everywhere else.
-func hitName(h client.SearchHit) string {
-	if h.Type == "album" {
-		_, name := store.AlbumKind(h.Name)
-		return name
-	}
-	return h.Name
 }
 
 // hitFacts is a song card's line of facts: its artist, album and length.

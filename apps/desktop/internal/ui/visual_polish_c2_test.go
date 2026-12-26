@@ -254,7 +254,7 @@ func TestCommit2SpatialAndQualityPopoversCenteredOnTriggers(t *testing.T) {
 			{Slot: playerstate.SlotHigh, Codec: "aac", BitRate: 256000, SampleRate: 44100},
 		}, nil
 	}
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := ui.NewTester(a.View, 1280, 800)
 	t.Cleanup(tt.Close)

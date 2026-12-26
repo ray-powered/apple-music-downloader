@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -44,7 +45,7 @@ type queueRowsOpts struct {
 // Both views address occurrences, not catalog IDs: a song can be queued twice.
 func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts, draw func(ui.Element, queueEntry, func() bool)) ui.Element {
 	list := ui.NewMemoFunc(func() []queueEntry {
-		q := p.order.Get()
+		q := p.Order.Get()
 		items := make([]queueEntry, len(q))
 		for i, t := range q {
 			items[i] = queueEntry{i, t}
@@ -67,13 +68,13 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 	var pendingSeq uint64
 	var rows *ui.ListElement[queueEntry, queueEntryKey]
 	keepFn := func() []int {
-		if keptIdx >= 0 && keptIdx < len(p.order.Peek()) {
+		if keptIdx >= 0 && keptIdx < len(p.Order.Peek()) {
 			return []int{keptIdx}
 		}
 		return nil
 	}
 	focusRow := func(target int, keyed bool) {
-		n := len(p.order.Peek())
+		n := len(p.Order.Peek())
 		if n == 0 {
 			return
 		}
@@ -117,7 +118,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 		}
 		b.OnKey(func(k ui.KeyEvent) bool {
 			if opts.trapTab && k.Key == ui.KeyTab && k.Mods&^ui.Shift == 0 {
-				if n := len(p.order.Peek()); n > 0 {
+				if n := len(p.Order.Peek()); n > 0 {
 					next := (e.index + 1) % n
 					if k.Mods&ui.Shift != 0 {
 						next = (e.index - 1 + n) % n
@@ -137,16 +138,16 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 			case ui.KeyHome:
 				focusRow(0, true)
 			case ui.KeyEnd:
-				focusRow(len(p.order.Peek())-1, true)
+				focusRow(len(p.Order.Peek())-1, true)
 			case ui.KeyEnter:
 				if active() {
-					p.toggle()
+					p.Toggle()
 				} else {
 					p.playFrom(e.index)
 				}
 			case ui.KeySpace:
-				if !k.Repeat && p.active() {
-					p.toggle()
+				if !k.Repeat && p.Active() {
+					p.Toggle()
 				}
 			default:
 				return false
@@ -155,7 +156,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 		})
 		b.OnClick(func() {
 			if active() {
-				p.toggle()
+				p.Toggle()
 			} else {
 				p.playFrom(e.index)
 			}
@@ -163,7 +164,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 		draw(b, e, active)
 	}).EstimatedRowHeight(pitch)
 	rows.Keep(keepFn)
-	prepareAppleRows(rows)
+	uikit.PrepareAppleRows(rows)
 	ui.Watch(index, func(i, _ int) { rows.ScrollTo(i, s.Center) })
 	if opts.initialFocus {
 		wantTabSeq := opts.initialTabSeq
@@ -171,7 +172,7 @@ func (p *Playback) queueRows(pitch float32, index func() int, opts queueRowsOpts
 			if !stillOpen() || rows.FocusWithin() {
 				return
 			}
-			n := len(p.order.Peek())
+			n := len(p.Order.Peek())
 			if n == 0 {
 				return
 			}
@@ -201,11 +202,11 @@ const miniQueuePitch, miniQueueInset = 32, 6
 func (p *Playback) miniQueueHeight() float32 {
 	// Centering the current song needs an odd number of rows to avoid
 	// clipping half a title at both ends.
-	return 2*miniQueueInset + miniQueuePitch*float32(min(5, len(p.order.Get())))
+	return 2*miniQueueInset + miniQueuePitch*float32(min(5, len(p.Order.Get())))
 }
 
-func (a *App) miniQueueWithHeight(heightFn func() float32, keyed bool, openTabSeq uint64, isOpen func() bool) {
-	p := a.Player
+func (a View) miniQueueWithHeight(heightFn func() float32, keyed bool, openTabSeq uint64, isOpen func() bool) {
+	p := a.Player()
 	if heightFn == nil {
 		heightFn = p.miniQueueHeight
 	}
@@ -213,36 +214,36 @@ func (a *App) miniQueueWithHeight(heightFn func() float32, keyed bool, openTabSe
 		s.Padding(miniQueueInset), s.MinHeight(0), s.Shrink(1),
 		s.Height(func() s.Length { return s.Px(heightFn()) }),
 	).Children(func() {
-		index := ui.NewMemo(func() int { return p.status.Get().Index })
+		index := ui.NewMemo(func() int { return p.Status.Get().Index })
 		numberWidth := ui.NewMemo(func() s.Length {
-			return s.Px(7 * float32(max(2, len(strconv.Itoa(len(p.order.Get()))))))
+			return s.Px(7 * float32(max(2, len(strconv.Itoa(len(p.Order.Get()))))))
 		})
 		rows := p.queueRows(miniQueuePitch, index.Get, queueRowsOpts{
 			initialFocus:  true,
 			initialKeyed:  keyed,
 			initialTabSeq: openTabSeq,
 			trapTab:       true,
-			inputSeq:      func() uint64 { return a.inputSeq },
-			tabSeq:        func() uint64 { return a.tabSeq },
-			lastTabShift:  func() bool { return a.lastInputMods&ui.Shift != 0 },
+			inputSeq:      func() uint64 { return a.InputSeq() },
+			tabSeq:        func() uint64 { return a.TabSeq() },
+			lastTabShift:  func() bool { return a.LastInputMods()&ui.Shift != 0 },
 			isOpen:        isOpen,
 		}, func(b ui.Element, e queueEntry, active func() bool) {
-			b.Description(e.track.Artist).Style(s.Padding(0, 7), s.Gap(6), s.Radius(radiusInner)).Children(func() {
-				ink := s.When(active, s.TextColor(adaptiveInk.Accent))
-				uikit.Mono(strconv.Itoa(e.index+1), 11).Style(s.Width(numberWidth.Get), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
+			b.Description(e.track.Artist).Style(s.Padding(0, 7), s.Gap(6), s.Radius(uitheme.RadiusInner)).Children(func() {
+				ink := s.When(active, s.TextColor(uitheme.AdaptiveInk.Accent))
+				uikit.Mono(strconv.Itoa(e.index+1), 11).Style(s.Width(numberWidth.Get), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(uitheme.AdaptiveInk.Muted), ink)
 				ui.Text(e.track.Title).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"),
-					s.FontSize(12), s.FontWeight(550), s.TextColor(adaptiveInk.Fg), ink)
+					s.FontSize(12), s.FontWeight(550), s.TextColor(uitheme.AdaptiveInk.Fg), ink)
 				if e.track.IsVideo {
-					uikit.Mono("MV", 9.5).Style(s.NoShrink(true), s.Padding(1, 4), s.Radius(radiusInner),
-						s.Background(adaptiveInk.Track), s.TextColor(adaptiveInk.Muted), s.FontWeight(700))
+					uikit.Mono("MV", 9.5).Style(s.NoShrink(true), s.Padding(1, 4), s.Radius(uitheme.RadiusInner),
+						s.Background(uitheme.AdaptiveInk.Track), s.TextColor(uitheme.AdaptiveInk.Muted), s.FontWeight(700))
 				}
 				if e.track.Duration > 0 {
-					uikit.Mono(format.Duration(e.track.Duration), 10.5).Style(s.NoShrink(true), s.TextColor(adaptiveInk.Muted), ink)
+					uikit.Mono(format.Duration(e.track.Duration), 10.5).Style(s.NoShrink(true), s.TextColor(uitheme.AdaptiveInk.Muted), ink)
 				}
 			})
 		})
 		st := ui.NewScrollState()
-		a.fadeEdges(rows.TrackScroll(st), st)
+		a.FadeEdges(rows.TrackScroll(st), st)
 	})
 }
 
@@ -253,17 +254,17 @@ type playbackQueueLayout struct {
 	artwork, artists, compact, narrow bool
 }
 
-func (a *App) playerQueue() {
-	p := a.Player
+func (a View) PlayerQueue() {
+	p := a.Player()
 	c := ui.Current()
-	index := ui.NewMemo(func() int { return p.status.Get().Index })
+	index := ui.NewMemo(func() int { return p.Status.Get().Index })
 	ui.DynamicOn(func() playbackQueueLayout {
 		sz := c.Size().Get()
 		r := playbackQueueLayout{
 			compact: sz.Height < 720 || sz.Width < 500,
 			narrow:  sz.Width < 500,
 		}
-		q := p.order.Get()
+		q := p.Order.Get()
 		for i, t := range q {
 			if i == 0 {
 				r.album = t.Album
@@ -285,7 +286,7 @@ func (a *App) playerQueue() {
 		if layout.artwork || layout.artists {
 			pitch += 12
 		}
-		ui.Column().Style(s.Height(func() s.Length { return s.Px(54 + pitch*float32(len(p.order.Get()))) }),
+		ui.Column().Style(s.Height(func() s.Length { return s.Px(54 + pitch*float32(len(p.Order.Get()))) }),
 			s.MinHeight(0), s.Shrink(1), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Height(42), s.Gap(12), s.Align(s.Center), s.Padding(0, 16)).Children(func() {
 				ui.Text(func() string {
@@ -293,41 +294,41 @@ func (a *App) playerQueue() {
 						_, albumName := store.AlbumKind(layout.album)
 						return albumName
 					}
-					return locales.CountSongs(len(p.order.Get()))
+					return locales.CountSongs(len(p.Order.Get()))
 				}).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.FontSize(font*1.35), s.FontWeight(700), s.SingleLine(true), s.Ellipsis("…"))
-				monoFn(func() string { return fmt.Sprintf("%d / %d", index.Get()+1, len(p.order.Get())) }, font*.8).Style(s.TextColor(deckMuted))
+				uikit.MonoFn(func() string { return fmt.Sprintf("%d / %d", index.Get()+1, len(p.Order.Get())) }, font*.8).Style(s.TextColor(DeckMuted))
 			})
 			p.queueRows(pitch, index.Get, queueRowsOpts{
-				inputSeq: func() uint64 { return a.inputSeq },
+				inputSeq: func() uint64 { return a.InputSeq() },
 			}, func(b ui.Element, e queueEntry, active func() bool) {
 				// Only the current occurrence gets a backdrop. Hover lifts the ink
 				// without suggesting a second selection or replacing the number.
 				ink := func(rest s.Color) s.Attr {
-					return s.Of(s.TextColor(rest), s.GroupHover(s.TextColor(deckWhite)), s.When(active, s.TextColor(deckWhite)))
+					return s.Of(s.TextColor(rest), s.GroupHover(s.TextColor(DeckWhite)), s.When(active, s.TextColor(DeckWhite)))
 				}
 				b.Style(s.Gap(12), s.Padding(0, 16), s.Radius(14),
 					s.When(active, s.Background(deckWash)))
 				b.Children(func() {
 					ui.Box().Style(s.Width(26), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						uikit.Mono(strconv.Itoa(e.index+1), font*.8).Style(ink(deckMuted))
+						uikit.Mono(strconv.Itoa(e.index+1), font*.8).Style(ink(DeckMuted))
 					})
 					if layout.artwork {
 						a.playerCover(e.track, pitch-14)
 					}
 					ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(3)).Children(func() {
 						ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-							ui.Text(e.track.Title).Style(s.FontSize(font), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0), ink(deckWhite.Alpha(.86)))
+							ui.Text(e.track.Title).Style(s.FontSize(font), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0), ink(DeckWhite.Alpha(.86)))
 							if e.track.IsVideo {
-								uikit.Mono("MV", 10).Style(s.NoShrink(true), s.Padding(1, 5), s.Radius(radiusInner),
-									s.Background(deckWhite.Alpha(.14)), s.TextColor(deckWhite.Alpha(.84)), s.FontWeight(700))
+								uikit.Mono("MV", 10).Style(s.NoShrink(true), s.Padding(1, 5), s.Radius(uitheme.RadiusInner),
+									s.Background(DeckWhite.Alpha(.14)), s.TextColor(DeckWhite.Alpha(.84)), s.FontWeight(700))
 							}
 						})
 						if layout.artists {
-							ui.Text(e.track.Artist).Style(s.FontSize(font*.84), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(deckMuted))
+							ui.Text(e.track.Artist).Style(s.FontSize(font*.84), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(DeckMuted))
 						}
 					})
 					if e.track.Duration > 0 {
-						uikit.Mono(format.Duration(e.track.Duration), font*.8).Style(ink(deckMuted))
+						uikit.Mono(format.Duration(e.track.Duration), font*.8).Style(ink(DeckMuted))
 					}
 				})
 			})

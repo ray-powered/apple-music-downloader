@@ -14,6 +14,7 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
@@ -47,7 +48,7 @@ func (a *App) canPlayStandaloneVideo(j *store.Job) bool {
 	}
 	vidID := j.ResourceID
 	if vidID == "" {
-		if it := videoItem(j); it != nil {
+		if it := playerui.VideoItem(j); it != nil {
 			vidID = it.AdamID
 		}
 	}
@@ -553,7 +554,7 @@ func (a *App) videoDossierBody(readJob func() *store.Job, copiedPath *ui.Signal[
 			playable:    a.canPlayStandaloneVideo(j),
 		}
 		if j.PreviewOnly {
-			if it := videoItem(j); it != nil {
+			if it := playerui.VideoItem(j); it != nil {
 				k.durationMS = it.DurationMS
 			}
 			_, k.starting = a.Store.Search.Starting[store.HitKey(a.videoJobHit(j))]
@@ -571,7 +572,7 @@ func (a *App) videoDossierBody(readJob func() *store.Job, copiedPath *ui.Signal[
 		if j.Status == domain.JobFailed {
 			k.accountIssue, k.accountName = store.ClassifyJobAccountIssue(j)
 		}
-		if it := videoItem(j); it != nil {
+		if it := playerui.VideoItem(j); it != nil {
 			k.reason = cmp.Or(it.Error, k.reason)
 			if it.Finished() && (r == nil || r.TracksMissing == 0) {
 				k.saved = true
@@ -848,7 +849,7 @@ func computeVideoStageSnap(j *store.Job, now time.Time) videoStageSnap {
 	if j.Status == domain.JobQueued {
 		return snap
 	}
-	it := videoItem(j)
+	it := playerui.VideoItem(j)
 	if it == nil {
 		snap.active = 0
 		snap.fills[0] = 0.35

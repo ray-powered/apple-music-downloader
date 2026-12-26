@@ -511,7 +511,7 @@ func (a *App) panelNow(initial *store.Job, closing *bool) {
 				_ = a.sig.revJobStatus.Get()
 				return curJob().Name()
 			}).Style(style.FontSize(14), style.FontWeight(700), style.TextColor(func() style.Color { return colors.Get().t1 }), style.SingleLine(true), style.Ellipsis("…"))
-			monoFn(func() string {
+			uikit.MonoFn(func() string {
 				_ = a.sig.revJobStatus.Get()
 				return curJob().By()
 			}, 10.5).Style(style.TextColor(func() style.Color { return colors.Get().t2 }), style.Ellipsis("…"))
@@ -576,7 +576,7 @@ func (a *App) panelMini(item *ui.Store[panelMiniSnap]) {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Text(nameMemo.Get).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Row().Children(func() {
-				monoFn(byMemo.Get, 10.5).Style(style.TextColor(adaptiveInk.Muted), style.Shrink(1), style.Ellipsis("…"))
+				uikit.MonoFn(byMemo.Get, 10.5).Style(style.TextColor(adaptiveInk.Muted), style.Shrink(1), style.Ellipsis("…"))
 				ui.Spacer()
 				ui.Show(queuedMemo.Get, func() {
 					uikit.MetaText(locales.PanelQueuedLower(), 10.5).Style(style.TextColor(adaptiveInk.Muted))

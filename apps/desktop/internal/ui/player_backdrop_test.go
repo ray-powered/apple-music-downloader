@@ -5,22 +5,24 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	playerui "amdl/apps/desktop/internal/ui/player"
 )
 
 func TestPlayerBackdropFollowsPlayback(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
-	if got := playerBackdropFPS(true); got != 30 {
+	if got := playerui.PlayerBackdropFPS(true); got != 30 {
 		t.Fatalf("playerBackdropFPS(gpu) = %v, want 30", got)
 	}
-	if got := playerBackdropFPS(false); got <= 0 || got > 30 {
+	if got := playerui.PlayerBackdropFPS(false); got <= 0 || got > 30 {
 		t.Fatalf("playerBackdropFPS(cpu) = %v, want capped in (0, 30]", got)
 	}
 
 	a, _ := newTestApp(remoteSettings())
 	p := NewPlayback()
 	a.Player = p
-	p.playing.Set(true)
+	p.PlayingSignal.Set(true)
 	tt := ui.NewTester(func() {
 		a.playerBackdrop(ui.Box(), ui.NewAnimated(1, ui.Animation{}), func() float32 { return 1 }, func() float32 { return 1 }, func() ui.Rect { return ui.Rect{X: 20, Y: 10, W: 80, H: 80} })
 	}, 280, 160)
@@ -69,9 +71,9 @@ func TestPlayerBackdropFollowsPlayback(t *testing.T) {
 	if frames := tt.Stats().Frames - beforeFrames; frames < 16 || frames > 26 {
 		t.Errorf("CPU fallback backdrop drew %d frames in 1s, want 16..26 (20 fps)", frames)
 	}
-	p.playing.Set(false)
+	p.PlayingSignal.Set(false)
 	check(false)
-	p.playing.Set(true)
+	p.PlayingSignal.Set(true)
 	check(true)
 	tt.SetWindowHidden(true)
 	check(false)

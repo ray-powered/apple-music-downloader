@@ -119,7 +119,7 @@ func runGPUDiffMVSuites(sess *gpuDiffSession, theme string) {
 			Position: 78 * time.Second, Duration: 245 * time.Second, Volume: 0.8,
 			Signal: playerstate.Signal{Quality: "2160p", SampleRate: 48000},
 		})
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)

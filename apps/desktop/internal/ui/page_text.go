@@ -13,6 +13,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -433,36 +435,36 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		pageLabel{locales.SearchGroupSongs(), uikit.SegmentLabel, fg},
 		pageLabel{locales.BrowserFilesTitle() + " 存アA", single(13, 600), fg},
 		pageLabel{locales.SettingsNavRules() + " 規アA", heading(20), fg},
-		pageLabel{locales.PlayerSpatial() + " 音アA", deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialFront(), s.Of(s.FontSize(11.5), s.FontWeight(650)), deckWhite},
+		pageLabel{locales.PlayerSpatial() + " 音アA", playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialFront(), s.Of(s.FontSize(11.5), s.FontWeight(650)), playerui.DeckWhite},
 		// Spatial Tuning popover & channel-ribbon seeds (exact player_spatial.go styles).
-		pageLabel{locales.PlayerSpatialControls(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialHeadModel(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialHeadTrack(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialTour(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialWalk(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialReset(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialFocus(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialHeight(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialRoom(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialDynamics(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialRoomDry() + locales.PlayerSpatialRoomNear() + locales.PlayerSpatialRoomMid() + locales.PlayerSpatialRoomFar(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialOrbit(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialFirstPerson(), deckSegLabelSty, deckWhite},
-		pageLabel{locales.PlayerSpatialMuteAll(), s.Of(s.FontSize(11.5), s.FontWeight(600), s.SingleLine(true)), deckMuted},
-		pageLabel{locales.PlayerSpatialRestoreAll(), s.Of(s.FontSize(11.5), s.FontWeight(600), s.SingleLine(true)), deckMuted},
-		pageLabel{"0123456789%×°.", s.Of(s.FontSize(11.5), s.FontFeatures("tnum"), s.SingleLine(true)), deckMuted},
-		pageLabel{"LRCFESB0123456789", s.Of(s.FontSize(10.5), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true)), deckWhite},
-		pageLabel{"H0123456789", s.Of(s.FontSize(12), s.FontWeight(700), s.FontFeatures("tnum"), s.SingleLine(true)), deckWhite},
-		pageLabel{locales.PlayerSpatialHint(), s.Of(s.FontSize(10.5), s.LineHeight(1.35)), deckMuted},
+		pageLabel{locales.PlayerSpatialControls(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialHeadModel(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialHeadTrack(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialTour(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialWalk(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialReset(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialFocus(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialHeight(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialRoom(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialDynamics(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialRoomDry() + locales.PlayerSpatialRoomNear() + locales.PlayerSpatialRoomMid() + locales.PlayerSpatialRoomFar(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialOrbit(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialFirstPerson(), playerui.DeckSegLabelSty, playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialMuteAll(), s.Of(s.FontSize(11.5), s.FontWeight(600), s.SingleLine(true)), playerui.DeckMuted},
+		pageLabel{locales.PlayerSpatialRestoreAll(), s.Of(s.FontSize(11.5), s.FontWeight(600), s.SingleLine(true)), playerui.DeckMuted},
+		pageLabel{"0123456789%×°.", s.Of(s.FontSize(11.5), s.FontFeatures("tnum"), s.SingleLine(true)), playerui.DeckMuted},
+		pageLabel{"LRCFESB0123456789", s.Of(s.FontSize(10.5), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true)), playerui.DeckWhite},
+		pageLabel{"H0123456789", s.Of(s.FontSize(12), s.FontWeight(700), s.FontFeatures("tnum"), s.SingleLine(true)), playerui.DeckWhite},
+		pageLabel{locales.PlayerSpatialHint(), s.Of(s.FontSize(10.5), s.LineHeight(1.35)), playerui.DeckMuted},
 	)
 	// Seed Player queue & lyric faces after Settings nav/first-screen labels
 	// so early Settings entry stays warm while Player resolves during idle.
 	labels = append(labels,
-		pageLabel{"0123456789:", uikit.MonoStyle(17 * .8), deckMuted},
-		pageLabel{"0A ア", single(17, 600), deckWhite},
-		pageLabel{locales.NavQueue() + " 0A", s.Of(s.FontSize(17*1.35), s.FontWeight(700), s.SingleLine(true)), deckWhite},
-		pageLabel{"0A", s.Of(s.FontSize(17*.84), s.SingleLine(true)), deckMuted},
+		pageLabel{"0123456789:", uikit.MonoStyle(17 * .8), playerui.DeckMuted},
+		pageLabel{"0A ア", single(17, 600), playerui.DeckWhite},
+		pageLabel{locales.NavQueue() + " 0A", s.Of(s.FontSize(17*1.35), s.FontWeight(700), s.SingleLine(true)), playerui.DeckWhite},
+		pageLabel{"0A", s.Of(s.FontSize(17*.84), s.SingleLine(true)), playerui.DeckMuted},
 	)
 	if sz := c.Size().Peek(); sz.Width > 0 && sz.Height > 0 {
 		margin := max(sz.Width*.086, (sz.Width-1460)/2)
@@ -473,15 +475,15 @@ func (a *App) pageLabels(c *ui.Context) []pageLabel {
 		if paneW > 50 && paneH > 50 {
 			lfont := min(40, max(21, min(paneW*.055, paneH*.045)))
 			fontAttr := s.Attr{}
-			if activeUIFont != "" {
-				fontAttr = s.Font(activeUIFont)
+			if uitheme.ActiveUIFont != "" {
+				fontAttr = s.Font(uitheme.ActiveUIFont)
 			}
 			// Include Han + Latin + Kana so Canvas2D and Pango resolve both
 			// primary and CJK fallback faces at the exact lyric size while idle.
 			lyricSeed := locales.NavQueue() + " A0 ア"
 			labels = append(labels,
-				pageLabel{lyricSeed, s.Of(fontAttr, s.FontSize(lfont), s.FontWeight(750), s.LineHeight(1.32)), deckWhite},
-				pageLabel{lyricSeed, s.Of(fontAttr, s.FontSize(lfont*.55), s.FontWeight(600), s.LineHeight(1.34)), deckWhite},
+				pageLabel{lyricSeed, s.Of(fontAttr, s.FontSize(lfont), s.FontWeight(750), s.LineHeight(1.32)), playerui.DeckWhite},
+				pageLabel{lyricSeed, s.Of(fontAttr, s.FontSize(lfont*.55), s.FontWeight(600), s.LineHeight(1.34)), playerui.DeckWhite},
 			)
 		}
 	}

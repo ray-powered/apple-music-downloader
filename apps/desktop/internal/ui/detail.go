@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -228,7 +229,7 @@ func albumProgressFn(readJob func() *store.Job, key string, h float32, ink, trac
 				})
 				ui.Spacer()
 				ui.Show(showPct.Get, func() {
-					monoFn(func() string {
+					uikit.MonoFn(func() string {
 						return fmt.Sprintf("%d%%", pctVal.Get())
 					}, size).Style(s.TextColor(text), s.NoShrink(true))
 				})
@@ -557,14 +558,14 @@ func (a *App) trackList(accent func() s.Color, bar *ui.Animated) {
 					}
 					if a.Player != nil {
 						it := lookupItem(id)
-						restricted := jobItemRightsRestricted(&it)
+						restricted := playerui.JobItemRightsRestricted(&it)
 						if it.Kind == "music-video" {
 							if a.Player.CanPlayVideo() && !restricted && ampapi.IsCatalogID(it.AdamID) {
 								a.playJob(id)
 							}
-						} else if a.Player.Enabled() && !restricted && isPlayableSongID(it.AdamID) {
-							if a.Player.matchesTrack(it.AdamID, id, true) {
-								a.Player.toggle()
+						} else if a.Player.Enabled() && !restricted && playerui.IsPlayableSongID(it.AdamID) {
+							if a.Player.MatchesTrack(it.AdamID, id, true) {
+								a.Player.Toggle()
 							} else {
 								a.playJob(id)
 							}
@@ -575,8 +576,8 @@ func (a *App) trackList(accent func() s.Color, bar *ui.Animated) {
 					if !rowEl.Focused() {
 						return false
 					}
-					if !k.Repeat && a.Player != nil && a.Player.active() {
-						a.Player.toggle()
+					if !k.Repeat && a.Player != nil && a.Player.Active() {
+						a.Player.Toggle()
 					}
 					return true
 				}
@@ -708,7 +709,7 @@ func (a *App) trackRow(initial domain.JobItem, r ui.ListRow, accent func() s.Col
 			index:      it.Index,
 			title:      it.Title,
 			duration:   a.songLength(it.DurationMS),
-			restricted: jobItemRightsRestricted(&it),
+			restricted: playerui.JobItemRightsRestricted(&it),
 			subCol:     subCol,
 			state:      trackStateDisplay(&it),
 		}
@@ -765,7 +766,7 @@ func (a *App) trackRow(initial domain.JobItem, r ui.ListRow, accent func() s.Col
 			}),
 		).Tooltip(tipMemo.Get).Group()
 		row.Children(func() {
-			n := monoFn(func() string {
+			n := uikit.MonoFn(func() string {
 				return fmt.Sprint(idxMemo.Get())
 			}, 12).Style(s.TextColor(adaptiveInk.Faint), s.Width(trackNumber), s.TextAlign(s.Center))
 			if initial.Kind != "music-video" {
@@ -1244,7 +1245,7 @@ func (a *App) trackRowMobile(jobID string, initial domain.JobItem, accent func()
 			index:      it.Index,
 			title:      it.Title,
 			duration:   a.songLength(it.DurationMS),
-			restricted: jobItemRightsRestricted(&it),
+			restricted: playerui.JobItemRightsRestricted(&it),
 			running:    itemRunning(&it),
 			subCol:     subCol,
 			state:      trackStateDisplay(&it),
@@ -1268,7 +1269,7 @@ func (a *App) trackRowMobile(jobID string, initial domain.JobItem, accent func()
 	stateColMemo := ui.NewMemo(func() s.Color { return stateMemo.Get().col })
 
 	canPlay := func() bool {
-		return a.Player != nil && a.Player.Enabled() && isPlayableSongID(initial.AdamID) && !restrictedMemo.Get()
+		return a.Player != nil && a.Player.Enabled() && playerui.IsPlayableSongID(initial.AdamID) && !restrictedMemo.Get()
 	}
 	isCurrent := func() bool {
 		if a.Player == nil {
@@ -1318,13 +1319,13 @@ func (a *App) trackRowMobile(jobID string, initial domain.JobItem, accent func()
 					return
 				}
 				if isCurrent() {
-					a.Player.toggle()
+					a.Player.Toggle()
 				} else {
 					a.playJob(itemID)
 				}
 			})
 			rowBtn.Children(func() {
-				monoFn(func() string {
+				uikit.MonoFn(func() string {
 					return fmt.Sprint(idxMemo.Get())
 				}, 12).Style(
 					s.TextColor(func() s.Color {
@@ -1377,7 +1378,7 @@ func (a *App) trackRowMobile(jobID string, initial domain.JobItem, accent func()
 					})
 				})
 				ui.Show(func() bool { return durMemo.Get() != "" }, func() {
-					monoFn(durMemo.Get, 11.5).Style(s.TextColor(adaptiveInk.Muted), s.NoShrink(true))
+					uikit.MonoFn(durMemo.Get, 11.5).Style(s.TextColor(adaptiveInk.Muted), s.NoShrink(true))
 				})
 			})
 			ui.Box().Style(s.Width(24), s.Height(38), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).

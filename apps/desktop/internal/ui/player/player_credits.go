@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"github.com/SyngUp/amcore-hiro-go/ampapi"
@@ -7,14 +7,15 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 )
 
 // Only the expanded deck resolves missing IDs. The watch owns its read, so
 // a slow response after skipping cannot attach links to the wrong song.
-func (a *App) playerCredits(line s.Attr) {
-	p := a.Player
-	resolved := a.resolveTrackCredits(p.Current)
+func (a View) playerCredits(line s.Attr) {
+	p := a.Player()
+	resolved := a.ResolveTrackCredits(p.Current)
 	shown := ui.NewMemoFunc(func() listening.Track {
 		if p.failed() {
 			return listening.Track{}
@@ -37,13 +38,13 @@ func (a *App) playerCredits(line s.Attr) {
 				if both {
 					artistSize = s.Of(s.MinWidth(0), s.NoShrink(true), s.MaxWidth(s.Percent(58)))
 				}
-				byline := trackArtistByline(t)
-				a.playerArtistLinks("player-artist", byline, line, artistSize, true, nil, func(cr client.ArtistCredit) {
-					p.expanded.Set(false)
-					a.openArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, byline.Storefront)
+				byline := uikit.TrackArtistByline(t)
+				a.PlayerArtistLinks("player-artist", byline, line, artistSize, true, nil, func(cr client.ArtistCredit) {
+					p.Expanded.Set(false)
+					a.OpenArtistDirect(client.SearchHit{Type: "artist", ID: cr.ID, Name: cr.Name}, byline.Storefront)
 				}, nil)
 				if both {
-					ui.Text("—").Style(line, s.Margin(0, 5), s.TextColor(deckMuted), s.NoShrink(true))
+					ui.Text("—").Style(line, s.Margin(0, 5), s.TextColor(DeckMuted), s.NoShrink(true))
 				}
 				if t.Album == "" {
 					return
@@ -51,14 +52,14 @@ func (a *App) playerCredits(line s.Attr) {
 				_, albumName := store.AlbumKind(t.Album)
 				albumSize := s.Of(s.MinWidth(0), s.Shrink(1))
 				if !ampapi.IsCatalogID(t.AlbumID) {
-					ui.Text(albumName).Style(line, albumSize, s.TextColor(deckMuted))
+					ui.Text(albumName).Style(line, albumSize, s.TextColor(DeckMuted))
 					return
 				}
 				b := ui.ButtonBase().Key("player-album").Role(ui.RoleLink).Label(albumName).
-					Style(albumSize, s.Cursor(s.CursorPointer), s.TextColor(deckMuted),
-						s.Hover(s.TextColor(deckWhite), s.Underline(true)),
+					Style(albumSize, s.Cursor(s.CursorPointer), s.TextColor(DeckMuted),
+						s.Hover(s.TextColor(DeckWhite), s.Underline(true)),
 						s.FocusVisible(s.Underline(true))).OnClick(func() {
-					p.expanded.Set(false)
+					p.Expanded.Set(false)
 					h := client.SearchHit{Type: "album", ID: t.AlbumID, Name: t.Album, ArtistName: t.Artist, ArtworkURL: t.Cover, ArtworkBgColor: t.Background}
 					if t.Storefront != "" {
 						h.URL = "https://music.apple.com/" + t.Storefront + "/album/" + h.ID

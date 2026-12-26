@@ -25,6 +25,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -135,7 +136,7 @@ func TestPlayerSpatialStageInteractiveControlsAndLifecycle(t *testing.T) {
 		Signal:   playerstate.Signal{SampleRate: 48000, Bitrate: 768000, Quality: playerstate.SlotAtmosEC3, SpatialLayout: "binaural"},
 		Spatial:  ctrl,
 	})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -299,7 +300,7 @@ func TestPlayerSpatialStageNonEC3SwitchPrompt(t *testing.T) {
 			Codec:   "alac",
 			Signal:  playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 		})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 		tt := stillTester(a.View, 1280, 800)
 		defer tt.Close()
 		tt.Advance(400 * time.Millisecond)
@@ -391,7 +392,7 @@ func TestSpatialPopoverHintAndLocalizedHUD(t *testing.T) {
 					Binaural: func() spatial.BinauralOptions { return opts },
 				},
 			})
-			p.expanded.Set(true)
+			p.Expanded.Set(true)
 
 			tt := stillTester(a.View, 1280, 800)
 			defer func() { tt.SetLocale(""); tt.Close() }()
@@ -457,7 +458,7 @@ func TestSpatialPopoverHintAndLocalizedHUD(t *testing.T) {
 				{"room-mid", locales.PlayerSpatialRoomMid()},
 				{"room-far", locales.PlayerSpatialRoomFar()},
 			} {
-				checkPopLabel(tc.name, tc.text, deckSegLabelSty)
+				checkPopLabel(tc.name, tc.text, playerui.DeckSegLabelSty)
 			}
 			valStyle := style.Of(style.FontSize(11.5), style.FontFeatures("tnum"), style.SingleLine(true))
 			checkPopLabel("focus-val", "0%", valStyle)
@@ -501,7 +502,7 @@ func TestSpatialHUDMaxObjectsBinauralUntruncatedAllLocales(t *testing.T) {
 					Binaural: func() spatial.BinauralOptions { return opts },
 				},
 			})
-			p.expanded.Set(true)
+			p.Expanded.Set(true)
 
 			tt := stillTester(a.View, 1280, 800)
 			defer func() { tt.SetLocale(""); tt.Close() }()
@@ -590,10 +591,10 @@ func TestSpatialCollapseKeepsMiniCoverContinuous(t *testing.T) {
 	tt.Advance(200 * time.Millisecond)
 
 	// Record the mini-cover bounds at rest and verify green artwork is rendered.
-	if !p.origin.Valid() {
+	if !p.Origin.Valid() {
 		t.Fatal("missing sidebar mini-cover origin")
 	}
-	origin := p.origin.Bounds()
+	origin := p.Origin.Bounds()
 	meanGreenExcess := func(img *image.RGBA, r ui.Rect) float64 {
 		var sum float64
 		var n int
@@ -625,7 +626,7 @@ func TestSpatialCollapseKeepsMiniCoverContinuous(t *testing.T) {
 		t.Fatalf("expand player: %v", err)
 	}
 	tt.Advance(550 * time.Millisecond)
-	if !p.present.Peek() {
+	if !p.Present.Peek() {
 		t.Fatal("expected p.present=true while regular deck cover is visible")
 	}
 
@@ -636,7 +637,7 @@ func TestSpatialCollapseKeepsMiniCoverContinuous(t *testing.T) {
 		t.Fatalf("enter spatial stage: %v", err)
 	}
 	tt.Advance(500 * time.Millisecond)
-	if p.present.Peek() {
+	if p.Present.Peek() {
 		t.Fatal("expected p.present=false once deckCover is hidden in Spatial Stage")
 	}
 
@@ -650,7 +651,7 @@ func TestSpatialCollapseKeepsMiniCoverContinuous(t *testing.T) {
 	var samples [32]float64
 	for i := range samples {
 		tt.Frame()
-		if p.present.Peek() {
+		if p.Present.Peek() {
 			t.Fatalf("frame %d: p.present must stay false during collapse from Spatial Stage", i)
 		}
 		samples[i] = green()
@@ -685,9 +686,9 @@ func TestSpatialCollapseKeepsMiniCoverContinuous(t *testing.T) {
 		t.Fatalf("re-expand directly into spatial stage: %v", err)
 	}
 	tt.Advance(550 * time.Millisecond)
-	if !p.expanded.Peek() || p.pane.Peek() != spatialPane || p.present.Peek() {
+	if !p.Expanded.Peek() || p.Pane.Peek() != spatialPane || p.Present.Peek() {
 		t.Fatalf("unexpected state after re-expand into spatial: expanded=%v pane=%v present=%v",
-			p.expanded.Peek(), p.pane.Peek(), p.present.Peek())
+			p.Expanded.Peek(), p.Pane.Peek(), p.Present.Peek())
 	}
 }
 
@@ -740,7 +741,7 @@ func TestPlayerSpatialButtonVisibilityTracksAtmosAvailability(t *testing.T) {
 			ID: "stereo-known", Index: 0, Playing: true, Codec: "alac",
 			Signal: playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 		})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 
 		tt := stillTester(a.View, 1280, 800)
 		defer tt.Close()
@@ -812,8 +813,8 @@ func TestPlayerSpatialButtonVisibilityTracksAtmosAvailability(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if p.pane.Peek() != queuePane {
-			t.Fatalf("pane = %v, want queuePane", p.pane.Peek())
+		if p.Pane.Peek() != queuePane {
+			t.Fatalf("pane = %v, want queuePane", p.Pane.Peek())
 		}
 		if err := tt.Click(locales.PlayerSpatial()); err != nil {
 			t.Fatal(err)
@@ -831,8 +832,8 @@ func TestPlayerSpatialButtonVisibilityTracksAtmosAvailability(t *testing.T) {
 			Signal: playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 		})
 		tt.Frame()
-		if p.pane.Peek() != spatialPane {
-			t.Fatalf("prematurely exited Spatial Stage while probing next track: pane=%v", p.pane.Peek())
+		if p.Pane.Peek() != spatialPane {
+			t.Fatalf("prematurely exited Spatial Stage while probing next track: pane=%v", p.Pane.Peek())
 		}
 		if _, ok := tt.Find(locales.PlayerSpatial()); !ok {
 			t.Fatal("Spatial button disappeared prematurely while probing inside Spatial Stage")
@@ -840,8 +841,8 @@ func TestPlayerSpatialButtonVisibilityTracksAtmosAvailability(t *testing.T) {
 		close(gate)
 		synctest.Wait()
 		tt.Frame()
-		if p.pane.Peek() != queuePane {
-			t.Fatalf("expected auto-exit back to queuePane after confirming no EC-3, got %v", p.pane.Peek())
+		if p.Pane.Peek() != queuePane {
+			t.Fatalf("expected auto-exit back to queuePane after confirming no EC-3, got %v", p.Pane.Peek())
 		}
 		if _, ok := tt.Find(locales.PlayerSpatial()); ok {
 			t.Fatal("expected Spatial button hidden after confirming unknown-stereo has no EC-3")
@@ -857,16 +858,16 @@ func TestPlayerSpatialButtonVisibilityTracksAtmosAvailability(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if p.pane.Peek() != spatialPane {
-			t.Fatalf("pane = %v, want spatialPane", p.pane.Peek())
+		if p.Pane.Peek() != spatialPane {
+			t.Fatalf("pane = %v, want spatialPane", p.Pane.Peek())
 		}
 		p.Update(listening.Status{
 			ID: "stereo-known", Index: 0, Playing: true, Codec: "alac",
 			Signal: playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 		})
 		tt.Frame()
-		if p.pane.Peek() != queuePane {
-			t.Fatalf("expected immediate auto-exit to queuePane for AtmosAbsent track, got %v", p.pane.Peek())
+		if p.Pane.Peek() != queuePane {
+			t.Fatalf("expected immediate auto-exit to queuePane for AtmosAbsent track, got %v", p.Pane.Peek())
 		}
 	})
 }
@@ -912,7 +913,7 @@ func TestPlayerSpatialButtonRevealZeroJitterAndTrackTraitsPropagation(t *testing
 		ID: "1001", Index: 0, Playing: true, Codec: "alac",
 		Signal: playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 	})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := ui.NewTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -1001,8 +1002,8 @@ func TestPlayerSpatialNonEC3PromptGlassSeparationAndZeroShiftExit(t *testing.T) 
 			Codec:   "alac",
 			Signal:  playerstate.Signal{BitDepth: 24, SampleRate: 48000, Quality: "lossless"},
 		})
-		p.pane.Set(spatialPane)
-		p.expanded.Set(true)
+		p.Pane.Set(spatialPane)
+		p.Expanded.Set(true)
 
 		tt := ui.NewTesterWith(a.View, 1280, 800, ui.TesterOptions{Dark: true})
 		defer tt.Close()
@@ -1071,36 +1072,6 @@ func TestPlayerSpatialNonEC3PromptGlassSeparationAndZeroShiftExit(t *testing.T) 
 			t.Fatal("expected manual switch CTA button inside glass card")
 		}
 	})
-}
-
-func TestSpatialChipRepaintOnHoverLeaveAndMixChange(t *testing.T) {
-	t.Parallel()
-	// Moving pointer from channel 2 to channel 5 must repaint both the old
-	// hovered channel (to clear its highlight) and the new hovered channel.
-	if !spatialChipNeedsRepaint(2, 5, 2, true, false, 0.20, 0.20) {
-		t.Fatal("previous hovered chip must repaint on hover leave")
-	}
-	if !spatialChipNeedsRepaint(5, 5, 2, true, false, 0.20, 0.20) {
-		t.Fatal("new hovered chip must repaint on hover enter")
-	}
-	if spatialChipNeedsRepaint(3, 5, 2, true, false, 0.20, 0.20) {
-		t.Fatal("unrelated chip should not repaint on hover move without level change")
-	}
-	// Toggling mute/solo must repaint chips even when audio levels are unchanged
-	// and even on the same frame as a hover transition.
-	if !spatialChipNeedsRepaint(3, 5, 2, true, true, 0.20, 0.20) {
-		t.Fatal("chip must repaint when mix state changes alongside hover change")
-	}
-	if !spatialChipNeedsRepaint(3, -1, -1, false, true, 0.20, 0.20) {
-		t.Fatal("chip must repaint when mix state changes with steady level")
-	}
-	// Sub-threshold level noise with steady hover and mix should not repaint.
-	if spatialChipNeedsRepaint(3, -1, -1, false, false, 0.21, 0.20) {
-		t.Fatal("sub-threshold level jitter should not trigger chip repaint")
-	}
-	if !spatialChipNeedsRepaint(3, -1, -1, false, false, 0.23, 0.20) {
-		t.Fatal("level delta >= 0.025 should repaint chip")
-	}
 }
 
 func maxLumaNear(img *image.RGBA, fx, fy float32, radius int) (maxR, maxG, maxB uint8) {

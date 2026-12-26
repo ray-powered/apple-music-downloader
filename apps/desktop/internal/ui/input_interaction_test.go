@@ -259,11 +259,11 @@ func TestInputDisabledCursorsRealScreensAndModals(t *testing.T) {
 			swOn = uikit.Toggle("sw-on", ui.NewSignal(false), "SwOn")
 			selOff = uikit.SettingsSelect("sel-off", "SelOff", 180, selSig, []settingsChoice{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta"}}).Disabled(off)
 			a.editableCombo(editableComboSpec{
-				key: "combo-off", title: "ComboOff", unit: "px", off: off.Get,
-				choices: []settingsChoice{{Value: "1400", Label: "1400"}, {Value: "3000", Label: "3000"}},
-				saved:   func() string { return "1400" }, shown: func(bool) string { return "1400" },
-				isDirty: func() (string, bool) { return "", false }, setDraft: func(string) {}, clearDraft: func() {},
-				parse: func(s string) (string, bool) { return s, true }, apply: func(string) {},
+				Key: "combo-off", Title: "ComboOff", Unit: "px", Off: off.Get,
+				Choices: []settingsChoice{{Value: "1400", Label: "1400"}, {Value: "3000", Label: "3000"}},
+				Saved:   func() string { return "1400" }, Shown: func(bool) string { return "1400" },
+				IsDirty: func() (string, bool) { return "", false }, SetDraft: func(string) {}, ClearDraft: func() {},
+				Parse: func(s string) (string, bool) { return s, true }, Apply: func(string) {},
 			})
 			_, plainIn = fieldBox("in-off", plainSig, "PlainOff", true)
 			plainIn.Disabled(off)

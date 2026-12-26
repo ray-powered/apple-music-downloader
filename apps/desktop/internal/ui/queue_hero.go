@@ -243,7 +243,7 @@ func (a *App) hero(initial *store.Job, compact bool) {
 								})
 							}
 							stepBtn("hero-prev", locales.QueueHeroPrev(), icBack, -1)
-							monoFn(func() string {
+							uikit.MonoFn(func() string {
 								p := posMemo.Get()
 								return fmt.Sprintf("%d/%d", p[0], p[1])
 							}, 11.5).Style(
@@ -460,7 +460,7 @@ func (a *App) heroNames(curJob func() *store.Job, kickerFn func() string, hc her
 			}, func(vals heroTagsKey) {
 				j := curJob()
 				if q := vals.quality; q != "" {
-					hi := isHiRes(q)
+					hi := uikit.IsHiRes(q)
 					a.inScreen(ScreenQueue, func() {
 						a.flySourceTagFn(uikit.TagFn(q, hi, hc.meta.Get), from, func() string { return q }, func() bool { return hi }, hc.meta.Get)
 					})

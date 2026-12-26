@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"context"
@@ -15,13 +15,14 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/ui/orderlist"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
 )
 
 const (
-	qOrderRow  = float32(32)
+	QOrderRow  = float32(32)
 	qOrderGap  = float32(4)
 	qOrderPad  = float32(3)
 	qOrderHead = float32(28)
@@ -88,7 +89,7 @@ type qOrderBlocks struct{ onH, offTop, offH float32 }
 func qBlocksFor(n, m int) qOrderBlocks {
 	span := func(k int) float32 {
 		k = max(k, 1)
-		return 2*qOrderPad + float32(k)*qOrderRow + float32(k-1)*qOrderGap
+		return 2*qOrderPad + float32(k)*QOrderRow + float32(k-1)*qOrderGap
 	}
 	b := qOrderBlocks{onH: span(n), offH: span(m)}
 	b.offTop = b.onH + qOrderHead
@@ -98,14 +99,14 @@ func qBlocksFor(n, m int) qOrderBlocks {
 func (b qOrderBlocks) height() float32 { return b.offTop + b.offH }
 
 func (b qOrderBlocks) top(inUse bool, i int) float32 {
-	y := qOrderPad + float32(i)*(qOrderRow+qOrderGap)
+	y := qOrderPad + float32(i)*(QOrderRow+qOrderGap)
 	if !inUse {
 		y += b.offTop
 	}
 	return y
 }
 
-func (a *App) placeQualityCodec(on, off []string, item string, y float32) ([]string, []string) {
+func (a View) PlaceQualityCodec(on, off []string, item string, y float32) ([]string, []string) {
 	other := func(v string) bool { return v == item }
 	on, off = slices.DeleteFunc(slices.Clone(on), other), slices.DeleteFunc(slices.Clone(off), other)
 	best, inUse, at := math.Inf(1), true, len(on)
@@ -119,7 +120,7 @@ func (a *App) placeQualityCodec(on, off []string, item string, y float32) ([]str
 		if n < 1 {
 			return
 		}
-		mid := qBlocksFor(n, m).top(use, i) + qOrderRow/2
+		mid := qBlocksFor(n, m).top(use, i) + QOrderRow/2
 		if d := math.Abs(float64(mid - y)); d < best {
 			best, inUse, at = d, use, i
 		}
@@ -148,11 +149,11 @@ func (d *qualityOrderDrag) settle(now time.Time, on, off []string, px, py float3
 
 // The queue gilds all 24-bit files. The detail describes the actual stream,
 // so 24/48 is still Lossless even when Hi-Res is the preferred quality.
-func qualityTitle(q qualityKey, level string) string {
+func QualityTitle(q QualityKey, level string) string {
 	switch {
-	case playerstate.IsLosslessCodec(q.codec) && q.rate > 48000:
+	case playerstate.IsLosslessCodec(q.Codec) && q.Rate > 48000:
 		return locales.PlayerHiRes()
-	case playerstate.IsLosslessCodec(q.codec):
+	case playerstate.IsLosslessCodec(q.Codec):
 		return locales.PlayerLossless()
 	case playerstate.IsAtmos(level):
 		return "Dolby Atmos"
@@ -204,26 +205,26 @@ func formatTrackStreamSpec(st playerstate.TrackStream) string {
 		}
 		return "HE-AAC"
 	}
-	text, _ := playbackQualitySpec(st.Codec, st.BitDepth, st.SampleRate, st.BitRate)
+	text, _ := PlaybackQualitySpec(st.Codec, st.BitDepth, st.SampleRate, st.BitRate)
 	return text
 }
 
 // Live playback reports measured rates, rounded rather than truncated.
-func playbackQualitySpec(codec string, depth, rate, bitrate int) (string, bool) {
+func PlaybackQualitySpec(codec string, depth, rate, bitrate int) (string, bool) {
 	if codec == "ec3" || codec == "ec-3" {
 		if bitrate > 0 {
 			return "Dolby Atmos · EC-3 " + format.Number(float64(bitrate)/1000, 0) + " kbps", true
 		}
 		return "Dolby Atmos · EC-3", true
 	}
-	text, gold := qualitySpec(codec, depth, rate, 0)
+	text, gold := uikit.QualitySpec(codec, depth, rate, 0)
 	if codec == "aac" && bitrate > 0 {
 		text += " " + format.Number(float64(bitrate)/1000, 0) + " kbps"
 	}
 	return text, gold
 }
 
-func currentStatusStream(st listening.Status) (playerstate.TrackStream, bool) {
+func CurrentStatusStream(st listening.Status) (playerstate.TrackStream, bool) {
 	slot := playerstate.SlotOfStatus(st)
 	if slot == "" || st.Codec == "" {
 		return playerstate.TrackStream{}, false
@@ -239,17 +240,17 @@ func currentStatusStream(st listening.Status) (playerstate.TrackStream, bool) {
 	}, true
 }
 
-func (a *App) isRemotePlayback() bool {
-	return a.isBrowserHost() || (a.Player != nil && a.Player.RemoteSource != nil && a.Player.RemoteSource.Peek())
+func (a View) isRemotePlayback() bool {
+	return a.IsBrowserHost() || (a.Player() != nil && a.Player().RemoteSource != nil && a.Player().RemoteSource.Peek())
 }
 
-func (a *App) remotePlaybackTracked() bool {
-	return a.isBrowserHost() || (a.Player != nil && a.Player.RemoteSource != nil && a.Player.RemoteSource.Get())
+func (a View) remotePlaybackTracked() bool {
+	return a.IsBrowserHost() || (a.Player() != nil && a.Player().RemoteSource != nil && a.Player().RemoteSource.Get())
 }
 
 // Browser and remote playback only offer streams. Keep the local slot out of
 // both blocks, including their numbering and drag targets, without mutating defaults.
-func (a *App) qualitySlots(slots []string) []string {
+func (a View) qualitySlots(slots []string) []string {
 	if a.isRemotePlayback() {
 		if i := slices.Index(slots, playerstate.SlotLocal); i >= 0 {
 			return slices.Concat(slots[:i], slots[i+1:])
@@ -258,10 +259,10 @@ func (a *App) qualitySlots(slots []string) []string {
 	return slots
 }
 
-func (a *App) savedQualityMenuLists() (on, off []string) {
-	raw := a.Settings.QualityMenu
-	if a.Player != nil && a.Player.qualityMenu != nil {
-		if v := a.Player.qualityMenu.Get(); v != "" {
+func (a View) SavedQualityMenuLists() (on, off []string) {
+	raw := a.Settings().QualityMenu
+	if a.Player() != nil && a.Player().QualityMenu != nil {
+		if v := a.Player().QualityMenu.Get(); v != "" {
 			raw = v
 		}
 	}
@@ -390,15 +391,15 @@ func mergeSavedQualityMenu(savedOn, nextOn []string, keep func(slot string) bool
 	return merged
 }
 
-func (a *App) effectiveQualityMenuLists() (on, off []string, trackKey string, downloaded map[string]bool) {
-	savedOn, _ := a.savedQualityMenuLists()
-	p := a.Player
+func (a View) effectiveQualityMenuLists() (on, off []string, trackKey string, downloaded map[string]bool) {
+	savedOn, _ := a.SavedQualityMenuLists()
+	p := a.Player()
 	if p == nil {
 		return savedOn, a.qualitySlots(playerstate.UnusedQualitySlots(savedOn)), "", nil
 	}
-	st := p.status.Get()
+	st := p.Status.Get()
 	trackKey = trackStreamsKey(p.Current(), st.ID)
-	cur, hasCur := currentStatusStream(st)
+	cur, hasCur := CurrentStatusStream(st)
 	streams := p.effectiveTrackStreams(st)
 	downloaded = downloadedOnlineSlots(cur, hasCur, streams)
 	localVisible := slices.Contains(savedOn, playerstate.SlotLocal)
@@ -407,9 +408,9 @@ func (a *App) effectiveQualityMenuLists() (on, off []string, trackKey string, do
 	return on, off, trackKey, downloaded
 }
 
-func (a *App) applyQualityMenuEdit(trackKey string, prevOn, nextOn []string, downloaded map[string]bool, touchedSlot string) {
-	p := a.Player
-	savedOn, _ := a.savedQualityMenuLists()
+func (a View) applyQualityMenuEdit(trackKey string, prevOn, nextOn []string, downloaded map[string]bool, touchedSlot string) {
+	p := a.Player()
+	savedOn, _ := a.SavedQualityMenuLists()
 	localInPrev := slices.Contains(prevOn, playerstate.SlotLocal)
 	localInNext := slices.Contains(nextOn, playerstate.SlotLocal)
 	keep := func(slot string) bool {
@@ -440,27 +441,27 @@ func (a *App) applyQualityMenuEdit(trackKey string, prevOn, nextOn []string, dow
 	}
 	savedNext := mergeSavedQualityMenu(savedOn, nextOn, keep)
 	if !slices.Equal(savedNext, savedOn) {
-		a.saveQualityMenu(savedNext)
+		a.SaveQualityMenu(savedNext)
 	}
 }
 
-func (a *App) saveQualityMenu(on []string) {
+func (a View) SaveQualityMenu(on []string) {
 	encoded := playerstate.EncodeQualityMenu(on)
-	next := a.Settings
+	next := a.Settings()
 	next.QualityMenu = encoded
-	a.set.draft.QualityMenu = encoded
-	if a.Player != nil && a.Player.qualityMenu != nil {
-		a.Player.qualityMenu.Set(encoded)
+	a.SettingsDraft().QualityMenu = encoded
+	if a.Player() != nil && a.Player().QualityMenu != nil {
+		a.Player().QualityMenu.Set(encoded)
 	}
-	if a.Act != nil {
-		a.Act.ApplySettings(next)
+	if a.Actions() != nil {
+		a.Actions().ApplySettings(next)
 	} else {
-		a.Settings = next
+		a.SetSettings(next)
 	}
 }
 
-func (a *App) scheduleQualityLandClear(c *ui.Context) {
-	p := a.Player
+func (a View) scheduleQualityLandClear(c *ui.Context) {
+	p := a.Player()
 	if p == nil {
 		return
 	}
@@ -469,7 +470,7 @@ func (a *App) scheduleQualityLandClear(c *ui.Context) {
 		d.cancelLand()
 	}
 	gen := d.landGen
-	d.cancelLand = c.After(orderLanding, func() {
+	d.cancelLand = c.After(orderlist.OrderLanding, func() {
 		if d.landGen == gen {
 			d.landed = ""
 			d.bump()
@@ -477,8 +478,8 @@ func (a *App) scheduleQualityLandClear(c *ui.Context) {
 	})
 }
 
-func (a *App) cancelQualityDragAt(c *ui.Context, item string, at ui.Point) {
-	p := a.Player
+func (a View) cancelQualityDragAt(c *ui.Context, item string, at ui.Point) {
+	p := a.Player()
 	if p == nil {
 		return
 	}
@@ -496,8 +497,8 @@ func (a *App) cancelQualityDragAt(c *ui.Context, item string, at ui.Point) {
 	d.bump()
 }
 
-func (a *App) bindQualityOrderRoot(root ui.Element) {
-	p := a.Player
+func (a View) bindQualityOrderRoot(root ui.Element) {
+	p := a.Player()
 	if p == nil {
 		return
 	}
@@ -529,8 +530,8 @@ func trackStreamsKey(t listening.Track, fallbackID string) string {
 	return t.Account + "\x00" + t.Storefront + "\x00" + id
 }
 
-func (a *App) syncTrackStreams(t listening.Track, probe bool) {
-	p := a.Player
+func (a View) syncTrackStreams(t listening.Track, probe bool) {
+	p := a.Player()
 	if p == nil {
 		return
 	}
@@ -579,8 +580,8 @@ func (a *App) syncTrackStreams(t listening.Track, probe bool) {
 	a.ensureTrackStreams(t)
 }
 
-func (a *App) ensureTrackStreams(t listening.Track) {
-	p := a.Player
+func (a View) ensureTrackStreams(t listening.Track) {
+	p := a.Player()
 	key := trackStreamsKey(t, t.ID)
 	if p == nil || key == "" {
 		return
@@ -663,14 +664,14 @@ func (p *Playback) effectiveTrackStreams(st listening.Status) []playerstate.Trac
 
 func (p *Playback) effectiveTrackStreamsPeek(st listening.Status) []playerstate.TrackStream {
 	var list []playerstate.TrackStream
-	if p.streamsSong == trackStreamsKey(p.current.Peek(), st.ID) {
+	if p.streamsSong == trackStreamsKey(p.CurrentSignal.Peek(), st.ID) {
 		list = p.streamsSig.Peek()
 	}
 	return effectiveTrackStreamsList(st, list)
 }
 
 func effectiveTrackStreamsList(st listening.Status, list []playerstate.TrackStream) []playerstate.TrackStream {
-	cur, hasCur := currentStatusStream(st)
+	cur, hasCur := CurrentStatusStream(st)
 	if len(list) == 0 {
 		if hasCur {
 			return []playerstate.TrackStream{cur}
@@ -694,25 +695,25 @@ func goldTagText(text string) {
 		uikit.TagText(text, s.Hex("#fff4d1")).AccessHidden(true).PassThrough(true).
 			Style(s.Position(s.Absolute), s.Left(0), s.Top(0)).
 			Mask(ui.Mask{Image: ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
-				{At: 0, Color: s.Transparent}, {At: .55, Color: deckWhite}, {At: 1, Color: s.Transparent},
+				{At: 0, Color: s.Transparent}, {At: .55, Color: DeckWhite}, {At: 1, Color: s.Transparent},
 			}}})
 	})
 }
 
-func (a *App) qualityBadge() {
-	p := a.Player
-	if p.qualityOpen == nil {
-		p.qualityOpen = ui.NewSignal(false)
+func (a View) qualityBadge() {
+	p := a.Player()
+	if p.QualityOpen == nil {
+		p.QualityOpen = ui.NewSignal(false)
 	}
-	open := p.qualityOpen
+	open := p.QualityOpen
 	moreMode := ui.NewSignal(false)
-	ui.Watch(p.expanded.Get, func(expanded, _ bool) {
+	ui.Watch(p.Expanded.Get, func(expanded, _ bool) {
 		if !expanded {
 			open.Set(false)
 			moreMode.Set(false)
 		}
 	})
-	ui.Watch(func() string { return trackStreamsKey(p.Current(), p.status.Get().ID) }, func(nextID, prevID string) {
+	ui.Watch(func() string { return trackStreamsKey(p.Current(), p.Status.Get().ID) }, func(nextID, prevID string) {
 		if nextID != prevID {
 			open.Set(false)
 			moreMode.Set(false)
@@ -723,9 +724,9 @@ func (a *App) qualityBadge() {
 			moreMode.Set(false)
 			return
 		}
-		if cur := p.current.Peek(); cur.ID != "" {
+		if cur := p.CurrentSignal.Peek(); cur.ID != "" {
 			a.ensureTrackStreams(cur)
-		} else if id := p.status.Peek().ID; id != "" {
+		} else if id := p.Status.Peek().ID; id != "" {
 			a.ensureTrackStreams(listening.Track{ID: id})
 		}
 	})
@@ -736,10 +737,10 @@ func (a *App) qualityBadge() {
 	}
 	badgeInfo := ui.NewMemo(func() badge {
 		q := p.badgeQuality.Get()
-		if q.codec == "" && p.status.Get().Failure == "quality" {
+		if q.Codec == "" && p.Status.Get().Failure == "quality" {
 			return badge{text: locales.PlayerAudioQuality()}
 		}
-		text, gold := playbackQualitySpec(q.codec, q.depth, q.rate, q.bitrate)
+		text, gold := PlaybackQualitySpec(q.Codec, q.Depth, q.Rate, q.Bitrate)
 		return badge{text, gold}
 	})
 	badgeLabel := func() string { return badgeInfo.Get().text }
@@ -752,12 +753,12 @@ func (a *App) qualityBadge() {
 			// keeps untransformed bounds during press/release and never bobs.
 			ui.Box().Style(
 				s.Align(s.Center), s.Justify(s.Center),
-				s.GroupPressed(s.Scale(.97)), ui.Animate(deckTouch),
+				s.GroupPressed(s.Scale(.97)), ui.Animate(DeckTouch),
 			).Children(func() {
 				ui.DynamicOn(badgeInfo.Get, func(b badge) {
 					ui.Row().Style(uikit.StTagBase).Children(func() {
 						if !b.gold {
-							uikit.TagText(b.text, deckMuted)
+							uikit.TagText(b.text, DeckMuted)
 							return
 						}
 						goldTagText(b.text)
@@ -767,7 +768,7 @@ func (a *App) qualityBadge() {
 		})
 		a.deckStreamPopover(trigger, open, "player-quality-popover", ui.Placement{Side: ui.SideTop, Align: s.Center, Offset: 14, EdgeMargin: 12}, func() {
 			ui.Show(moreMode.Get, func() {
-				a.qualityMoreEditor(func() { moreMode.Set(false) })
+				a.QualityMoreEditor(func() { moreMode.Set(false) })
 			}, func() {
 				a.qualityOuterMenu(func() { moreMode.Set(true) })
 			})
@@ -775,8 +776,8 @@ func (a *App) qualityBadge() {
 	})
 }
 
-func (a *App) qualityOuterMenu(openMore func()) {
-	p := a.Player
+func (a View) qualityOuterMenu(openMore func()) {
+	p := a.Player()
 	p.qualityOrder.ensureSignals()
 	type outerKey struct {
 		id              string
@@ -801,10 +802,10 @@ func (a *App) qualityOuterMenu(openMore func()) {
 	keyFn := func() outerKey {
 		_ = p.qualityOrder.rev.Get()
 		remote := a.remotePlaybackTracked()
-		st := p.status.Get()
-		on, _ := a.savedQualityMenuLists()
+		st := p.Status.Get()
+		on, _ := a.SavedQualityMenuLists()
 		trackKey := trackStreamsKey(p.Current(), st.ID)
-		cur, hasCur := currentStatusStream(st)
+		cur, hasCur := CurrentStatusStream(st)
 		streams := p.effectiveTrackStreams(st)
 		downloaded := downloadedOnlineSlots(cur, hasCur, streams)
 		return outerKey{
@@ -830,9 +831,9 @@ func (a *App) qualityOuterMenu(openMore func()) {
 	}
 
 	ui.DynamicOn(keyFn, func(ok outerKey) {
-		st := p.status.Peek()
-		trackKey := trackStreamsKey(p.current.Peek(), st.ID)
-		cur, hasCur := currentStatusStream(st)
+		st := p.Status.Peek()
+		trackKey := trackStreamsKey(p.CurrentSignal.Peek(), st.ID)
+		cur, hasCur := CurrentStatusStream(st)
 		streams := p.effectiveTrackStreamsPeek(st)
 		pinned := playerstate.NormalizeQualityMenu(ok.pinnedKey)
 		downloaded := downloadedOnlineSlots(cur, hasCur, streams)
@@ -886,7 +887,7 @@ func (a *App) qualityOuterMenu(openMore func()) {
 			for _, item := range outer {
 				it := item
 				isActive := it.Slot == activeSlot && (it.Slot != playerstate.SlotLocal || it.LocalIndex == activeLocal)
-				isSwitching := isStreamRowSwitching(ok.switching, it, isActive)
+				isSwitching := IsStreamRowSwitching(ok.switching, it, isActive)
 				label := qualitySlotLabel(it.Slot)
 				spec := formatTrackStreamSpec(it)
 				rowKey := "player-stream-" + it.Slot
@@ -909,8 +910,8 @@ func (a *App) qualityOuterMenu(openMore func()) {
 							LocalIndex: it.LocalIndex,
 							AudioGroup: it.AudioGroup,
 						})
-						if p.qualityOpen != nil {
-							p.qualityOpen.Set(false)
+						if p.QualityOpen != nil {
+							p.QualityOpen.Set(false)
 						}
 					},
 				})
@@ -921,14 +922,14 @@ func (a *App) qualityOuterMenu(openMore func()) {
 	})
 }
 
-func isStreamRowSwitching(target playerstate.StreamSwitch, it playerstate.TrackStream, active bool) bool {
+func IsStreamRowSwitching(target playerstate.StreamSwitch, it playerstate.TrackStream, active bool) bool {
 	return target.Slot != "" && target.Slot == it.Slot &&
 		(it.Slot != playerstate.SlotLocal || (!active && it.LocalIndex == target.LocalIndex))
 }
 
-func (a *App) qualityMoreEditor(goBack func()) {
+func (a View) QualityMoreEditor(goBack func()) {
 	c := ui.Current()
-	p := a.Player
+	p := a.Player()
 	d := &p.qualityOrder
 	d.ensureSignals()
 
@@ -977,7 +978,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 			d.setDragAt(at)
 			origin := box.Bounds()
 			py := at.Y - origin.Y
-			nextOn, nextOff := a.placeQualityCodec(d.on, d.off, d.item, py-d.grabY+qOrderRow/2)
+			nextOn, nextOff := a.PlaceQualityCodec(d.on, d.off, d.item, py-d.grabY+QOrderRow/2)
 			if !slices.Equal(nextOn, d.on) || !slices.Equal(nextOff, d.off) {
 				d.on, d.off = nextOn, nextOff
 				d.bump()
@@ -992,7 +993,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 			d.setDragAt(at)
 			origin := box.Bounds()
 			px, py := at.X-origin.X, at.Y-origin.Y
-			d.on, d.off = a.placeQualityCodec(d.on, d.off, item, py-d.grabY+qOrderRow/2)
+			d.on, d.off = a.PlaceQualityCodec(d.on, d.off, item, py-d.grabY+QOrderRow/2)
 			on, off := d.on, d.off
 			d.settle(c.Now(), on, off, px, py)
 			a.scheduleQualityLandClear(c)
@@ -1003,7 +1004,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 
 		box.Children(func() {
 			ui.Text(locales.PlayerHiddenInMore()).Key("player-more-heading").Style(
-				s.FontSize(11), s.FontWeight(600), s.TextColor(deckWhite.Alpha(.50)),
+				s.FontSize(11), s.FontWeight(600), s.TextColor(DeckWhite.Alpha(.50)),
 				s.Position(s.Absolute),
 				s.Top(func() s.Length { return s.Px(blocks().onH + 7) }),
 				s.Left(6),
@@ -1015,8 +1016,8 @@ func (a *App) qualityMoreEditor(goBack func()) {
 			}, func() {
 				ui.Box().Key("player-more-empty").Style(
 					s.Position(s.Absolute), s.Top(func() s.Length { return s.Px(blocks().offTop + qOrderPad) }),
-					s.Left(qOrderPad), s.Right(qOrderPad), s.Height(qOrderRow),
-					s.Radius(radiusControl), s.BorderWidth(1), s.BorderStyle(s.Dashed), s.BorderColor(deckWhite.Alpha(.18)),
+					s.Left(qOrderPad), s.Right(qOrderPad), s.Height(QOrderRow),
+					s.Radius(uitheme.RadiusControl), s.BorderWidth(1), s.BorderStyle(s.Dashed), s.BorderColor(DeckWhite.Alpha(.18)),
 				).PassThrough(true)
 			})
 			ui.DynamicOn(a.remotePlaybackTracked, func(bool) {
@@ -1038,8 +1039,8 @@ func (a *App) qualityMoreEditor(goBack func()) {
 						use, i := orderlist.Where(d.on, d.off, d.item)
 						return s.Px(qBlocksFor(len(d.on), len(d.off)).top(use, i))
 					}),
-					s.Left(qOrderPad), s.Right(qOrderPad), s.Height(qOrderRow),
-					s.Radius(radiusControl), s.Background(qAccent.Alpha(.16)),
+					s.Left(qOrderPad), s.Right(qOrderPad), s.Height(QOrderRow),
+					s.Radius(uitheme.RadiusControl), s.Background(qAccent.Alpha(.16)),
 					s.BorderWidth(1.5), s.BorderColor(qAccent), s.BorderStyle(s.Dashed),
 					ui.Animate(orderlist.OrderSlide),
 				).PassThrough(true)
@@ -1048,9 +1049,9 @@ func (a *App) qualityMoreEditor(goBack func()) {
 	})
 }
 
-func (a *App) streamForSlot(slot string) (playerstate.TrackStream, bool) {
-	p := a.Player
-	st := p.status.Get()
+func (a View) streamForSlot(slot string) (playerstate.TrackStream, bool) {
+	p := a.Player()
+	st := p.Status.Get()
 	for _, it := range p.effectiveTrackStreams(st) {
 		if it.Slot == slot {
 			return it, true
@@ -1059,9 +1060,9 @@ func (a *App) streamForSlot(slot string) (playerstate.TrackStream, bool) {
 	return playerstate.TrackStream{}, false
 }
 
-func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]string, []string)) {
+func (a View) qualityCodecRow(box ui.Element, slot string, curLists func() ([]string, []string)) {
 	c := ui.Current()
-	p := a.Player
+	p := a.Player()
 	d := &p.qualityOrder
 	label := qualitySlotLabel(slot)
 
@@ -1123,18 +1124,18 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 		Style(
 			s.Position(s.Absolute),
 			s.Top(func() s.Length { return s.Px(targetTop()) }),
-			s.Left(qOrderPad), s.Right(qOrderPad), s.Height(qOrderRow),
-			s.Padding(0, 8, 0, 10), s.Gap(7), s.Radius(radiusControl),
+			s.Left(qOrderPad), s.Right(qOrderPad), s.Height(QOrderRow),
+			s.Padding(0, 8, 0, 10), s.Gap(7), s.Radius(uitheme.RadiusControl),
 			s.Align(s.Center), s.Background(func() s.Color {
 				if use, _, _, _ := pos(); use {
-					return deckWhite.Alpha(.09)
+					return DeckWhite.Alpha(.09)
 				}
 				return s.Transparent
 			}),
 			s.Cursor(s.CursorGrab),
 			s.ZIndex(func() int {
 				_ = d.rev.Get()
-				if d.landed == slot && c.Now().Sub(d.landAt) < orderLanding {
+				if d.landed == slot && c.Now().Sub(d.landAt) < orderlist.OrderLanding {
 					return 2
 				}
 				return 1
@@ -1150,7 +1151,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			s.Dynamic(func() s.Attr {
 				_ = d.rev.Get()
 				if d.item == "" {
-					return s.Hover(s.Background(deckWhite.Alpha(.14)))
+					return s.Hover(s.Background(DeckWhite.Alpha(.14)))
 				}
 				return s.Of()
 			}),
@@ -1171,15 +1172,15 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			}
 			if wasTap && p.SwitchStream != nil {
 				if st, ok := a.streamForSlot(slot); ok {
-					activeSlot := playerstate.SlotOfStatus(p.status.Peek())
+					activeSlot := playerstate.SlotOfStatus(p.Status.Peek())
 					if st.Slot != activeSlot {
 						p.SwitchStream(playerstate.StreamSwitch{
 							Slot:       st.Slot,
 							LocalIndex: st.LocalIndex,
 							AudioGroup: st.AudioGroup,
 						})
-						if p.qualityOpen != nil {
-							p.qualityOpen.Set(false)
+						if p.QualityOpen != nil {
+							p.QualityOpen.Set(false)
 						}
 					}
 				}
@@ -1196,9 +1197,9 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			d.dragW = rb.W
 			if d.press != slot {
 				d.needGrab = true
-				d.grabX, d.grabY = rb.W/2, qOrderRow/2
+				d.grabX, d.grabY = rb.W/2, QOrderRow/2
 				if d.grabX <= 0 {
-					d.grabX = qOrderRow
+					d.grabX = QOrderRow
 				}
 				d.lastAt = ui.Point{X: rb.X + d.grabX, Y: rb.Y + d.grabY}
 			} else {
@@ -1245,20 +1246,20 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			}
 			return strconv.Itoa(i + 1)
 		}).Style(
-			s.Font(MonoFont), s.FontSize(11), s.FontWeight(500),
+			s.Font(uitheme.MonoFont), s.FontSize(11), s.FontWeight(500),
 			s.FontFeatures("tnum"), s.SingleLine(true),
 			s.TextColor(qAccent), s.Width(13), s.NoShrink(true),
 		)
 		avail := func() bool { _, ok := a.streamForSlot(slot); return ok }
-		playing := func() bool { return playerstate.SlotOfStatus(p.status.Get()) == slot }
+		playing := func() bool { return playerstate.SlotOfStatus(p.Status.Get()) == slot }
 		if slot == playerstate.SlotLocal {
 			ui.Icon(icDownloaded).Style(
 				s.FontSize(12), s.NoShrink(true),
 				s.TextColor(func() s.Color {
 					if avail() {
-						return deckWhite.Alpha(.85)
+						return DeckWhite.Alpha(.85)
 					}
-					return deckWhite.Alpha(.38)
+					return DeckWhite.Alpha(.38)
 				}),
 			)
 		}
@@ -1267,12 +1268,12 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			s.TextColor(func() s.Color {
 				use, _, _, _ := pos()
 				if !avail() {
-					return deckWhite.Alpha(.40)
+					return DeckWhite.Alpha(.40)
 				}
 				if use {
-					return deckWhite
+					return DeckWhite
 				}
-				return deckWhite.Alpha(.74)
+				return DeckWhite.Alpha(.74)
 			}),
 		)
 		ui.Show(playing, func() {
@@ -1288,9 +1289,9 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			s.FontSize(10.5), s.FontFeatures("tnum"), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if avail() {
-					return deckWhite.Alpha(.54)
+					return DeckWhite.Alpha(.54)
 				}
-				return deckWhite.Alpha(.34)
+				return DeckWhite.Alpha(.34)
 			}),
 		)
 		togDisabled := func() bool {
@@ -1306,12 +1307,12 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 		}
 		tog := ui.ButtonBase().Key("player-toggle-"+slot).Label(togLabel).Tooltip(togLabel).Disabled(togDisabled).DimDisabled(false).Style(
 			s.Dynamic(func() s.Attr {
-				if a.isTouch() {
+				if a.IsTouch() {
 					return s.Of(s.Width(30), s.Height(30))
 				}
 				return s.Of(s.Width(22), s.Height(22))
 			}),
-			s.Radius(radiusInner), s.NoShrink(true),
+			s.Radius(uitheme.RadiusInner), s.NoShrink(true),
 			s.Align(s.Center), s.Justify(s.Center),
 			ui.LiveOpacity(func() float32 {
 				if togDisabled() {
@@ -1323,7 +1324,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 				if togDisabled() {
 					return s.Of()
 				}
-				return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(deckWhite.Alpha(.16))))
+				return s.Of(s.Cursor(s.CursorPointer), s.Hover(s.Background(DeckWhite.Alpha(.16))))
 			}),
 		)
 		tog.OnPointer(func(ev ui.PointerEvent) {
@@ -1350,17 +1351,17 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 			ui.Icon(func() *ui.SVG {
 				use, _, _, _ := pos()
 				if use {
-					return icMinus
+					return uitheme.IcMinus
 				}
-				return icPlus
-			}).Style(s.FontSize(11), s.TextColor(deckWhite.Alpha(.72)))
+				return uitheme.IcPlus
+			}).Style(s.FontSize(11), s.TextColor(DeckWhite.Alpha(.72)))
 		})
-		ui.Icon(icGrip).Style(s.FontSize(12), s.TextColor(deckWhite.Alpha(.34)), s.NoShrink(true))
+		ui.Icon(uitheme.IcGrip).Style(s.FontSize(12), s.TextColor(DeckWhite.Alpha(.34)), s.NoShrink(true))
 	})
 }
 
-func (a *App) qualityCodecDragGhost() {
-	p := a.Player
+func (a View) qualityCodecDragGhost() {
+	p := a.Player()
 	if p == nil {
 		return
 	}
@@ -1383,10 +1384,10 @@ func (a *App) qualityCodecDragGhost() {
 					_ = d.rev.Get()
 					return s.Px(d.dragW)
 				}),
-				s.Height(qOrderRow),
-				s.Padding(0, 8, 0, 10), s.Gap(7), s.Radius(radiusControl),
+				s.Height(QOrderRow),
+				s.Padding(0, 8, 0, 10), s.Gap(7), s.Radius(uitheme.RadiusControl),
 				s.Align(s.Center),
-				s.BorderWidth(1), s.BorderColor(deckWhite.Alpha(.22)),
+				s.BorderWidth(1), s.BorderColor(DeckWhite.Alpha(.22)),
 				s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 28, Color: s.RGBA(0, 0, 0, 0.42)}),
 				s.Opacity(0.92),
 				ui.LivePose(func() s.Transform {
@@ -1401,14 +1402,14 @@ func (a *App) qualityCodecDragGhost() {
 					}
 					return strconv.Itoa(i + 1)
 				}).Style(
-					s.Font(MonoFont), s.FontSize(11), s.FontWeight(500),
+					s.Font(uitheme.MonoFont), s.FontSize(11), s.FontWeight(500),
 					s.FontFeatures("tnum"), s.SingleLine(true),
 					s.TextColor(qAccent), s.Width(13), s.NoShrink(true),
 				)
 				ui.Text(func() string {
 					slot, _, _ := pos()
 					return qualitySlotLabel(slot)
-				}).Style(s.FontSize(12), s.FontWeight(540), s.TextColor(deckWhite), s.SingleLine(true), s.Ellipsis("…"))
+				}).Style(s.FontSize(12), s.FontWeight(540), s.TextColor(DeckWhite), s.SingleLine(true), s.Ellipsis("…"))
 				ui.Spacer()
 				ui.Text(func() string {
 					slot, _, _ := pos()
@@ -1416,8 +1417,8 @@ func (a *App) qualityCodecDragGhost() {
 						return formatTrackStreamSpec(st)
 					}
 					return locales.PlayerNotAvailableOnTrack()
-				}).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(deckWhite.Alpha(.54)), s.SingleLine(true))
-				ui.Icon(icGrip).Style(s.FontSize(12), s.TextColor(deckWhite.Alpha(.45)), s.NoShrink(true))
+				}).Style(s.FontSize(10.5), s.FontFeatures("tnum"), s.TextColor(DeckWhite.Alpha(.54)), s.SingleLine(true))
+				ui.Icon(uitheme.IcGrip).Style(s.FontSize(12), s.TextColor(DeckWhite.Alpha(.45)), s.NoShrink(true))
 			})
 		})
 	})
@@ -1427,14 +1428,14 @@ func (a *App) qualityCodecDragGhost() {
 // Desktop uses Element.Material (blurring live content behind the popover);
 // Wasm uses zero-FBO album-light Liquid Glass sampling the active cover aura
 // directly so popovers keep luminous translucent glass without framebuffer copies.
-func (a *App) deckPopoverSurface(el ui.Element) {
-	if spatialui.DeckPopoverGlassModeForTest == deckPopoverGlassFlat {
+func (a View) deckPopoverSurface(el ui.Element) {
+	if spatialui.DeckPopoverGlassModeForTest == spatialui.DeckPopoverGlassFlat {
 		el.Style(s.Background(s.RGBA(16, 19, 28, .88)))
 		return
 	}
 	var mat ui.Material = spatialui.DeckPopoverGlass
 	if spatialui.UseWasmDeckGlass() {
-		mat = &deckWasmGlass{P: a.Player.glassState()}
+		mat = &spatialui.DeckWasmGlass{P: a.Player().glassState()}
 	}
 	el.Material(mat)
 }

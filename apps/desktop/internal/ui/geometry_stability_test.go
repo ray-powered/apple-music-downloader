@@ -10,6 +10,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -496,10 +497,10 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 		var row, first, last ui.Element
 		tt := stillTester(func() {
 			ui.Row().Children(func() {
-				row = glassRow().Style(style.Gap(2))
+				row = playerui.GlassRow().Style(style.Gap(2))
 				row.Children(func() {
-					first = deckTool("guard-first", "First", icQueue, func() bool { return true }, func() {})
-					last = deckTool("guard-last", "Last", icSettings, func() bool { return false }, func() {})
+					first = playerui.DeckTool("guard-first", "First", icQueue, func() bool { return true }, func() {})
+					last = playerui.DeckTool("guard-last", "Last", icSettings, func() bool { return false }, func() {})
 				})
 			})
 		}, 320, 100)
@@ -516,7 +517,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 		tt := stillTester(func() {
 			ui.Row().Children(func() {
 				host = ui.Row().Children(func() {
-					deckSegments("guard-deck-seg", sel, []func() string{
+					playerui.DeckSegments("guard-deck-seg", sel, []func() string{
 						func() string { return "Orbit" },
 						func() string { return "First Person" },
 					}, nil)

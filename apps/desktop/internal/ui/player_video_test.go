@@ -11,7 +11,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -131,7 +130,7 @@ func TestVideoReturnsToWideMiniPlayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	advance(32)
-	if !p.expanded.Peek() || !p.present.Peek() {
+	if !p.Expanded.Peek() || !p.Present.Peek() {
 		t.Fatal("cinema did not open")
 	}
 	t.Run("cinema-pixels", func(t *testing.T) {
@@ -152,7 +151,7 @@ func TestVideoReturnsToWideMiniPlayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	advance(8)
-	if p.expanded.Peek() || !p.present.Peek() {
+	if p.Expanded.Peek() || !p.Present.Peek() {
 		t.Fatal("cinema did not begin the return flight")
 	}
 	t.Run("return-pixels", func(t *testing.T) {
@@ -175,7 +174,7 @@ func TestVideoReturnsToWideMiniPlayer(t *testing.T) {
 		}
 	})
 	advance(24)
-	if got := videoBounds(t, tt, locales.PlayerNow()); got != mini || p.present.Peek() {
+	if got := videoBounds(t, tt, locales.PlayerNow()); got != mini || p.Present.Peek() {
 		t.Fatalf("mini player did not reclaim the video: %+v -> %+v", mini, got)
 	}
 }
@@ -244,7 +243,7 @@ func TestMusicVideoPlaybackWithoutAudioAddonAndCinemaStage(t *testing.T) {
 	if len(played) != 2 || !played[1].IsVideo || played[1].ID != "1800447875" {
 		t.Fatalf("played queue = %+v, want MV track at index 1", played)
 	}
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatalf("expected MV playback to expand to video stage")
 	}
 	if got := creditsCalls.Load(); got != 0 {
@@ -284,7 +283,7 @@ func TestMusicVideoPlaybackWithoutAudioAddonAndCinemaStage(t *testing.T) {
 	}
 
 	// Collapse to sidebar mini player and confirm title remains visible.
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 	for range 30 {
 		tt.Frame()
 		tt.Advance(25 * time.Millisecond)
@@ -394,77 +393,8 @@ func TestStandaloneVideoDetailHasTopRightPlayAndRedownload(t *testing.T) {
 	if len(played) != 1 || !played[0].IsVideo || played[0].ID != "1800448689" {
 		t.Fatalf("played = %+v, want single MV 1800448689", played)
 	}
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatalf("expected play button to open video cinema stage")
-	}
-}
-
-func TestPartitionVideoStreamsPrefersHEVCOverH264PerTierAndRange(t *testing.T) {
-	t.Parallel()
-	streams := []playerrpc.VideoStreamOption{
-		{ID: "local", Protocol: "local", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "hvc1", VideoRange: "PQ", Bandwidth: 12_000_000, Label: "Local"},
-		{ID: "hls:4k-hdr-hi", Protocol: "hls", Quality: "2160p", Width: 3840, Height: 2160, VideoCodec: "hvc1.2.4.L150.B0", VideoRange: "PQ", Bandwidth: 24_000_000},
-		{ID: "hls:4k-hdr-lo", Protocol: "hls", Quality: "2160p", Width: 3840, Height: 2160, VideoCodec: "hvc1.2.4.L150.B0", VideoRange: "PQ", Bandwidth: 16_000_000},
-		{ID: "hls:4k-sdr-hi", Protocol: "hls", Quality: "2160p", Width: 3840, Height: 2160, VideoCodec: "hvc1.1.6.L150.90", VideoRange: "SDR", Bandwidth: 20_000_000},
-		{ID: "hls:1080-hevc-hdr", Protocol: "hls", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "hvc1.2.4.L120.B0", VideoRange: "PQ", Bandwidth: 12_000_000},
-		{ID: "hls:1080-hevc-sdr", Protocol: "hls", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "hvc1.1.6.L120.90", VideoRange: "SDR", Bandwidth: 9_000_000},
-		{ID: "hls:1080-avc-hi", Protocol: "hls", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "avc1.640028", VideoRange: "SDR", Bandwidth: 11_000_000},
-		{ID: "hls:1080-avc-lo", Protocol: "hls", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "avc1.640028", VideoRange: "SDR", Bandwidth: 6_000_000},
-		{ID: "classic:1080", Protocol: "classic", Quality: "1080p", Width: 1920, Height: 1080, VideoCodec: "avc1", Bandwidth: 9_000_000},
-		{ID: "classic:720", Protocol: "classic", Quality: "720p", Width: 1280, Height: 720, VideoCodec: "avc1", Bandwidth: 5_000_000},
-	}
-
-	// Same resolution+range prefers HEVC over H.264 even when H.264 has a higher bitrate;
-	// H.264 folds into More. Local 1080p HDR HEVC hides matching online 1080p HDR HEVC into More,
-	// and all Classic streams fold into More when non-classic streams exist.
-	primary, extra := partitionVideoStreams(streams, "local")
-	gotPrimary := make([]string, 0, len(primary))
-	for _, s := range primary {
-		gotPrimary = append(gotPrimary, s.ID)
-	}
-	wantPrimary := []string{"local", "hls:4k-hdr-hi", "hls:4k-sdr-hi", "hls:1080-hevc-sdr"}
-	if strings.Join(gotPrimary, ",") != strings.Join(wantPrimary, ",") {
-		t.Fatalf("primary = %v, want %v", gotPrimary, wantPrimary)
-	}
-	gotExtra := make([]string, 0, len(extra))
-	for _, s := range extra {
-		gotExtra = append(gotExtra, s.ID)
-	}
-	wantExtra := []string{"hls:4k-hdr-lo", "hls:1080-hevc-hdr", "hls:1080-avc-hi", "hls:1080-avc-lo", "classic:1080", "classic:720"}
-	if strings.Join(gotExtra, ",") != strings.Join(wantExtra, ",") {
-		t.Fatalf("extra = %v, want %v", gotExtra, wantExtra)
-	}
-
-	// Selecting a tucked stream (Classic, H.264, or downloaded-matching online) promotes it into primary.
-	for _, active := range []string{"classic:1080", "hls:1080-hevc-hdr", "hls:1080-avc-hi"} {
-		p2, _ := partitionVideoStreams(streams, active)
-		var saw bool
-		for _, s := range p2 {
-			if s.ID == active {
-				saw = true
-				break
-			}
-		}
-		if !saw {
-			t.Fatalf("active tucked stream %q was not promoted into primary: %+v", active, p2)
-		}
-	}
-
-	// Classic-only titles keep their best classic tiers in primary so the outer menu is never empty.
-	classicOnly := streams[8:]
-	pClassic, eClassic := partitionVideoStreams(classicOnly, "classic:1080")
-	if len(pClassic) != 2 || len(eClassic) != 0 {
-		t.Fatalf("classic-only partition = (%d, %d), want (2, 0)", len(pClassic), len(eClassic))
-	}
-
-	// Downloaded local row exposes probed quality spec and gold HDR badge.
-	title, spec := videoStreamTitleAndSpec(streams[0], false)
-	if title != locales.PlayerLocal() || spec != "1080p · HDR · HEVC · 12.0M" {
-		t.Fatalf("local outer row = (%q, %q), want (%q, %q)", title, spec, locales.PlayerLocal(), "1080p · HDR · HEVC · 12.0M")
-	}
-	badge, gold := videoStreamTriggerBadge("local", "local", streams)
-	if badge != "1080p · HDR" || !gold {
-		t.Fatalf("local trigger badge = (%q, %v), want (%q, true)", badge, gold, "1080p · HDR")
 	}
 }
 
@@ -485,7 +415,7 @@ func TestVideoQualityPopoverMoreSubviewAudioTracksAndEscape(t *testing.T) {
 
 	track := listening.Track{ID: "1875787678", Title: "HDR MV", Artist: "Artist", Duration: 3 * time.Minute, IsVideo: true}
 	p.Begin([]listening.Track{track}, listening.Start{Index: 0})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	p.VideoQuality.Set("1080p")
 	p.VideoStreamID.Set("hls:1080-hdr-hi")
 	p.VideoStreams.Set([]playerrpc.VideoStreamOption{
@@ -555,7 +485,7 @@ func TestVideoQualityPopoverMoreSubviewAudioTracksAndEscape(t *testing.T) {
 	if tt.HasText(locales.PlayerMoreCodecs()) {
 		t.Fatal("quality menu remained open after Escape")
 	}
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatal("Escape collapsed the video player instead of only dismissing the open quality popover")
 	}
 }
@@ -579,7 +509,7 @@ func TestVideoCaptionsButtonAndOverlay(t *testing.T) {
 
 	track := listening.Track{ID: "1358176127", Title: "Delicate", Artist: "Taylor Swift", Duration: 4 * time.Minute, IsVideo: true}
 	p.Begin([]listening.Track{track}, listening.Start{Index: 0})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	st := p.State.Peek()
 	st.Position = 14 * time.Second
 	p.State.Set(st)
@@ -655,7 +585,7 @@ func TestVideoCaptionsButtonAndOverlay(t *testing.T) {
 
 	// Subtitle overlay scales live with Settings.LyricSize (e.g. 150%).
 	a.Settings.LyricSize = "150"
-	p.lyricSizeRev.Set(p.lyricSizeRev.Peek() + 1)
+	p.LyricSizeRev.Set(p.LyricSizeRev.Peek() + 1)
 	tt.Frame()
 	largeSub := videoBounds(t, tt, "♪ THIS AIN'T FOR THE BEST ♪")
 	if largeSub.H <= baseSub.H {
@@ -704,7 +634,7 @@ func TestVideoStageCursorUsesArrowAndAutoHidesWhenIdle(t *testing.T) {
 	p.Begin([]listening.Track{{ID: "mv-cur", IsVideo: true, Title: "Drive", Artist: "Ed Sheeran"}}, listening.Start{})
 	p.Video.Set(vp)
 	p.Update(listening.Status{ID: "mv-cur", Playing: true, Loading: false, Duration: time.Minute})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := ui.NewTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -784,7 +714,7 @@ func TestVideoTitleBarArtistLinkNavigatesToArtistWithoutStoppingPlayback(t *test
 	plain := listening.Track{ID: "1800447875", Title: "Idol", Artist: "YOASOBI", Storefront: "jp", Duration: 3 * time.Minute, IsVideo: true}
 	p.Begin([]listening.Track{plain}, listening.Start{Index: 0})
 	p.Update(listening.Status{ID: plain.ID, Playing: true, Position: 15 * time.Second, Duration: 3 * time.Minute})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -798,7 +728,7 @@ func TestVideoTitleBarArtistLinkNavigatesToArtistWithoutStoppingPlayback(t *test
 	linked.ArtistID = "1490256993"
 	p.Begin([]listening.Track{linked}, listening.Start{Index: 0})
 	p.Update(listening.Status{ID: linked.ID, Playing: true, Position: 15 * time.Second, Duration: 3 * time.Minute})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.MoveTo(ui.Point{X: 640, Y: 400}) // wake chrome
 	tt.Frame()
 
@@ -810,7 +740,7 @@ func TestVideoTitleBarArtistLinkNavigatesToArtistWithoutStoppingPlayback(t *test
 	}
 	tt.Frame()
 
-	if p.expanded.Peek() {
+	if p.Expanded.Peek() {
 		t.Fatal("clicking MV artist link did not collapse video player")
 	}
 	if !p.Playing() || p.State.Peek().Position != 15*time.Second {
@@ -851,7 +781,7 @@ func TestVideoPreviewNoticeAndQualityMenuSignIn(t *testing.T) {
 	p.VideoQuality.Set("preview")
 	p.VideoFallbackReason.Set("account")
 	p.Update(listening.Status{ID: track.ID, Playing: true, Position: 5 * time.Second, Duration: 30 * time.Second})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -883,7 +813,7 @@ func TestVideoPreviewNoticeAndQualityMenuSignIn(t *testing.T) {
 	// Clicking Sign in inside the popover collapses the player and opens Account settings.
 	tt.ClickAt(menu.Bounds.Center())
 	tt.Frame()
-	if p.expanded.Peek() {
+	if p.Expanded.Peek() {
 		t.Fatal("clicking Sign in did not collapse video player")
 	}
 	if a.Screen != ScreenSettings || a.set.page != "account" {
@@ -892,7 +822,7 @@ func TestVideoPreviewNoticeAndQualityMenuSignIn(t *testing.T) {
 
 	// Browser MSE fallback shows browser copy without a Sign in CTA.
 	p.VideoFallbackReason.Set("browser")
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.Frame()
 	if _, ok := tt.Find(locales.PlayerVideoPreviewBrowser()); !ok {
 		t.Fatalf("missing browser preview notice %q", locales.PlayerVideoPreviewBrowser())
@@ -919,7 +849,7 @@ func TestVideoStandaloneQualityButtonAndHiddenPiP(t *testing.T) {
 
 	track := listening.Track{ID: "1875787678", Title: "HDR MV", Artist: "Artist", Duration: 3 * time.Minute, IsVideo: true}
 	p.Begin([]listening.Track{track}, listening.Start{Index: 0})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	p.VideoQuality.Set("1080p")
 	p.VideoStreamID.Set("hls:1080")
 	p.VideoStreams.Set([]playerrpc.VideoStreamOption{
@@ -1004,7 +934,7 @@ func TestVideoDeckNarrowCompactQueueAndPopovers(t *testing.T) {
 	p.VideoSubtitles.Set([]playerrpc.VideoSubtitleOption{{ID: "en", Name: "English", Language: "en"}, {ID: "ja", Name: "Japanese", Language: "ja"}})
 	p.VideoSubtitleID.Set("en")
 	p.VideoSubtitleCues.Set([]subtitles.Cue{{Start: 13 * time.Second, End: 16 * time.Second, Text: "Cinema narrow subtitle"}})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
@@ -1091,10 +1021,10 @@ func TestVideoDeckNarrowCompactQueueAndPopovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	mobileSettleFrames(tt, 5)
-	if p.pane.Peek() == queuePane {
+	if p.Pane.Peek() == queuePane {
 		t.Fatal("top-bar queue toggle did not close narrow overlay")
 	}
-	p.selectPane(queuePane)
+	p.SelectPane(queuePane)
 	for _, w := range []float32{700, 1280} {
 		wake(w, 800)
 		qItem, _ := tt.Find("Next Video In Queue")
@@ -1102,7 +1032,7 @@ func TestVideoDeckNarrowCompactQueueAndPopovers(t *testing.T) {
 			t.Errorf("%.0f: split capsule overlaps queue drawer: fs=%+v q=%+v", w, fsR, qItem)
 		}
 	}
-	p.togglePane(closedPane)
+	p.TogglePane(closedPane)
 	wake(1280, 800)
 	if got := req(ui.RoleButton, locales.PlayerFullscreen(), 1280, 800); math.Abs(float64(got.X-deskFS.X)) > 0.5 || math.Abs(float64(got.Y-deskFS.Y)) > 0.5 {
 		t.Errorf("desktop geometry drifted after resize: want %+v got %+v", deskFS, got)

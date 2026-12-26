@@ -59,7 +59,7 @@ func TestNotchCoverOpensPlayerWithWakeableControls(t *testing.T) {
 	}
 	main.MoveTo(ui.Point{X: 230, Y: 320})
 	main.Frame()
-	if err := main.Click(locales.PlayerCollapse()); err != nil || p.expanded.Peek() {
+	if err := main.Click(locales.PlayerCollapse()); err != nil || p.Expanded.Peek() {
 		t.Fatalf("moving over the restored player did not allow collapse: %v", err)
 	}
 }

@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"fmt"
@@ -13,6 +13,7 @@ import (
 	"amdl/apps/desktop/internal/playerstate"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -55,12 +56,12 @@ var (
 	csFilled   = capsuleSliderShader.Uniform("Filled")
 )
 
-func paintCapsuleSlider(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, frac float32, unfilled, filled s.Color) {
+func PaintCapsuleSlider(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, frac float32, unfilled, filled s.Color) {
 	if r.W < h || h <= 0 {
 		return
 	}
 	if paint.Accelerated() {
-		paintCapsuleSliderShader(paint, vals, r, h, frac, unfilled, filled)
+		PaintCapsuleSliderShader(paint, vals, r, h, frac, unfilled, filled)
 		return
 	}
 	// Software/CPU renderers run fragment shaders in MyGo's Go interpreter
@@ -76,7 +77,7 @@ func paintCapsuleSlider(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, f
 	}
 }
 
-func paintCapsuleSliderShader(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, frac float32, unfilled, filled s.Color) {
+func PaintCapsuleSliderShader(paint *ui.Painter, vals **shader.Values, r ui.Rect, h, frac float32, unfilled, filled s.Color) {
 	sc := paint.Scale()
 	if sc <= 0 {
 		sc = 1
@@ -115,12 +116,12 @@ func paintCapsuleSliderShader(paint *ui.Painter, vals **shader.Values, r ui.Rect
 func (p *Playback) volumeIcon(size float32) {
 	ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
 		layer := s.Of(s.Position(s.Absolute), s.Left(0), s.Top(0), s.FontSize(size))
-		ui.Icon(icSpeaker).Style(layer)
-		ui.Show(func() bool { return p.status.Get().Volume == 0 }, func() {
-			ui.Icon(icMuteMark).Style(layer, glyphHover(160*time.Millisecond, s.X(1)))
+		ui.Icon(uitheme.IcSpeaker).Style(layer)
+		ui.Show(func() bool { return p.Status.Get().Volume == 0 }, func() {
+			ui.Icon(uitheme.IcMuteMark).Style(layer, glyphHover(160*time.Millisecond, s.X(1)))
 		}, func() {
-			ui.Icon(icWaveNear).Style(layer, glyphHover(145*time.Millisecond, s.X(.75)))
-			ui.Icon(icWaveFar).Style(layer, glyphHover(190*time.Millisecond, s.X(1.75)))
+			ui.Icon(uitheme.IcWaveNear).Style(layer, glyphHover(145*time.Millisecond, s.X(.75)))
+			ui.Icon(uitheme.IcWaveFar).Style(layer, glyphHover(190*time.Millisecond, s.X(1.75)))
 		})
 	})
 }
@@ -128,31 +129,31 @@ func (p *Playback) volumeIcon(size float32) {
 func (p *Playback) volumeRow(full bool) (mute, volume ui.Element) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 		label := func() string {
-			if p.status.Get().Volume == 0 {
+			if p.Status.Get().Volume == 0 {
 				return locales.PlayerUnmute()
 			}
 			return locales.PlayerMute()
 		}
-		color, control := adaptiveInk.Muted, volumeSlider
+		color, control := uitheme.AdaptiveInk.Muted, VolumeSlider
 		winSize := ui.Current().Size()
 		if full {
-			color, control = deckWhite, deckVolume
+			color, control = DeckWhite, deckVolume
 		}
 		mute = transportKey("mute", 28, func() {
 			if v := p.State.Peek().Volume; v > 0 {
-				p.beforeMute = v
+				p.PreMuteVolume = v
 				p.Send("volume", 0)
 			} else {
-				v = p.beforeMute
+				v = p.PreMuteVolume
 				if v == 0 {
 					v = listening.DefaultVolume
 				}
 				p.Send("volume", v)
 			}
 		}).Label(label).Style(s.TextColor(color),
-			s.When(func() bool { return full && narrowPlayer(winSize.Get()) }, s.Width(36), s.Height(36), s.Radius(radiusFull)),
+			s.When(func() bool { return full && NarrowPlayer(winSize.Get()) }, s.Width(36), s.Height(36), s.Radius(uitheme.RadiusFull)),
 		).Children(func() { p.volumeIcon(17) })
-		volume, _, _ = p.playerSlider(control)
+		volume, _, _ = p.PlayerSlider(control)
 	})
 	return mute, volume
 }
@@ -160,7 +161,7 @@ func (p *Playback) volumeRow(full bool) (mute, volume ui.Element) {
 type playerSliderKind int
 
 const (
-	volumeSlider playerSliderKind = iota
+	VolumeSlider playerSliderKind = iota
 	deckVolume
 	miniTimeline
 	fullTimeline
@@ -171,7 +172,7 @@ const (
 // position four times a second, but while scrubbing the pointer alone owns
 // the thumb. Apply volume live. Commit a seek only on release, and never
 // seek a song that started mid-drag.
-func (p *Playback) playerSlider(kind playerSliderKind) (ui.Element, func() string, func() string) {
+func (p *Playback) PlayerSlider(kind playerSliderKind) (ui.Element, func() string, func() string) {
 	var el ui.Element
 	_, display, remaining := p.playerSliderWith(kind, func(mount func() ui.Element, _, _ func() string) {
 		el = mount()
@@ -182,9 +183,9 @@ func (p *Playback) playerSlider(kind playerSliderKind) (ui.Element, func() strin
 func (p *Playback) notchTimelineRow() {
 	p.playerSliderWith(notchTimeline, func(mount func() ui.Element, display, remaining func() string) {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
-			monoFn(display, 10.5).Style(s.TextColor(deckMuted), s.Width(32), s.NoShrink(true))
+			uikit.MonoFn(display, 10.5).Style(s.TextColor(DeckMuted), s.Width(32), s.NoShrink(true))
 			mount()
-			monoFn(remaining, 10.5).Style(s.TextColor(deckMuted), s.Width(38), s.NoShrink(true), s.TextAlign(s.End))
+			uikit.MonoFn(remaining, 10.5).Style(s.TextColor(DeckMuted), s.Width(38), s.NoShrink(true), s.TextAlign(s.End))
 		})
 	})
 }
@@ -197,13 +198,13 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 	}
 	limit := ui.NewMemo(func() float64 {
 		if seek {
-			return p.status.Get().Duration.Seconds()
+			return p.Status.Get().Duration.Seconds()
 		}
 		return 100
 	}).Get
 	peekLimit := func() float64 {
 		if seek {
-			return p.status.Peek().Duration.Seconds()
+			return p.Status.Peek().Duration.Seconds()
 		}
 		return 100
 	}
@@ -211,7 +212,7 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 		if seek {
 			return p.State.Get().Position.Seconds()
 		}
-		return p.status.Get().Volume * 100
+		return p.Status.Get().Volume * 100
 	}
 	at := ui.NewSignal(ui.Untrack(read))
 	var dragging bool
@@ -277,7 +278,7 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 			return s.Px(20)
 		}
 		// Only the narrow layout reserves 40 DIP for the inline controls.
-		if narrowPlayer(winSize.Get()) {
+		if NarrowPlayer(winSize.Get()) {
 			return s.Px(40)
 		}
 		return s.Px(20)
@@ -349,18 +350,18 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 			if track.FocusVisible() {
 				k = max(k, 1)
 			}
-			h, ink, unfilled := float32(4), adaptiveInk.Fg, adaptiveInk.Fg.Alpha(.18+.04*k)
+			h, ink, unfilled := float32(4), uitheme.AdaptiveInk.Fg, uitheme.AdaptiveInk.Fg.Alpha(.18+.04*k)
 			switch kind {
 			case miniTimeline:
-				h, ink = 3, adaptiveInk.Accent
+				h, ink = 3, uitheme.AdaptiveInk.Accent
 			case notchTimeline:
 				h = 4
-				ink, unfilled = deckWhite.Alpha(.9+.1*min(1, k)), deckWhite.Alpha(.24+.04*k)
+				ink, unfilled = DeckWhite.Alpha(.9+.1*min(1, k)), DeckWhite.Alpha(.24+.04*k)
 			case fullTimeline, deckVolume:
 				if kind == fullTimeline {
 					h = 6
 				}
-				ink, unfilled = deckWhite.Alpha(.9+.1*min(1, k)), deckWhite.Alpha(.26+.04*k)
+				ink, unfilled = DeckWhite.Alpha(.9+.1*min(1, k)), DeckWhite.Alpha(.26+.04*k)
 			}
 			// Grow a single capsule around the centerline. Cut the played part
 			// at the exact pointer position, even within either rounded end.
@@ -371,7 +372,7 @@ func (p *Playback) playerSliderWith(kind playerSliderKind, layout func(mount fun
 			if maxV := peekLimit(); maxV > 0 {
 				frac = textmorph.Unit(float32(at.Peek() / maxV))
 			}
-			paintCapsuleSlider(paint, &sliderVals, r, h, frac, unfilled, ink)
+			PaintCapsuleSlider(paint, &sliderVals, r, h, frac, unfilled, ink)
 		})
 		ui.Effect(func() { _ = at.Get(); _ = limit(); _ = touch.Get(); track.Repaint() })
 		return track

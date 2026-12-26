@@ -1,4 +1,4 @@
-package ui
+package player
 
 import (
 	"time"
@@ -6,19 +6,20 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
-var icLyricDetail = icon(`<path d="M1.3 3.6h8M5.3 1.5v2M8 3.6c-.7 3.8-3.3 6-6.3 7.5M3.2 6c.7 1.6 2.2 3.2 3.8 4.1M8 14.4l3.2-8.1 3.3 8.1M9.1 11.9h4.3"/>`)
+var icLyricDetail = uitheme.Icon(`<path d="M1.3 3.6h8M5.3 1.5v2M8 3.6c-.7 3.8-3.3 6-6.3 7.5M3.2 6c.7 1.6 2.2 3.2 3.8 4.1M8 14.4l3.2-8.1 3.3 8.1M9.1 11.9h4.3"/>`)
 
 // Keep the language control next to the lyrics rather than changing the
 // meaning of the lyrics / queue switch. Each choice reflows the current
 // page around the playing line without sending a transport command.
-func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.Element {
-	p := a.Player
-	hidden := func() bool { return p.pane.Get() != lyricsPane }
-	ui.Watch(func() bool { return hidden() || !p.expanded.Get() }, func(hide, _ bool) {
+func (a View) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.Element {
+	p := a.Player()
+	hidden := func() bool { return p.Pane.Get() != LyricsPane }
+	ui.Watch(func() bool { return hidden() || !p.Expanded.Get() }, func(hide, _ bool) {
 		if hide {
 			open.Set(false)
 		}
@@ -64,8 +65,8 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 		}
 	})
 	var trigger ui.Element
-	visible := a.deckReveal(func() bool { return !hidden() }, 200*time.Millisecond, ui.EaseInOut)
-	glassRow().Hidden(func() bool { return hidden() && visible() == 0 }).IgnoreInput(hidden).AccessHidden(hidden).
+	visible := a.DeckReveal(func() bool { return !hidden() }, 200*time.Millisecond, ui.EaseInOut)
+	GlassRow().Hidden(func() bool { return hidden() && visible() == 0 }).IgnoreInput(hidden).AccessHidden(hidden).
 		Style(ui.LiveOpacity(visible), ui.LivePose(func() s.Transform { return s.Transform{X: (1 - visible()) * 8} })).Children(func() {
 		sel := ui.SelectBaseOpen(effective, open)
 		currentLabel := func() string {
@@ -84,19 +85,19 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 		trigger.OnChange(func() {
 			chosen := effective.Peek()
 			detail.Set(chosen)
-			next := a.Settings
+			next := a.Settings()
 			next.LyricDetail = chosen
-			a.set.draft.LyricDetail = next.LyricDetail
-			a.Act.ApplySettings(next)
+			a.SettingsDraft().LyricDetail = next.LyricDetail
+			a.Actions().ApplySettings(next)
 		})
 		sel.Popup(func(panel ui.Element) {
 			panel.Style(s.MinWidth(148), deckGlassPopoverFrame)
 			a.deckPopoverSurface(panel)
-			for _, choice := range []settingsChoice{{"", locales.PlayerOff()}, {"pronunciation", locales.PlayerPronunciation()}, {"translation", locales.PlayerTranslation()}} {
+			for _, choice := range []uikit.SettingsChoice{{"", locales.PlayerOff()}, {"pronunciation", locales.PlayerPronunciation()}, {"translation", locales.PlayerTranslation()}} {
 				item := sel.Item(choice.Value).Label(choice.Label).Disabled(func() bool { return !available(choice.Value) })
 				item.Style(
 					s.Height(func() s.Length {
-						if a.isTouch() {
+						if a.IsTouch() {
 							return s.Px(40)
 						}
 						return s.Px(31)
@@ -104,8 +105,8 @@ func (a *App) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 					s.Padding(0, 10), s.Align(s.Center), s.Gap(10), s.Radius(10),
 					uikit.StPointerCursor, s.Focused(s.Background(deckWash)), s.Hover(s.Background(deckWash)), s.Disabled(s.Opacity(.42)))
 				item.Children(func() {
-					ui.Text(choice.Label).Style(s.TextColor(deckWhite), s.FontSize(13), s.FontWeight(550), s.Grow(1))
-					ui.Icon(icCheck).Style(s.FontSize(13), s.TextColor(deckWhite), s.When(func() bool { return effective.Get() != choice.Value }, s.Opacity(0)))
+					ui.Text(choice.Label).Style(s.TextColor(DeckWhite), s.FontSize(13), s.FontWeight(550), s.Grow(1))
+					ui.Icon(uitheme.IcCheck).Style(s.FontSize(13), s.TextColor(DeckWhite), s.When(func() bool { return effective.Get() != choice.Value }, s.Opacity(0)))
 				})
 			}
 		}, ui.Placement{Side: ui.SideTop, Offset: 9, EdgeMargin: 20})

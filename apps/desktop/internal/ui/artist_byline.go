@@ -11,44 +11,11 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 )
-
-func clientCredits(src []ampapi.ArtistCredit) []client.ArtistCredit {
-	if len(src) == 0 {
-		return nil
-	}
-	out := make([]client.ArtistCredit, len(src))
-	for i, cr := range src {
-		out[i] = client.ArtistCredit{ID: cr.ID, Name: cr.Name}
-	}
-	return out
-}
-
-func ampCredits(src []client.ArtistCredit) []ampapi.ArtistCredit {
-	if len(src) == 0 {
-		return nil
-	}
-	out := make([]ampapi.ArtistCredit, len(src))
-	for i, cr := range src {
-		out[i] = ampapi.ArtistCredit{ID: cr.ID, Name: cr.Name}
-	}
-	return out
-}
-
-// trackArtistByline builds clickable artist segments for a playback track
-// using the same conservative credit rules as album and queue heroes.
-func trackArtistByline(t listening.Track) artistByline {
-	b := artistByline{Text: t.Artist, Storefront: t.Storefront}
-	if len(t.ArtistCredits) > 0 {
-		return b.WithCredits(clientCredits(t.ArtistCredits))
-	}
-	if t.Artist != "" && ampapi.IsCatalogID(t.ArtistID) {
-		b.Credits = []client.ArtistCredit{{ID: t.ArtistID, Name: t.Artist}}
-	}
-	return b
-}
 
 // resolveTrackCredits watches current and lazily fills missing catalog IDs and
 // structured artist credits without attaching stale responses after skipping.
@@ -95,7 +62,7 @@ func (a *App) resolveTrackCredits(current func() listening.Track) func() listeni
 				}
 				got := t
 				if len(got.ArtistCredits) == 0 && len(lk.ArtistCredits) > 0 {
-					got.ArtistCredits = ampCredits(lk.ArtistCredits)
+					got.ArtistCredits = uikit.AmpCredits(lk.ArtistCredits)
 				}
 				if !ampapi.IsCatalogID(got.ArtistID) && ampapi.IsCatalogID(lk.ArtistID) {
 					got.ArtistID = lk.ArtistID
@@ -139,24 +106,24 @@ func (a *App) playerArtistLinks(keyPrefix string, b artistByline, textStyle, con
 		}
 	}
 	if !hasLink {
-		ui.Text(b.Text).Style(textStyle, containerStyle, s.TextColor(deckMuted))
+		ui.Text(b.Text).Style(textStyle, containerStyle, s.TextColor(playerui.DeckMuted))
 		return
 	}
 	ui.Row().Style(containerStyle, s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
 		for i, credit := range b.Credits {
 			if i > 0 {
-				ui.Text(b.Separator(i)).Style(textStyle, s.TextColor(deckMuted), s.NoShrink(true), s.Shrink(0))
+				ui.Text(b.Separator(i)).Style(textStyle, s.TextColor(playerui.DeckMuted), s.NoShrink(true), s.Shrink(0))
 			}
 			displayText := b.CreditText(i)
 			if !ampapi.IsCatalogID(credit.ID) {
-				ui.Text(displayText).Style(textStyle, s.TextColor(deckMuted), s.Shrink(1), s.MinWidth(0))
+				ui.Text(displayText).Style(textStyle, s.TextColor(playerui.DeckMuted), s.Shrink(1), s.MinWidth(0))
 				continue
 			}
 			cr := credit
 			cr.Name = cmp.Or(cr.Name, displayText)
 			el := ui.ButtonBase().Key(fmt.Sprintf("%s-%d", keyPrefix, i)).Role(ui.RoleLink).Label(cr.Name).
-				Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer), s.TextColor(deckMuted),
-					s.Hover(s.TextColor(deckWhite), s.Underline(true)),
+				Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer), s.TextColor(playerui.DeckMuted),
+					s.Hover(s.TextColor(playerui.DeckWhite), s.Underline(true)),
 					s.FocusVisible(s.Underline(true))).
 				OnClick(func() { onClick(cr) })
 			if displayText != cr.Name {

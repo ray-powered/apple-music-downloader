@@ -39,7 +39,7 @@ func TestPlaybackMiniUsesTilePixelsOnFirstFrame(t *testing.T) {
 	p.Begin([]listening.Track{{ID: "2", Cover: cover}}, listening.Start{})
 	// Don't deliver the separate mini artwork request or advance animations.
 	tt.Frame()
-	center := p.origin.Bounds().Center()
+	center := p.Origin.Bounds().Center()
 	if px := testImage(t, tt).RGBAAt(int(center.X), int(center.Y)); px.R < 200 || px.B > 60 {
 		t.Fatalf("first mini frame didn't reuse the tile: %v", px)
 	}
@@ -55,7 +55,7 @@ func TestPlaybackCoverShadowFadesWithoutSteps(t *testing.T) {
 	p.Available.Set(true)
 	p.Begin([]listening.Track{{ID: "101", Background: "#413b4c"}}, listening.Start{})
 	p.Update(listening.Status{ID: "101", Playing: true, Duration: time.Minute})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := ui.NewTester(a.View, 1120, 720)
 	defer tt.Close()
 	tt.SetScale(1)
@@ -82,7 +82,7 @@ func TestPlaybackCoverShadowFadesWithoutSteps(t *testing.T) {
 		return cols
 	}
 	shaded := profile()
-	p.togglePane(lyricsPane)
+	p.TogglePane(lyricsPane)
 	tt.Advance(time.Second)
 	bare := profile()
 	for ch := range 3 {
@@ -189,7 +189,7 @@ func TestPlaybackMotionFollowsOnlyVisibleSong(t *testing.T) {
 	defer tt.Close()
 	tt.Advance(time.Second)
 	tt.SetReduceMotion(true)
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.Advance(time.Second)
 	select {
 	case r := <-started:
@@ -218,7 +218,7 @@ func TestPlaybackMotionFollowsOnlyVisibleSong(t *testing.T) {
 	if first.Err() == nil || second.Err() != nil {
 		t.Fatal("changing songs did not replace the previous read")
 	}
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 	tt.Advance(time.Second)
 	if second.Err() == nil {
 		t.Fatal("closed player retained a catalog request")

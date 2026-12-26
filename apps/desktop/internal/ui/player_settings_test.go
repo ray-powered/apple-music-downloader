@@ -16,6 +16,8 @@ import (
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -133,7 +135,7 @@ func TestPlaybackQualityFollowsDecoderWithoutShiftingTimeline(t *testing.T) {
 	p := NewPlayback()
 	a.Player = p
 	p.Begin([]listening.Track{{ID: "1", Title: "First"}, {ID: "2", Title: "Next"}}, listening.Start{})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := stillTester(a.View, 820, 560)
 	defer tt.Close()
 	tt.Advance(time.Second)
@@ -224,7 +226,7 @@ func testPlaybackQualityPicker(t *testing.T) {
 	p.Begin([]listening.Track{{ID: "1", Title: "Song"}, {ID: "2", Title: "Old Song"}}, listening.Start{})
 	p.Update(listening.Status{ID: "1", Playing: true, Local: true, Codec: "flac", Position: time.Minute, Signal: playerstate.Signal{BitDepth: 24, SampleRate: 96000, Quality: "local"}})
 	p.Send = func(command string, _ float64) { t.Fatalf("unexpected transport command %s", command) }
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := stillTester(a.View, 1280, 840)
 	defer tt.Close()
 	tt.Advance(time.Second)
@@ -267,7 +269,7 @@ func testPlaybackQualityPicker(t *testing.T) {
 	click(quality)
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if _, ok := tt.Find(locales.PlayerMoreCodecs()); ok || !p.expanded.Peek() {
+	if _, ok := tt.Find(locales.PlayerMoreCodecs()); ok || !p.Expanded.Peek() {
 		t.Fatal("escape should only dismiss quality popover")
 	}
 	// Open "More codecs": Hi-Res sits under "In More" on this downloaded track.
@@ -351,7 +353,7 @@ func TestPlaybackQualityPopoverStaysAnchoredOnPress(t *testing.T) {
 	a.Player = p
 	p.Begin([]listening.Track{{ID: "1", Title: "Song"}}, listening.Start{})
 	p.Update(listening.Status{ID: "1", Playing: true, Local: true, Codec: "alac", Signal: playerstate.Signal{BitDepth: 24, SampleRate: 48000}})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := ui.NewTester(a.View, 820, 560)
 	defer tt.Close()
 	tt.SetScale(2)
@@ -418,7 +420,7 @@ func TestBrowserQualityMenuOnlyOffersStreams(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	saved := playerstate.NormalizeQualityMenu(a.Player.qualityMenu.Peek())
+	saved := playerstate.NormalizeQualityMenu(a.Player.QualityMenu.Peek())
 	if saved[0] != playerstate.SlotLossless || slices.Contains(saved, playerstate.SlotLocal) {
 		t.Fatalf("unexpected browser pins after unpinning Hi-Res: %v", saved)
 	}
@@ -428,7 +430,7 @@ func TestBrowserQualityMenuOnlyOffersStreams(t *testing.T) {
 		t.Fatalf("dragging Hi-Res back left a local drop target: %v / %v", on, off)
 	}
 	// Older browser preferences could pin just the local slot.
-	a.Player.qualityMenu.Set(playerstate.SlotLocal)
+	a.Player.QualityMenu.Set(playerstate.SlotLocal)
 	on, off = a.savedQualityMenuLists()
 	if len(on) == 0 || on[0] != playerstate.SlotHiRes || slices.Contains(off, playerstate.SlotLocal) {
 		t.Fatalf("local-only preferences did not recover streaming defaults: %v / %v", on, off)
@@ -443,7 +445,7 @@ func TestPlaybackControlsStaySteadyUntilNextQualityArrives(t *testing.T) {
 	a.Player = p
 	q := []listening.Track{{ID: "1"}, {ID: "2"}, {ID: "3"}}
 	p.Begin(q, listening.Start{})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := stillTester(a.View, 1120, 720)
 	defer tt.Close()
 	tt.SetScale(1)
@@ -465,7 +467,7 @@ func TestPlaybackControlsStaySteadyUntilNextQualityArrives(t *testing.T) {
 	} {
 		p.Update(st)
 		tt.Frame()
-		if _, ok := currentStatusStream(p.State.Peek()); st.Codec == "" && ok {
+		if _, ok := playerui.CurrentStatusStream(p.State.Peek()); st.Codec == "" && ok {
 			t.Fatal("previous stream leaked into the new song's quality menu")
 		}
 		if got, ok := tt.Find(quality); !ok || got != badge {
@@ -492,7 +494,7 @@ func TestPlaybackControlsStaySteadyUntilNextQualityArrives(t *testing.T) {
 	}
 	p.Clear()
 	p.Begin(q, listening.Start{})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.Frame()
 	if _, ok := tt.Find("AAC 256 kbps"); ok {
 		t.Fatal("previous session's quality survived stop")
@@ -577,7 +579,7 @@ func TestPlaybackQualityFadesContentWithGlass(t *testing.T) {
 	p.Available.Set(true)
 	p.Begin([]listening.Track{{ID: "1", Title: "Song"}}, listening.Start{})
 	p.Update(listening.Status{ID: "1", Codec: "alac", Local: true})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := ui.NewTester(a.View, 820, 560)
 	defer tt.Close()
 	tt.Advance(time.Second)
@@ -599,7 +601,7 @@ func TestPlaybackQualityFadesContentWithGlass(t *testing.T) {
 	tt.Frame()
 	closingFrame := captureFrameForPixelCheck(t, tt)
 	tt.Advance(time.Second)
-	if tt.HasText(locales.PlayerMoreCodecs()) || !p.expanded.Peek() {
+	if tt.HasText(locales.PlayerMoreCodecs()) || !p.Expanded.Peek() {
 		t.Fatal("Escape should close just the quality menu")
 	}
 	t.Run("fade-pixels", func(t *testing.T) {
@@ -667,13 +669,13 @@ func TestBrowserPlaybackSettingsHideDesktopCacheAndUnsupportedOutput(t *testing.
 
 func TestFLACLosslessQualityBadge(t *testing.T) {
 	t.Parallel()
-	if got := qualityTitle(qualityKey{codec: "flac", depth: 24, rate: 96000}, "local"); got != locales.PlayerHiRes() {
+	if got := playerui.QualityTitle(qualityKey{Codec: "flac", Depth: 24, Rate: 96000}, "local"); got != locales.PlayerHiRes() {
 		t.Fatalf("24/96 FLAC title = %q, want %q", got, locales.PlayerHiRes())
 	}
-	if got := qualityTitle(qualityKey{codec: "flac", depth: 16, rate: 44100}, "local"); got != locales.PlayerLossless() {
+	if got := playerui.QualityTitle(qualityKey{Codec: "flac", Depth: 16, Rate: 44100}, "local"); got != locales.PlayerLossless() {
 		t.Fatalf("16/44.1 FLAC title = %q, want %q", got, locales.PlayerLossless())
 	}
-	label, gold := qualitySpec("flac", 24, 96000, 0)
+	label, gold := uikit.QualitySpec("flac", 24, 96000, 0)
 	if label != "FLAC 24-bit · 96 kHz" || !gold {
 		t.Fatalf("qualitySpec(flac 24/96) = (%q, %v)", label, gold)
 	}
@@ -699,7 +701,7 @@ func TestPlaybackQualityThreeLocalCopiesSpinnerIsolated(t *testing.T) {
 		p.SwitchStream = func(sw playerstate.StreamSwitch) { p.SwitchingStream.Set(sw) }
 		p.Begin([]listening.Track{{ID: "1", Title: "Song"}}, listening.Start{})
 		p.Update(listening.Status{ID: "1", Playing: true, Local: true, Codec: "flac", Signal: playerstate.Signal{LocalIndex: 0, BitDepth: 24, SampleRate: 96000, Quality: "local"}})
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 
 		tt := stillTester(a.View, 1280, 840)
 		defer tt.Close()
@@ -719,7 +721,7 @@ func TestPlaybackQualityThreeLocalCopiesSpinnerIsolated(t *testing.T) {
 			t.Fatalf("switching = %+v, want (local, 2)", p.SwitchingStream.Peek())
 		}
 		for i, cp := range copies {
-			got := isStreamRowSwitching(p.SwitchingStream.Peek(), cp, i == 0)
+			got := playerui.IsStreamRowSwitching(p.SwitchingStream.Peek(), cp, i == 0)
 			if want := i == 2; got != want {
 				t.Errorf("local copy #%d isStreamRowSwitching = %v, want %v", i, got, want)
 			}
@@ -791,7 +793,7 @@ func TestPlayerReactiveDiagnosticsAcrossLifecycle(t *testing.T) {
 			Signal: playerstate.Signal{LocalIndex: 0, BitDepth: 24, SampleRate: 96000, Quality: "local"},
 		})
 		p.Lines.Set(lines)
-		p.expanded.Set(true)
+		p.Expanded.Set(true)
 
 		tt := stillTester(a.View, 1280, 840)
 		defer tt.Close()
@@ -852,7 +854,7 @@ func TestPlayerReactiveDiagnosticsAcrossLifecycle(t *testing.T) {
 		})
 		synctest.Wait()
 		tt.Frame()
-		if p.pane.Peek() == spatialPane {
+		if p.Pane.Peek() == spatialPane {
 			t.Fatal("AtmosAbsent track stayed on spatial pane")
 		}
 		if err := tt.Click("AAC 256 kbps"); err != nil {
@@ -908,8 +910,8 @@ func TestPlayerReactiveDiagnosticsAcrossLifecycle(t *testing.T) {
 			Signal:  playerstate.Signal{SampleRate: 48000, Bitrate: 768000, Quality: playerstate.SlotAtmosEC3, SpatialLayout: "binaural"},
 			Spatial: ctrl,
 		})
-		p2.selectPane(spatialPane)
-		p2.expanded.Set(true)
+		p2.SelectPane(spatialPane)
+		p2.Expanded.Set(true)
 
 		tt2 := stillTester(a2.View, 1280, 840)
 		defer tt2.Close()

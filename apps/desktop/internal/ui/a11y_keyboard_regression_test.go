@@ -171,7 +171,7 @@ func TestA11yDetailOrderFocusAndMiniPlayerStopHandoff(t *testing.T) {
 			// player-mini unmounts and focus hands off to adjacent sidebar control.
 			tracks := []listening.Track{{ID: "t-1", Title: "Song One", Artist: "Artist", Duration: 180 * time.Second}}
 			p.Begin(tracks, listening.Start{Index: 0, Volume: 0.8})
-			p.setState(listening.Status{ID: "t-1", Index: 0, Playing: true, Volume: 0.8, Duration: 180 * time.Second})
+			p.SetState(listening.Status{ID: "t-1", Index: 0, Playing: true, Volume: 0.8, Duration: 180 * time.Second})
 			settleTester(tt)
 
 			stopInfo, ok := tt.AccessByRole(ui.RoleButton, locales.PlayerStop())
@@ -351,7 +351,7 @@ func TestA11yMiniPlayerPopoverSemanticsAndFocus(t *testing.T) {
 		st := p.State.Peek()
 		if action == "volume" {
 			st.Volume = value
-			p.setState(st)
+			p.SetState(st)
 		}
 	}
 	a.Player = p
@@ -365,7 +365,7 @@ func TestA11yMiniPlayerPopoverSemanticsAndFocus(t *testing.T) {
 		{ID: "q-2", Title: "Queue Track Two", Artist: "Artist B", Duration: 200 * time.Second},
 	}
 	p.Begin(tracks, listening.Start{Index: 0, Volume: 0.7})
-	p.setState(listening.Status{ID: "q-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
+	p.SetState(listening.Status{ID: "q-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
 	settleTester(tt)
 
 	spk, ok := tt.AccessByRole(ui.RoleButton, locales.PlayerVolume())
@@ -447,14 +447,14 @@ func TestA11yAlbumTracksAndQueueArrowNavSpaceGuard(t *testing.T) {
 	p.Play = func(tracks []listening.Track, start listening.Start) {
 		playedID = tracks[start.Index].ID
 		p.Begin(tracks, start)
-		p.setState(listening.Status{ID: playedID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
+		p.SetState(listening.Status{ID: playedID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
 	}
 	p.Send = func(action string, value float64) {
 		if action == "playAt" {
 			idx := int(value)
-			if q := p.order.Peek(); idx >= 0 && idx < len(q) {
+			if q := p.Order.Peek(); idx >= 0 && idx < len(q) {
 				playedID = q[idx].ID
-				p.applyStatus(listening.Status{ID: playedID, Index: idx, Playing: true, Volume: 0.8, Duration: q[idx].Duration})
+				p.ApplyStatus(listening.Status{ID: playedID, Index: idx, Playing: true, Volume: 0.8, Duration: q[idx].Duration})
 			}
 		}
 	}
@@ -934,7 +934,7 @@ func TestA11yDeferredListRowFocusDoesNotOverrideSameFrameClick(t *testing.T) {
 	p.Play = func(tracks []listening.Track, start listening.Start) {
 		playCount++
 		p.Begin(tracks, start)
-		p.setState(listening.Status{ID: tracks[start.Index].ID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
+		p.SetState(listening.Status{ID: tracks[start.Index].ID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
 	}
 	a.Player = p
 
@@ -999,7 +999,7 @@ func TestA11ySpaceRepeatDoesNotOscillatePlayback(t *testing.T) {
 	var cmds []string
 	p.Play = func(tracks []listening.Track, start listening.Start) {
 		p.Begin(tracks, start)
-		p.setState(listening.Status{ID: tracks[start.Index].ID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
+		p.SetState(listening.Status{ID: tracks[start.Index].ID, Index: start.Index, Playing: true, Volume: 0.8, Duration: tracks[start.Index].Duration})
 	}
 	p.Send = func(action string, _ float64) {
 		cmds = append(cmds, action)
@@ -1007,10 +1007,10 @@ func TestA11ySpaceRepeatDoesNotOscillatePlayback(t *testing.T) {
 		switch action {
 		case "pause":
 			st.Playing = false
-			p.applyStatus(st)
+			p.ApplyStatus(st)
 		case "resume":
 			st.Playing = true
-			p.applyStatus(st)
+			p.ApplyStatus(st)
 		}
 	}
 	a.Player = p
@@ -1113,7 +1113,7 @@ func TestA11yMiniPlayerPopoversTrapTabAndMatchDialogRole(t *testing.T) {
 		st := p.State.Peek()
 		if action == "volume" {
 			st.Volume = value
-			p.setState(st)
+			p.SetState(st)
 		}
 	}
 	a.Player = p
@@ -1129,7 +1129,7 @@ func TestA11yMiniPlayerPopoversTrapTabAndMatchDialogRole(t *testing.T) {
 		{ID: "trap-2", Title: "Trap Song Two", Artist: "Artist B", Duration: 200 * time.Second},
 	}
 	p.Begin(tracks, listening.Start{Index: 0, Volume: 0.7})
-	p.setState(listening.Status{ID: "trap-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
+	p.SetState(listening.Status{ID: "trap-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
 	settleTester(tt)
 
 	// 1. Volume popover: PopupDialog <-> RoleDialog + cyclic Tab / Shift+Tab.
@@ -1370,7 +1370,7 @@ func TestA11yMiniPlayerSameFrameEnterTabKeepsFocusInPopover(t *testing.T) {
 		{ID: "sf-2", Title: "SameFrame Two", Artist: "Artist B", Duration: 200 * time.Second},
 	}
 	p.Begin(tracks, listening.Start{Index: 0, Volume: 0.7})
-	p.setState(listening.Status{ID: "sf-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
+	p.SetState(listening.Status{ID: "sf-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
 	settleTester(tt)
 
 	// 1. Volume trigger: Enter + immediate Tab (without intermediate settle).
@@ -1439,7 +1439,7 @@ func TestA11yMiniPlayerOutsideClickRestoresTriggerFocus(t *testing.T) {
 		{ID: "oc-2", Title: "Canvas Song Two", Artist: "Artist B", Duration: 200 * time.Second},
 	}
 	p.Begin(tracks, listening.Start{Index: 0, Volume: 0.7})
-	p.setState(listening.Status{ID: "oc-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
+	p.SetState(listening.Status{ID: "oc-1", Index: 0, Playing: true, Volume: 0.7, Duration: 180 * time.Second})
 	settleTester(tt)
 
 	// 1. Keyboard open Volume -> click empty canvas (900, 400) -> focus returns to player-speaker.
