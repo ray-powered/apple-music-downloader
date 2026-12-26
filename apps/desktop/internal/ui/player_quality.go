@@ -13,6 +13,7 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/playerstate"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/format"
@@ -70,8 +71,8 @@ func (d *qualityOrderDrag) setDragAt(at ui.Point) {
 	if d.needGrab && d.dragRow.Valid() {
 		rb := d.dragRow.Bounds()
 		if rb.W > 0 {
-			d.grabX = clampDragGrab(at.X-rb.X, rb.W)
-			d.grabY = clampDragGrab(at.Y-rb.Y, rb.H)
+			d.grabX = orderlist.ClampDragGrab(at.X-rb.X, rb.W)
+			d.grabY = orderlist.ClampDragGrab(at.Y-rb.Y, rb.H)
 		}
 		d.needGrab = false
 	}
@@ -135,7 +136,7 @@ func (a *App) placeQualityCodec(on, off []string, item string, y float32) ([]str
 }
 
 func (d *qualityOrderDrag) settle(now time.Time, on, off []string, px, py float32) {
-	use, i := where(on, off, d.item)
+	use, i := orderlist.Where(on, off, d.item)
 	d.landGen++
 	d.landed, d.landAt = d.item, now
 	d.land = s.Transform{X: px - d.grabX - qOrderPad, Y: py - d.grabY - qBlocksFor(len(on), len(off)).top(use, i)}
@@ -956,7 +957,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 		}
 	})
 
-	boxH := ui.AnimateTo(func() float32 { return blocks().height() }, orderMotion)
+	boxH := ui.AnimateTo(func() float32 { return blocks().height() }, orderlist.OrderMotion)
 
 	ui.Column().Key("player-more-codecs-view").Style(s.Width(316), s.MaxWidth(func() s.Length {
 		w := c.Size().Get().Width
@@ -966,7 +967,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 
 		box := ui.Box().Key("player-quality-order").Ref(&d.box).FocusGroup(ui.Vertical).Style(
 			s.Width(s.Fill),
-			s.Height(func() s.Length { return s.Px(snapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
+			s.Height(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, boxH.Get(), boxH.Target())) }),
 		)
 		box.OnDragMove(func(v playerCodecDrag, at ui.Point) {
 			if string(v) != d.item {
@@ -1005,7 +1006,7 @@ func (a *App) qualityMoreEditor(goBack func()) {
 				s.Position(s.Absolute),
 				s.Top(func() s.Length { return s.Px(blocks().onH + 7) }),
 				s.Left(6),
-				ui.Animate(orderSlide),
+				ui.Animate(orderlist.OrderSlide),
 			)
 			ui.Show(func() bool {
 				_, off := curLists()
@@ -1033,13 +1034,13 @@ func (a *App) qualityMoreEditor(goBack func()) {
 						if d.item == "" {
 							return s.Px(0)
 						}
-						use, i := where(d.on, d.off, d.item)
+						use, i := orderlist.Where(d.on, d.off, d.item)
 						return s.Px(qBlocksFor(len(d.on), len(d.off)).top(use, i))
 					}),
 					s.Left(qOrderPad), s.Right(qOrderPad), s.Height(qOrderRow),
 					s.Radius(radiusControl), s.Background(qAccent.Alpha(.16)),
 					s.BorderWidth(1.5), s.BorderColor(qAccent), s.BorderStyle(s.Dashed),
-					ui.Animate(orderSlide),
+					ui.Animate(orderlist.OrderSlide),
 				).PassThrough(true)
 			})
 		})
@@ -1065,7 +1066,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 
 	pos := func() (use bool, i int, on, off []string) {
 		on, off = curLists()
-		use, i = where(on, off, slot)
+		use, i = orderlist.Where(on, off, slot)
 		return use, i, on, off
 	}
 	targetTop := func() float32 {
@@ -1073,8 +1074,8 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 		return qBlocksFor(len(on), len(off)).top(use, i)
 	}
 
-	animX := ui.NewAnimated(0, orderMotion)
-	animY := ui.NewAnimated(0, orderMotion)
+	animX := ui.NewAnimated(0, orderlist.OrderMotion)
+	animY := ui.NewAnimated(0, orderlist.OrderMotion)
 	prevTop := ui.Untrack(targetTop)
 	var seenLandGen uint64
 	type rowAnimState struct {
@@ -1110,7 +1111,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 		}
 	})
 
-	row := ui.Row().Key("player-codec-"+slot).Focusable().Label(label).Description(moveHint()).
+	row := ui.Row().Key("player-codec-"+slot).Focusable().Label(label).Description(orderlist.MoveHint()).
 		Value(func() string {
 			use, i, on, _ := pos()
 			if use {
@@ -1152,7 +1153,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 				}
 				return s.Of()
 			}),
-			ui.Animate(orderColor),
+			ui.Animate(orderlist.OrderColor),
 		).Drag(playerCodecDrag(slot))
 
 	togPressed := false
@@ -1228,7 +1229,7 @@ func (a *App) qualityCodecRow(box ui.Element, slot string, curLists func() ([]st
 				return
 			}
 			on, off, trackKey, downloaded := a.effectiveQualityMenuLists()
-			if next, _, ok := moveCodec(on, off, slot, by, 1); ok {
+			if next, _, ok := orderlist.MoveCodec(on, off, slot, by, 1); ok {
 				a.applyQualityMenuEdit(trackKey, on, next, downloaded, slot)
 				d.bump()
 			}
@@ -1372,7 +1373,7 @@ func (a *App) qualityCodecDragGhost() {
 			pos := func() (slot string, use bool, i int) {
 				_ = d.rev.Get()
 				slot = d.item
-				use, i = where(d.on, d.off, slot)
+				use, i = orderlist.Where(d.on, d.off, slot)
 				return slot, use, i
 			}
 			ui.Row().Key("player-codec-drag-ghost").IgnoreInput(true).Style(

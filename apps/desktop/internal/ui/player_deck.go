@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	spatialui "amdl/apps/desktop/internal/ui/spatial"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
@@ -676,7 +677,7 @@ func (a *App) nowPlaying(travel *ui.Animated) {
 						if spatialBtnVisible.Get() {
 							target = spatialSlotFull
 						}
-						return snapAnimatedHeight(c, spatialBtnReveal()*spatialSlotFull, target)
+						return orderlist.SnapAnimatedHeight(c, spatialBtnReveal()*spatialSlotFull, target)
 					}
 					ui.Row().
 						Hidden(spatialGone).IgnoreInput(spatialHidden).AccessHidden(spatialHidden).

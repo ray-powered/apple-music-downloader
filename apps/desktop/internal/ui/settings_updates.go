@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/buildinfo"
@@ -199,7 +200,7 @@ func (a *App) updatePreferences() {
 		c := ui.Current()
 		const height = settingsHelpHeight + 1
 		tr := inlineTransition(func(t float32) float32 {
-			return snapAnimatedHeight(c, height*settingsRevealTransition.Animation.Ease(t), 0) / height
+			return orderlist.SnapAnimatedHeight(c, height*settingsRevealTransition.Animation.Ease(t), 0) / height
 		})
 		settingsChildRows(autoCheckSig.Get, a.presenceMotion(revealPhases, &tr), func() {
 			settingsSwitchDisabled("auto-download-updates", autoDownloadSig,

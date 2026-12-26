@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -1693,7 +1694,7 @@ func (a *App) songCard(h client.SearchHit, liveHit func() client.SearchHit, key 
 				mark, _, wait, _ := songState()
 				return mark != store.MarkDone && mark != store.MarkActive && !wait
 			}, mygostyle.Hover(mygostyle.Background(adaptiveInk.Track))),
-			ui.Animate(&ui.Transition{Animation: orderMotion, Colors: true}),
+			ui.Animate(&ui.Transition{Animation: orderlist.OrderMotion, Colors: true}),
 		).Label(func() string {
 			mark, _, wait, _ := songState()
 			switch {

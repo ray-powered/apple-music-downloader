@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/drm"
@@ -101,23 +102,23 @@ func TestDRMOrderPlaceAndMoveParity(t *testing.T) {
 	off := []string{"k3"}
 
 	// Move k2 down into Not used (min = 0).
-	nextOn, nextOff, ok := moveCodec(on, off, "k2", 1, 0)
+	nextOn, nextOff, ok := orderlist.MoveCodec(on, off, "k2", 1, 0)
 	if !ok || !slices.Equal(nextOn, []string{"k1"}) || !slices.Equal(nextOff, []string{"k2", "k3"}) {
 		t.Fatalf("move k2 down = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 	// Move last enabled key k1 down into Not used (min = 0 allows empty enabled block).
-	nextOn, nextOff, ok = moveCodec(nextOn, nextOff, "k1", 1, 0)
+	nextOn, nextOff, ok = orderlist.MoveCodec(nextOn, nextOff, "k1", 1, 0)
 	if !ok || len(nextOn) != 0 || !slices.Equal(nextOff, []string{"k1", "k2", "k3"}) {
 		t.Fatalf("move last key down = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 	// Move k1 back up into In use.
-	nextOn, nextOff, ok = moveCodec(nextOn, nextOff, "k1", -1, 0)
+	nextOn, nextOff, ok = orderlist.MoveCodec(nextOn, nextOff, "k1", -1, 0)
 	if !ok || !slices.Equal(nextOn, []string{"k1"}) || !slices.Equal(nextOff, []string{"k2", "k3"}) {
 		t.Fatalf("move k1 back up = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 
 	// Drag placement into empty enabled block top slot.
-	placedOn, placedOff := drmOrderMetrics.place(nil, []string{"k1", "k2"}, "k2", drmOrderMetrics.blocks(1, 1).top(true, 0)+drmOrderRow/2, 0)
+	placedOn, placedOff := drmOrderMetrics.Place(nil, []string{"k1", "k2"}, "k2", drmOrderMetrics.Blocks(1, 1).Top(true, 0)+drmOrderRow/2, 0)
 	if !slices.Equal(placedOn, []string{"k2"}) || !slices.Equal(placedOff, []string{"k1"}) {
 		t.Fatalf("place into empty enabled block = (%v, %v)", placedOn, placedOff)
 	}
@@ -148,16 +149,16 @@ func TestDRMOrderDragKeyboardAndToggleViaSharedEngine(t *testing.T) {
 
 	// Drag disabled Key Two onto enabled Key One: previews during drag and commits on drop.
 	x, y := drag(t, tt, "Key Two", "Key One")
-	if !slices.Equal(a.set.drmOrder.on, []string{"k2", "k1"}) {
-		t.Fatalf("during drag, drmOrder.on = %v, want [k2 k1]", a.set.drmOrder.on)
+	if !slices.Equal(a.set.drmOrder.On, []string{"k2", "k1"}) {
+		t.Fatalf("during drag, drmOrder.on = %v, want [k2 k1]", a.set.drmOrder.On)
 	}
 	if !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k1"}) {
 		t.Fatalf("store changed before drop: %v", a.Store.DRM.EnabledIDs())
 	}
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if a.set.drmOrder.item != "" || !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k2", "k1"}) {
-		t.Fatalf("after drop: item=%q enabled=%v, want [k2 k1]", a.set.drmOrder.item, a.Store.DRM.EnabledIDs())
+	if a.set.drmOrder.Item != "" || !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k2", "k1"}) {
+		t.Fatalf("after drop: item=%q enabled=%v, want [k2 k1]", a.set.drmOrder.Item, a.Store.DRM.EnabledIDs())
 	}
 
 	// Keyboard Alt+Down moves Key One from enabled into Not used.

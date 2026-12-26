@@ -622,7 +622,7 @@ func TestMotionM4RightHandleDragAndEscCancelPhysics(t *testing.T) {
 		}
 		// Press specifically near the right-side drag handle (row right edge - 18 DIP).
 		rowRight := rAlac.X + 420
-		if b := a.set.order.box; b.Valid() && b.Bounds().W > 0 {
+		if b := a.set.order.Box; b.Valid() && b.Bounds().W > 0 {
 			rowRight = b.Bounds().X + b.Bounds().W - 18
 		}
 		x0, y0 := rowRight, rAlac.Y+rAlac.H/2
@@ -633,15 +633,15 @@ func TestMotionM4RightHandleDragAndEscCancelPhysics(t *testing.T) {
 		// First drag frame: verify grabX preserves right-handle offset (|ΔX| < 4 DIP).
 		tt.MoveTo(ui.Point{X: x0, Y: y0 + 18})
 		tt.Advance(16 * time.Millisecond)
-		if a.set.order.item == "" {
+		if a.set.order.Item == "" {
 			tt.MoveTo(ui.Point{X: x0, Y: y0 + 36})
 			tt.Advance(16 * time.Millisecond)
 		}
-		if a.set.order.item != "alac" {
-			t.Fatalf("expected dragging alac from right handle, got %q", a.set.order.item)
+		if a.set.order.Item != "alac" {
+			t.Fatalf("expected dragging alac from right handle, got %q", a.set.order.Item)
 		}
-		ghostLeft0 := x0 - a.set.order.grabX
-		wantRowLeft := a.set.order.box.Bounds().X + padControl
+		ghostLeft0 := x0 - a.set.order.GrabX
+		wantRowLeft := a.set.order.Box.Bounds().X + padControl
 		if math.Abs(float64(ghostLeft0-wantRowLeft)) >= 4 {
 			t.Errorf("first drag frame ghost X=%.1f shifted from row X=%.1f (|ΔX|>=4 DIP)", ghostLeft0, wantRowLeft)
 		}
@@ -657,8 +657,8 @@ func TestMotionM4RightHandleDragAndEscCancelPhysics(t *testing.T) {
 		// Verify floating ghost pixels are visibly rendered under pointer.
 		t.Run("pixels", func(t *testing.T) {
 			img := testImage(t, tt)
-			gLeft := int(x1 - a.set.order.grabX)
-			gTop := int(y1 - a.set.order.grabY)
+			gLeft := int(x1 - a.set.order.GrabX)
+			gTop := int(y1 - a.set.order.GrabY)
 			bright := 0
 			for y := gTop + 6; y < gTop+int(orderRow)-6; y++ {
 				for x := gLeft + 24; x < gLeft+180; x++ {
@@ -1218,7 +1218,7 @@ func TestLayer5ExportMotionContactSheets(t *testing.T) {
 		frames = append(frames, cloneRGBAForTest(testImage(t, tt)))
 		rAlac, _ := tt.Find("ALAC (lossless)")
 		rAc3, _ := tt.Find("Dolby Digital (AC-3)")
-		rowRight := a.set.order.box.Bounds().X + a.set.order.box.Bounds().W - 18
+		rowRight := a.set.order.Box.Bounds().X + a.set.order.Box.Bounds().W - 18
 		x0, y0 := rowRight, rAlac.Y+rAlac.H/2
 		x1, y1 := rowRight, rAc3.Y+rAc3.H/2
 		tt.Press(ui.Point{X: x0, Y: y0}, 0)

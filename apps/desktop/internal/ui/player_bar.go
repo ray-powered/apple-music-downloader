@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -492,8 +493,8 @@ func (a *App) playerTitleSlot(sidebar func() bool, tc *titleClearance) {
 			p.bindSpaceKey(ui.Row().Key("player-title")).Style(
 				s.Position(s.Absolute),
 				s.Top(func() s.Length { return s.Px((max(52, bar.Get().Height) - titlePlayerHeight) / 2) }),
-				s.Left(func() s.Length { return s.Px(snapAnimatedHeight(c, animX.Get(), target.Get().x)) }),
-				s.Width(func() s.Length { return s.Px(snapAnimatedHeight(c, animW.Get(), target.Get().w)) }),
+				s.Left(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, animX.Get(), target.Get().x)) }),
+				s.Width(func() s.Length { return s.Px(orderlist.SnapAnimatedHeight(c, animW.Get(), target.Get().w)) }),
 				s.Height(titlePlayerHeight),
 				s.Overflow(s.Clip),
 				s.Gap(8), s.Align(s.Center),

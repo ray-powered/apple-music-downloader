@@ -70,6 +70,7 @@ type settingsForm struct {
 	edit         fieldEdit
 	login        loginForm
 	order        orderDrag
+	codecField   *configField
 	drmOrder     drmOrderDrag
 	// syncGuide is the open library-sync onboarding confirmation sheet.
 	syncGuide *syncGuideState

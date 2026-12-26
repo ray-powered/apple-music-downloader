@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -292,7 +293,7 @@ func (a *App) pageTracks(accent func() style.Color) {
 			return stageWidth(a.pageWidth())
 		}
 		return 0
-	}, orderMotion)
+	}, orderlist.OrderMotion)
 
 	type trackPaneKey struct {
 		state string

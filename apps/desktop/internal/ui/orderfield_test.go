@@ -59,7 +59,7 @@ func TestACodecDragsIntoUseAndAppliesOnlyOnceLetGo(t *testing.T) {
 	ui.TakeTurn(t)
 	a, tt, run := qualityApp(t)
 	x, y := drag(t, tt, "AAC binaural", "ALAC (lossless)")
-	if got := a.set.order.on; !slices.Equal(got, []string{"aac-binaural", "alac", "ec3"}) {
+	if got := a.set.order.On; !slices.Equal(got, []string{"aac-binaural", "alac", "ec3"}) {
 		t.Errorf("held over the first row, the list shows %v", got)
 	}
 	if a.Store.Config.Saving[priorityKey] || !slices.Equal(priority(a), []string{"alac", "ec3"}) {
@@ -68,8 +68,8 @@ func TestACodecDragsIntoUseAndAppliesOnlyOnceLetGo(t *testing.T) {
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
 	// The list shows the new order while the backend answers.
-	if a.set.order.item != "" || !slices.Equal(priority(a), []string{"aac-binaural", "alac", "ec3"}) {
-		t.Errorf("let go, the list shows %v, dragging %q", priority(a), a.set.order.item)
+	if a.set.order.Item != "" || !slices.Equal(priority(a), []string{"aac-binaural", "alac", "ec3"}) {
+		t.Errorf("let go, the list shows %v, dragging %q", priority(a), a.set.order.Item)
 	}
 	run(func() bool { return !a.Store.Config.Saving[priorityKey] })
 	tt.Frame()
@@ -84,16 +84,16 @@ func TestADragOutOfUseAndEscapeLeaveThePriority(t *testing.T) {
 	a, tt, _ := qualityApp(t)
 	// Dolby Atmos dragged into the other block, then given up.
 	drag(t, tt, "Dolby Atmos (E-AC-3)", "AAC binaural")
-	if !slices.Equal(a.set.order.on, []string{"alac"}) || !slices.Contains(a.set.order.off, "ec3") {
-		t.Errorf("held over the other block, the list shows %v / %v", a.set.order.on, a.set.order.off)
+	if !slices.Equal(a.set.order.On, []string{"alac"}) || !slices.Contains(a.set.order.Off, "ec3") {
+		t.Errorf("held over the other block, the list shows %v / %v", a.set.order.On, a.set.order.Off)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	x, y := center(t, tt, "AAC binaural")
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if a.set.order.item != "" || a.Store.Config.Saving[priorityKey] || !slices.Equal(priority(a), []string{"alac", "ec3"}) {
-		t.Errorf("after Escape: dragging %q, priority %v", a.set.order.item, priority(a))
+	if a.set.order.Item != "" || a.Store.Config.Saving[priorityKey] || !slices.Equal(priority(a), []string{"alac", "ec3"}) {
+		t.Errorf("after Escape: dragging %q, priority %v", a.set.order.Item, priority(a))
 	}
 }
 
@@ -116,22 +116,6 @@ func TestTheKeyboardMovesACodecAcrossTheBlocks(t *testing.T) {
 	tt.Frame()
 	if got := priority(a); !slices.Equal(got, []string{"alac", "ac3", "ec3"}) {
 		t.Errorf("a second Alt+Up gave %v", got)
-	}
-}
-
-func TestOneCodecStaysInUse(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	on, off := placeCodec([]string{"alac"}, []string{"aac"}, "alac", 1e6, 1)
-	if !slices.Equal(on, []string{"alac"}) || !slices.Equal(off, []string{"aac"}) {
-		t.Errorf("dragged far below, the last codec in use went to %v / %v", on, off)
-	}
-	if _, _, ok := moveCodec([]string{"alac"}, []string{"aac"}, "alac", 1, 1); ok {
-		t.Errorf("Alt+Down took the last codec out of use")
-	}
-	on, off, _ = moveCodec([]string{"alac", "ec3"}, []string{"aac"}, "ec3", 1, 1)
-	if !slices.Equal(on, []string{"alac"}) || !slices.Equal(off, []string{"ec3", "aac"}) {
-		t.Errorf("Alt+Down on the last codec in use gave %v / %v", on, off)
 	}
 }
 
@@ -169,11 +153,11 @@ func TestCodecDragPreservesGrabShowsGhostAndLandsWithoutJump(t *testing.T) {
 		tt.MoveTo(ui.Point{X: x0 + (x1-x0)*f, Y: y0 + (y1-y0)*f})
 		tt.Advance(16 * time.Millisecond)
 	}
-	if a.set.order.item != "ec3" {
-		t.Fatalf("expected active drag of ec3, got %q", a.set.order.item)
+	if a.set.order.Item != "ec3" {
+		t.Fatalf("expected active drag of ec3, got %q", a.set.order.Item)
 	}
-	if math.Abs(float64(a.set.order.grabX-wantGrabX)) > 2 {
-		t.Errorf("grabX = %.1f, want ~%.1f (PointerCancel clobbered grab point)", a.set.order.grabX, wantGrabX)
+	if math.Abs(float64(a.set.order.GrabX-wantGrabX)) > 2 {
+		t.Errorf("grabX = %.1f, want ~%.1f (PointerCancel clobbered grab point)", a.set.order.GrabX, wantGrabX)
 	}
 	// Verify the floating lifted copy is visibly painted under the pointer
 	// rather than hidden by the stationary row's LiveOpacity(0).
@@ -182,8 +166,8 @@ func TestCodecDragPreservesGrabShowsGhostAndLandsWithoutJump(t *testing.T) {
 	}
 	t.Run("pixels", func(t *testing.T) {
 		img := testImage(t, tt)
-		ghostLeft := int(x1 - a.set.order.grabX)
-		ghostTop := int(y1 - a.set.order.grabY)
+		ghostLeft := int(x1 - a.set.order.GrabX)
+		ghostTop := int(y1 - a.set.order.GrabY)
 		// Sample inside the lifted ghost's text region (where ALAC has slid down to
 		// slot 2 and the stationary ec3 row is invisible): there must be bright text
 		// pixels from the floating ghost rather than uniform translucent slot fill.
@@ -206,11 +190,11 @@ func TestCodecDragPreservesGrabShowsGhostAndLandsWithoutJump(t *testing.T) {
 	// not a massive teleport from a clobbered grabX.
 	tt.Release(ui.Point{X: x1, Y: y1})
 	tt.Frame()
-	if math.Abs(float64(a.set.order.land.X-12)) > 3 {
-		t.Errorf("drop land.X = %.1f, want ~12", a.set.order.land.X)
+	if math.Abs(float64(a.set.order.Land.X-12)) > 3 {
+		t.Errorf("drop land.X = %.1f, want ~12", a.set.order.Land.X)
 	}
-	if math.Abs(float64(a.set.order.land.Y)) > 3 {
-		t.Errorf("drop land.Y = %.1f, want ~0", a.set.order.land.Y)
+	if math.Abs(float64(a.set.order.Land.Y)) > 3 {
+		t.Errorf("drop land.Y = %.1f, want ~0", a.set.order.Land.Y)
 	}
 	for range 30 {
 		tt.Advance(16 * time.Millisecond)
@@ -234,14 +218,14 @@ func TestCodecDragPreservesGrabShowsGhostAndLandsWithoutJump(t *testing.T) {
 	for range 12 {
 		tt.Advance(16 * time.Millisecond)
 	}
-	if a.set.order.item != "ec3" {
-		t.Fatalf("expected an active Atmos drag before Escape, got %q", a.set.order.item)
+	if a.set.order.Item != "ec3" {
+		t.Fatalf("expected an active Atmos drag before Escape, got %q", a.set.order.Item)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	rAfterEsc, ok := tt.Find("Dolby Atmos (E-AC-3)")
-	if !ok || a.set.order.item != "" {
-		t.Fatalf("Escape did not restore the dragged row: found=%v, active=%q", ok, a.set.order.item)
+	if !ok || a.set.order.Item != "" {
+		t.Fatalf("Escape did not restore the dragged row: found=%v, active=%q", ok, a.set.order.Item)
 	}
 	tt.Release(ui.Point{X: sx1, Y: sy1})
 	if math.Abs(float64(rAfterEsc.X-rAtmos2.X)) > 5 {
@@ -271,8 +255,8 @@ func TestCodecDragPreservesGrabShowsGhostAndLandsWithoutJump(t *testing.T) {
 	if !slices.Equal(priority(a), []string{"ec3", "alac"}) {
 		t.Errorf("outside release changed priority to %v", priority(a))
 	}
-	if a.set.order.land.X >= -100 {
-		t.Errorf("outside-left release land.X = %.1f, want < -100 (stale lastAt)", a.set.order.land.X)
+	if a.set.order.Land.X >= -100 {
+		t.Errorf("outside-left release land.X = %.1f, want < -100 (stale lastAt)", a.set.order.Land.X)
 	}
 }
 
@@ -313,12 +297,12 @@ func TestUnusedCodecDragReleaseReboundsFromPointer(t *testing.T) {
 		tt.MoveTo(ui.Point{X: x0 + (x1-x0)*f, Y: y0 + (y1-y0)*f})
 		tt.Advance(16 * time.Millisecond)
 	}
-	if a.set.order.item != "he" {
-		t.Fatalf("expected active drag of he, got %q", a.set.order.item)
+	if a.set.order.Item != "he" {
+		t.Fatalf("expected active drag of he, got %q", a.set.order.Item)
 	}
-	_, savedOff := a.savedCodecLists(a.set.order.field)
-	if !slices.Equal(a.set.order.off, savedOff) {
-		t.Errorf("dragging inside unused reordered d.off to %v, want canonical %v", a.set.order.off, savedOff)
+	_, savedOff := a.savedCodecLists(a.set.codecField)
+	if !slices.Equal(a.set.order.Off, savedOff) {
+		t.Errorf("dragging inside unused reordered d.off to %v, want canonical %v", a.set.order.Off, savedOff)
 	}
 
 	tt.Release(ui.Point{X: x1, Y: y1})
@@ -326,8 +310,8 @@ func TestUnusedCodecDragReleaseReboundsFromPointer(t *testing.T) {
 	if !slices.Equal(priority(a), []string{"alac", "aac"}) {
 		t.Errorf("releasing unused codec changed priority to %v", priority(a))
 	}
-	if math.Abs(float64(a.set.order.land.Y-wantDeltaY)) > 4 {
-		t.Fatalf("unused drop land.Y = %.1f, want ~%.1f (teleported instead of rebounding from pointer)", a.set.order.land.Y, wantDeltaY)
+	if math.Abs(float64(a.set.order.Land.Y-wantDeltaY)) > 4 {
+		t.Fatalf("unused drop land.Y = %.1f, want ~%.1f (teleported instead of rebounding from pointer)", a.set.order.Land.Y, wantDeltaY)
 	}
 	// Immediately after release (1 frame), HE-AAC must still be near the
 	// release point and then monotonically glide back toward its resting slot.

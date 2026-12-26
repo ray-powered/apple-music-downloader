@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
@@ -95,8 +96,8 @@ func (d *queueDrag) setDragAt(at ui.Point) {
 	if d.needGrab && d.dragRow.Valid() {
 		rb := d.dragRow.Bounds()
 		if rb.W > 0 {
-			d.grabX = clampDragGrab(at.X-rb.X, rb.W)
-			d.grabY = clampDragGrab(at.Y-rb.Y, rb.H)
+			d.grabX = orderlist.ClampDragGrab(at.X-rb.X, rb.W)
+			d.grabY = orderlist.ClampDragGrab(at.Y-rb.Y, rb.H)
 		}
 		d.needGrab = false
 	}

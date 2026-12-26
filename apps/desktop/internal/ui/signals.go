@@ -370,7 +370,7 @@ func (a *App) ensureSignals() {
 	a.sig.artistActive = ui.NewSignal(a.Store != nil && a.Store.Search.Artist.ID != "")
 	a.sig.gridFocusReq = ui.NewSignal(uint64(0))
 	a.sig.overviewGlide = ui.NewSignal(false)
-	a.set.order.ensureSignals()
+	a.set.order.EnsureSignals()
 	a.qd.ensureSignals()
 }
 

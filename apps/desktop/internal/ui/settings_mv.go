@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/orderlist"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/drm"
 )
@@ -20,7 +21,7 @@ const (
 	drmOrderHead = 30
 )
 
-var drmOrderMetrics = orderMetrics{row: drmOrderRow, gap: drmOrderGap, head: drmOrderHead}
+var drmOrderMetrics = orderMetrics{Row: drmOrderRow, Gap: drmOrderGap, Head: drmOrderHead}
 
 type drmCredDrag string
 
@@ -538,28 +539,28 @@ func (a *App) drmOrderField() {
 		return drm.Credential{ID: id}
 	}
 
-	renderDualOrderList(dualOrderConfig[drmCredDrag]{
-		isTouch:      a.isTouch,
-		isPhone:      a.isPhone,
-		boxKey:       "drm-pool-order",
-		keyPrefix:    "drm-",
-		rowKeyPrefix: "drm-row-",
-		unusedKey:    "drm-unused-empty",
-		rowPadX:      12,
-		metrics:      drmOrderMetrics,
-		min:          0,
-		state:        &a.set.drmOrder,
-		locked:       a.drmPoolMissing,
-		watch: func() {
+	orderlist.Render(orderlist.Config[drmCredDrag]{
+		IsTouch:      a.isTouch,
+		IsPhone:      a.isPhone,
+		BoxKey:       "drm-pool-order",
+		KeyPrefix:    "drm-",
+		RowKeyPrefix: "drm-row-",
+		UnusedKey:    "drm-unused-empty",
+		RowPadX:      12,
+		Metrics:      drmOrderMetrics,
+		Min:          0,
+		State:        &a.set.drmOrder,
+		Locked:       a.drmPoolMissing,
+		Watch: func() {
 			_ = a.sig.revDRM.Get()
 			_ = a.sig.revDRMDrag.Get()
 		},
-		saved:        a.savedDRMLists,
-		canonicalOff: a.canonicalUnusedDRMIDs,
-		commit:       a.Store.SetDRMOrder,
-		notifyDrag:   a.bumpDRMDrag,
-		notifyCommit: a.Sync,
-		mountRows: func(renderRow func(id string)) {
+		Saved:        a.savedDRMLists,
+		CanonicalOff: a.canonicalUnusedDRMIDs,
+		Commit:       a.Store.SetDRMOrder,
+		NotifyDrag:   a.bumpDRMDrag,
+		NotifyCommit: a.Sync,
+		MountRows: func(renderRow func(id string)) {
 			// Keep every credential row mounted by its stable ID across reorders.
 			ui.For(func() []string {
 				_ = a.sig.revDRM.Get()
@@ -572,14 +573,14 @@ func (a *App) drmOrderField() {
 				return ids
 			}, func(id string) string { return id }, renderRow)
 		},
-		rowLabel: func(id string) string { return credOf(id).Name },
-		rowOpacity: func(string, func() (bool, int, []string, []string)) float32 {
+		RowLabel: func(id string) string { return credOf(id).Name },
+		RowOpacity: func(string, func() (bool, int, []string, []string)) float32 {
 			if !a.drmPoolSupported() {
 				return 0.6
 			}
 			return 1
 		},
-		rowBody: func(id string, pos func() (bool, int, []string, []string)) {
+		RowBody: func(id string, pos func() (bool, int, []string, []string)) {
 			// Center 2-line body: device name + protocol/level on line 1,
 			// verification status + tier + latency on line 2.
 			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
@@ -626,7 +627,7 @@ func (a *App) drmOrderField() {
 				)
 			})
 		},
-		beforeToggle: func(id string) {
+		BeforeToggle: func(id string) {
 			verOff := func() bool { return a.isDRMVerifying(id) || !a.drmPoolSupported() }
 			verLbl := func() string { return locales.DrmActionVerify(credOf(id).Name) }
 			verBtn := ui.ButtonBase().Key("drm-verify-"+id).Label(verLbl).Tooltip(verLbl).Disabled(verOff).DimDisabled(false).Style(
@@ -655,7 +656,7 @@ func (a *App) drmOrderField() {
 				ui.Icon(icSync).Style(s.FontSize(12), s.TextColor(adaptiveInk.Muted))
 			})
 		},
-		afterToggle: func(id string) {
+		AfterToggle: func(id string) {
 			delOff := a.drmPoolMissing
 			delLbl := func() string { return locales.DrmActionRemove(credOf(id).Name) }
 			del := ui.ButtonBase().Key("drm-remove-"+id).Label(delLbl).Tooltip(delLbl).Disabled(delOff).DimDisabled(false).Style(
@@ -698,7 +699,7 @@ func (a *App) drmOrderField() {
 }
 
 func (a *App) bindDRMOrderRoot(root ui.Element) {
-	bindDualOrderRoot[drmCredDrag](root, &a.set.drmOrder, a.savedDRMLists, a.bumpDRMDrag)
+	orderlist.BindRoot[drmCredDrag](root, &a.set.drmOrder, a.savedDRMLists, a.bumpDRMDrag)
 }
 
 func (a *App) drmDragGhost() {
@@ -707,15 +708,15 @@ func (a *App) drmDragGhost() {
 		_ = a.sig.revDRM.Get()
 		_ = a.sig.revDRMDrag.Get()
 	}
-	renderDualOrderGhost("drm-drag-ghost", d, drmOrderMetrics, watch, func() bool {
-		return d.item != ""
+	orderlist.RenderGhost("drm-drag-ghost", d, drmOrderMetrics, watch, func() bool {
+		return d.Item != ""
 	}, func(_ func() (string, bool, int, []string)) {
 		credOf := func() drm.Credential {
 			watch()
-			if cr := a.Store.DRM.ByID(d.item); cr != nil {
+			if cr := a.Store.DRM.ByID(d.Item); cr != nil {
 				return *cr
 			}
-			return drm.Credential{ID: d.item, Name: d.item}
+			return drm.Credential{ID: d.Item, Name: d.Item}
 		}
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {

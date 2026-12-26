@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/orderlist"
 )
 
 // In-flow banners, progress strips, and inline notices expand and collapse
@@ -171,7 +173,7 @@ func (a *App) revealDrawer(key string, isOpen func() bool, heightCfg, fadeCfg ui
 						}
 						return style.Px(0)
 					}
-					return style.Px(snapAnimatedHeight(c, max(0, h), heightAnim.Target()))
+					return style.Px(orderlist.SnapAnimatedHeight(c, max(0, h), heightAnim.Target()))
 				}),
 			)
 		clip.Children(func() {
@@ -208,25 +210,6 @@ func (a *App) revealDrawer(key string, isOpen func() bool, heightCfg, fadeCfg ui
 			})
 		})
 	})
-}
-
-// snapAnimatedHeight aligns a height animation's residual offset from target to
-// whole physical pixels so sibling elements beneath the container advance in
-// pixel lockstep instead of crossing independent sub-pixel rounding thresholds
-// (e.g. a field title and its help line twitching 1px on separate tail frames
-// at 2x HiDPI).
-func snapAnimatedHeight(c *ui.Context, current, target float32) float32 {
-	if current <= 0 {
-		return 0
-	}
-	px := float32(1)
-	if c != nil {
-		if s := c.Scale().Get() * c.Zoom(); s > 0 {
-			px = s
-		}
-	}
-	snappedDelta := float32(math.Round(float64((current-target)*px))) / px
-	return max(0, target+snappedDelta)
 }
 
 // snapAnimatedOffset aligns a signed translation offset to whole physical
