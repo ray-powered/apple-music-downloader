@@ -35,6 +35,8 @@ test('isUiGpuStampFile covers desktop UI, golden, motion, theme, preview, and lo
   for (const f of [
     'apps/desktop/internal/ui/home.go',
     'apps/desktop/internal/ui/home_test.go',
+    'apps/desktop/internal/ui/player/player_motion.go',
+    'apps/desktop/internal/ui/wallpaper/wallpaper_test.go',
     'apps/desktop/internal/brand/brand.go',
     'apps/desktop/internal/brand/assets/mark-dark.png',
     'apps/desktop/internal/golden/golden_test.go',

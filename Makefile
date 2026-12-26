@@ -121,22 +121,25 @@ cover: ## Run the Go tests with coverage across packages and print a summary
 		&& { [ -z "$$GITHUB_STEP_SUMMARY" ] || echo "$$summary" >> "$$GITHUB_STEP_SUMMARY"; } \
 		|| echo "cover: no coverage summary" >&2
 
-# The race detector leaves out the desktop ui and golden packages (their code
-# runs on the one UI thread, while the detector slows their frame-by-frame
-# rendering about tenfold) and tools/repocheck (static doc/repo checks with no
-# concurrent production code, already covered by test/cover/light). The
-# desktop's concurrent code, store and artwork, is still checked.
+# Run the slower frame-by-frame UI tests in their own CI job. The exec
+# wrapper shards the root binary and runs each feature package exactly once.
+.PHONY: race-ui
+race-ui: ## Run the desktop UI and its feature packages under the race detector
+	$(GO_TEST) $(COVER_EXEC) -race -timeout=20m ./apps/desktop/internal/ui/...
+
+# Ordinary shards exclude the separate UI job, golden rendering, and
+# tools/repocheck (static checks without concurrent production code).
 # A list that comes out empty fails, because an empty list would make
 # `go test` run the current directory.
 RACE_SKIP = ^amdl/(apps/desktop/internal/(ui(/.*)?|golden)|tools/repocheck)$$
 RACE_SHARD ?=
 
-race: ## Run the Go tests under the race detector (set RACE_SHARD=1/2, api:1/2, or other:1/3)
+race: $(if $(strip $(RACE_SHARD)),,race-ui) ## Run the Go tests under the race detector (set RACE_SHARD=1/2, api:1/2, or other:1/3)
 	@all_pkgs="$$($(GO) list ./... | grep -Ev '$(RACE_SKIP)')" && test -n "$$all_pkgs" || { echo "race: no packages" >&2; exit 1; }; \
 	spec="$(RACE_SHARD)"; \
 	case "$$spec" in \
 		"") \
-			echo "$(GO_TEST) -race <every package but the desktop ui and golden>"; \
+			echo "$(GO_TEST) -race <ordinary packages>"; \
 			$(GO_TEST) -race $$all_pkgs ;; \
 		api:*) \
 			sub="$${spec#api:}"; \

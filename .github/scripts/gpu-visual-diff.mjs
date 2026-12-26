@@ -995,6 +995,55 @@ function buildProbeOverlay(dir, probeSourceRoot, rawFlags, overlayPath) {
   return [...flags, `-overlay=${overlayPath}`];
 }
 
+// The same probe must exercise both revisions. Moving UI types into Go
+// subpackages can require exporting selectors. On a base compiler diagnostic,
+// change just the first ASCII letter at its byte position in a temporary copy
+// of the HEAD probe. Require the compiler's proposed spelling. For selectors
+// also check the base position. Keyed literals can be new (go vet requires
+// keys on imported structs), so check the key delimiter. Never substitute a base
+// probe, change the app, or touch an explicit user overlay.
+function adaptProbeExports(dir, source, overlayPath, diagnostics) {
+  const overlay = JSON.parse(readFileSync(overlayPath, 'utf8'));
+  const files = new Map();
+  for (const line of diagnostics.split(/\r?\n/)) {
+    const selector = /^(.+?\.go):(\d+):(\d+): .*\.([A-Z]\w*) undefined \(.* has no field or method \4, but does have (?:field|method) (\w+)\)$/.exec(line);
+    const m = selector ?? /^(.+?\.go):(\d+):(\d+): unknown field ([A-Z]\w*) in struct literal of type [^,]+, but does have (\w+)$/.exec(line);
+    if (!m) continue;
+    const [, file, row, col, exported, original] = m;
+    if (exported[0].toLowerCase() + exported.slice(1) !== original) continue;
+    const name = path.basename(file);
+    if (!PROBE_FILE_RE.test(name)) continue;
+    const base = path.join(canonicalPath(dir), PROBE_UI_REL_DIR, name);
+    const src = overlay.Replace[base];
+    if (!src || canonicalPath(path.resolve(dir, file)) !== canonicalPath(src) || !existsSync(base)) continue;
+    const tmp = path.join(path.dirname(overlayPath), name);
+    if (src !== path.join(canonicalPath(source), PROBE_UI_REL_DIR, name) && src !== tmp) continue;
+    if (!files.has(base)) files.set(base, {
+      tmp, head: readFileSync(src, 'utf8').split('\n'), base: readFileSync(base, 'utf8').split('\n'),
+    });
+    const probe = files.get(base);
+    const i = Number(row) - 1, pos = Number(col) - 1;
+    const bytes = Buffer.from(probe.head[i] ?? '');
+    const at = (buf, id) => pos > 0 && buf[pos - 1] === 46 &&
+      buf.toString('utf8', pos, pos + id.length) === id && !/^[\p{L}\p{Nd}_]/u.test(buf.toString('utf8', pos + id.length));
+    if (selector) {
+      if (!at(bytes, exported) || !at(Buffer.from(probe.base[i] ?? ''), original)) continue;
+    } else if (bytes.toString('utf8', pos, pos + exported.length + 1) !== exported + ':') continue;
+    bytes[pos] = original.charCodeAt(0);
+    probe.head[i] = bytes.toString();
+    probe.changed = true;
+  }
+  let changed = false;
+  for (const [base, probe] of files) {
+    if (!probe.changed) continue;
+    writeFileSync(probe.tmp, probe.head.join('\n'));
+    overlay.Replace[base] = probe.tmp;
+    changed = true;
+  }
+  if (changed) writeFileSync(overlayPath, JSON.stringify(overlay));
+  return changed;
+}
+
 export async function compileProbeBinary(dir, binPath, { probeSourceRoot = dir, withCover = false } = {}) {
   if (!probeSourceRoot || !existsSync(path.join(probeSourceRoot, PROBE_ENTRY_REL_PATH))) {
     throw Object.assign(new Error(`Probe entry file ${PROBE_ENTRY_REL_PATH} missing in ${probeSourceRoot}`), { isInfraError: true });
@@ -1019,14 +1068,25 @@ export async function compileProbeBinary(dir, binPath, { probeSourceRoot = dir, 
       ]
       : [];
     const args = ['test', ...flags, '-c', '-o', path.resolve(binPath), ...coverArgs, `./${PROBE_UI_REL_DIR}`];
-    const res = await runCommandAsync(goBin(), args, { cwd: dir });
+    let res = await runCommandAsync(goBin(), args, { cwd: dir });
+    let compileMs = res.ms;
+    // Nested selectors only become diagnosable after their receiver resolves.
+    // Bound the number of rounds and request all diagnostics on each retry.
+    if (overlayTmpDir && !goBuildFlags().some((f) => /^--?overlay(?:=|$)/.test(f))) {
+      for (let i = 0; i < 6 && res.code === 1 && !res.signal && !res.spawnError; i++) {
+        if (!adaptProbeExports(dir, probeSourceRoot, path.join(overlayTmpDir, 'overlay.json'), res.output)) break;
+        if (i === 0) args.splice(1, 0, `-gcflags=amdl/${PROBE_UI_REL_DIR}=-e`);
+        res = await runCommandAsync(goBin(), args, { cwd: dir });
+        compileMs += res.ms;
+      }
+    }
     if (res.spawnError || res.signal || res.code !== 0) {
       throw Object.assign(
         new Error(`Compile GPU probe failed in ${dir} (${cmdStatus(res)}, ${(res.ms / 1000).toFixed(2)}s):\n${res.output.trim()}`),
         { isInfraError: Boolean(res.spawnError || res.signal) },
       );
     }
-    return { compileMs: res.ms, injected: !sameRoot };
+    return { compileMs, injected: !sameRoot };
   } finally {
     if (overlayTmpDir) rmSync(overlayTmpDir, { recursive: true, force: true });
   }

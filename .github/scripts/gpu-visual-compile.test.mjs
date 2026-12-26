@@ -95,6 +95,35 @@ test('compileProbeBinary: same-source overlay sync, read-only trees, MV omission
   }
 });
 
+test('base compiler can match exported selectors without replacing HEAD assertions or scene data', async (t) => {
+  const root = mkTmp(t), head = path.join(root, 'head'), base = path.join(root, 'base');
+  const name = 'gpu_visual_diff_test.go', bin = path.join(root, 'base.test');
+  const old = makeProbe('old', 'if panel.model.size() != 7 { t.Fatal("old") }');
+  const current = makeProbe('current', 'if panel.Model.Size() != 7 || (point{X: 5}).read() != 5 { t.Fatal(".Model.Size()") }');
+  writePkg(base, 'base', {
+    [name]: old,
+    'model.go': `package ui
+type point struct{ x int }
+func (p point) read() int { return p.x }
+func (p point) size() int { return p.x }
+var panel = struct{ model point }{point{7}}
+`,
+  });
+  writePkg(head, 'head', { [name]: current });
+  const compile = () => withEnv({ GOWORK: 'off', GOMAXPROCS: '2', GO_BUILD_FLAGS: '-trimpath' }, () => gpuDiff.compileProbeBinary(base, bin, { probeSourceRoot: head }));
+  await compile();
+  const { manifest } = await gpuDiff.executeProbeBinary(bin, base, path.join(root, 'out'), RUN);
+  assert.deepEqual(manifest.scenes.map((s) => s.id), ['current']);
+  assert.equal(readFileSync(path.join(base, UI, name), 'utf8'), old);
+  assert.equal(readFileSync(path.join(head, UI, name), 'utf8'), current);
+
+  writeFileSync(path.join(head, UI, name), current.replace('!= 7', '!= 8'));
+  await compile();
+  await assert.rejects(gpuDiff.executeProbeBinary(bin, base, path.join(root, 'mismatch'), RUN), /\.Model\.Size\(\)/);
+  writeFileSync(path.join(head, UI, name), current.replace('panel.Model.Size()', 'panel.Model.Missing()'));
+  await assert.rejects(compile(), /Missing undefined/);
+});
+
 test('executeProbeBinary: plain go test -c, env isolation, skip/error/stale rejection, and user-file safety', async (t) => {
   const root = mkTmp(t), okDir = path.join(root, 'ok'), ntDir = path.join(root, 'nt'), okBin = path.join(root, 'ok.test'), ntBin = path.join(root, 'nt.test');
   writePkg(okDir, 'ok', { 'gpu_visual_diff_test.go': makeProbe('fresh') });

@@ -1,6 +1,7 @@
 #!/bin/sh
 # go test -exec runs from each package directory. Only split an unfiltered
-# desktop UI run; in particular, a targeted retry or TEST_UI_SPLIT=0 must stay
+# desktop UI root run. Feature packages already have separate binaries.
+# In particular, a targeted retry or TEST_UI_SPLIT=0 must stay
 # single-process.
 set -eu
 if [ "${TEST_UI_SPLIT:-1}" = "0" ]; then
