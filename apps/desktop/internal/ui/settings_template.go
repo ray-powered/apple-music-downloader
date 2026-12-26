@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/pathformat"
 )
@@ -79,12 +80,12 @@ func (a *App) templateExample(f *configField) {
 		pattern, ok := a.set.edit.text[f.key]
 		if !ok {
 			if v, refused := a.Store.Config.Refused[f.key]; refused {
-				pattern = valueText(v)
+				pattern = uikit.ValueText(v)
 			} else {
-				pattern = valueText(a.configVal(f.key))
+				pattern = uikit.ValueText(a.configVal(f.key))
 			}
 		}
-		return templatePreview(f.key, pattern, valueText(a.configVal("download.lossless_format")))
+		return templatePreview(f.key, pattern, uikit.ValueText(a.configVal("download.lossless_format")))
 	}
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.FieldExample()).Style(style.FontSize(11.5), style.TextColor(adaptiveInk.Faint), style.NoShrink(true))

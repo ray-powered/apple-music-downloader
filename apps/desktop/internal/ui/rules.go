@@ -1384,7 +1384,7 @@ func (a *App) ruleLivePreview(d *ruleSheet, split bool, validate func() *ruleVal
 		}
 		draft := check.Document.Rule(d.editing, true)
 		in := outputrule.PreviewInput{
-			DraftRule: &draft, Isolated: !d.allRules, LibraryPathFormat: valueText(a.configVal("download.library_path_format")),
+			DraftRule: &draft, Isolated: !d.allRules, LibraryPathFormat: uikit.ValueText(a.configVal("download.library_path_format")),
 			DisabledTags: strs(a.configVal("download.disabled_tags")),
 		}
 		if d.sampleIdx >= 0 && d.sampleIdx < len(d.samples) {

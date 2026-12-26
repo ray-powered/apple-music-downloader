@@ -21,7 +21,7 @@ func isNamedCoverSize(s string) bool {
 // An empty value is a real preset for some fields (e.g. follow the default).
 // Keep preset identity independent of the translated label and of user text.
 func (f *configField) preset(value string) int {
-	return slices.IndexFunc(f.options, func(o option) bool { return valueText(o.value) == value })
+	return slices.IndexFunc(f.options, func(o option) bool { return uikit.ValueText(o.value) == value })
 }
 
 func (f *configField) parseEdit(s string) (string, bool) {
@@ -214,10 +214,10 @@ func (a *App) editableCombo(spec editableComboSpec) {
 func (a *App) editableSelect(f *configField, off func() bool) {
 	e, cf := &a.set.edit, &a.Store.Config
 	key := f.key
-	saved := func() string { return valueText(a.configVal(key)) }
+	saved := func() string { return uikit.ValueText(a.configVal(key)) }
 	choices := make([]settingsChoice, len(f.options))
 	for i, o := range f.options {
-		choices[i] = settingsChoice{value: valueText(o.value), label: o.Label()}
+		choices[i] = settingsChoice{value: uikit.ValueText(o.value), label: o.Label()}
 	}
 	clearDraft := func() {
 		delete(e.text, key)
@@ -239,7 +239,7 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 				return draft
 			}
 			if refused, ok := cf.Refused[key]; ok {
-				return valueText(refused)
+				return uikit.ValueText(refused)
 			}
 			v := saved()
 			if !focused {
@@ -286,7 +286,7 @@ func (a *App) editableSelect(f *configField, off func() bool) {
 		},
 		apply: func(v string) {
 			clearDraft()
-			if !off() && v != valueText(cf.Value(key)) {
+			if !off() && v != uikit.ValueText(cf.Value(key)) {
 				a.Store.SetConfig(key, v)
 			}
 			a.Sync()

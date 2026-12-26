@@ -352,7 +352,7 @@ func TestSettingsLateChooseAndProbeCallbacks(t *testing.T) {
 			}
 
 			// Start applyMediaCDNValue, leave ScreenSettings before GET finishes -> must not PUT.
-			a.set.cdnOptOpen = true
+			a.set.CdnOptOpen = true
 			a.Store.Config.MediaCDNOptimize = store.MediaCDNOptimizeState{
 				Loaded:   true,
 				Snapshot: client.MediaCDNOptimizeSnapshot{State: "completed", CurrentValue: "", MeasuredAt: &measuredAt},

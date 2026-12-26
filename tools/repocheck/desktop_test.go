@@ -429,20 +429,20 @@ var desktopPrimitiveFiles = map[string]bool{
 // files. Ratchet-only: new violations fail CI and lowering a file's count
 // requires tightening its entry here.
 var bareSurfaceRatchet = map[string]int{
-	"album.go":               1, // reactive track-row warning highlight
-	"cdn_optimizer.go":       3, // CDN preset cards & node table (deferred while #630 parity PR edits this file)
-	"detail.go":              1, // reactive job-row warning highlight
-	"flight_tune.go":         2, // dev-only -tune motion debugger HUD
-	"home.go":                1, // animated hero search/drop input shell
-	"home_links.go":          1, // link tile card matching stSongCardBase
-	"layout_mode.go":         1, // mobile floating Liquid Glass bottom pill dock
-	"orderlist/orderlist.go": 2, // sortable dual-order list drop wells
-	"panel.go":               1, // macOS menu-bar tray popover frame
-	"player_quality.go":      2, // cinema Liquid Glass codec popover cards
-	"player_video_deck.go":   1, // cinema caption subtitle plate
-	"queueorder.go":          1, // sortable queue drag well
-	"root.go":                1, // floating bottom pill toast
-	"settings_theme.go":      1, // miniature wireframe theme card illustration
+	"album.go":                1, // reactive track-row warning highlight
+	"cdnopt/cdn_optimizer.go": 3, // CDN preset cards & node table (deferred while #630 parity PR edits this file)
+	"detail.go":               1, // reactive job-row warning highlight
+	"flight_tune.go":          2, // dev-only -tune motion debugger HUD
+	"home.go":                 1, // animated hero search/drop input shell
+	"home_links.go":           1, // link tile card matching stSongCardBase
+	"layout_mode.go":          1, // mobile floating Liquid Glass bottom pill dock
+	"orderlist/orderlist.go":  2, // sortable dual-order list drop wells
+	"panel.go":                1, // macOS menu-bar tray popover frame
+	"player_quality.go":       2, // cinema Liquid Glass codec popover cards
+	"player_video_deck.go":    1, // cinema caption subtitle plate
+	"queueorder.go":           1, // sortable queue drag well
+	"root.go":                 1, // floating bottom pill toast
+	"settings_theme.go":       1, // miniature wireframe theme card illustration
 }
 
 // magicRadiusRatchet caps remaining numeric Radius(n >= 4) literals outside

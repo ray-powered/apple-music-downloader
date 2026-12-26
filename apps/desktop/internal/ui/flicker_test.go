@@ -15,17 +15,11 @@ import (
 
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
-
-// The flicker tests. A request that answers within a frame must not show
-// its waiting state, drop what the screen showed, or move anything: the
-// frame the user sees between the click and the answer has to be the one
-// before or the one after. noFlash asserts that for any click; a fix for a
-// screen that flashes comes with a test that calls it, and a new screen with
-// an async action should too.
 
 // frameSnap is what one frame shows: its texts, the box of each, and a hash
 // of its pixels, which also catches a control that greys or dims.
@@ -395,7 +389,7 @@ func TestSettingsMultiControlKeysDoNotFlashWhileSaving(t *testing.T) {
 			noFlash(t, tt, "ALBUMARTISTSORT", func() {
 				until(func() bool { return !a.Store.Config.Saving[key] })
 			})
-			if got := valueText(a.Store.Config.Value(key)); got != want {
+			if got := uikit.ValueText(a.Store.Config.Value(key)); got != want {
 				t.Fatalf("after toggling ALBUMARTISTSORT: got %s, want %s", got, want)
 			}
 		}
@@ -434,7 +428,7 @@ func TestSettingsMultiControlKeysDoNotFlashWhileSaving(t *testing.T) {
 			})
 			until(func() bool { return !a.Store.Config.Saving[key] })
 			tt.Frame()
-			if got := valueText(a.Store.Config.Value(key)); got != want {
+			if got := uikit.ValueText(a.Store.Config.Value(key)); got != want {
 				t.Fatalf("after toggling TTML file: got %s, want %s", got, want)
 			}
 		}
@@ -453,7 +447,7 @@ func TestSettingsMultiControlKeysDoNotFlashWhileSaving(t *testing.T) {
 		}
 		tt.Frame()
 		until(func() bool { return !a.Store.Config.Saving[key] })
-		if got := valueText(a.Store.Config.Value(key)); got != "[lrc ttml]" {
+		if got := uikit.ValueText(a.Store.Config.Value(key)); got != "[lrc ttml]" {
 			t.Fatalf("after rapid TTML+LRC toggle: got %s, want [lrc ttml]", got)
 		}
 	})

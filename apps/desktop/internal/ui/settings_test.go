@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/shell"
 	"amdl/apps/desktop/internal/testkit"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/api"
 	"amdl/internal/client"
@@ -799,7 +800,7 @@ func TestAccountSettingsRemoteWrapperModes(t *testing.T) {
 			tt.Frame()
 		}
 	}
-	if got := valueText(a.configVal("wrapper.token")); got != "tok_9xK2pL7vQ4mR8nT3" {
+	if got := uikit.ValueText(a.configVal("wrapper.token")); got != "tok_9xK2pL7vQ4mR8nT3" {
 		t.Fatalf("wrapper.token value = %q, want real token", got)
 	}
 
@@ -830,9 +831,9 @@ func TestAccountSettingsRemoteWrapperModes(t *testing.T) {
 	if !tt.HasText(locales.RemoteWrapperPaused()) || !tt.HasText(locales.RemoteWrapperPausedDetail()) {
 		t.Fatalf("paused remote wrapper status missing: %q", tt.Texts())
 	}
-	if valueText(a.configVal("wrapper.address")) != "https://wrapper.example.com" || valueText(a.configVal("wrapper.token")) != "tok_9xK2pL7vQ4mR8nT3" {
+	if uikit.ValueText(a.configVal("wrapper.address")) != "https://wrapper.example.com" || uikit.ValueText(a.configVal("wrapper.token")) != "tok_9xK2pL7vQ4mR8nT3" {
 		t.Fatalf("pausing must preserve address and token: addr=%q tok=%q",
-			valueText(a.configVal("wrapper.address")), valueText(a.configVal("wrapper.token")))
+			uikit.ValueText(a.configVal("wrapper.address")), uikit.ValueText(a.configVal("wrapper.token")))
 	}
 	if tt.HasText(locales.FieldWrapperAddressLabel()) || tt.HasText(locales.FieldRemoteWrapperTokenLabel()) || tt.HasText(locales.FieldWrapperRateLimitLabel()) {
 		t.Fatal("paused connection still shows its fields")
@@ -889,7 +890,7 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 		t.Helper()
 		a.Store.SetConfig(key, val)
 		until(func() bool {
-			return len(a.Store.Config.Saving) == 0 && valueText(a.Store.Config.Value(key)) == valueText(val)
+			return len(a.Store.Config.Saving) == 0 && uikit.ValueText(a.Store.Config.Value(key)) == uikit.ValueText(val)
 		})
 	}
 	setAndWait("download.lossless_format", "alac")
@@ -923,7 +924,7 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	until(func() bool {
 		return len(a.Store.Config.Saving) == 0 &&
-			valueText(a.Store.Config.Value("download.lossless_format")) == "flac"
+			uikit.ValueText(a.Store.Config.Value("download.lossless_format")) == "flac"
 	})
 	tt.Frame()
 
@@ -966,7 +967,7 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	until(func() bool {
 		return len(a.Store.Config.Saving) == 0 &&
-			valueText(a.Store.Config.Value("download.lossless_format")) == "alac"
+			uikit.ValueText(a.Store.Config.Value("download.lossless_format")) == "alac"
 	})
 	tt.Frame()
 	if tt.HasText(locales.FieldLosslessFormatHelp()) {
@@ -982,7 +983,7 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	until(func() bool {
 		return len(a.Store.Config.Saving) == 0 &&
-			valueText(a.Store.Config.Value("download.lossless_format")) == "flac"
+			uikit.ValueText(a.Store.Config.Value("download.lossless_format")) == "flac"
 	})
 	tt.Frame()
 	if !tt.HasText("Use JPEG") {
@@ -997,13 +998,13 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	until(func() bool {
 		return len(a.Store.Config.Saving) == 0 &&
-			valueText(a.Store.Config.Value("download.embed_cover_format")) == "jpg"
+			uikit.ValueText(a.Store.Config.Value("download.embed_cover_format")) == "jpg"
 	})
 	tt.Frame()
-	if got := valueText(a.Store.Config.Value("download.embed_cover_format")); got != "jpg" {
+	if got := uikit.ValueText(a.Store.Config.Value("download.embed_cover_format")); got != "jpg" {
 		t.Fatalf("download.embed_cover_format = %q, want jpg", got)
 	}
-	if got := valueText(a.Store.Config.Value("download.cover_format")); got != "png" {
+	if got := uikit.ValueText(a.Store.Config.Value("download.cover_format")); got != "png" {
 		t.Fatalf("download.cover_format = %q, want png preserved", got)
 	}
 	if tt.HasText("Use JPEG") {
@@ -1022,10 +1023,10 @@ func TestSettingsFLACMigrationPromptAndCoverSwitch(t *testing.T) {
 	tt.Frame()
 	until(func() bool {
 		return len(a.Store.Config.Saving) == 0 &&
-			valueText(a.Store.Config.Value("download.embed_cover_format")) == "jpg"
+			uikit.ValueText(a.Store.Config.Value("download.embed_cover_format")) == "jpg"
 	})
 	tt.Frame()
-	if got := valueText(a.Store.Config.Value("download.cover_format")); got != "jpg-100" {
+	if got := uikit.ValueText(a.Store.Config.Value("download.cover_format")); got != "jpg-100" {
 		t.Fatalf("download.cover_format = %q, want jpg-100 preserved", got)
 	}
 	setAndWait("download.cover_format", "png")
@@ -1194,7 +1195,7 @@ func TestSettingsLyricsFileOverrides(t *testing.T) {
 	saved := func(key, want string) {
 		t.Helper()
 		until(func() bool {
-			return len(a.Store.Config.Saving) == 0 && valueText(a.Store.Config.Value("download."+key)) == want
+			return len(a.Store.Config.Saving) == 0 && uikit.ValueText(a.Store.Config.Value("download."+key)) == want
 		})
 		tt.Frame()
 	}
@@ -1596,7 +1597,7 @@ func TestSettingsCoverSizePresetsAndSingleNumberCustom(t *testing.T) {
 
 	label := locales.FieldCoverSizeLabel()
 	key := "download.cover_size"
-	value := func() string { return valueText(a.Store.Config.Value(key)) }
+	value := func() string { return uikit.ValueText(a.Store.Config.Value(key)) }
 	nextRow := func() ui.Rect { return comboPart(t, tt, ui.RolePopUpButton, locales.FieldCoverFormatLabel()).Bounds }
 	before := nextRow()
 	edit := func() ui.AccessInfo { return comboPart(t, tt, ui.RoleComboBox, label) }
@@ -1850,7 +1851,7 @@ func TestSettingsCoverRowsFollowOutputs(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		until(func() bool { return !a.Store.Config.Saving[key] && valueText(a.Store.Config.Value(key)) == want })
+		until(func() bool { return !a.Store.Config.Saving[key] && uikit.ValueText(a.Store.Config.Value(key)) == want })
 		settle()
 	}
 	// The editor and chevron share a one-pixel border. Measure both hit
@@ -1919,7 +1920,7 @@ func TestSettingsCoverRowsFollowOutputs(t *testing.T) {
 	}
 	change(locales.FieldEmbedCoverLabel(), "download.embed_cover", "true")
 	control(ui.RolePopUpButton, locales.FieldEmbedCoverFormatLabel())
-	if got := valueText(a.Store.Config.Value("download.embed_cover_format")); got != "png" {
+	if got := uikit.ValueText(a.Store.Config.Value("download.embed_cover_format")); got != "png" {
 		t.Fatalf("hiding embedding controls lost the override: %q", got)
 	}
 	quality := func(want bool) {

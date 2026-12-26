@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -170,19 +169,6 @@ func (e *fieldEdit) init() {
 	}
 }
 
-// valueText writes a configuration value as a field shows it.
-func valueText(v any) string {
-	switch v := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return v
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
-	}
-	return fmt.Sprint(v)
-}
-
 // strs is a list value as strings: as the server sends it, or as a change
 // waiting for its answer holds it.
 func strs(v any) []string {
@@ -192,7 +178,7 @@ func strs(v any) []string {
 	l, _ := v.([]any)
 	out := make([]string, 0, len(l))
 	for _, x := range l {
-		out = append(out, valueText(x))
+		out = append(out, uikit.ValueText(x))
 	}
 	return out
 }
@@ -491,7 +477,7 @@ func (a *App) fieldOff(f *configField) bool {
 		if f.key == "download.lyrics_extras" {
 			override = "download.lyrics_file_extras"
 		}
-		return !on && (!slices.Contains(strs(a.configVal("download.lyrics_files")), "lrc") || valueText(a.configVal(override)) != "")
+		return !on && (!slices.Contains(strs(a.configVal("download.lyrics_files")), "lrc") || uikit.ValueText(a.configVal(override)) != "")
 	case "download.lyrics_file_timing", "download.lyrics_file_extras":
 		return !slices.Contains(strs(a.configVal("download.lyrics_files")), "lrc")
 	case "library_sync.interval_minutes":
@@ -640,7 +626,7 @@ func (a *App) settingsFieldRow(f *configField, child bool) {
 					ui.DynamicOn(func() probeRowKey {
 						_ = a.sig.revConfig.Get()
 						_ = a.sig.revSettingsForm.Get()
-						curVal := valueText(a.configVal(f.key))
+						curVal := uikit.ValueText(a.configVal(f.key))
 						if draft, edited := a.set.edit.text[f.key]; edited {
 							curVal = draft
 						}
@@ -789,7 +775,7 @@ func (a *App) remoteServerMaxRPS() float64 {
 }
 
 func (a *App) flacSelected() bool {
-	return strings.EqualFold(valueText(a.configVal("download.lossless_format")), "flac")
+	return strings.EqualFold(uikit.ValueText(a.configVal("download.lossless_format")), "flac")
 }
 
 // Place conversion guidance below its selector when FLAC is selected.
@@ -813,9 +799,9 @@ func (a *App) flacPNGWarningBanner(fieldKey string) {
 		if !a.flacSelected() {
 			return false
 		}
-		effectiveFmt := valueText(a.configVal("download.embed_cover_format"))
+		effectiveFmt := uikit.ValueText(a.configVal("download.embed_cover_format"))
 		if effectiveFmt == "" {
-			effectiveFmt = valueText(a.configVal("download.cover_format"))
+			effectiveFmt = uikit.ValueText(a.configVal("download.cover_format"))
 		}
 		if !strings.EqualFold(effectiveFmt, "png") && !strings.EqualFold(effectiveFmt, config.CoverFormatJPG100) {
 			return false
@@ -1001,7 +987,7 @@ func (a *App) fieldControl(f *configField, off func() bool) {
 						return strconv.FormatFloat(serverMax, 'f', -1, 64)
 					}
 				}
-				return valueText(a.configVal(f.key))
+				return uikit.ValueText(a.configVal(f.key))
 			}, numberWidth(f), off, func(s string) {
 				n, err := strconv.Atoi(s)
 				switch {
@@ -1101,7 +1087,7 @@ func (a *App) bindFieldSignal(f *configField, savedFn func() string) *ui.Signal[
 			if draft, editing := e.text[f.key]; editing {
 				txt = draft
 			} else if v, refused := cf.Refused[f.key]; refused {
-				txt = valueText(v)
+				txt = uikit.ValueText(v)
 			}
 		}
 		return fieldTextState{text: txt, overridden: over}
@@ -1219,7 +1205,7 @@ func (o option) matches(v any) bool {
 		return !slices.ContainsFunc(set, func(x string) bool { return !slices.Contains(actual, x) }) &&
 			!slices.ContainsFunc(actual, func(x string) bool { return !slices.Contains(set, x) })
 	}
-	return valueText(o.value) == valueText(v)
+	return uikit.ValueText(o.value) == uikit.ValueText(v)
 }
 
 // selectField keeps fixed choices and editable presets distinct. Only a field
@@ -1231,7 +1217,7 @@ func (a *App) selectField(f *configField, off func() bool) {
 	}
 	choices := make([]settingsChoice, 0, len(f.options))
 	for _, o := range f.options {
-		choices = append(choices, settingsChoice{value: valueText(o.value), label: o.Label()})
+		choices = append(choices, settingsChoice{value: uikit.ValueText(o.value), label: o.Label()})
 	}
 	computeCur := func() string {
 		v := a.configVal(f.key)
@@ -1246,7 +1232,7 @@ func (a *App) selectField(f *configField, off func() bool) {
 		}
 		for _, o := range f.options {
 			if o.matches(v) {
-				return valueText(o.value)
+				return uikit.ValueText(o.value)
 			}
 		}
 		return ""
@@ -1272,7 +1258,7 @@ func (a *App) selectField(f *configField, off func() bool) {
 				_, can4K := a.effectiveDRMCaps()
 				out := make([]settingsRichChoice, 0, len(f.options))
 				for _, o := range f.options {
-					v := valueText(o.value)
+					v := uikit.ValueText(o.value)
 					ch := settingsRichChoice{value: v, label: o.Label()}
 					if v == "2160p" && !can4K {
 						ch.disabled = true
@@ -1287,13 +1273,13 @@ func (a *App) selectField(f *configField, off func() bool) {
 		}
 		trigger.OnChange(func() {
 			chosen := curSig.Peek()
-			prevVal := valueText(a.Store.Config.Value(f.key))
+			prevVal := uikit.ValueText(a.Store.Config.Value(f.key))
 			for _, o := range f.options {
-				if valueText(o.value) == chosen {
+				if uikit.ValueText(o.value) == chosen {
 					a.Store.SetConfig(f.key, o.value)
 					if f.key == "download.lossless_format" {
 						a.set.flacPNGWarnDismissed = false
-						nextVal := valueText(o.value)
+						nextVal := uikit.ValueText(o.value)
 						wasALAC := prevVal == "" || strings.EqualFold(prevVal, "alac")
 						if wasALAC && strings.EqualFold(nextVal, "flac") {
 							a.set.flacMigratePrompt = true
@@ -1344,7 +1330,7 @@ func (a *App) chooseLocalFolder(key, start string, apply func(string)) {
 func (a *App) pathField(f *configField, off func() bool) {
 	e, cf := &a.set.edit, &a.Store.Config
 	savedFn := func() string {
-		return valueText(a.configVal(f.key))
+		return uikit.ValueText(a.configVal(f.key))
 	}
 	renderActions := func(in *ui.TextInputElement) {
 		if f.kind == fieldTemplate {
@@ -1362,14 +1348,14 @@ func (a *App) pathField(f *configField, off func() bool) {
 		ui.DynamicOn(func() pathBtnsKey {
 			_ = a.sig.revConfig.Get()
 			_ = a.sig.revSettingsForm.Get()
-			saved := valueText(a.configVal(f.key))
+			saved := uikit.ValueText(a.configVal(f.key))
 			draft, edited := e.text[f.key]
 			_, refused := cf.Refused[f.key]
 			isOff := off()
 			return pathBtnsKey{
 				isOff:      isOff,
 				testing:    f.probeTarget != "" && cf.Probes[f.key].Testing,
-				cdnOptOpen: f.key == mediaCDNConfigKey && a.set.cdnOptOpen,
+				cdnOptOpen: f.key == mediaCDNConfigKey && a.set.CdnOptOpen,
 				cdnOptRun:  f.key == mediaCDNConfigKey && cf.MediaCDNOptimize.Running(),
 				showApply:  !isOff && f.confirm && edited && draft != saved,
 				showRev:    !isOff && refused && !edited,
@@ -1389,18 +1375,18 @@ func (a *App) pathField(f *configField, off func() bool) {
 					if ui.Untrack(off) {
 						return
 					}
-					if a.set.cdnOptOpen {
+					if a.set.CdnOptOpen {
 						a.Store.DismissMediaCDNCheck()
 						if cf.MediaCDNOptimize.Running() {
 							a.Store.CancelMediaCDNOptimize()
 						}
-						a.set.cdnOptOpen = false
-						a.set.cdnOptAlternativesOpen = false
+						a.set.CdnOptOpen = false
+						a.set.CdnOptAlternativesOpen = false
 						a.Sync()
 						return
 					}
-					a.set.cdnOptOpen = true
-					a.set.cdnOptRetried = false
+					a.set.CdnOptOpen = true
+					a.set.CdnOptRetried = false
 					a.Store.OpenMediaCDNOptimize(a.currentMediaCDNValue())
 					a.Sync()
 				})
@@ -1421,18 +1407,18 @@ func (a *App) pathField(f *configField, off func() bool) {
 					if ui.Untrack(off) || cf.Probes[f.key].Testing {
 						return
 					}
-					curVal := valueText(cf.Value(f.key))
+					curVal := uikit.ValueText(cf.Value(f.key))
 					if draft, edited := e.text[f.key]; edited {
 						curVal = draft
 					}
 					if f.probeTarget == "remote_wrapper" {
-						tok := valueText(cf.Value("wrapper.token"))
+						tok := uikit.ValueText(cf.Value("wrapper.token"))
 						if draftTok, ok := e.text["wrapper.token"]; ok {
 							tok = draftTok
 						}
 						a.Store.TestNetworkWithToken(f.key, f.probeTarget, curVal, tok)
 					} else if f.probeTarget == "alac_repair_remote" {
-						tok := valueText(cf.Value("download.alac_repair_remote_token"))
+						tok := uikit.ValueText(cf.Value("download.alac_repair_remote_token"))
 						if draftTok, ok := e.text["download.alac_repair_remote_token"]; ok {
 							tok = draftTok
 						}
@@ -1452,14 +1438,14 @@ func (a *App) pathField(f *configField, off func() bool) {
 						if draft, edited := e.text[f.key]; edited {
 							return draft
 						}
-						return valueText(cf.Value(f.key))
+						return uikit.ValueText(cf.Value(f.key))
 					}
 					start := current()
 					a.chooseLocalFolder(f.key, start, func(dir string) {
 						if ui.Untrack(off) || current() != start {
 							return
 						}
-						if dir == valueText(cf.Value(f.key)) {
+						if dir == uikit.ValueText(cf.Value(f.key)) {
 							a.clearFieldDraft(f.key)
 							a.Sync()
 							return
@@ -1536,7 +1522,7 @@ func wrapperActionLabels() []string {
 func (a *App) tokenField(f *configField, off func() bool) {
 	e, cf := &a.set.edit, &a.Store.Config
 	savedFn := func() string {
-		return valueText(a.configVal(f.key))
+		return uikit.ValueText(a.configVal(f.key))
 	}
 	sig := a.bindFieldSignal(f, savedFn)
 	shown := ui.NewSignal(false)
@@ -1601,7 +1587,7 @@ func (a *App) tokenField(f *configField, off func() bool) {
 func (f *configField) withOption(items []string, value string, enabled bool) []string {
 	next := make([]string, 0, len(f.options))
 	for _, opt := range f.options {
-		id := valueText(opt.value)
+		id := uikit.ValueText(opt.value)
 		if (id == value && enabled) || (id != value && slices.Contains(items, id)) {
 			next = append(next, id)
 		}
@@ -1616,7 +1602,7 @@ func (a *App) setField(f *configField, off func() bool) {
 	ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 		for _, opt := range f.options {
 			o := opt
-			v := valueText(o.value)
+			v := uikit.ValueText(o.value)
 			lbl := o.Label()
 			isOn := func() bool {
 				return slices.Contains(strs(a.configVal(f.key)), v)

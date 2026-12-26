@@ -151,7 +151,7 @@ func (a *App) alacRemoteRepairActive() bool {
 	if !checkOn || !a.alacRemoteRepairEnabled() {
 		return false
 	}
-	return strings.TrimSpace(valueText(a.configVal("download.alac_repair_remote_url"))) != ""
+	return strings.TrimSpace(uikit.ValueText(a.configVal("download.alac_repair_remote_url"))) != ""
 }
 
 // integritySettings renders Plan A for the Integrity card:
@@ -228,7 +228,7 @@ func (a *App) alacRepairModeRow(escapeField *configField) {
 		if a.alacRemoteRepairEnabled() {
 			return "remote"
 		}
-		v := valueText(a.configVal(escapeField.key))
+		v := uikit.ValueText(a.configVal(escapeField.key))
 		if v == "" {
 			return "end_only"
 		}
@@ -292,7 +292,7 @@ func (a *App) alacFallbackRow(escapeField *configField) {
 	}
 	computeCur := func() string {
 		_ = a.sig.revConfig.Get()
-		v := valueText(a.configVal(escapeField.key))
+		v := uikit.ValueText(a.configVal(escapeField.key))
 		if v == "" {
 			return "end_only"
 		}

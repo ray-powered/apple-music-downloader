@@ -5,16 +5,10 @@ import (
 	"strings"
 
 	"amdl/apps/desktop/internal/region"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/config"
 )
-
-// Settings edit the runtime keys of GET /api/v1/config. Embedded tags and
-// the ALAC diagnostic switch share one exclusion list. The classic console
-// maps the same keys in apps/console/static/js/lib/settings.js (FIELDS).
-// Switches, choices and lists apply immediately. Numbers and paths commit
-// on Return or blur. Changing the downloads folder or naming templates
-// requires confirmation because it can cause repeated downloads.
 
 // fieldKind is how a key is edited.
 type fieldKind int
@@ -244,7 +238,7 @@ var configFields = []configField{
 		helpFn: locales.FieldCheckIntegrityHelp},
 	{key: "download.alac_escape_repair", section: "quality", group: "Integrity", kind: fieldSelect, labelFn: locales.FieldALACEscapeRepairLabel,
 		helpValFn: func(v any) string {
-			switch valueText(v) {
+			switch uikit.ValueText(v) {
 			case "end_only":
 				return locales.FieldALACEscapeRepairHelpEndOnly()
 			case "conceal":
@@ -266,7 +260,7 @@ var configFields = []configField{
 	{key: "download.alac_repair_remote_mark", section: "quality", group: "Integrity", kind: fieldSelect,
 		labelFn: locales.FieldALACRepairMarkLabel,
 		helpValFn: func(v any) string {
-			if valueText(v) == "clear" {
+			if uikit.ValueText(v) == "clear" {
 				return locales.FieldALACRepairMarkHelpClear()
 			}
 			return locales.FieldALACRepairMarkHelpRepaired()
@@ -279,7 +273,7 @@ var configFields = []configField{
 		labelFn: locales.FieldALACBrokenLabel},
 	{key: "download.replaygain", section: "quality", group: "Loudness", kind: fieldSelect, labelFn: locales.FieldReplayGainLabel,
 		helpValFn: func(v any) string {
-			switch valueText(v) {
+			switch uikit.ValueText(v) {
 			case "track":
 				return locales.FieldReplayGainHelpTrack()
 			case "album":

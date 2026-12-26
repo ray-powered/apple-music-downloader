@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/ui/orderlist"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -20,7 +21,7 @@ type codecDrag string
 func unusedCodecs(options []option, on []string) []string {
 	var rest []string
 	for _, o := range options {
-		if v := valueText(o.value); !slices.Contains(on, v) {
+		if v := uikit.ValueText(o.value); !slices.Contains(on, v) {
 			rest = append(rest, v)
 		}
 	}
@@ -39,7 +40,7 @@ func (a *App) orderField(f *configField, locked func() bool) {
 	a.set.codecField = f
 	labels := make(map[string]string, len(f.options))
 	for _, opt := range f.options {
-		labels[valueText(opt.value)] = opt.Label()
+		labels[uikit.ValueText(opt.value)] = opt.Label()
 	}
 
 	orderlist.Render(orderlist.Config[codecDrag]{
@@ -70,11 +71,11 @@ func (a *App) orderField(f *configField, locked func() bool) {
 			// Add the two halves of an offscreen list on separate frames.
 			middle := (len(f.options) + 1) / 2
 			for _, opt := range f.options[:middle] {
-				renderRow(valueText(opt.value))
+				renderRow(uikit.ValueText(opt.value))
 			}
 			a.set.opening.afterGroup(f.section, func() {
 				for _, opt := range f.options[middle:] {
-					renderRow(valueText(opt.value))
+					renderRow(uikit.ValueText(opt.value))
 				}
 			})
 		},
@@ -141,7 +142,7 @@ func (a *App) codecDragGhost() {
 				return d.Item
 			}
 			for _, o := range a.set.codecField.options {
-				if valueText(o.value) == d.Item {
+				if uikit.ValueText(o.value) == d.Item {
 					return o.Label()
 				}
 			}

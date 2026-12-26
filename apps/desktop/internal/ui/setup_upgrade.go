@@ -1640,7 +1640,7 @@ func (a *App) setupToolOptionsPanel(toolID string) {
 							button(buttonPlain, locales.ActionChooseEllipsis(), nil).Style(style.Height(34), style.NoShrink(true)).OnClick(func() {
 								start := strings.TrimSpace(f.upgradeDirSig.Peek())
 								if start == "" {
-									start = valueText(a.configVal("download.downloads_dir"))
+									start = uikit.ValueText(a.configVal("download.downloads_dir"))
 								}
 								a.Act.ChooseFolder(start, func(dir string) {
 									if dir != "" {

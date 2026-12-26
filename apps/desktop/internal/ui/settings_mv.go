@@ -153,7 +153,7 @@ func (a *App) mvFilePathGroup() {
 }
 
 func (a *App) mvEffectiveQuality() string {
-	raw := strings.ToLower(strings.TrimSpace(valueText(a.configVal("download.music_video_quality"))))
+	raw := strings.ToLower(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_quality"))))
 	if raw == "" || raw == "best" || raw == "4k" || raw == "2160p" {
 		if _, can4K := a.effectiveDRMCaps(); can4K {
 			return "2160p"
@@ -167,7 +167,7 @@ func (a *App) mvEffectiveCodec() string {
 	if a.mvEffectiveQuality() == "2160p" {
 		return "hevc"
 	}
-	if strings.EqualFold(strings.TrimSpace(valueText(a.configVal("download.music_video_codec"))), "h264") {
+	if strings.EqualFold(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_codec"))), "h264") {
 		return "h264"
 	}
 	return "hevc"
@@ -201,7 +201,7 @@ func (a *App) mvCodecHelp() (string, bool) {
 func (a *App) mvRangeHelp() (string, bool) {
 	_ = a.sig.revConfig.Get()
 	_ = a.sig.revDRM.Get()
-	switch strings.ToLower(valueText(a.configVal("download.music_video_dynamic_range"))) {
+	switch strings.ToLower(uikit.ValueText(a.configVal("download.music_video_dynamic_range"))) {
 	case "dv":
 		return locales.FieldMVRangeHelpDV(), false
 	case "sdr":
@@ -214,7 +214,7 @@ func (a *App) mvRangeHelp() (string, bool) {
 func (a *App) mvAudioHelp() (string, bool) {
 	_ = a.sig.revConfig.Get()
 	_ = a.sig.revDRM.Get()
-	switch strings.ToLower(strings.TrimSpace(valueText(a.configVal("download.music_video_audio")))) {
+	switch strings.ToLower(strings.TrimSpace(uikit.ValueText(a.configVal("download.music_video_audio")))) {
 	case "atmos":
 		return locales.FieldMVAudioHelpAtmos(), false
 	case "ac3":

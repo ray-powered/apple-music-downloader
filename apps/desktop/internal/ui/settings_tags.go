@@ -68,7 +68,7 @@ func (a *App) tagSettings(f *configField) {
 					disabled := strs(a.configVal(f.key))
 					enabled := 0
 					for _, opt := range f.options {
-						if !slices.Contains(disabled, valueText(opt.value)) {
+						if !slices.Contains(disabled, uikit.ValueText(opt.value)) {
 							enabled++
 						}
 					}
@@ -90,7 +90,7 @@ func (a *App) tagField(f *configField, off func() bool) {
 	}, func(cols int) {
 		ui.Box().Style(style.Columns(style.Repeat(cols, style.Fr(1))), style.Gap(4)).Children(func() {
 			for _, opt := range f.options {
-				key := valueText(opt.value)
+				key := uikit.ValueText(opt.value)
 				on := func() bool { return !slices.Contains(strs(a.configVal(f.key)), key) }
 				b := ui.ButtonBase().Key(key).Label(key).Checked(on).Disabled(off).Style(style.Height(27), style.Justify(style.Start), style.Align(style.Center), style.Gap(7), uikit.StPointerCursor)
 				b.OnClick(func() {

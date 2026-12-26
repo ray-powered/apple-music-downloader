@@ -116,7 +116,7 @@ func (a *App) currentRemoteWrapperHost() string {
 	if a.Store != nil {
 		if w := a.Store.Server.Wrapper; w != nil && w.Remote != nil && w.Remote.Configured && strings.TrimSpace(w.Remote.Address) != "" {
 			raw = w.Remote.Address
-		} else if v := strings.TrimSpace(valueText(a.Store.Config.Value("wrapper.address"))); v != "" {
+		} else if v := strings.TrimSpace(uikit.ValueText(a.Store.Config.Value("wrapper.address"))); v != "" {
 			raw = v
 		}
 	}

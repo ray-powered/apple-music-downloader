@@ -87,9 +87,9 @@ func (a *App) downloadWith(h client.SearchHit, forceAgain bool) {
 		priority:    priority,
 		codecs:      codecs,
 		codecAlt:    codecAlt,
-		losslessFmt: strings.TrimSpace(valueText(s.Config.Value("download.lossless_format"))),
-		mvQuality:   strings.TrimSpace(valueText(s.Config.Value("download.music_video_quality"))),
-		mvCodec:     strings.TrimSpace(valueText(s.Config.Value("download.music_video_codec"))),
+		losslessFmt: strings.TrimSpace(uikit.ValueText(s.Config.Value("download.lossless_format"))),
+		mvQuality:   strings.TrimSpace(uikit.ValueText(s.Config.Value("download.music_video_quality"))),
+		mvCodec:     strings.TrimSpace(uikit.ValueText(s.Config.Value("download.music_video_codec"))),
 	}
 	songsOnly := h.Type == "album" && r != nil && r.Kind == domain.ResourceAlbum && !r.WantedAll
 	switch {

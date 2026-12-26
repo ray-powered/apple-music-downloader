@@ -2774,8 +2774,8 @@ func gpuDiffNewPlayerApp(t *testing.T, theme string, flatBackdrop bool, withSpat
 
 func gpuDiffPopulateCDNPresets(a *App) {
 	a.ensureSignals()
-	a.set.cdnOptOpen = true
-	a.set.cdnOptNodesOpen = false
+	a.set.CdnOptOpen = true
+	a.set.CdnOptNodesOpen = false
 	a.Store.Config.Values = map[string]any{
 		"download": map[string]any{
 			"media_cdn_ip": "221.231.47.26, 17.253.85.137",

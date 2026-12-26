@@ -135,7 +135,7 @@ func TestMediaCDNPresetColumnsFollowSettingsWidth(t *testing.T) {
 	a.ensureSignals()
 	snap := &a.Store.Config.MediaCDNOptimize.Snapshot
 	snap.State = "completed"
-	a.set.cdnOptNodesOpen, a.set.cdnOptAlternativesOpen = true, true
+	a.set.CdnOptNodesOpen, a.set.CdnOptAlternativesOpen = true, true
 	snap.Nodes = []client.MediaCDNNodeResult{{IP: "192.0.2.1", SpeedMBps: 55.8}}
 	snap.Alternatives = []client.MediaCDNPreset{{ID: "single", Value: "192.0.2.2", PoolMBps: 45.9}}
 	for i, id := range []string{"dns", "balanced", "stable"} {

@@ -141,7 +141,7 @@ func TestRevealDrawerClosingBlocksInputAndReopensCleanly(t *testing.T) {
 			tt.Frame()
 		}
 
-		a.set.cdnOptOpen = true
+		a.set.CdnOptOpen = true
 		a.Store.Config.MediaCDNOptimize.Snapshot = client.MediaCDNOptimizeSnapshot{
 			State:       "completed",
 			Benchmarked: 2,
@@ -160,7 +160,7 @@ func TestRevealDrawerClosingBlocksInputAndReopensCleanly(t *testing.T) {
 		}
 
 		// Close drawer and click the fading Retest button mid-collapse.
-		a.set.cdnOptOpen = false
+		a.set.CdnOptOpen = false
 		a.Sync()
 		tt.Advance(60 * time.Millisecond)
 		tt.Frame()

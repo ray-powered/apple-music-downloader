@@ -173,7 +173,7 @@ func TestSettingsFieldBlurConfirmAndSecondaryActions(t *testing.T) {
 							t.Fatal("Test did not probe the edited proxy")
 						}
 					case "download.media_cdn_ip":
-						if !a.set.cdnOptOpen || a.currentMediaCDNValue() != tc.draft {
+						if !a.set.CdnOptOpen || a.currentMediaCDNValue() != tc.draft {
 							t.Fatal("Optimize did not open for the edited address")
 						}
 					case "wrapper.token":

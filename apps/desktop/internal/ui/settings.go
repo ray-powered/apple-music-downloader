@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/cdnopt"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
@@ -84,12 +85,7 @@ type settingsForm struct {
 	flacPNGWarnDismissed bool
 	// alacRepairPromptDismissed hides the inline ALAC repair banner until re-enabled.
 	alacRepairPromptDismissed bool
-	// cdnOptOpen expands the inline Apple media CDN edge optimizer drawer
-	// beneath download.media_cdn_ip; cdnOptNodesOpen expands the raw node table.
-	cdnOptOpen             bool
-	cdnOptRetried          bool
-	cdnOptNodesOpen        bool
-	cdnOptAlternativesOpen bool
+	cdnopt.State
 	// Diagnostic bundle export state in Settings -> Logs.
 	exporting        bool
 	exportSince      time.Time
