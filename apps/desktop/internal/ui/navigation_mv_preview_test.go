@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,6 +17,7 @@ import (
 	"amdl/apps/desktop/internal/testkit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
+	"amdl/internal/demo"
 	"amdl/internal/domain"
 )
 
@@ -719,7 +722,7 @@ func TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccou
 // Covers: pasted link card MV preview Back/Forward preserving links, MV preview
 // -> Artist -> Esc returning to MV preview, immediate Back->Forward without
 // intermediate layout frame preserving scroll 850, async MV lookup cancellation
-// on Library / Settings warm / clearField, 404 MV fallback, and DB replacement
+// on Library and newer MV navigation, 404 MV fallback, and DB replacement
 // invalidating cached Library playlist / MV snapshots.
 func TestNavigationMVPreviewEdgeCasesLinksArtistAsyncCancelAndDBReset(t *testing.T) {
 	t.Parallel()
@@ -852,61 +855,7 @@ func TestNavigationMVPreviewEdgeCasesLinksArtistAsyncCancelAndDBReset(t *testing
 	})
 
 	t.Run("async-mv-lookup-cancel-and-404", func(t *testing.T) {
-		started := make(chan struct{}, 1)
-		release := make(chan struct{})
-		var closeOnce sync.Once
-		t.Cleanup(func() { closeOnce.Do(func() { close(release) }) })
-
-		a, run := demoOver(t, map[string]http.HandlerFunc{
-			"POST /api/v1/lookup": func(w http.ResponseWriter, r *http.Request) {
-				var req struct {
-					URL string `json:"url"`
-				}
-				_ = json.NewDecoder(r.Body).Decode(&req)
-				if strings.Contains(req.URL, "/slow-mv") {
-					select {
-					case started <- struct{}{}:
-					default:
-					}
-					<-release
-					testkit.Reply(w, http.StatusOK, client.Lookup{
-						Input: req.URL, Type: "music-video", Storefront: "jp", ID: "slow-mv", Title: "Slow MV",
-					})
-					return
-				}
-				testkit.Fail(w, http.StatusNotFound, "catalog_not_found", "not found")
-			},
-		})
-		run(func() bool { return a.Store.Loaded })
-
-		// 1. Slow lookup cancelled by navigating to Library.
-		if got := a.ApplyRoute(Route{Kind: RouteMusicVideo, Storefront: "jp", ID: "slow-mv"}, true); got != RouteAsync {
-			t.Fatalf("ApplyRoute(slow-mv) = %v, want RouteAsync", got)
-		}
-		if !a.RouteAsyncPending() {
-			t.Fatal("RouteAsyncPending() = false while slow-mv lookup in flight")
-		}
-		testkit.Await(t, started)
-		a.Go(ScreenLibrary)
-		if a.RouteAsyncPending() {
-			t.Fatal("RouteAsyncPending() stayed true after Go(ScreenLibrary)")
-		}
-		closeOnce.Do(func() { close(release) })
-		// Ensure late response never hijacks Library.
-		a.Sync()
-		if a.Screen != ScreenLibrary || a.Store.DetailID != "" {
-			t.Fatalf("late MV lookup hijacked Library: screen=%v detail=%q", a.Screen, a.Store.DetailID)
-		}
-
-		// 2. Nonexistent MV 404 settles RouteAsyncPending cleanly without blank detail.
-		a.Go(ScreenHome)
-		if got := a.ApplyRoute(Route{Kind: RouteMusicVideo, Storefront: "jp", ID: "missing-mv"}, true); got != RouteAsync {
-			t.Fatalf("ApplyRoute(missing-mv) = %v, want RouteAsync", got)
-		}
-		run(func() bool { return !a.RouteAsyncPending() })
-		if a.Screen != ScreenHome || a.Store.DetailID != "" {
-			t.Fatalf("404 MV left broken state: screen=%v detail=%q", a.Screen, a.Store.DetailID)
-		}
+		synctest.Test(t, testMVLookupNavigation)
 	})
 
 	t.Run("db-reconnect-invalidates-library-playlist-forward-snapshot", func(t *testing.T) {
@@ -961,6 +910,104 @@ func TestNavigationMVPreviewEdgeCasesLinksArtistAsyncCancelAndDBReset(t *testing
 			t.Fatalf("Forward after reconnect reused old DB PageSource: from=%+v catCalls=%d", s.Search.Album.From, catCalls.Load())
 		}
 	})
+}
+
+func testMVLookupNavigation(t *testing.T) {
+	slow := Route{Kind: RouteMusicVideo, Storefront: "jp", ID: "910"}
+	latest := Route{Kind: RouteMusicVideo, Storefront: "us", ID: "911"}
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	rt := testkit.Override(demo.New(time.Now).Transport(), map[string]http.HandlerFunc{
+		"POST /api/v1/lookup": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				URL string `json:"url"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			var mv Route
+			switch req.URL {
+			case "https://music.apple.com/jp/music-video/910":
+				mv = slow
+				started <- struct{}{}
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+			case "https://music.apple.com/us/music-video/911":
+				mv = latest
+			default:
+				testkit.Fail(w, http.StatusNotFound, "catalog_not_found", "not found")
+				return
+			}
+			testkit.Reply(w, http.StatusOK, client.Lookup{
+				Input: req.URL, Type: "music-video", Storefront: mv.Storefront, ID: mv.ID, Title: "MV " + mv.ID,
+			})
+		},
+	})
+	a, th := threadAppOn(t, remoteSettings(), testkit.Client(t, demo.Address, rt), rt)
+	s := a.Store
+	th.Until(func() bool { return s.Loaded })
+	startSlow := func() {
+		t.Helper()
+		if got := a.ApplyHistoryRoute(slow, true, "", Route{Kind: RouteLibrary}); got != RouteAsync || !a.RouteAsyncPending() {
+			t.Fatalf("slow lookup = %v, pending=%v", got, a.RouteAsyncPending())
+		}
+		testkit.Await(t, started)
+	}
+	finishSlow := func() {
+		release <- struct{}{}
+		// Let LoadVideoPreview post its result, then run the UI callback.
+		synctest.Wait()
+		th.Drain()
+	}
+
+	startSlow()
+	a.Go(ScreenLibrary)
+	if a.RouteAsyncPending() {
+		t.Fatal("lookup stayed pending after navigating to Library")
+	}
+	finishSlow()
+	if r, ok := a.CurrentRoute(); !ok || r.Kind != RouteLibrary || a.Screen != ScreenLibrary || s.DetailID != "" {
+		t.Errorf("late MV lookup hijacked Library: route=%+v screen=%v detail=%q", r, a.Screen, s.DetailID)
+	}
+
+	// A newer public lookup resolves first and owns the return destination.
+	startSlow()
+	back := Route{Kind: RouteQueue}
+	if got := a.ApplyHistoryRoute(latest, true, "", back); got != RouteAsync {
+		t.Fatalf("new lookup = %v, want RouteAsync", got)
+	}
+	th.Until(func() bool { return !a.RouteAsyncPending() })
+	checkLatest := func() {
+		t.Helper()
+		r, ok := a.CurrentRoute()
+		d := s.Detail()
+		if !ok || r != latest || a.Screen != ScreenAlbum || a.RouteAsyncPending() || a.VideoReturnRoute() != back ||
+			d == nil || !d.PreviewOnly || d.ResourceID != latest.ID || d.Storefront != latest.Storefront || d.PreviewAccount != "" {
+			t.Fatalf("want %+v returning to Queue, got route=%+v screen=%v pending=%v back=%+v detail=%q",
+				latest, r, a.Screen, a.RouteAsyncPending(), a.VideoReturnRoute(), s.DetailID)
+		}
+	}
+	checkLatest()
+	finishSlow()
+	checkLatest()
+	a.Back()
+	if a.Screen != ScreenQueue {
+		t.Fatalf("Back from latest MV landed on %v", a.Screen)
+	}
+
+	a.Go(ScreenHome)
+	if got := a.ApplyRoute(Route{Kind: RouteMusicVideo, Storefront: "jp", ID: "missing-mv"}, true); got != RouteAsync {
+		t.Fatalf("ApplyRoute(missing-mv) = %v, want RouteAsync", got)
+	}
+	th.Until(func() bool { return !a.RouteAsyncPending() })
+	if a.Screen != ScreenHome || s.DetailID != "" {
+		t.Fatalf("404 MV left broken state: screen=%v detail=%q", a.Screen, s.DetailID)
+	}
 }
 
 func TestNavigationHistoryRejectsStaleArtistParent(t *testing.T) {
