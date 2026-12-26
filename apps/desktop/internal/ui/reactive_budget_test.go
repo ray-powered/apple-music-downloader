@@ -225,8 +225,8 @@ func TestReactiveBudgetsHotPathAndSelection(t *testing.T) {
 	}
 	tt.Frame()
 	s6a := statsDelta(before, tt.Stats())
-	if a.set.page != "appearance" {
-		t.Fatalf("nav click did not select Appearance: %q", a.set.page)
+	if a.set.Page != "appearance" {
+		t.Fatalf("nav click did not select Appearance: %q", a.set.Page)
 	}
 	t.Logf("S6a Settings nav click: Made=%d Bindings=%d Restyled=%d Painted=%d",
 		s6a.Made, s6a.Bindings, s6a.Restyled, s6a.Painted)

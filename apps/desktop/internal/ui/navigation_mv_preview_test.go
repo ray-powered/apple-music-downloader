@@ -627,7 +627,7 @@ func TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccou
 		t.Fatalf("quick play = (%+v, %+v), want Account=jp2 Storefront=jp", started, start)
 	}
 	p.Clear()
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 	tt.Frame()
 
 	a.BindRouteState("lib")
@@ -651,7 +651,7 @@ func TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccou
 		started[0].Account != "jp2" || start.Account != "jp2" || started[0].Storefront != "jp" {
 		t.Fatalf("preview play = (%+v, %+v), want Account=jp2 Storefront=jp", started, start)
 	}
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 	tt.Frame()
 
 	// 3. Browser Back -> Library -> Browser Forward -> Play STILL carries jp2.
@@ -671,7 +671,7 @@ func TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccou
 	if len(started) != 1 || started[0].Account != "jp2" || start.Account != "jp2" {
 		t.Fatalf("preview play after Back->Forward = (%+v, %+v), want Account=jp2", started, start)
 	}
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 
 	// 4. Opening the same MV from Home Search must NOT carry jp2.
 	a.Go(ScreenHome)

@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -113,7 +114,7 @@ func TestAstraB1SideSwitchUploadAndURLErrorIsolation(t *testing.T) {
 		}
 		tt.ClickAt(best)
 		tt.Frame()
-		if got := a.ensureThemeEditor().previewSide; got != wantSide {
+		if got := a.ensureThemeEditor().PreviewSide; got != wantSide {
 			t.Fatalf("clicking Theme Studio %q did not switch previewSide: got %q, want %q", label, got, wantSide)
 		}
 	}
@@ -128,7 +129,7 @@ func TestAstraB1SideSwitchUploadAndURLErrorIsolation(t *testing.T) {
 	tt.Frame()
 
 	ed := a.ensureThemeEditor()
-	lightBG := ed.draft.BackgroundFor(false)
+	lightBG := ed.Draft.BackgroundFor(false)
 	if lightBG == nil || lightBG.ImageURL != "https://example.invalid/light-only.png" {
 		t.Fatalf("Light ImageURL was clobbered by stale Dark upload: %+v", lightBG)
 	}
@@ -145,12 +146,12 @@ func TestAstraB1SideSwitchUploadAndURLErrorIsolation(t *testing.T) {
 	tt.ClickAt(urlField.Bounds.Center())
 	tt.Type("ftp://invalid.example/bad.png")
 	tt.Frame()
-	if ed.bgURLErr == "" {
+	if ed.BgURLErr == "" {
 		t.Fatal("expected bgURLErr on Dark side for ftp:// URL")
 	}
 	clickStudioSide(locales.SettingsThemeEditLight(), "light")
-	if ed.bgURLErr != "" {
-		t.Fatalf("Dark invalid URL error leaked onto Light side: %q", ed.bgURLErr)
+	if ed.BgURLErr != "" {
+		t.Fatalf("Dark invalid URL error leaked onto Light side: %q", ed.BgURLErr)
 	}
 	if tt.HasText(locales.SettingsThemeInvalidURL()) {
 		t.Fatal("Light side displayed Dark side's invalid URL error text")
@@ -168,15 +169,15 @@ func TestAstraB2FirstWallpaperEditPreservesOtherSideAndPreset(t *testing.T) {
 	// Case 1: Default theme, enable Album on Dark -> Light stays "none".
 	a, _ := newTestApp(remoteSettings())
 	ed := a.ensureThemeEditor()
-	ed.draft = BuiltinThemeByID("default").Clone()
-	ed.previewSide = "dark"
+	ed.Draft = BuiltinThemeByID("default").Clone()
+	ed.PreviewSide = "dark"
 
-	bgDark := ed.ensureBackground()
+	bgDark := ed.EnsureBackground()
 	bgDark.Mode = "album"
-	if got := ed.draft.BackgroundFor(true); got == nil || got.Mode != "album" {
+	if got := ed.Draft.BackgroundFor(true); got == nil || got.Mode != "album" {
 		t.Fatalf("Dark mode = %+v, want album", got)
 	}
-	if got := ed.draft.BackgroundFor(false); got == nil || got.Mode != "none" {
+	if got := ed.Draft.BackgroundFor(false); got == nil || got.Mode != "none" {
 		t.Fatalf("Light side contaminated by Dark edit: %+v, want mode=none", got)
 	}
 
@@ -185,10 +186,10 @@ func TestAstraB2FirstWallpaperEditPreservesOtherSideAndPreset(t *testing.T) {
 	ed2 := &themeEditorState{}
 	ag := BuiltinThemeByID("album-glass").Clone()
 	ag.DarkBackground = nil // force legacy partial-side shape from Astra B2
-	ed2.draft = ag
-	ed2.previewSide = "dark"
+	ed2.Draft = ag
+	ed2.PreviewSide = "dark"
 
-	darkBG := ed2.ensureBackground()
+	darkBG := ed2.EnsureBackground()
 	darkBG.Blur = ptrFloat32(18)
 
 	if darkBG.Mode != "album" {
@@ -197,7 +198,7 @@ func TestAstraB2FirstWallpaperEditPreservesOtherSideAndPreset(t *testing.T) {
 	if darkBG.CardOpacity == nil || *darkBG.CardOpacity != 0.74 {
 		t.Fatalf("Dark CardOpacity lost after editing Blur: got %v, want 0.74", darkBG.CardOpacity)
 	}
-	lightBG := ed2.draft.BackgroundFor(false)
+	lightBG := ed2.Draft.BackgroundFor(false)
 	if lightBG == nil || lightBG.Mode != "album" || lightBG.Blur == nil || *lightBG.Blur != 26 || lightBG.Dim == nil || *lightBG.Dim != 0.80 || lightBG.CardOpacity == nil || *lightBG.CardOpacity != 0.84 {
 		t.Fatalf("Light Album Glass mutated by Dark Blur edit: %+v", lightBG)
 	}
@@ -339,19 +340,19 @@ func TestAstraR3Wallpaper2DStratifiedLuminanceNoColumnAliasing(t *testing.T) {
 	}
 
 	a, _ := newTestApp(remoteSettings())
-	a.wallpapers = newWallpaperCache()
+	a.wallpapers = wallpaperui.NewCache()
 	const wallURL = "https://example.invalid/split-256.png"
-	if _, err := a.wallpapers.putBytes(wallURL, buf.Bytes()); err != nil {
+	if _, err := a.wallpapers.PutBytes(wallURL, buf.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	a.wallpapers.mu.Lock()
-	ent := a.wallpapers.entries[wallURL]
-	hasStats := ent != nil && ent.hasStats
+	a.wallpapers.Mu.Lock()
+	ent := a.wallpapers.Entries[wallURL]
+	hasStats := ent != nil && ent.HasStats
 	bright := style.Color{}
 	if ent != nil {
-		bright = ent.brightColor
+		bright = ent.BrightColor
 	}
-	a.wallpapers.mu.Unlock()
+	a.wallpapers.Mu.Unlock()
 	if !hasStats {
 		t.Fatal("expected wallpaper stats populated")
 	}
@@ -422,7 +423,7 @@ func TestAstraR4AsyncAlbumGlassCoverRefreshesContrastReadout(t *testing.T) {
 
 	// Before cover decodes, conservative fallback models bright cover -> low contrast (< 4.5).
 	preRev := a.sig.revWallpaper.Peek()
-	preRatio := a.wallpaperCanvasContrast(&a.themeEd.draft, true, style.Color{})
+	preRatio := a.wallpaperCanvasContrast(&a.themeEd.Draft, true, style.Color{})
 	if preRatio >= 4.5 {
 		t.Fatalf("expected conservative pre-decode contrast < 4.5, got %.2f", preRatio)
 	}
@@ -435,7 +436,7 @@ func TestAstraR4AsyncAlbumGlassCoverRefreshesContrastReadout(t *testing.T) {
 		th.Drain()
 		tt.Advance(25 * time.Millisecond)
 		if a.sig.revWallpaper.Peek() > preRev {
-			if postRatio := a.wallpaperCanvasContrast(&a.themeEd.draft, true, style.Color{}); postRatio >= 10.0 {
+			if postRatio := a.wallpaperCanvasContrast(&a.themeEd.Draft, true, style.Color{}); postRatio >= 10.0 {
 				joined := strings.Join(tt.Texts(), "\n")
 				if strings.Contains(joined, "16.") || strings.Contains(joined, "15.") || strings.Contains(joined, "17.") {
 					refreshed = true
@@ -586,15 +587,15 @@ func TestWallpaperAdaptiveBareInkAndBorderlessTopFeather(t *testing.T) {
 	tt.Advance(120 * time.Millisecond)
 
 	bp := a.wallpaperBackdropPalette(a.uiCtx())
-	if !bp.inverted {
+	if !bp.Inverted {
 		t.Fatalf("expected bare typography palette to invert on pure-white 15%%-dim dark wallpaper")
 	}
 	effCanvas, _, okEff := a.wallpaperEffectiveCanvasColor(&th, true, style.Color{})
 	if !okEff {
 		t.Fatal("expected decoded wallpaper effective canvas color")
 	}
-	if ratio := Contrast(bp.fg, effCanvas); ratio < 4.5 {
-		t.Fatalf("inverted bare heading ink contrast = %.2f < 4.5 (fg=%v canvas=%v)", ratio, bp.fg, effCanvas)
+	if ratio := Contrast(bp.Fg, effCanvas); ratio < 4.5 {
+		t.Fatalf("inverted bare heading ink contrast = %.2f < 4.5 (fg=%v canvas=%v)", ratio, bp.Fg, effCanvas)
 	}
 
 	hNodeWall, ok := tt.AccessByRole(ui.RoleHeading, locales.SettingsNavAppearance())
@@ -648,7 +649,7 @@ func TestWallpaperAdaptiveBareInkAndBorderlessTopFeather(t *testing.T) {
 		tt.Advance(30 * time.Millisecond)
 		time.Sleep(5 * time.Millisecond)
 	}
-	if bpLight := a.wallpaperBackdropPalette(a.uiCtx()); bpLight.inverted {
+	if bpLight := a.wallpaperBackdropPalette(a.uiCtx()); bpLight.Inverted {
 		t.Fatalf("Light Album Glass unexpectedly triggered bare-ink inversion: %+v", bpLight)
 	}
 	if spLight := a.wallpaperTopEdgeFeatherSpec(a.uiCtx()); spLight.active {
@@ -810,8 +811,8 @@ func TestAstraR2Bug1DarkUploadHTTP500DoesNotLeakToLightViaGlobalErr(t *testing.T
 	if a.Store.Themes.Err != "" {
 		t.Fatalf("stale Dark upload HTTP 500 polluted global Store.Themes.Err: %q", a.Store.Themes.Err)
 	}
-	if ed.statusMsg != "" {
-		t.Fatalf("stale Dark upload HTTP 500 leaked into Light ed.statusMsg: %q", ed.statusMsg)
+	if ed.StatusMsg != "" {
+		t.Fatalf("stale Dark upload HTTP 500 leaked into Light ed.statusMsg: %q", ed.StatusMsg)
 	}
 	if strings.Contains(strings.Join(tt.Texts(), "\n"), "dark-upload-failed") {
 		t.Fatalf("Light side rendered stale Dark upload error text: %v", tt.Texts())
@@ -848,10 +849,10 @@ func TestAstraR2Bug2WallpaperModeRoundtripSyncsInvalidURLAndError(t *testing.T) 
 	tt.Type("ftp://invalid.example/bad.png")
 	tt.Frame()
 	ed := a.ensureThemeEditor()
-	if ed.bgURLErr == "" {
+	if ed.BgURLErr == "" {
 		t.Fatal("expected inline validation error for ftp:// URL")
 	}
-	if got := ed.draft.BackgroundFor(true).ImageURL; got != "" {
+	if got := ed.Draft.BackgroundFor(true).ImageURL; got != "" {
 		t.Fatalf("invalid URL unexpectedly saved to draft: %q", got)
 	}
 
@@ -867,15 +868,15 @@ func TestAstraR2Bug2WallpaperModeRoundtripSyncsInvalidURLAndError(t *testing.T) 
 	}
 	tt.Frame()
 
-	if got := ed.bgURLSig.Peek(); got != "ftp://invalid.example/bad.png" {
+	if got := ed.BgURLSig.Peek(); got != "ftp://invalid.example/bad.png" {
 		t.Fatalf("typed invalid URL unexpectedly vanished across Image -> Album -> Image: got %q", got)
 	}
-	if ed.bgURLErr == "" || !tt.HasText(locales.SettingsThemeInvalidURL()) {
-		t.Fatalf("Image -> Album -> Image lost inline validation error for invalid ftp:// URL: bgURLErr=%q", ed.bgURLErr)
+	if ed.BgURLErr == "" || !tt.HasText(locales.SettingsThemeInvalidURL()) {
+		t.Fatalf("Image -> Album -> Image lost inline validation error for invalid ftp:// URL: bgURLErr=%q", ed.BgURLErr)
 	}
 	a.saveThemeEditorDraft()
 	tt.Frame()
-	if !ed.open {
+	if !ed.Open {
 		t.Fatal("saveThemeEditorDraft silently closed and dropped invalid ftp:// URL instead of blocking")
 	}
 
@@ -884,8 +885,8 @@ func TestAstraR2Bug2WallpaperModeRoundtripSyncsInvalidURLAndError(t *testing.T) 
 		t.Fatalf("clear invalid URL: %v", err)
 	}
 	tt.Frame()
-	if ed.bgURLErr != "" || ed.bgURLSig.Peek() != "" {
-		t.Fatalf("clear did not reset URL/error: url=%q err=%q", ed.bgURLSig.Peek(), ed.bgURLErr)
+	if ed.BgURLErr != "" || ed.BgURLSig.Peek() != "" {
+		t.Fatalf("clear did not reset URL/error: url=%q err=%q", ed.BgURLSig.Peek(), ed.BgURLErr)
 	}
 	urlField2, ok := tt.AccessByRole(ui.RoleTextField, locales.SettingsThemeImageURLPlaceholder())
 	if !ok {
@@ -894,8 +895,8 @@ func TestAstraR2Bug2WallpaperModeRoundtripSyncsInvalidURLAndError(t *testing.T) 
 	tt.ClickAt(urlField2.Bounds.Center())
 	tt.Type("https://example.invalid/valid.png")
 	tt.Frame()
-	if ed.bgURLErr != "" {
-		t.Fatalf("unexpected error for valid https:// URL: %q", ed.bgURLErr)
+	if ed.BgURLErr != "" {
+		t.Fatalf("unexpected error for valid https:// URL: %q", ed.BgURLErr)
 	}
 	if err := tt.Click(locales.SettingsThemeBgAlbum()); err != nil {
 		t.Fatalf("switch to Album mode (valid URL): %v", err)
@@ -905,13 +906,13 @@ func TestAstraR2Bug2WallpaperModeRoundtripSyncsInvalidURLAndError(t *testing.T) 
 		t.Fatalf("switch back to Image mode (valid URL): %v", err)
 	}
 	tt.Frame()
-	if got := ed.bgURLSig.Peek(); got != "https://example.invalid/valid.png" {
+	if got := ed.BgURLSig.Peek(); got != "https://example.invalid/valid.png" {
 		t.Fatalf("valid URL lost across Image -> Album -> Image: got %q", got)
 	}
-	if got := ed.draft.BackgroundFor(true).ImageURL; got != "https://example.invalid/valid.png" {
+	if got := ed.Draft.BackgroundFor(true).ImageURL; got != "https://example.invalid/valid.png" {
 		t.Fatalf("valid draft URL lost across Image -> Album -> Image: got %q", got)
 	}
-	if ed.bgURLErr != "" {
-		t.Fatalf("unexpected error after valid Image -> Album -> Image: %q", ed.bgURLErr)
+	if ed.BgURLErr != "" {
+		t.Fatalf("unexpected error after valid Image -> Album -> Image: %q", ed.BgURLErr)
 	}
 }

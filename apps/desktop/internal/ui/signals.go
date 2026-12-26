@@ -312,7 +312,7 @@ func (a *App) ensureSignals() {
 	}
 	a.sig.dropSinceNano = ui.NewSignal(dropNano)
 	a.sig.downloadAsk = ui.NewSignal(a.asking)
-	a.sig.syncGuide = ui.NewSignal(a.set.syncGuide)
+	a.sig.syncGuide = ui.NewSignal(a.set.SyncGuide)
 	a.sig.albumRepairingID = ui.NewSignal("")
 	a.sig.focusFieldReq = ui.NewSignal(uint64(0))
 	a.sig.jobRevs = map[string]*entityRev{}
@@ -349,11 +349,11 @@ func (a *App) ensureSignals() {
 	a.sig.clearOpen = ui.NewSignal(a.clearOpen)
 	a.sig.artistConfirmOpen = ui.NewSignal(a.artistConfirmOpen)
 	a.sig.downloadOpen = ui.NewSignal(a.asking != nil && a.asking.open)
-	a.sig.hookOpen = ui.NewSignal(a.hookAsk != nil && a.hookAsk.open)
-	a.sig.ruleOpen = ui.NewSignal(a.ruleAsk != nil && a.ruleAsk.open)
+	a.sig.hookOpen = ui.NewSignal(a.HookAsk != nil && a.HookAsk.Open)
+	a.sig.ruleOpen = ui.NewSignal(a.RuleAsk != nil && a.RuleAsk.Open)
 	a.sig.tuneOpen = ui.NewSignal(a.tune.open)
 	a.sig.updateNotesOpen = ui.NewSignal(a.updateNotesOpen)
-	a.sig.wrapperConnectOpen = ui.NewSignal(a.wrapperConnect != nil && a.wrapperConnect.open)
+	a.sig.wrapperConnectOpen = ui.NewSignal(a.wrapperConnect != nil && a.wrapperConnect.Open)
 
 	txt := a.fieldTxt
 	if a.Store != nil && txt == "" {
@@ -370,7 +370,7 @@ func (a *App) ensureSignals() {
 	a.sig.artistActive = ui.NewSignal(a.Store != nil && a.Store.Search.Artist.ID != "")
 	a.sig.gridFocusReq = ui.NewSignal(uint64(0))
 	a.sig.overviewGlide = ui.NewSignal(false)
-	a.set.order.ensureSignals()
+	a.set.Order.EnsureSignals()
 	a.qd.ensureSignals()
 }
 
@@ -510,14 +510,14 @@ func (a *App) syncSettingsConnGen() bool {
 		return false
 	}
 	gen := a.Store.ConnGen()
-	e := &a.set.edit
-	if e.connGen == 0 {
-		e.connGen = gen
+	e := &a.set.Edit
+	if e.ConnGen == 0 {
+		e.ConnGen = gen
 		return false
 	}
-	if e.connGen != gen {
-		e.connGen = gen
-		e.resetForConnection()
+	if e.ConnGen != gen {
+		e.ConnGen = gen
+		e.ResetForConnection()
 		a.savedHomeView = nil
 		a.pendingScrolls = nil
 		return true
@@ -530,18 +530,18 @@ func (a *App) syncSheetConnGen() (hookChanged, ruleChanged bool) {
 		return false, false
 	}
 	gen := a.Store.ConnGen()
-	if d := a.hookAsk; d != nil && d.busy && d.saveConnGen != 0 && d.saveConnGen != gen {
-		d.busy = false
-		d.saveSeq++
-		d.saveConnGen = 0
-		d.err = locales.StoreNotConnected()
+	if d := a.HookAsk; d != nil && d.Busy && d.SaveConnGen != 0 && d.SaveConnGen != gen {
+		d.Busy = false
+		d.SaveSeq++
+		d.SaveConnGen = 0
+		d.Err = locales.StoreNotConnected()
 		hookChanged = true
 	}
-	if d := a.ruleAsk; d != nil && d.busy && d.saveConnGen != 0 && d.saveConnGen != gen {
-		d.busy = false
-		d.saveSeq++
-		d.saveConnGen = 0
-		d.err = locales.StoreNotConnected()
+	if d := a.RuleAsk; d != nil && d.Busy && d.SaveConnGen != 0 && d.SaveConnGen != gen {
+		d.Busy = false
+		d.SaveSeq++
+		d.SaveConnGen = 0
+		d.Err = locales.StoreNotConnected()
 		ruleChanged = true
 	}
 	return hookChanged, ruleChanged
@@ -707,14 +707,14 @@ func (a *App) syncAppFields() {
 	a.sig.clearOpen.Set(a.clearOpen)
 	a.sig.artistConfirmOpen.Set(a.artistConfirmOpen)
 	a.sig.downloadOpen.Set(a.asking != nil && a.asking.open)
-	a.sig.hookOpen.Set(a.hookAsk != nil && a.hookAsk.open)
-	a.sig.ruleOpen.Set(a.ruleAsk != nil && a.ruleAsk.open)
+	a.sig.hookOpen.Set(a.HookAsk != nil && a.HookAsk.Open)
+	a.sig.ruleOpen.Set(a.RuleAsk != nil && a.RuleAsk.Open)
 	a.sig.tuneOpen.Set(a.tune.open)
 	if a.updateNotesOpen && (a.Updater == nil || a.Updater.Available == nil) {
 		a.updateNotesOpen = false
 	}
 	a.sig.updateNotesOpen.Set(a.updateNotesOpen)
-	a.sig.wrapperConnectOpen.Set(a.wrapperConnect != nil && a.wrapperConnect.open)
+	a.sig.wrapperConnectOpen.Set(a.wrapperConnect != nil && a.wrapperConnect.Open)
 	a.sig.appRuntime.Set(a.snapshotAppRuntime())
 	a.sig.copiedURL.Set(a.copiedURL)
 	a.sig.dropping.Set(a.dropping)
@@ -724,7 +724,7 @@ func (a *App) syncAppFields() {
 	}
 	a.sig.dropSinceNano.Set(dropNano)
 	a.sig.downloadAsk.Set(a.asking)
-	a.sig.syncGuide.Set(a.set.syncGuide)
+	a.sig.syncGuide.Set(a.set.SyncGuide)
 	if a.focusField {
 		bumpSignal(a.sig.focusFieldReq)
 	}
@@ -735,10 +735,6 @@ func (a *App) syncAppFields() {
 		a.sig.fieldTxt.Set(a.fieldTxt)
 	}
 	a.syncSearchSel()
-}
-
-func bumpSignal(sig *ui.Signal[uint64]) {
-	sig.Set(sig.Peek() + 1)
 }
 
 func (a *App) flushStoreDelta(delta store.DirtyDelta) {

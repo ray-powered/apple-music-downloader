@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 )
 
@@ -197,7 +198,7 @@ func TestBrowserFileActionsFitNarrowSettings(t *testing.T) {
 			}
 			tt := stillTester(func() {
 				ui.Column().Style(style.Width(320)).Children(func() {
-					settingsGroup("files", func() { a.browserFilesRow(files) })
+					uikit.SettingsGroup("files", func() { a.browserFilesRow(files) })
 				})
 			}, 320, 160)
 			defer tt.Close()

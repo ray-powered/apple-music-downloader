@@ -134,7 +134,7 @@ func gpuDiffRichMVPlayerApp(t *testing.T, theme string) (*App, *gpuDiffArtTracke
 	})
 	p.VideoSubtitleID.Set("en")
 	p.VideoSubtitleCues.Set([]subtitles.Cue{{Start: 12 * time.Second, End: 18 * time.Second, Text: "Cinema narrow subtitle"}})
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	return a, art
 }
 
@@ -226,7 +226,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 		})
 		tt.ClickAt(nowBtn.Bounds.Center())
 		gpuDiffSettle(tt, 5)
-		if !a.Player.expanded.Peek() {
+		if !a.Player.Expanded.Peek() {
 			t.Fatalf("player-mobile-bar-390 (%s): clicking mobile mini bar did not expand player", gpuDiffLocale())
 		}
 		tt.Close()
@@ -235,7 +235,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 	// 2. Audio fullscreen deck: Lyric options (wide + portrait regression), Audio More codecs, Credits links, Portrait 600x800 volume clearance.
 	if sess.wantSuite("desktop", []string{"player", "lyrics", "quality", "credits", "modals", "actions"}, "player-lyric-options-1280", "player-quality-more-1280", "player-credits-links-1280") {
 		a, art, _ := gpuDiffRichAudioPlayerApp(t, theme, true)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -310,8 +310,8 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 			})
 			tt.ClickAt(artistLink.Bounds.Center())
 			gpuDiffSettle(tt, 4)
-			if a.Player.expanded.Peek() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "15700001" || !a.Player.Playing() {
-				t.Fatalf("player-credits-links-1280 (%s): artist link failed: expanded=%v screen=%v artist=%q playing=%v", gpuDiffLocale(), a.Player.expanded.Peek(), a.Screen, a.Store.Search.Artist.ID, a.Player.Playing())
+			if a.Player.Expanded.Peek() || a.Screen != ScreenHome || a.Store.Search.Artist.ID != "15700001" || !a.Player.Playing() {
+				t.Fatalf("player-credits-links-1280 (%s): artist link failed: expanded=%v screen=%v artist=%q playing=%v", gpuDiffLocale(), a.Player.Expanded.Peek(), a.Screen, a.Store.Search.Artist.ID, a.Player.Playing())
 			}
 		}
 		tt.Close()
@@ -319,7 +319,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 
 	if sess.wantSuite("mobile", []string{"mobile", "player", "lyrics", "modals", "actions"}, "mobile-player-lyric-options-390") {
 		a, art, _ := gpuDiffRichAudioPlayerApp(t, theme, true)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 390, 844)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -350,7 +350,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 
 	if sess.wantSuite("mobile", []string{"mobile", "player", "layout"}, "mobile-player-portrait-600") {
 		a, art, _ := gpuDiffRichAudioPlayerApp(t, theme, false)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 600, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -370,7 +370,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 	// 3. Spatial Stage: real 3D orb projection click to Solo a floating sound object.
 	if sess.wantSuite("desktop", []string{"player", "spatial", "actions"}, "player-spatial-orb-solo-1280") {
 		a, art, _ := gpuDiffNewPlayerApp(t, theme, true, true)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -389,7 +389,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 		const targetIdx = 10
 		obj := snap.Object[targetIdx]
 		cam := buildSpatialCamera(ui.Rect{W: 1280, H: 800}, false, 0.0, 0.52, 9.3, 1.0, vec3{}, spatial.Orientation{})
-		sx, sy, _, _, projOK := cam.project(vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius})
+		sx, sy, _, _, projOK := cam.Project(vec3{X: obj.X * spatialMixRadius, Y: obj.Y * spatialMixRadius, Z: obj.Z * spatialMixRadius})
 		if !projOK {
 			t.Fatalf("player-spatial-orb-solo-1280 (%s): failed to project orb %d", gpuDiffLocale(), targetIdx)
 		}
@@ -500,7 +500,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 			if clickedBtn {
 				tt.ClickAt(qBtn.Bounds.Center())
 			} else {
-				a.Player.selectPane(queuePane)
+				a.Player.SelectPane(queuePane)
 			}
 			gpuDiffSettle(tt, 6)
 			sess.capture(tt, gpuDiffCaptureOpts{
@@ -514,7 +514,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 			if seek, ok := tt.AccessByRole(ui.RoleSlider, locales.PlayerSeek()); ok && !seek.Offscreen && seek.Bounds.W > 0 {
 				gpuDiffExtraPlayerIssue(sess, "mobile-player-mv-queue-390", "control-overlap", "bottom cinema capsule remained exposed behind narrow MV queue overlay", &seek.Bounds)
 			}
-			a.Player.togglePane(closedPane)
+			a.Player.TogglePane(closedPane)
 			gpuDiffSettle(tt, 5)
 		}
 

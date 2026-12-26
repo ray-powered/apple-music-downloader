@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -108,7 +109,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 				style.BorderWidth(0, 0, 1, 0),
 			)
 		}
-		return stQueueRow
+		return uikit.StQueueRow
 	})).Focusable().Label(func() string {
 		_ = a.recordRev(ref)
 		_ = a.sig.revQueue.Get()
@@ -139,7 +140,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 						_ = a.recordRev(ref)
 						_ = a.sig.revQueue.Get()
 						return a.recordDisplayName(curRecord())
-					}).Style(stRowTitle)
+					}).Style(uikit.StRowTitle)
 					metaLine := func() string {
 						_ = a.recordRev(ref)
 						_ = a.sig.revQueue.Get()
@@ -184,7 +185,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 								regionTag(reg)
 							}
 						})
-						ui.Text(metaLine).Style(stRowSub, style.TextColor(metaCol), style.Shrink(1))
+						ui.Text(metaLine).Style(uikit.StRowSub, style.TextColor(metaCol), style.Shrink(1))
 					})
 					ui.Show(func() bool {
 						_ = a.recordRev(ref)
@@ -211,7 +212,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 						})
 					})
 				})
-				moreIconButton("more", menu).Style(style.Width(40), style.Height(40)).Label(a.moreActionsLabel())
+				uikit.MoreIconButton("more", menu).Style(style.Width(40), style.Height(40)).Label(a.moreActionsLabel())
 				return
 			}
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -219,7 +220,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 					_ = a.recordRev(ref)
 					_ = a.sig.revQueue.Get()
 					return a.recordDisplayName(curRecord())
-				}).Style(stRowTitle)
+				}).Style(uikit.StRowTitle)
 				a.rowSubFn(func() string {
 					_ = a.recordRev(ref)
 					_ = a.sig.revQueue.Get()
@@ -254,7 +255,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 						}
 					})
 					ui.Row().Children(func() {
-						monoFn(func() string {
+						uikit.MonoFn(func() string {
 							_ = a.recordRev(ref)
 							_ = a.sig.revQueue.Get()
 							r := curRecord()
@@ -336,7 +337,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 			ui.Show(func() bool {
 				return compact() && isPausedIncomplete()
 			}, renderResumeBtn)
-			moreIconButton("more", menu).Label(a.moreActionsLabel())
+			uikit.MoreIconButton("more", menu).Label(a.moreActionsLabel())
 		})
 	})
 }
@@ -426,7 +427,7 @@ func (a *App) recordDisplayName(r *store.Record) string {
 			}
 		}
 	}
-	return recordName(*r)
+	return uikit.RecordName(*r)
 }
 
 // recordSub is a record's second line: its artist or curator and its kind,
@@ -443,7 +444,7 @@ func (a *App) recordSub(r *store.Record) string {
 		if last := a.Store.LastRun(r.Ref); last != nil {
 			_ = a.jobRev(last.ID)
 			if track := a.singleTrackTitle(last, r); track != "" {
-				alb := recordName(*r)
+				alb := uikit.RecordName(*r)
 				if alb != "" && !strings.EqualFold(alb, track) {
 					if r.By != "" {
 						return r.By + " · " + alb
@@ -498,16 +499,16 @@ func (a *App) rowSubFn(sub, region func() string) {
 				regionTag(reg)
 			}
 		})
-		ui.Text(sub).Style(stRowSub, style.TextColor(adaptiveInk.Muted), style.Shrink(1))
+		ui.Text(sub).Style(uikit.StRowSub, style.TextColor(adaptiveInk.Muted), style.Shrink(1))
 	})
 }
 
 // regionTag is a storefront as a small tag, as an audio fact's.
 func regionTag(region string) {
-	el, ink := tagBox(0, adaptiveInk.Muted)
+	el, ink := uikit.TagBox(0, adaptiveInk.Muted)
 	el.Style(style.Height(15), style.Padding(0, 5, 0, 5))
 	el.Children(func() {
-		mono(region, 9.5).Style(style.FontWeight(650), style.TextColor(ink))
+		uikit.Mono(region, 9.5).Style(style.FontWeight(650), style.TextColor(ink))
 	})
 }
 
@@ -527,44 +528,32 @@ func (a *App) region(sf string) string {
 
 func (a *App) recordRegion(r *store.Record) string { return a.region(r.Storefront) }
 
-// recordName is a record's name, or its id while it was never read.
-func recordName(r store.Record) string {
-	if r.Name != "" {
-		if r.Ref.Kind == domain.ResourceAlbum {
-			_, name := store.AlbumKind(r.Name)
-			return name
-		}
-		return r.Name
-	}
-	return locales.RecordNotReadYetID(r.Ref.ID)
-}
-
 // recordPill is a record's state: in the queue wins, then paused, then
 // gone from Apple, then failed tracks, then how much is downloaded.
 func (a *App) recordPill(r store.Record) {
 	switch {
 	case r.ActiveJobID != "":
-		pill(pillRun, icDown, locales.TileInQueue())
+		uikit.Pill(pillRun, icDown, locales.TileInQueue())
 	case r.Paused && r.State != domain.RecordComplete:
-		pill(pillWait, icPause, locales.TilePaused())
+		uikit.Pill(pillWait, icPause, locales.TilePaused())
 	case r.Catalog == domain.CatalogGone:
-		pill(pillWarn, icWarn, locales.RecordStatusGoneFromApple())
+		uikit.Pill(pillWarn, icWarn, locales.RecordStatusGoneFromApple())
 	case r.Catalog == domain.CatalogNotInStorefront:
-		pill(pillWarn, icWarn, locales.RecordStatusNotInRegion())
+		uikit.Pill(pillWarn, icWarn, locales.RecordStatusNotInRegion())
 	case r.TracksFailed+r.TracksGivenUp > 0:
-		pill(pillBad, icCross, locales.QueueStatusFailed())
+		uikit.Pill(pillBad, icCross, locales.QueueStatusFailed())
 	case r.TracksMissing > 0:
-		pill(pillWarn, icWarn, locales.RecordStatusMissing())
+		uikit.Pill(pillWarn, icWarn, locales.RecordStatusMissing())
 	case r.State == domain.RecordComplete:
-		pill(pillOK, icCheck, locales.QueueStatusDone())
+		uikit.Pill(pillOK, icCheck, locales.QueueStatusDone())
 	case r.State == domain.RecordPartial:
-		pill(pillWait, nil, a.texts.rowCount.of(rowCountKey{total: r.TracksWanted, done: r.TracksDone, percent: -1}, func(n rowCountKey) string {
+		uikit.Pill(pillWait, nil, a.texts.rowCount.of(rowCountKey{total: r.TracksWanted, done: r.TracksDone, percent: -1}, func(n rowCountKey) string {
 			return locales.SidebarTracksProgress(n.done, n.total)
 		}))
 	case !r.ResolvedAt:
-		pill(pillWait, icClock, locales.RecordStatusNotReadYet())
+		uikit.Pill(pillWait, icClock, locales.RecordStatusNotReadYet())
 	default:
-		pill(pillWait, nil, locales.RecordStatusNotDownloaded())
+		uikit.Pill(pillWait, nil, locales.RecordStatusNotDownloaded())
 	}
 }
 
@@ -684,7 +673,7 @@ func (a *App) rowMenu(m *ui.Menu, r *store.Record, j *store.Job) {
 	}
 	name := ""
 	if r != nil {
-		name = recordName(*r)
+		name = uikit.RecordName(*r)
 	}
 	paused := r != nil && r.Paused && r.State != domain.RecordComplete
 	switch {
@@ -803,7 +792,7 @@ func (a *App) removeDialog() {
 		if r == nil {
 			return
 		}
-		title := locales.RecordRemoveTitle(clip(recordName(*r), 48))
+		title := locales.RecordRemoveTitle(clip(uikit.RecordName(*r), 48))
 		panel.Key("remove").Role(ui.RoleAlertDialog).Label(title).Style(a.dialogWidth(440))
 		ui.Text(title).Style(style.FontSize(15), style.FontWeight(650), style.MaxLines(2), style.Ellipsis("…"))
 		bodyEl := ui.Text(locales.RecordRemoveBody()).Style(style.FontSize(12.5), style.TextColor(adaptiveInk.Muted), style.LineHeight(1.5))
@@ -815,7 +804,7 @@ func (a *App) removeDialog() {
 				a.Sync()
 			})
 			button(buttonPrimary, locales.ActionRemove(), nil).Style(style.Background(adaptiveInk.Bad)).OnClick(func() {
-				a.Store.RemoveRecord(r.Ref, recordName(*r))
+				a.Store.RemoveRecord(r.Ref, uikit.RecordName(*r))
 				a.removeOpen = false
 				a.removing = nil
 				a.Sync()
@@ -875,7 +864,7 @@ func (a *App) failedAdds() {
 			kindMemo := item.Select(func(p *failedAddSnap) string { return pendingWord(p.Kind) })
 			catIDMemo := item.Select(func(p *failedAddSnap) string { return p.CatalogID })
 			errMemo := item.Select(func(p *failedAddSnap) string { return p.LastError })
-			inlineBanner(id, bannerBad, style.Wrap(true)).Children(func() {
+			uikit.InlineBanner(id, bannerBad, style.Wrap(true)).Children(func() {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 						ui.DynamicOn(regionMemo.Get, func(reg string) {

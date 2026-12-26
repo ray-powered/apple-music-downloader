@@ -446,7 +446,7 @@ func TestDrawerRevealEndpointsInterruptsAndReduceMotion(t *testing.T) {
 					tt.Frame()
 				}
 				return tt, func() float32 { return mustFindY(t, tt, locales.FieldCatalogProxyLabel()) }, func(open bool) {
-					a.set.cdnOptOpen = open
+					a.set.CdnOptOpen = open
 					a.Sync()
 				}, false
 			},

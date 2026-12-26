@@ -55,7 +55,7 @@ func TestMobileSettingsUtilityCardBrowserHosts(t *testing.T) {
 			forbid: []string{locales.SidebarThisComputer()},
 			setup: func(a *App, _ *func(BrowserFileStatus), _ *int) {
 				a.BrowserFiles = &BrowserFiles{}
-				a.BrowserDemo = &BrowserDemo{Label: "v2.7.3", Current: "stable", Versions: []BrowserDemoVersion{{"stable", "Stable"}}}
+				a.BrowserDemo = &BrowserDemo{Label: "v2.7.3", Current: "stable", Versions: []BrowserDemoVersion{{ID: "stable", Label: "Stable"}}}
 			},
 		},
 		{
@@ -64,7 +64,7 @@ func TestMobileSettingsUtilityCardBrowserHosts(t *testing.T) {
 			forbid: []string{locales.SidebarThisComputer(), locales.SidebarDemoMode()},
 			setup: func(a *App, _ *func(BrowserFileStatus), _ *int) {
 				a.BrowserFiles = &BrowserFiles{}
-				a.BrowserDemo = &BrowserDemo{SelfHosted: true, Label: "v2.7.3", Current: "stable", Versions: []BrowserDemoVersion{{"stable", "Stable"}}}
+				a.BrowserDemo = &BrowserDemo{SelfHosted: true, Label: "v2.7.3", Current: "stable", Versions: []BrowserDemoVersion{{ID: "stable", Label: "Stable"}}}
 			},
 		},
 		{

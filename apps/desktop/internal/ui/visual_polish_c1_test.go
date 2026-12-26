@@ -10,6 +10,9 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	cloudui "amdl/apps/desktop/internal/ui/cloud"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -37,11 +40,11 @@ func TestCommit1HooksLocalizationErrorsAndCheckedA11y(t *testing.T) {
 				Secret: f.Secret, Optional: f.Optional, Multiline: f.Multiline, Choices: f.Choices,
 			})
 		}
-		if p.ID == "custom" && hookPresetName(cp) != "自定义" {
-			t.Fatalf("custom preset name = %q, want 自定义", hookPresetName(cp))
+		if p.ID == "custom" && ruleshooks.HookPresetName(cp) != "自定义" {
+			t.Fatalf("custom preset name = %q, want 自定义", ruleshooks.HookPresetName(cp))
 		}
 		for _, f := range cp.Fields {
-			lbl := hookFieldLabel(cp.ID, f)
+			lbl := ruleshooks.HookFieldLabel(cp.ID, f)
 			if lbl == "" || (p.ID == "custom" && (lbl == "Address" || lbl == "Method" || lbl == "Header" || lbl == "Signing secret" || lbl == "Body")) {
 				t.Errorf("preset %s field %s leaked English label %q", p.ID, f.Key, lbl)
 			}
@@ -53,20 +56,20 @@ func TestCommit1HooksLocalizationErrorsAndCheckedA11y(t *testing.T) {
 	for _, f := range plex.Fields {
 		cpPlex.Fields = append(cpPlex.Fields, client.HookField{Key: f.Key, Label: f.Label, Placeholder: f.Placeholder})
 	}
-	if got := localizeHookError(cpPlex, "Server is needed"); got != "请填写服务器地址" {
+	if got := ruleshooks.LocalizeHookError(cpPlex, "Server is needed"); got != "请填写服务器地址" {
 		t.Errorf("localizeHookError(Server is needed) = %q", got)
 	}
-	if got := localizeHookError(cpPlex, "Library section ID must be digits only"); got != "资料库分区 ID 只能包含数字" {
+	if got := ruleshooks.LocalizeHookError(cpPlex, "Library section ID must be digits only"); got != "资料库分区 ID 只能包含数字" {
 		t.Errorf("localizeHookError(plex digits) = %q", got)
 	}
-	if got := localizeHookTestError("unexpected status 502"); got != "返回状态码 HTTP 502" {
+	if got := ruleshooks.LocalizeHookTestError("unexpected status 502"); got != "返回状态码 HTTP 502" {
 		t.Errorf("localizeHookTestError(502) = %q", got)
 	}
 
 	// choiceChip exposes a11y Checked state.
 	on := ui.NewSignal(true)
 	tt := stillTester(func() {
-		choiceChip("chip-a", "完成时", on.Get, func() { on.Set(!on.Peek()) })
+		ruleshooks.ChoiceChip("chip-a", "完成时", on.Get, func() { on.Set(!on.Peek()) })
 	}, 240, 80)
 	t.Cleanup(tt.Close)
 	t.Cleanup(func() { tt.SetLocale("") })
@@ -147,7 +150,7 @@ func TestCommit1ThemeColorWellAndVeilCopy(t *testing.T) {
 
 	col := ui.NewSignal(style.Hex("#3d58e0"))
 	tt := stillTester(func() {
-		themeColorWell(col, "强调色", nil)
+		settingsui.ThemeColorWell(col, "强调色", nil)
 	}, 400, 480)
 	t.Cleanup(tt.Close)
 	t.Cleanup(func() { tt.SetLocale("") })
@@ -186,7 +189,7 @@ func TestCommit1CrossSurfaceFormattingAndLocaleFixes(t *testing.T) {
 	if got := locales.LibrarySyncedAgo("たった今"); got != "たった今に同期" {
 		t.Errorf("ja LibrarySyncedAgo = %q, want たった今に同期", got)
 	}
-	if got := cloudAccountLabel(client.Account{ID: "a1", Name: "user@example.com", Region: "jp"}); !strings.Contains(got, "日本") {
+	if got := cloudui.CloudAccountLabel(client.Account{ID: "a1", Name: "user@example.com", Region: "jp"}); !strings.Contains(got, "日本") {
 		t.Errorf("ja cloudAccountLabel = %q, want localized 日本", got)
 	}
 

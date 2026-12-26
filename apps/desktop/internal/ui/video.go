@@ -12,6 +12,8 @@ import (
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -19,15 +21,8 @@ import (
 	"amdl/internal/format"
 )
 
-func videoItem(j *store.Job) *domain.JobItem {
-	if !j.IsMusicVideo() || len(j.Items) == 0 {
-		return nil
-	}
-	return &j.Items[0]
-}
-
 func (a *App) videoDuration(r *store.Record, j *store.Job) string {
-	if it := videoItem(j); it != nil && it.DurationMS > 0 {
+	if it := playerui.VideoItem(j); it != nil && it.DurationMS > 0 {
 		return a.songLength(it.DurationMS)
 	}
 	if r != nil {
@@ -53,7 +48,7 @@ func videoFile(r *store.Record, j *store.Job) domain.VideoFileSpec {
 	if j != nil && j.VideoFile != nil && (j.RecordOnly || j.VideoFile.LastJobID == j.ID) {
 		return *j.VideoFile
 	}
-	if it := videoItem(j); it != nil && it.Finished() {
+	if it := playerui.VideoItem(j); it != nil && it.Finished() {
 		return domain.VideoFileSpec{Codec: it.Codec, QualityLabel: it.QualityLabel, FileSize: it.FileSize}
 	}
 	return domain.VideoFileSpec{}
@@ -82,7 +77,7 @@ func (a *App) videoFileText(r *store.Record, j *store.Job) string {
 // parent's square art alone when the catalog supplied no independent poster.
 func (a *App) embeddedVideoArt(url, parent string) {
 	if url == "" || url == parent {
-		metaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted))
+		uikit.MetaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted))
 		return
 	}
 	widgets.Cover{
@@ -100,14 +95,14 @@ func (a *App) embeddedVideoPlayable(url, parent, id string, index int, item stri
 	entry := item
 	play := func() { a.playJob(item) }
 	if item == "" {
-		entry = albumEntry(a.Store.Search.Album.ID, index)
+		entry = playerui.AlbumEntry(a.Store.Search.Album.ID, index)
 		play = func() { a.playAlbum(index) }
 	}
 	canPlay := func() bool {
 		return p.CanPlayVideo() && (playable == nil || playable())
 	}
 	current := func() bool { return p.Current().ID == id && p.Current().Entry == entry }
-	playing := func() bool { return current() && p.playing.Get() }
+	playing := func() bool { return current() && p.PlayingSignal.Get() }
 
 	hasArt := url != "" && url != parent
 	ui.Box().Style(s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -117,7 +112,7 @@ func (a *App) embeddedVideoPlayable(url, parent, id string, index int, item stri
 				Size: 56, Wide: true, Color: 1, Radius: radiusInner, Placeholder: adaptiveInk.Wash,
 			}.Show().Style(s.NoShrink(true))
 		} else {
-			badge := metaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted), s.Width(28), s.TextAlign(s.Center))
+			badge := uikit.MetaText("MV", 11).Style(s.TextColor(adaptiveInk.Muted), s.Width(28), s.TextAlign(s.Center))
 			badge.Style(
 				s.When(canPlay, s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0))),
 				s.When(func() bool { return canPlay() && current() }, s.Opacity(0)),
@@ -132,7 +127,7 @@ func (a *App) embeddedVideoPlayable(url, parent, id string, index int, item stri
 			}
 			b := ui.ButtonBase().Key("play-mv-"+id).Label(label).OnClick(func() {
 				if current() {
-					p.toggle()
+					p.Toggle()
 				} else {
 					play()
 				}
@@ -172,15 +167,15 @@ func (a *App) playVideoHit(h client.SearchHit) {
 		return
 	}
 	t := listening.Track{
-		ID: h.ID, Title: h.Name, Artist: h.ArtistName, ArtistID: h.ArtistID, ArtistCredits: ampCredits(h.ArtistCredits), Album: h.AlbumName,
+		ID: h.ID, Title: h.Name, Artist: h.ArtistName, ArtistID: h.ArtistID, ArtistCredits: uikit.AmpCredits(h.ArtistCredits), Album: h.AlbumName,
 		Cover: h.ArtworkURL, Background: h.ArtworkBgColor,
-		Storefront: firstNonEmptyStr(store.LinkStorefront(h.URL), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(store.LinkStorefront(h.URL), a.Store.SearchRegion()),
 		Duration:   time.Duration(h.DurationMS) * time.Millisecond,
 		IsVideo:    true,
 	}
-	t.AlbumID = songAlbumID(h.AlbumID, h.ID, h.URL)
-	a.Player.play([]listening.Track{t}, 0)
-	a.Player.expanded.Set(true)
+	t.AlbumID = playerui.SongAlbumID(h.AlbumID, h.ID, h.URL)
+	a.Player.PlayQueue([]listening.Track{t}, 0)
+	a.Player.Expanded.Set(true)
 }
 
 func (a *App) videoPreviewAccount(j *store.Job) string {
@@ -252,7 +247,7 @@ func (a *App) playVideoJob(j *store.Job) {
 	vidID := j.ResourceID
 	var dur time.Duration
 	var itemID string
-	if it := videoItem(j); it != nil {
+	if it := playerui.VideoItem(j); it != nil {
 		if vidID == "" {
 			vidID = it.AdamID
 		}
@@ -273,8 +268,8 @@ func (a *App) playVideoJob(j *store.Job) {
 	artistURL := j.ArtistURL
 	if artistID == "" {
 		if r := a.videoRecord(j); r != nil {
-			artistID = firstNonEmptyStr(r.ArtistID, ampapi.ArtistIDFromURL(r.ArtistURL))
-			artistURL = firstNonEmptyStr(artistURL, r.ArtistURL)
+			artistID = uikit.FirstNonEmptyStr(r.ArtistID, ampapi.ArtistIDFromURL(r.ArtistURL))
+			artistURL = uikit.FirstNonEmptyStr(artistURL, r.ArtistURL)
 		}
 	}
 	acct := a.videoPreviewAccount(j)
@@ -287,13 +282,13 @@ func (a *App) playVideoJob(j *store.Job) {
 		Cover:      j.ArtworkURL,
 		Background: j.ArtworkBgColor,
 		Account:    acct,
-		Storefront: firstNonEmptyStr(j.Storefront, a.Store.PlaybackStorefront(j.Input, acct), store.LinkStorefront(j.Input), store.LinkStorefront(artistURL), a.Store.SearchRegion()),
+		Storefront: uikit.FirstNonEmptyStr(j.Storefront, a.Store.PlaybackStorefront(j.Input, acct), store.LinkStorefront(j.Input), store.LinkStorefront(artistURL), a.Store.SearchRegion()),
 		Duration:   dur,
-		Origin:     jobOrigin(j),
+		Origin:     playerui.JobOrigin(j),
 		IsVideo:    true,
 	}
-	a.Player.play([]listening.Track{t}, 0)
-	a.Player.expanded.Set(true)
+	a.Player.PlayQueue([]listening.Track{t}, 0)
+	a.Player.Expanded.Set(true)
 }
 
 // videoPosterPlayButton renders the independent play/pause button anchored at
@@ -317,7 +312,7 @@ func (a *App) videoPosterPlayButton(id string, hero bool, play func()) {
 		return true
 	}
 	current := func() bool { return p.Current().ID == id && p.Current().IsVideo }
-	playing := func() bool { return current() && p.playing.Get() }
+	playing := func() bool { return current() && p.PlayingSignal.Get() }
 	size, inset, iconSize := float32(34), float32(10), float32(15)
 	if hero {
 		size, inset, iconSize = 42, 14, 18
@@ -331,7 +326,7 @@ func (a *App) videoPosterPlayButton(id string, hero bool, play func()) {
 		}
 		b := ui.ButtonBase().Key("video-play-"+id).Label(label).OnClick(func() {
 			if current() {
-				p.toggle()
+				p.Toggle()
 			} else {
 				play()
 			}
@@ -344,7 +339,7 @@ func (a *App) videoPosterPlayButton(id string, hero bool, play func()) {
 			s.Pressed(s.Scale(.90)),
 			s.BorderWidth(1), s.BorderColor(s.RGB(255, 255, 255).Alpha(.18)),
 			s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 16, Spread: -2, Color: s.RGBA(0, 0, 0, .45)}),
-			ui.Animate(deckTouch),
+			ui.Animate(playerui.DeckTouch),
 		)
 		if !hero {
 			b.TabStop(false)
@@ -367,7 +362,7 @@ func (a *App) videoJobHit(j *store.Job) client.SearchHit {
 	}
 	id := j.ResourceID
 	var dur int
-	if it := videoItem(j); it != nil {
+	if it := playerui.VideoItem(j); it != nil {
 		id = cmp.Or(id, it.AdamID)
 		dur = it.DurationMS
 	}
@@ -395,7 +390,7 @@ func (a *App) videoPreviewHit(j *store.Job) client.SearchHit {
 	id := j.ResourceID
 	var dur int
 	var albumName string
-	if it := videoItem(j); it != nil {
+	if it := playerui.VideoItem(j); it != nil {
 		id = cmp.Or(id, it.AdamID)
 		dur = it.DurationMS
 		albumName = it.Album
@@ -429,7 +424,7 @@ func videoStage(j *store.Job) string {
 	if j.Status == domain.JobQueued {
 		return locales.QueueStatusQueued()
 	}
-	if it := videoItem(j); it != nil {
+	if it := playerui.VideoItem(j); it != nil {
 		switch it.Status {
 		case domain.ItemDownloading:
 			return locales.QueueStatusDownloading()

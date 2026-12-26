@@ -54,7 +54,7 @@ func TestSettingsScrollOffscreenSectionsCulled(t *testing.T) {
 		}
 		if step == 0 || step == 5 || step == 10 || step == 19 {
 			t.Logf("wheel step %d y=%.0f: painted=%d reused=%d moved=%d (sections=%d maxY=%.0f)",
-				step, st.Y(), d.Painted, d.Reused, d.Moved, len(a.set.secEls), st.MaxY())
+				step, st.Y(), d.Painted, d.Reused, d.Moved, len(a.set.SecEls), st.MaxY())
 		}
 	}
 	// Jump to middle, then test a fresh scroll AND a post-resize scroll (where
@@ -124,7 +124,7 @@ func TestSettingsScrollOffscreenSectionsCulled(t *testing.T) {
 	tt2.Advance(16 * time.Millisecond)
 	dw2 := statsDelta(before2, tt2.Stats())
 	t.Logf("fresh mount wheel scroll y=%.0f: painted=%d reused=%d moved=%d (sections=%d)",
-		st2.Y(), dw2.Painted, dw2.Reused, dw2.Moved, len(fresh.set.secEls))
+		st2.Y(), dw2.Painted, dw2.Reused, dw2.Moved, len(fresh.set.SecEls))
 	if st2.Y() <= freshStart {
 		t.Fatal("fresh Settings did not scroll")
 	}
@@ -188,7 +188,7 @@ func TestSettingsScrollOffscreenSectionsCulled(t *testing.T) {
 	}
 
 	// Verify section bounds remain tracked cleanly for navigation.
-	for id, el := range a.set.secEls {
+	for id, el := range a.set.SecEls {
 		if !el.Valid() {
 			t.Errorf("section %q element invalid after scroll", id)
 			continue
@@ -196,7 +196,7 @@ func TestSettingsScrollOffscreenSectionsCulled(t *testing.T) {
 		if b := el.Bounds(); b.H <= 0 {
 			t.Errorf("section %q has non-positive height %.1f", id, b.H)
 		}
-		if _, ok := a.set.tops[id]; !ok {
+		if _, ok := a.set.Tops[id]; !ok {
 			t.Errorf("section %q missing from navigation tops map", id)
 		}
 	}

@@ -122,11 +122,11 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("The ZIP contains unencrypted login credentials. Keep it private.") {
 		t.Fatalf("export confirmation missing security warning: %q", tt.Texts())
 	}
-	if a.set.edit.confirm == nil || a.set.edit.confirm.apply == nil {
+	if a.set.Edit.Confirm == nil || a.set.Edit.Confirm.Apply == nil {
 		t.Fatal("export confirmation dialog not armed")
 	}
-	a.set.edit.confirm.apply()
-	a.set.edit.confirm = nil
+	a.set.Edit.Confirm.Apply()
+	a.set.Edit.Confirm = nil
 	a.Sync()
 	tt.Frame()
 	if exportedSelector != "a1" {
@@ -153,8 +153,8 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("Overwrite existing account?") {
 		t.Fatalf("missing overwrite confirmation on ErrAccountExists: %q", tt.Texts())
 	}
-	a.set.edit.confirm.apply()
-	a.set.edit.confirm = nil
+	a.set.Edit.Confirm.Apply()
+	a.set.Edit.Confirm = nil
 	a.Sync()
 	tt.Frame()
 	if !overwriteRetried {
@@ -169,15 +169,15 @@ func TestAccountCredentialProtectionReadOnlyAndLocalActions(t *testing.T) {
 	if !tt.HasText("Reset credentials for locked@example.com?") {
 		t.Fatalf("missing reset confirmation dialog: %q", tt.Texts())
 	}
-	a.set.edit.confirm.apply()
-	a.set.edit.confirm = nil
+	a.set.Edit.Confirm.Apply()
+	a.set.Edit.Confirm = nil
 	a.Sync()
 	tt.Frame()
 	if resetSelector != "a2" {
 		t.Fatalf("ResetLockedAccount selector = %q, want a2", resetSelector)
 	}
-	if !a.set.login.adding || a.set.login.user != "locked@example.com" {
-		t.Fatalf("after reset login form = %+v, want adding=true user=locked@example.com", a.set.login)
+	if !a.set.Login.Adding || a.set.Login.User != "locked@example.com" {
+		t.Fatalf("after reset login form = %+v, want adding=true user=locked@example.com", a.set.Login)
 	}
 }
 
@@ -255,11 +255,11 @@ func TestMigrationsWrapperImportVisibilityOverwriteAndExpiredHint(t *testing.T) 
 	if !tt.HasText("Overwrite existing account?") {
 		t.Fatalf("missing overwrite confirmation dialog: %q", tt.Texts())
 	}
-	if a.set.edit.confirm == nil || a.set.edit.confirm.apply == nil {
+	if a.set.Edit.Confirm == nil || a.set.Edit.Confirm.Apply == nil {
 		t.Fatal("overwrite confirm not armed")
 	}
-	a.set.edit.confirm.apply()
-	a.set.edit.confirm = nil
+	a.set.Edit.Confirm.Apply()
+	a.set.Edit.Confirm = nil
 	a.Sync()
 	tt.Frame()
 

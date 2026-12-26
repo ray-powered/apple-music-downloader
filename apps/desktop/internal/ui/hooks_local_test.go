@@ -55,34 +55,34 @@ func TestCommandSheetLocalOnly(t *testing.T) {
 		t.Fatal(err, tt.Texts())
 	}
 	tt.Frame()
-	d := a.hookAsk
-	if d.fieldSigs["command"] == nil {
+	d := a.HookAsk
+	if d.FieldSigs["command"] == nil {
 		t.Fatal("command field unavailable")
 	}
-	d.fieldSigs["command"].Set("repair")
-	d.fieldSigs["workdir"].Set("/music")
-	d.fieldSigs["timeout"].Set("3601")
-	d.choiceSigs["protocol"].Set(1)
+	d.FieldSigs["command"].Set("repair")
+	d.FieldSigs["workdir"].Set("/music")
+	d.FieldSigs["timeout"].Set("3601")
+	d.ChoiceSigs["protocol"].Set(1)
 	a.saveHook(d)
-	if d.err == "" || f.entry.Command != "" {
+	if d.Err == "" || f.entry.Command != "" {
 		t.Fatal("invalid timeout saved")
 	}
-	d.fieldSigs["timeout"].Set("3600")
+	d.FieldSigs["timeout"].Set("3600")
 	a.saveHook(d)
 	if f.entry.Command != "repair" || f.entry.TimeoutSeconds != 3600 || f.entry.Workdir != "/music" || f.entry.Protocol != "jsonl_v1" {
-		t.Fatal(f.entry, d.err)
+		t.Fatal(f.entry, d.Err)
 	}
 	a.CloseHookSheet()
 	tt.Frame()
 	a.toggleCommand(f.entry.Name, false)
 	a.openHookSheet(&client.HookEntry{Name: f.entry.Name, Type: "exec", Events: f.entry.Events}, "")
 	tt.Frame()
-	edit := a.hookAsk
-	edit.nameSig.Set("retag")
-	edit.fieldSigs["command"].Set("retag --all")
+	edit := a.HookAsk
+	edit.NameSig.Set("retag")
+	edit.FieldSigs["command"].Set("retag --all")
 	a.saveHook(edit)
 	if f.entry.Name != "retag" || f.entry.IsEnabled() || f.entry.Command != "retag --all" || f.entry.Protocol != "jsonl_v1" {
-		t.Fatal(f.entry, edit.err)
+		t.Fatal(f.entry, edit.Err)
 	}
 	a.Settings.Mode = mode.Remote
 	a.Sync()

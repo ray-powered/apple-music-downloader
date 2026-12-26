@@ -358,7 +358,7 @@ func TestVideoDetailDossierFillsViewportAndActivityStacksVertically(t *testing.T
 	p := NewPlayback()
 	p.Available.Set(true)
 	a.Player = p
-	a.Player.current.Set(listening.Track{
+	a.Player.CurrentSignal.Set(listening.Track{
 		ID:      ref.ID,
 		Title:   "I Knew It, I Knew You",
 		Artist:  "Taylor Swift",
@@ -382,10 +382,10 @@ func TestVideoDetailDossierFillsViewportAndActivityStacksVertically(t *testing.T
 	}
 
 	// Sidebar mini-video renders the green poster artwork instead of a gray box.
-	if !a.Player.videoOrigin.Valid() {
+	if !a.Player.VideoOrigin.Valid() {
 		t.Fatal("player-mini-video origin not mounted")
 	}
-	mb := a.Player.videoOrigin.Bounds()
+	mb := a.Player.VideoOrigin.Bounds()
 	if mb.W <= 0 || mb.H <= 0 {
 		t.Fatalf("empty mini-video frame: %v", mb)
 	}

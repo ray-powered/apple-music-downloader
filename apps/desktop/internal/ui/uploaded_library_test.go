@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -30,10 +31,10 @@ func TestUploadedSongsAndLibraryAlbumsPlayableAndDownloadable(t *testing.T) {
 		Uploaded: false, DurationMS: 16000,
 	}
 
-	if !a.canPlaySong(appleSongHit(upSong)) {
+	if !a.canPlaySong(playerui.AppleSongHit(upSong)) {
 		t.Fatal("uploaded library song must be playable")
 	}
-	if a.canPlaySong(appleSongHit(withdrawnSong)) {
+	if a.canPlaySong(playerui.AppleSongHit(withdrawnSong)) {
 		t.Fatal("withdrawn non-uploaded library song must NOT be playable")
 	}
 
@@ -54,10 +55,10 @@ func TestUploadedSongsAndLibraryAlbumsPlayableAndDownloadable(t *testing.T) {
 	if h.ID != "l.alb1" || from.LibraryAlbum != "l.alb1" {
 		t.Fatalf("applePage = (%+v, %+v)", h, from)
 	}
-	if !isPlayableAlbumTrack(client.AlbumTrack{ID: "i.up1", URL: "https://music.apple.com/jp/song/i.up1"}) {
+	if !playerui.IsPlayableAlbumTrack(client.AlbumTrack{ID: "i.up1", URL: "https://music.apple.com/jp/song/i.up1"}) {
 		t.Fatal("uploaded track on album/playlist page must be playable")
 	}
-	if isPlayableAlbumTrack(client.AlbumTrack{ID: "i.gone1", URL: ""}) {
+	if playerui.IsPlayableAlbumTrack(client.AlbumTrack{ID: "i.gone1", URL: ""}) {
 		t.Fatal("withdrawn track without URL on album/playlist page must NOT be playable")
 	}
 

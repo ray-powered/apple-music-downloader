@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -81,7 +82,7 @@ func (f *flight) clipCover(src ui.Rect, t, scale float32) ui.ElementEffect {
 		if inset <= 0 {
 			return -coverClipMargin
 		}
-		return lerp(inset*(1-t)/scale, -coverClipMargin, smoothstep(.6, .98, t))
+		return textmorph.Lerp(inset*(1-t)/scale, -coverClipMargin, textmorph.Smoothstep(.6, .98, t))
 	}
 	top, bottom = cut(top), cut(bottom)
 	v := coverClip.NewValues().Float(coverClipTop, top).Float(coverClipBottom, bottom)

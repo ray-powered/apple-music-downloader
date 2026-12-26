@@ -2,8 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"context"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -18,6 +16,7 @@ import (
 
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/listening"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/themes"
 )
 
@@ -96,8 +95,8 @@ func TestAstraR3_B1_SingleRowSidebarPatchContrast(t *testing.T) {
 			a.Theme = tc.themeMode
 			a.FlatBackdrop = true
 			a.EdgeFades = false
-			a.wallpapers = newWallpaperCache()
-			if _, err := a.wallpapers.putBytes(tc.wallURL, buf.Bytes()); err != nil {
+			a.wallpapers = wallpaperui.NewCache()
+			if _, err := a.wallpapers.PutBytes(tc.wallURL, buf.Bytes()); err != nil {
 				t.Fatal(err)
 			}
 			blur0 := float32(0)
@@ -192,8 +191,8 @@ func TestAstraR3_B2_SharpHoldersDoNotLeakOnBlockedToggle(t *testing.T) {
 			Body:       io.NopCloser(bytes.NewReader(greenPNG)),
 		}, nil
 	}))
-	a.wallpapers = newWallpaperCache()
-	if _, err := a.wallpapers.putBytes("album:"+urlB, greenPNG); err != nil {
+	a.wallpapers = wallpaperui.NewCache()
+	if _, err := a.wallpapers.PutBytes("album:"+urlB, greenPNG); err != nil {
 		t.Fatal(err)
 	}
 
@@ -309,17 +308,17 @@ func TestAstraR3_1_RepeatedAlternatingInterruptsZeroJump(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 				}, nil
 			}))
-			a.wallpapers = newWallpaperCache()
+			a.wallpapers = wallpaperui.NewCache()
 			for _, item := range []struct {
 				u string
 				b []byte
 			}{{urlA, bluePNG}, {urlB, greenPNG}} {
-				if _, err := a.wallpapers.putBytes("album:"+item.u, item.b); err != nil {
+				if _, err := a.wallpapers.PutBytes("album:"+item.u, item.b); err != nil {
 					t.Fatal(err)
 				}
 				if blur > 0 {
-					if ent, _ := a.wallpapers.getCached("album:" + item.u); ent != nil {
-						a.wallpapers.blurPair(ent, blur)
+					if ent, _ := a.wallpapers.GetCached("album:" + item.u); ent != nil {
+						a.wallpapers.BlurPair(ent, blur)
 					}
 				}
 			}
@@ -395,102 +394,5 @@ func TestAstraR3_1_RepeatedAlternatingInterruptsZeroJump(t *testing.T) {
 			}
 			t.Logf("%s: max jump across 12 alternating 155ms switches = %d", name, maxJump)
 		})
-	}
-}
-
-// TestAstraR3_3_ConcurrentAbandonedInflightBounded reproduces R3-3:
-// Rapidly starting and abandoning 256 concurrently blocked fetches must keep
-// wc.inflight strictly bounded (<= wallpaperCacheKeep) at all times and cancel
-// evicted abandoned requests cleanly.
-func TestAstraR3_3_ConcurrentAbandonedInflightBounded(t *testing.T) {
-	t.Parallel()
-
-	wc := newWallpaperCache()
-	release := make(chan struct{})
-	var canceled atomic.Int32
-	t.Cleanup(func() { close(release) })
-
-	for i := range 256 {
-		key := fmt.Sprintf("album:https://example.invalid/r3-3-blocked-%d.png", i)
-		if i > 0 {
-			prevKey := fmt.Sprintf("album:https://example.invalid/r3-3-blocked-%d.png", i-1)
-			wc.clearError(prevKey)
-		}
-		wc.getEntry(key, func(ctx context.Context, _ string) ([]byte, error) {
-			select {
-			case <-ctx.Done():
-				canceled.Add(1)
-				return nil, ctx.Err()
-			case <-release:
-				return nil, context.DeadlineExceeded
-			}
-		}, key, false, nil)
-
-		wc.mu.Lock()
-		nInflight := len(wc.inflight)
-		wc.mu.Unlock()
-		if nInflight > wallpaperCacheKeep {
-			t.Fatalf("after %d concurrent blocked abandoned switches: inflight=%d > cap %d", i+1, nInflight, wallpaperCacheKeep)
-		}
-	}
-
-	// Evicted abandoned requests should have had their contexts canceled.
-	deadline := time.Now().Add(2 * time.Second)
-	for canceled.Load() < 256-wallpaperCacheKeep && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if got := canceled.Load(); got < int32(256-wallpaperCacheKeep) {
-		t.Fatalf("expected >= %d evicted abandoned requests to cancel via ctx, got %d", 256-wallpaperCacheKeep, got)
-	}
-}
-
-// TestAstraR3_4_LastErrEvictionIsTrueLRU reproduces R3-4:
-// Filling lastErr to wallpaperCacheKeep (16), repeatedly hitting the oldest
-// key 0 (10 times), and inserting a 17th error must evict the cold LRU key 1
-// while keeping hot key 0 cached.
-func TestAstraR3_4_LastErrEvictionIsTrueLRU(t *testing.T) {
-	t.Parallel()
-
-	wc := newWallpaperCache()
-	failFetch := func(context.Context, string) ([]byte, error) {
-		return nil, context.DeadlineExceeded
-	}
-	insertErr := func(i int) string {
-		key := fmt.Sprintf("album:https://example.invalid/r3-4-err-%d.png", i)
-		done := make(chan struct{}, 1)
-		wc.getEntry(key, failFetch, key, false, func() {
-			select {
-			case done <- struct{}{}:
-			default:
-			}
-		})
-		select {
-		case <-done:
-		case <-time.After(3 * time.Second):
-			t.Fatalf("error fetch %d timed out", i)
-		}
-		return key
-	}
-
-	keys := make([]string, wallpaperCacheKeep+1)
-	for i := range wallpaperCacheKeep {
-		keys[i] = insertErr(i)
-	}
-
-	// Repeatedly hit oldest key 0 -> promotes key 0 to MRU.
-	for range 10 {
-		if _, errText := wc.getEntry(keys[0], failFetch, keys[0], false, nil); errText == "" {
-			t.Fatalf("expected cached error hit on key 0")
-		}
-	}
-
-	// Insert 17th failing key -> must evict cold key 1, NOT hot key 0.
-	keys[wallpaperCacheKeep] = insertErr(wallpaperCacheKeep)
-
-	if _, err0 := wc.getCached(keys[0]); err0 == "" {
-		t.Fatalf("hot key 0 was evicted (FIFO behavior instead of LRU)")
-	}
-	if _, err1 := wc.getCached(keys[1]); err1 != "" {
-		t.Fatalf("cold LRU key 1 survived eviction with err=%q (expected eviction)", err1)
 	}
 }

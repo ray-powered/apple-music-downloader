@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 )
@@ -715,7 +716,7 @@ func (a *App) homeField(width func() float32) {
 						style.Padding(3, 7, 3, 7), style.Margin(0, 6, 0, 0),
 						style.Radius(radiusInner), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
 					).Children(func() {
-						mono(shortcutLabel, 11).Style(style.TextColor(adaptiveInk.Muted))
+						uikit.Mono(shortcutLabel, 11).Style(style.TextColor(adaptiveInk.Muted))
 					})
 				})
 			})
@@ -918,11 +919,11 @@ func (a *App) homeKeys() {
 func (a *App) homePalette() Palette {
 	s := a.Store
 	if s.Search.Artist.ID != "" {
-		if p := hitPalette(s.Search.Artist.Artist); p.OK {
+		if p := uikit.HitPalette(s.Search.Artist.Artist); p.OK {
 			return p
 		}
 		for _, h := range s.Search.Artist.Albums.Items {
-			if p := hitPalette(h); p.OK {
+			if p := uikit.HitPalette(h); p.OK {
 				return p
 			}
 		}
@@ -937,7 +938,7 @@ func (a *App) homePalette() Palette {
 	}
 	if len(s.Omni.Links) == 0 {
 		for _, h := range s.Search.ShownHits() {
-			if p := hitPalette(h); p.OK {
+			if p := uikit.HitPalette(h); p.OK {
 				return p
 			}
 		}

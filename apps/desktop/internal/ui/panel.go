@@ -11,6 +11,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -212,16 +213,16 @@ func (a *App) Panel() {
 			}
 			ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 				if ck.speed != "" {
-					chip(ck.speed, style.Color{})
+					uikit.Chip(ck.speed, style.Color{})
 				}
 				if ck.rem != "" {
-					chip(locales.PanelTimeLeft(ck.rem), style.Color{})
+					uikit.Chip(locales.PanelTimeLeft(ck.rem), style.Color{})
 				}
 				if ck.qual != "" {
-					chip(ck.qual, style.Color{})
+					uikit.Chip(ck.qual, style.Color{})
 				}
 				if ck.failed > 0 {
-					chip(locales.PanelFailedToday(ck.failed), adaptiveInk.Bad)
+					uikit.Chip(locales.PanelFailedToday(ck.failed), adaptiveInk.Bad)
 				}
 			})
 		})
@@ -272,7 +273,7 @@ func (a *App) Panel() {
 		ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(8)).Children(func() {
 			smallCard("today", locales.PanelToday(), func() {
 				ui.Row().Style(style.Align(style.Baseline), style.Gap(3)).Children(func() {
-					ui.Textf("%d", tracksTodayMemo).Style(displayStyle(22), style.SingleLine(true))
+					ui.Textf("%d", tracksTodayMemo).Style(uikit.DisplayStyle(22), style.SingleLine(true))
 					ui.Text(locales.PanelTracksUnit()).Style(style.FontSize(22*0.44), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 				})
 				metaTextFn(func() string {
@@ -280,16 +281,16 @@ func (a *App) Panel() {
 				}, 10.5).Style(style.TextColor(adaptiveInk.Muted))
 			})
 			if files := a.BrowserFiles; files != nil && files.Watch != nil {
-				status := files.sharedStatus()
+				status := files.SharedStatus()
 				smallCard("files", locales.BrowserFilesTitle(), func() {
 					ui.Text(func() string { return locales.BrowserFilesCount(status.Get().Count) }).
-						Style(displayStyle(22), style.SingleLine(true), style.Ellipsis("…"))
+						Style(uikit.DisplayStyle(22), style.SingleLine(true), style.Ellipsis("…"))
 					metaTextFn(func() string {
 						s := status.Get()
 						if s.State != "granted" && s.MirrorError == "" {
 							return locales.BrowserFilesZip()
 						}
-						return s.help()
+						return s.Help()
 					}, 10.5).Style(style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
 				})
 				return
@@ -301,11 +302,11 @@ func (a *App) Panel() {
 				}
 				smallCard("disk", title, func() {
 					if dk.total == 0 {
-						bigValue("—", "", 22)
+						uikit.BigValue("—", "", 22)
 						return
 					}
 					v, unit := format.Scale(float64(dk.free))
-					bigValue(format.Number(v, 2), locales.PanelFreeUnit(unit), 22)
+					uikit.BigValue(format.Number(v, 2), locales.PanelFreeUnit(unit), 22)
 					meter(1-float64(dk.free)/float64(dk.total), 5)
 				})
 			})
@@ -412,31 +413,31 @@ func (a *App) panelHead(sum store.Summary) {
 	ui.Row().Style(style.Gap(8), style.Align(style.Baseline)).Children(func() {
 		switch {
 		case sum.Running > 0:
-			bigValue(fmt.Sprint(sum.Running), "", 30)
+			uikit.BigValue(fmt.Sprint(sum.Running), "", 30)
 			ui.Text(locales.PanelDownloading()).Style(style.FontWeight(600))
 		case sum.Queued > 0:
-			bigValue(fmt.Sprint(sum.Queued), "", 30)
+			uikit.BigValue(fmt.Sprint(sum.Queued), "", 30)
 			ui.Text(locales.PanelQueued()).Style(style.FontWeight(600))
 		default:
-			display(locales.PanelAllDone(), 24).Style(style.SingleLine(true))
+			uikit.Display(locales.PanelAllDone(), 24).Style(style.SingleLine(true))
 		}
 		ui.Spacer()
 		local := a.Settings.Mode == mode.Standalone
 		switch a.Store.Conn.Phase {
 		case client.Live:
 			if local {
-				pill(pillOK, icCheck, locales.PanelLocalLive())
+				uikit.Pill(pillOK, icCheck, locales.PanelLocalLive())
 			} else {
-				pill(pillOK, icCheck, locales.PanelServerLive())
+				uikit.Pill(pillOK, icCheck, locales.PanelServerLive())
 			}
 		case client.Offline:
 			if local {
-				pill(pillBad, icCross, locales.PanelLocalOffline())
+				uikit.Pill(pillBad, icCross, locales.PanelLocalOffline())
 			} else {
-				pill(pillBad, icCross, locales.PanelServerOffline())
+				uikit.Pill(pillBad, icCross, locales.PanelServerOffline())
 			}
 		default:
-			pill(pillWait, nil, locales.SidebarConnecting())
+			uikit.Pill(pillWait, nil, locales.SidebarConnecting())
 		}
 	})
 }
@@ -510,7 +511,7 @@ func (a *App) panelNow(initial *store.Job, closing *bool) {
 				_ = a.sig.revJobStatus.Get()
 				return curJob().Name()
 			}).Style(style.FontSize(14), style.FontWeight(700), style.TextColor(func() style.Color { return colors.Get().t1 }), style.SingleLine(true), style.Ellipsis("…"))
-			monoFn(func() string {
+			uikit.MonoFn(func() string {
 				_ = a.sig.revJobStatus.Get()
 				return curJob().By()
 			}, 10.5).Style(style.TextColor(func() style.Color { return colors.Get().t2 }), style.Ellipsis("…"))
@@ -575,12 +576,12 @@ func (a *App) panelMini(item *ui.Store[panelMiniSnap]) {
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Text(nameMemo.Get).Style(style.FontSize(12.5), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Row().Children(func() {
-				monoFn(byMemo.Get, 10.5).Style(style.TextColor(adaptiveInk.Muted), style.Shrink(1), style.Ellipsis("…"))
+				uikit.MonoFn(byMemo.Get, 10.5).Style(style.TextColor(adaptiveInk.Muted), style.Shrink(1), style.Ellipsis("…"))
 				ui.Spacer()
 				ui.Show(queuedMemo.Get, func() {
-					metaText(locales.PanelQueuedLower(), 10.5).Style(style.TextColor(adaptiveInk.Muted))
+					uikit.MetaText(locales.PanelQueuedLower(), 10.5).Style(style.TextColor(adaptiveInk.Muted))
 				}, func() {
-					ui.Textf("%d/%d · %d%%", doneMemo, totalMemo, pctMemo).Style(metaStyle(10.5), style.TextColor(adaptiveInk.Muted))
+					ui.Textf("%d/%d · %d%%", doneMemo, totalMemo, pctMemo).Style(uikit.MetaStyle(10.5), style.TextColor(adaptiveInk.Muted))
 				})
 			})
 			c := ui.Current()
@@ -603,8 +604,8 @@ func (a *App) panelMini(item *ui.Store[panelMiniSnap]) {
 
 // smallCard is one of the panel's two small cards.
 func smallCard(key, title string, body func()) {
-	ui.Column().Key(key).Style(stSmallCard).Children(func() {
-		ui.Text(title).Style(stSmallCardTitle)
+	ui.Column().Key(key).Style(uikit.StSmallCard).Children(func() {
+		ui.Text(title).Style(uikit.StSmallCardTitle)
 		body()
 	})
 }

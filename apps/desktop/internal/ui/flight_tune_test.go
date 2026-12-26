@@ -58,16 +58,16 @@ func TestMotionTuneGlobalSpeedScaling(t *testing.T) {
 	tt.Frame()
 
 	var slide switchSlide
-	slide.ctx = a.uiCtx()
+	slide.Ctx = a.uiCtx()
 	a.startSwitchSlide(&slide, 1, "Test slide")
 	tt.Advance(200 * time.Millisecond)
 	tt.Frame()
-	if active, _, _ := slide.eval(true); !active {
+	if active, _, _ := slide.Eval(true); !active {
 		t.Fatalf("switchSlide settled too early at 200ms under 0.25x (expected active until 560ms)")
 	}
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
-	if active, _, _ := slide.eval(true); active {
+	if active, _, _ := slide.Eval(true); active {
 		t.Fatalf("switchSlide still active at 600ms under 0.25x (expected settled at 560ms)")
 	}
 }

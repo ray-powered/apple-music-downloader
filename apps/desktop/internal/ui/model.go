@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/SyngUp/amcore-hiro-go/cloudlibrary"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -21,31 +20,14 @@ import (
 	"amdl/apps/desktop/internal/shareext"
 	"amdl/apps/desktop/internal/shell"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/fontpack"
 	"amdl/internal/themes"
-)
-
-// Screen is a page of the main window.
-type Screen int
-
-// Screens. Home, the zero Screen, is the one the window opens on.
-const (
-	ScreenHome Screen = iota
-	ScreenQueue
-	ScreenSettings
-	// ScreenAlbum is the one page of an album and of a download (OpenAlbum,
-	// OpenJob).
-	ScreenAlbum
-	// ScreenSetup checks and installs what a mode needs (OpenSetup).
-	ScreenSetup
-	// ScreenLibrary is amdl's records and the Apple Music library.
-	ScreenLibrary
-	// ScreenRecognize identifies songs from audio clips.
-	ScreenRecognize
 )
 
 // Actions are what the screens ask of the app around them.
@@ -161,72 +143,6 @@ type Actions interface {
 	// POST <server>/connect/redeem off the UI thread (only after explicit user
 	// confirmation) and calls done on the UI thread.
 	RedeemWrapperTicket(server, ticket string, done func(WrapperRedeemResult))
-}
-
-// WrapperConnectRequest holds a validated amdl://wrapper/connect deep link
-// awaiting explicit user confirmation before any network I/O or config write.
-type WrapperConnectRequest struct {
-	Server string // canonical validated base URL (e.g. https://hm.amdl.dev)
-	Host   string // authoritative host shown in confirmation UI (e.g. hm.amdl.dev)
-	Ticket string // one-time ticket (ticket mode)
-	Token  string // static bearer token (direct mode)
-	Name   string // optional display label hint only
-}
-
-// WrapperRedeemResult reports the outcome of POST <server>/connect/redeem.
-type WrapperRedeemResult struct {
-	Address      string
-	Token        string
-	Name         string
-	Tier         string
-	ServerMaxRPS float64
-	HTTPStatus   int
-	Err          string
-}
-
-// LocalBackendState describes this computer's local backend on disk without
-// creating or mutating any files.
-type LocalBackendState struct {
-	Initialized  bool
-	DownloadsDir string
-}
-
-// AccountImportResult reports the outcome of an in-process account credential
-// bundle import.
-type AccountImportResult struct {
-	Cancelled      bool
-	Exists         bool
-	AccountID      string
-	AccountName    string
-	Region         string
-	Warnings       []string
-	Err            string
-	RetryOverwrite func(done func(AccountImportResult))
-}
-
-// PickedAudioFile represents one local audio file picked or dropped for Apple
-// Music Cloud Library upload. Native desktop builds supply Path (streamed
-// lazily from disk); browser/Wasm builds and tests supply Data in memory.
-type PickedAudioFile struct {
-	Name       string
-	Path       string
-	Data       []byte
-	Size       int64
-	SHA256Hex  string
-	Probed     cloudlibrary.UploadMetadata
-	HasArtwork bool
-	Artwork    []byte
-}
-
-// AudioSelection is the normalized result of selecting files, choosing an
-// album folder, or dropping files/folders from the OS.
-type AudioSelection struct {
-	Files       []PickedAudioFile
-	FolderName  string
-	FolderCover []byte
-	Skipped     int
-	Truncated   bool
-	Err         string
 }
 
 // App is the main window's view and the state of its screens. Use it on the
@@ -503,23 +419,14 @@ type App struct {
 	sidebarNavEl          map[Screen]ui.Element
 	sidebarFooterEl       ui.Element
 	// Setup/upgrade dialog and rule/hook delete return-focus tracking.
-	setupReturnKey        string
-	setupReturnKeyed      bool
-	setupCloseKeyed       bool
-	pendingReturnKey      string
-	pendingReturnKeyed    bool
-	pendingReturnSeq      uint64
-	ruleAddBtn            ui.Element
-	ruleMoreBtns          map[string]ui.Element
-	pendingRuleDeleteID   string
-	pendingRuleFocus      []string
-	pendingRuleFocusKeyed bool
-	hookAddBtn            ui.Element
-	hookToggleBtn         ui.Element
-	hookMoreBtns          map[string]ui.Element
-	pendingHookDeleteName string
-	pendingHookFocus      []string
-	pendingHookFocusKeyed bool
+	setupReturnKey     string
+	setupReturnKeyed   bool
+	setupCloseKeyed    bool
+	pendingReturnKey   string
+	pendingReturnKeyed bool
+	pendingReturnSeq   uint64
+
+	ruleshooks.EditorState
 	// searchWidth is the results container's last laid-out width, in DIPs,
 	// so 2D grid navigation uses the exact rendered column count.
 	searchWidth float32
@@ -573,10 +480,6 @@ type App struct {
 	routeJobPending bool
 	routeJobEpoch   uint64
 	routeResolveSeq uint64
-	// hookAsk is the hook sheet that is up, or nil.
-	hookAsk *hookSheet
-	// ruleAsk is the processing-rule sheet that is up, or nil.
-	ruleAsk *ruleSheet
 	// updateNotesOpen shows the in-app structured release notes dialog.
 	updateNotesOpen bool
 	wrapperConnect  *wrapperConnectState
@@ -634,8 +537,8 @@ func (a *App) localDownloadsDir() string {
 }
 
 func (a *App) effectiveAppearanceMode() string {
-	if a.themeEd != nil && a.themeEd.open && (a.themeEd.previewSide == "light" || a.themeEd.previewSide == "dark") {
-		return a.themeEd.previewSide
+	if a.themeEd != nil && a.themeEd.Open && (a.themeEd.PreviewSide == "light" || a.themeEd.PreviewSide == "dark") {
+		return a.themeEd.PreviewSide
 	}
 	return a.effectiveTheme()
 }
@@ -665,8 +568,8 @@ func (a *App) themeByID(id string) *themes.Theme {
 
 // activeThemeDefFor returns a read-only view for this render.
 func (a *App) activeThemeDefFor(dark bool) *themes.Theme {
-	if a.themeEd != nil && a.themeEd.open {
-		return &a.themeEd.draft
+	if a.themeEd != nil && a.themeEd.Open {
+		return &a.themeEd.Draft
 	}
 	sel := a.activeThemeSelection()
 	id := sel.ThemeID
@@ -779,7 +682,7 @@ func (a *App) goScreenAllowed(s Screen, focusHome bool) {
 		if a.Screen == ScreenRecognize || a.micStop != nil {
 			a.endRecognition(true)
 		}
-		if a.Settings.Mode == "" && !a.set.pinSet {
+		if a.Settings.Mode == "" && !a.set.PinSet {
 			a.showSection("connection")
 		}
 		a.beginSettingsWarm()
@@ -808,16 +711,16 @@ func (a *App) dismissScreenDialogs(prev, next Screen) {
 		if a.Store != nil {
 			a.Store.DismissMediaCDNCheck()
 		}
-		a.set.dismissSyncGuide()
-		a.set.edit.closeConfirm()
+		a.set.DismissSyncGuide()
+		a.set.Edit.CloseConfirm()
 		a.dismissAccountSectionDialogs()
 	}
 }
 
 func (a *App) dismissAccountSectionDialogs() {
-	a.set.login.logoutOpen = false
-	if a.set.login.logoutOpenSig != nil && a.set.login.logoutOpenSig.Peek() {
-		a.set.login.logoutOpenSig.Set(false)
+	a.set.Login.LogoutOpen = false
+	if a.set.Login.LogoutOpenSig != nil && a.set.Login.LogoutOpenSig.Peek() {
+		a.set.Login.LogoutOpenSig.Set(false)
 	}
 	if a.Store != nil && a.Store.DeviceSlots.Open {
 		a.Store.CloseDeviceSlots()
@@ -915,7 +818,7 @@ func (a *App) enterScreenNow(s Screen, focusHome bool) {
 	} else if s == ScreenHome {
 		a.focusField = false
 	}
-	if s == ScreenSettings && a.Settings.Mode == "" && !a.set.pinSet {
+	if s == ScreenSettings && a.Settings.Mode == "" && !a.set.PinSet {
 		// With nothing set up, Connection is where Settings opens; once
 		// there, the page scrolls freely.
 		a.showSection("connection")
@@ -1039,7 +942,7 @@ func (a *App) bindReturnFocus(key string, el ui.Element) {
 	wantSeq := a.pendingReturnSeq
 	a.pendingReturnKey = ""
 	a.pendingReturnKeyed = false
-	afterNextFrame(func() {
+	uikit.AfterNextFrame(func() {
 		if a.inputSeq != wantSeq || (c != nil && c.FocusInOverlay()) {
 			return
 		}

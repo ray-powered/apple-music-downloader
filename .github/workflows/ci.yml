@@ -215,8 +215,8 @@ jobs:
   # Every Go test (`make test`: unit, integration and the amdl end-to-end
   # scripts) with a coverage summary on the run page (display only: no
   # threshold, and it never fails a run), and the same tests under the race
-  # detector split across five balanced shards (two test-level halves of
-  # amdl/internal/api on Blacksmith 4vCPU, and three package shards of the rest
+  # detector split across six shards (two test-level halves of
+  # amdl/internal/api on Blacksmith 4vCPU, a dedicated UI job, and three package shards of the rest
   # on free GitHub ubuntu-latest), all running in parallel.
   test:
     name: ${{ matrix.name }}
@@ -230,6 +230,7 @@ jobs:
       matrix:
         include:
           - { name: Tests, target: cover, cache_name: cover, cache_scope: cover, cache_save: auto, race_shard: '', heavy: true }
+          - { name: 'Race detector (desktop UI)', target: race-ui, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'ui', heavy: false }
           - { name: 'Race detector (api 1/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:1/2', heavy: true }
           - { name: 'Race detector (api 2/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:2/2', heavy: true }
           - { name: 'Race detector (other 1/3)', target: race, cache_name: race, cache_scope: race, cache_save: auto, race_shard: 'other:1/3', heavy: false }
@@ -242,7 +243,7 @@ jobs:
           fetch-depth: 1
 
       - name: Install test-only ffmpeg oracle
-        if: ${{ !startsWith(matrix.race_shard, 'api:') }}
+        if: ${{ matrix.target == 'cover' || startsWith(matrix.race_shard, 'other:') }}
         uses: ./.github/actions/ffmpeg
         with:
           phase: start
@@ -262,17 +263,17 @@ jobs:
       # AMDL has zero runtime ffmpeg dependency, but internal/media/*_test.go
       # synthesizes real codec fixtures and cross-checks pure-Go .m4a outputs
       # against ffmpeg as an external golden oracle (skipping when absent).
-      # Only non-api legs run internal/media; save on one heavy leg (Blacksmith)
+      # Only coverage and other-package shards run internal/media; save on one heavy leg (Blacksmith)
       # and one ubuntu-latest leg so both runner caches stay warm.
       - name: Wait for test-only ffmpeg oracle
-        if: ${{ !startsWith(matrix.race_shard, 'api:') }}
+        if: ${{ matrix.target == 'cover' || startsWith(matrix.race_shard, 'other:') }}
         uses: ./.github/actions/ffmpeg
         with:
           phase: wait
           save: ${{ (matrix.target == 'cover' || matrix.race_shard == 'other:1/3') && 'auto' || 'false' }}
 
       - name: Install CJK font for desktop UI text-layout tests
-        if: ${{ matrix.target == 'cover' }}
+        if: ${{ matrix.target == 'cover' || matrix.target == 'race-ui' }}
         run: test -n "$(fc-list :lang=ja)" || (sudo apt-get update -qq && sudo apt-get install -yq --no-install-recommends fonts-noto-cjk)
 
       - name: Test

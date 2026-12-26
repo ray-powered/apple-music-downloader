@@ -22,51 +22,12 @@ import (
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 	"amdl/internal/themes"
 )
-
-func TestAllBuiltinThemesContrastAndRegistry(t *testing.T) {
-	t.Parallel()
-	list := BuiltinThemes()
-	if len(list) != len(themes.BuiltinIDs) {
-		t.Fatalf("BuiltinThemes count = %d, themes.BuiltinIDs = %d", len(list), len(themes.BuiltinIDs))
-	}
-	seen := map[string]bool{}
-	for _, th := range list {
-		seen[th.ID] = true
-		if !themes.IsBuiltin(th.ID) {
-			t.Errorf("preset %q missing from themes.BuiltinIDs", th.ID)
-		}
-		cp := th.Clone()
-		if err := themes.NormalizeAndValidate(&cp); err != nil {
-			t.Errorf("preset %q failed validation: %v", th.ID, err)
-		}
-		for _, dark := range []bool{true, false} {
-			tok := CompileTokens(&th, dark, s.Color{})
-			side := "light"
-			if dark {
-				side = "dark"
-			}
-			if r := Contrast(tok.Fg, tok.Ground); r < 4.5 {
-				t.Errorf("preset %q (%s) Fg/Ground contrast = %.2f < 4.5", th.ID, side, r)
-			}
-			if r := Contrast(tok.AccentInk, tok.Accent); r < 4.5 {
-				t.Errorf("preset %q (%s) AccentInk/Accent contrast = %.2f < 4.5", th.ID, side, r)
-			}
-			if r := Contrast(tok.PillInk, tok.Pill); r < 4.5 {
-				t.Errorf("preset %q (%s) PillInk/Pill contrast = %.2f < 4.5", th.ID, side, r)
-			}
-		}
-	}
-	for _, id := range themes.BuiltinIDs {
-		if !seen[id] {
-			t.Errorf("themes.BuiltinIDs contains %q without matching preset in BuiltinThemes()", id)
-		}
-	}
-}
 
 func TestCustomThemeLiveSwitchAndWallpaperRender(t *testing.T) {
 	t.Parallel()
@@ -141,16 +102,16 @@ func TestCustomThemeLiveSwitchAndWallpaperRender(t *testing.T) {
 	blur := float32(0)
 	dim := float32(0.20)
 	ed := a.ensureThemeEditor()
-	ed.draft.Background = &themes.Background{
+	ed.Draft.Background = &themes.Background{
 		Mode:    "image",
 		AssetID: assetID,
 		Blur:    &blur,
 		Dim:     &dim,
 	}
 	if a.wallpapers == nil {
-		a.wallpapers = newWallpaperCache()
+		a.wallpapers = wallpaperui.NewCache()
 	}
-	if _, err := a.wallpapers.putBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
+	if _, err := a.wallpapers.PutBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
 		t.Fatalf("putBytes: %v", err)
 	}
 	bumpSignal(a.sig.revThemeDraft)
@@ -207,8 +168,8 @@ func TestCustomWallpaperPreservedAcrossAlbumGrowHeroFlightAndAlbumGlass(t *testi
 	if assetID == "" {
 		t.Fatal("UploadThemeAsset returned empty assetID")
 	}
-	a.wallpapers = newWallpaperCache()
-	if _, err := a.wallpapers.putBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
+	a.wallpapers = wallpaperui.NewCache()
+	if _, err := a.wallpapers.PutBytes(a.Store.ThemeAssetURL(assetID), buf.Bytes()); err != nil {
 		t.Fatalf("putBytes: %v", err)
 	}
 
@@ -386,10 +347,10 @@ func TestCustomWallpaperPreservedAcrossAlbumGrowHeroFlightAndAlbumGlass(t *testi
 		t.Helper()
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
-			a.wallpapers.mu.Lock()
-			ent := a.wallpapers.entries[key]
-			a.wallpapers.mu.Unlock()
-			if ent != nil && ent.loaded {
+			a.wallpapers.Mu.Lock()
+			ent := a.wallpapers.Entries[key]
+			a.wallpapers.Mu.Unlock()
+			if ent != nil && ent.Loaded {
 				return
 			}
 			time.Sleep(5 * time.Millisecond)
@@ -500,21 +461,21 @@ func TestBlurredWallpaperPreservesFractionalLevels(t *testing.T) {
 			src[o], src[o+1], src[o+2] = v*0.7, v*0.95, v
 		}
 	}
-	pair := buildBlur16(src, gw, gh, 26)
+	pair := wallpaperui.BuildBlur16(src, gw, gh, 26)
 	veil := s.Hex("#0e1017").Alpha(0.56)
-	vals := wallpaperBlur16Shader.NewValues().
-		Color(wallpaperBlur16Veil, veil).
-		Float(wallpaperBlur16PrevWeight, 0).
-		Float(wallpaperBlur16CurrWeight, 1)
+	vals := wallpaperui.WallpaperBlur16Shader.NewValues().
+		Color(wallpaperui.WallpaperBlur16Veil, veil).
+		Float(wallpaperui.WallpaperBlur16PrevWeight, 0).
+		Float(wallpaperui.WallpaperBlur16CurrWeight, 1)
 
 	tt := ui.NewTester(func() {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
-			m := coverTexMap(r, pair.hi)
-			vals.Vec4(wallpaperBlur16PrevMap, m[0], m[1], m[2], m[3]).
-				Vec4(wallpaperBlur16CurrMap, m[0], m[1], m[2], m[3])
-			wallpaperBlur16Shader.Draw(p, r, shader.Options{
+			m := wallpaperui.CoverTexMap(r, pair.Hi)
+			vals.Vec4(wallpaperui.WallpaperBlur16PrevMap, m[0], m[1], m[2], m[3]).
+				Vec4(wallpaperui.WallpaperBlur16CurrMap, m[0], m[1], m[2], m[3])
+			wallpaperui.WallpaperBlur16Shader.Draw(p, r, shader.Options{
 				Values: vals,
-				Images: [4]*ui.Bitmap{pair.hi, pair.lo, pair.hi, pair.lo},
+				Images: [4]*ui.Bitmap{pair.Hi, pair.Lo, pair.Hi, pair.Lo},
 			})
 		})
 	}, 400, 128)
@@ -611,9 +572,9 @@ func TestWallpaperLazyFullDecodeOnZeroBlur(t *testing.T) {
 	}
 	raw := buf.Bytes()
 
-	wc := newWallpaperCache()
+	wc := wallpaperui.NewCache()
 	readyCh := make(chan struct{}, 2)
-	_, _ = wc.getEntry("lazy-wall", func(_ context.Context, _ string) ([]byte, error) {
+	_, _ = wc.GetEntry("lazy-wall", func(_ context.Context, _ string) ([]byte, error) {
 		return raw, nil
 	}, "lazy-wall", false, func() { readyCh <- struct{}{} })
 	select {
@@ -622,30 +583,30 @@ func TestWallpaperLazyFullDecodeOnZeroBlur(t *testing.T) {
 		t.Fatal("timed out waiting for lazy wallpaper thumbnail decode")
 	}
 
-	ent, errMsg := wc.getEntry("lazy-wall", nil, "lazy-wall", false, nil)
-	if errMsg != "" || !wc.hasImage(ent) {
+	ent, errMsg := wc.GetEntry("lazy-wall", nil, "lazy-wall", false, nil)
+	if errMsg != "" || !wc.HasImage(ent) {
 		t.Fatalf("expected thumbnail-ready entry, got ent=%v err=%q", ent, errMsg)
 	}
-	if wc.entryBitmap(ent) != nil {
+	if wc.EntryBitmap(ent) != nil {
 		t.Fatal("expected bmp to stay nil until blur == 0 requests full-res decode")
 	}
-	if pair := wc.blurPair(ent, 8); pair == nil || pair.hi == nil || pair.lo == nil {
+	if pair := wc.BlurPair(ent, 8); pair == nil || pair.Hi == nil || pair.Lo == nil {
 		t.Fatal("expected blurPair to build from compact float thumbnail")
 	}
 
 	fullCh := make(chan struct{}, 1)
-	wc.ensureFull(ent, func() { fullCh <- struct{}{} })
+	wc.EnsureFull(ent, func() { fullCh <- struct{}{} })
 	select {
 	case <-fullCh:
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for lazy full-res bitmap decode")
 	}
-	if wc.entryBitmap(ent) == nil {
+	if wc.EntryBitmap(ent) == nil {
 		t.Fatal("expected full-res bmp after ensureFull")
 	}
-	wc.mu.Lock()
-	rawCleared := len(ent.raw) == 0
-	wc.mu.Unlock()
+	wc.Mu.Lock()
+	rawCleared := len(ent.Raw) == 0
+	wc.Mu.Unlock()
 	if !rawCleared {
 		t.Fatal("expected raw bytes to be released after full-res decode")
 	}
@@ -1334,8 +1295,8 @@ func TestSharpWallpaperDimTransmission(t *testing.T) {
 			src.SetRGBA(x, y, color.RGBA{50, 52, uint8(56 + x/64), 255})
 		}
 	}
-	a.wallpapers = newWallpaperCache()
-	a.wallpapers.entries[th.Background.ImageURL] = &wallpaperEntry{bmp: ui.NewBitmap(src), loaded: true}
+	a.wallpapers = wallpaperui.NewCache()
+	a.wallpapers.Entries[th.Background.ImageURL] = &wallpaperEntry{Bmp: ui.NewBitmap(src), Loaded: true}
 	tt := ui.NewTester(a.wallpaperLayer, 128, 48)
 	t.Cleanup(tt.Close)
 	tt.Frame()
@@ -1572,17 +1533,17 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 	// 1. Clean draft: clicking a preset card closes Theme Studio and switches immediately with no dialog.
 	a.openThemeEditor(&custom, false, a.uiCtx())
 	tt.Frame()
-	if a.themeEd.isDirty() {
+	if a.themeEd.IsDirty() {
 		t.Fatal("freshly opened theme draft should not be dirty")
 	}
 	if err := tt.Click("Midnight OLED"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm != nil {
-		t.Fatalf("clean draft preset click opened confirm dialog: %+v", a.set.edit.confirm)
+	if a.set.Edit.Confirm != nil {
+		t.Fatalf("clean draft preset click opened confirm dialog: %+v", a.set.Edit.Confirm)
 	}
-	if a.themeEd.open {
+	if a.themeEd.Open {
 		t.Fatal("clean draft preset click should close Theme Studio")
 	}
 	if got := a.activeThemeSelection().ThemeID; got != "oled" {
@@ -1592,24 +1553,24 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 	// 2. Dirty draft: clicking a preset card prompts before discarding; Cancel preserves edits.
 	a.openThemeEditor(&custom, false, a.uiCtx())
 	tt.Frame()
-	a.themeEd.draft.Name = "Midnight Edited"
-	a.themeEd.draft.Dark.Accent = "#f472b6"
+	a.themeEd.Draft.Name = "Midnight Edited"
+	a.themeEd.Draft.Dark.Accent = "#f472b6"
 	bumpSignal(a.sig.revThemeDraft)
 	tt.Frame()
-	if !a.themeEd.isDirty() {
+	if !a.themeEd.IsDirty() {
 		t.Fatal("modified theme draft should be dirty")
 	}
 	if err := tt.Click("Warm Vinyl"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm == nil || !a.set.edit.confirm.open {
+	if a.set.Edit.Confirm == nil || !a.set.Edit.Confirm.Open {
 		t.Fatal("dirty draft preset click should open discard confirmation dialog")
 	}
 	if !tt.HasText(locales.SettingsThemeDiscardTitle()) || !tt.HasText(locales.SettingsThemeDiscardBody()) {
 		t.Fatal("discard confirmation title/body not visible")
 	}
-	if !a.themeEd.open || a.activeThemeSelection().ThemeID == "warm-vinyl" {
+	if !a.themeEd.Open || a.activeThemeSelection().ThemeID == "warm-vinyl" {
 		t.Fatal("preset switch applied before discard confirmation")
 	}
 
@@ -1618,11 +1579,11 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm != nil {
-		t.Fatalf("confirm dialog still open after Cancel: %+v", a.set.edit.confirm)
+	if a.set.Edit.Confirm != nil {
+		t.Fatalf("confirm dialog still open after Cancel: %+v", a.set.Edit.Confirm)
 	}
-	if !a.themeEd.open || a.themeEd.draft.Name != "Midnight Edited" || a.themeEd.draft.Dark.Accent != "#f472b6" {
-		t.Fatalf("Cancel did not preserve edits: open=%v name=%q accent=%q", a.themeEd.open, a.themeEd.draft.Name, a.themeEd.draft.Dark.Accent)
+	if !a.themeEd.Open || a.themeEd.Draft.Name != "Midnight Edited" || a.themeEd.Draft.Dark.Accent != "#f472b6" {
+		t.Fatalf("Cancel did not preserve edits: open=%v name=%q accent=%q", a.themeEd.Open, a.themeEd.Draft.Name, a.themeEd.Draft.Dark.Accent)
 	}
 
 	// Confirming Discard closes Theme Studio and switches to Warm Vinyl.
@@ -1634,7 +1595,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.themeEd.open {
+	if a.themeEd.Open {
 		t.Fatal("Theme Studio stayed open after Discard")
 	}
 	if got := a.activeThemeSelection().ThemeID; got != "warm-vinyl" {
@@ -1648,25 +1609,25 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm != nil || a.themeEd.open {
-		t.Fatalf("clean Cancel should close immediately without dialog: confirm=%+v open=%v", a.set.edit.confirm, a.themeEd.open)
+	if a.set.Edit.Confirm != nil || a.themeEd.Open {
+		t.Fatalf("clean Cancel should close immediately without dialog: confirm=%+v open=%v", a.set.Edit.Confirm, a.themeEd.Open)
 	}
 	a.openThemeEditor(&custom, false, a.uiCtx())
-	a.themeEd.draft.Name = "Unsaved Rename"
+	a.themeEd.Draft.Name = "Unsaved Rename"
 	bumpSignal(a.sig.revThemeDraft)
 	tt.Frame()
 	if err := tt.Click(locales.ActionCancel()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm == nil || !a.set.edit.confirm.open || !a.themeEd.open {
-		t.Fatalf("dirty Cancel should open discard dialog while keeping editor open: confirm=%+v open=%v", a.set.edit.confirm, a.themeEd.open)
+	if a.set.Edit.Confirm == nil || !a.set.Edit.Confirm.Open || !a.themeEd.Open {
+		t.Fatalf("dirty Cancel should open discard dialog while keeping editor open: confirm=%+v open=%v", a.set.Edit.Confirm, a.themeEd.Open)
 	}
 	if err := tt.Click(locales.ActionDiscard()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.themeEd.open {
+	if a.themeEd.Open {
 		t.Fatal("Theme Studio stayed open after confirming Discard on Cancel")
 	}
 
@@ -1681,7 +1642,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 
 	// 3. Delete custom theme: prompts with danger dialog naming the theme; Cancel keeps editor open; Delete removes it.
 	a.openThemeEditor(&custom, false, a.uiCtx())
-	a.themeEd.draft.Dark.Accent = "#38bdf8"
+	a.themeEd.Draft.Dark.Accent = "#38bdf8"
 	bumpSignal(a.sig.revThemeDraft)
 	tt.Frame()
 
@@ -1690,14 +1651,14 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	pc := a.set.edit.confirm
-	if pc == nil || !pc.open || !pc.danger {
+	pc := a.set.Edit.Confirm
+	if pc == nil || !pc.Open || !pc.Danger {
 		t.Fatalf("expected open danger confirm dialog for theme delete, got %+v", pc)
 	}
-	if pc.title != locales.SettingsThemeDeleteTitle("Midnight Studio") {
-		t.Fatalf("delete confirm title = %q, want %q", pc.title, locales.SettingsThemeDeleteTitle("Midnight Studio"))
+	if pc.Title != locales.SettingsThemeDeleteTitle("Midnight Studio") {
+		t.Fatalf("delete confirm title = %q, want %q", pc.Title, locales.SettingsThemeDeleteTitle("Midnight Studio"))
 	}
-	if !a.themeEd.open {
+	if !a.themeEd.Open {
 		t.Fatal("Theme Studio closed before confirming delete")
 	}
 	if !hasCustomTheme("midnight-studio") {
@@ -1709,8 +1670,8 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.themeEd.open || a.themeEd.draft.Dark.Accent != "#38bdf8" {
-		t.Fatalf("Cancel on delete did not preserve editor state: open=%v accent=%q", a.themeEd.open, a.themeEd.draft.Dark.Accent)
+	if !a.themeEd.Open || a.themeEd.Draft.Dark.Accent != "#38bdf8" {
+		t.Fatalf("Cancel on delete did not preserve editor state: open=%v accent=%q", a.themeEd.Open, a.themeEd.Draft.Dark.Accent)
 	}
 
 	// Confirming Delete closes Theme Studio and deletes the custom theme.
@@ -1718,7 +1679,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm == nil {
+	if a.set.Edit.Confirm == nil {
 		t.Fatal("expected confirm dialog to reopen on Delete")
 	}
 	// Click the confirmation dialog's Delete button (the dialog sits above the page).
@@ -1727,7 +1688,7 @@ func TestThemeStudioDeleteAndDirtyDraftConfirmation(t *testing.T) {
 	}
 	tt.Frame()
 	run(func() bool { return !hasCustomTheme("midnight-studio") })
-	if a.themeEd.open {
+	if a.themeEd.Open {
 		t.Fatal("Theme Studio stayed open after confirming delete")
 	}
 }

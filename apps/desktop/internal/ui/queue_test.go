@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -72,7 +73,7 @@ func TestTheRowMenuOpensOnAClickAndDeletesOnlyAFinishedJob(t *testing.T) {
 		t.Fatalf("Done lists %+v", rows)
 	}
 	done := rows[0].Record
-	name := recordName(*done)
+	name := uikit.RecordName(*done)
 	if err := tt.Click("More actions"); err != nil {
 		t.Fatal(err)
 	}

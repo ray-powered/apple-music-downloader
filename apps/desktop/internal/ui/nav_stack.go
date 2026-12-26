@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -172,7 +173,7 @@ func (a *App) currentNavEntry() navEntry {
 				}
 				hit.URL = catalogEntityURL(kind, storefront, hit.ID)
 			}
-			title = albumOf(p).title
+			title = uikit.AlbumOf(p).Title
 			if title == "" {
 				if j := a.Store.Detail(); j != nil {
 					title = j.Name()

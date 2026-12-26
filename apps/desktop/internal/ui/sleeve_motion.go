@@ -5,6 +5,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"amdl/apps/desktop/internal/ui/uikit"
 )
 
 // recordSlip draws a little vinyl behind the sleeve without moving the
@@ -15,7 +17,7 @@ func (a *App) recordSlip(card ui.Element, palette Palette) func() style.Transfor
 	}
 	c := ui.Current()
 	hover := ui.NewSignal(false)
-	enter := ui.Animation{Duration: 340 * time.Millisecond, Ease: selectionEase}
+	enter := ui.Animation{Duration: 340 * time.Millisecond, Ease: uikit.SelectionEase}
 	phase := ui.NewAnimated(0, enter)
 
 	// A row can move under a stationary pointer at the end of a page
@@ -38,7 +40,7 @@ func (a *App) recordSlip(card ui.Element, palette Palette) func() style.Transfor
 		if !on {
 			anim.Duration = 210 * time.Millisecond
 		}
-		phase.Animate(pick[float32](on, 1, 0), a.tune.slowed(anim))
+		phase.Animate(uikit.Pick[float32](on, 1, 0), a.tune.slowed(anim))
 	})
 	ui.Effect(func() {
 		_ = phase.Get()
@@ -56,7 +58,7 @@ func (a *App) recordSlip(card ui.Element, palette Palette) func() style.Transfor
 		}
 		const d = songHeight - 2*padTile - 4
 		disc := ui.Rect{X: r.X + padTile + 3 + 10*t, Y: r.Y + (r.H-d)/2, W: d, H: d}
-		p.FillConicGradient(disc, ui.ConicGradient{Angle: 105 + 122*t, Stops: vinylStops}, radiusFull)
+		p.FillConicGradient(disc, ui.ConicGradient{Angle: 105 + 122*t, Stops: uikit.VinylStops}, radiusFull)
 		for i := float32(0); i < 10; i += 2 {
 			ring := ui.Rect{X: disc.X + i, Y: disc.Y + i, W: d - 2*i, H: d - 2*i}
 			p.Border(ring, style.RGBA(240, 242, 255, .24), .52, radiusFull)
@@ -66,14 +68,4 @@ func (a *App) recordSlip(card ui.Element, palette Palette) func() style.Transfor
 		t := phase.Get()
 		return style.Transform{X: -5 * t, Scale: 1 - .13*t, Rotate: -9 * t}
 	}
-}
-
-var vinylStops = []ui.GradientStop{
-	{At: 0, Color: style.Hex("#090a0e")},
-	{At: .18, Color: style.Hex("#5b5f69")},
-	{At: .28, Color: style.Hex("#090a0e")},
-	{At: .5, Color: style.Hex("#090a0e")},
-	{At: .68, Color: style.Hex("#5b5f69")},
-	{At: .78, Color: style.Hex("#090a0e")},
-	{At: 1, Color: style.Hex("#090a0e")},
 }

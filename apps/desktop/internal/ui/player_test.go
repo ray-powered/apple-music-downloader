@@ -20,6 +20,8 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -92,7 +94,7 @@ func TestPlaybackFollowsBackendAvailability(t *testing.T) {
 	if command.Action != "seek" || command.Value < 49 || command.Value > 51 {
 		t.Fatalf("seek halfway: %v", command)
 	}
-	if err := tt.Click(locales.PlayerQueue()); err != nil || p.expanded.Peek() {
+	if err := tt.Click(locales.PlayerQueue()); err != nil || p.Expanded.Peek() {
 		t.Fatalf("open queue: %v", err)
 	}
 	tt.Frame()
@@ -101,7 +103,7 @@ func TestPlaybackFollowsBackendAvailability(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if r, ok := tt.Find("Second track"); !ok || r.X < sidebarWidth || p.expanded.Peek() || a.Screen != ScreenAlbum {
+	if r, ok := tt.Find("Second track"); !ok || r.X < sidebarWidth || p.Expanded.Peek() || a.Screen != ScreenAlbum {
 		t.Fatal("Escape should dismiss the queue, not leave the album")
 	}
 	p.Clear()
@@ -148,7 +150,7 @@ func TestMiniPlayerQueuePopover(t *testing.T) {
 	}
 	click(queue)
 	next := find(q[38].Title)
-	if p.expanded.Peek() || p.pane.Peek() != lyricsPane || next.X+next.W > sidebarWidth || next.Y >= seek.Y || find(locales.PlayerSeek()) != seek {
+	if p.Expanded.Peek() || p.Pane.Peek() != lyricsPane || next.X+next.W > sidebarWidth || next.Y >= seek.Y || find(locales.PlayerSeek()) != seek {
 		t.Fatalf("queue jumped out of the sidebar or moved its anchor: %v, %v", next, queue)
 	}
 	// At the end of the queue only the top edge has more tracks beyond it.
@@ -320,7 +322,7 @@ func TestPlaybackPreservesBrowserGeometry(t *testing.T) {
 	if err := tt.Click(locales.PlayerPlay()); err != nil || action != "resume" {
 		t.Fatalf("no control with sidebar hidden: %v, %s", err, action)
 	}
-	if err := tt.Click(locales.PlayerNow()); err != nil || !p.expanded.Peek() {
+	if err := tt.Click(locales.PlayerNow()); err != nil || !p.Expanded.Peek() {
 		t.Fatalf("cannot expand with sidebar hidden: %v", err)
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -434,7 +436,7 @@ func TestNowPlayingEdgesFollowPointerActivity(t *testing.T) {
 		if err := tt.Click(locales.PlayerQueue()); (err == nil) != visible {
 			t.Fatalf("expected queue hit testing to be %v, click returned %v", visible, err)
 		}
-		if got := p.pane.Peek(); got != want {
+		if got := p.Pane.Peek(); got != want {
 			t.Fatalf("press at the queue button selected pane %d, want %d", got, want)
 		}
 	}
@@ -472,11 +474,11 @@ func TestNowPlayingEdgesFollowPointerActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyEnter)
-	if p.pane.Peek() != queuePane {
+	if p.Pane.Peek() != queuePane {
 		t.Fatal("keyboard cannot restore the queue")
 	}
 	tt.Key(0, ui.KeyEscape)
-	if p.expanded.Peek() {
+	if p.Expanded.Peek() {
 		t.Fatal("Escape no longer collapses the player")
 	}
 }
@@ -514,11 +516,11 @@ func TestNowPlayingBlocksInputToTheCoveredWindow(t *testing.T) {
 		}
 	}
 	tt.Key(0, ui.KeySpace)
-	if len(sends) != 1 || sends[0] != "pause" || !p.expanded.Peek() {
+	if len(sends) != 1 || sends[0] != "pause" || !p.Expanded.Peek() {
 		t.Fatalf("Space while expanded: %v", sends)
 	}
 	tt.Key(0, ui.KeyEscape)
-	if p.expanded.Peek() || a.Screen != ScreenHome {
+	if p.Expanded.Peek() || a.Screen != ScreenHome {
 		t.Fatal("Escape did not return to the original view")
 	}
 	a.FocusField()
@@ -559,7 +561,7 @@ func TestNowPlayingTopBarDragsWindow(t *testing.T) {
 		{"lyrics", lyricsPane},
 		{"queue", queuePane},
 	} {
-		p.pane.Set(tc.pane)
+		p.Pane.Set(tc.pane)
 		tt.Frame()
 		if !tt.DragRegionAt(topMid) {
 			t.Fatalf("%s view: top bar at %v is not a window drag region", tc.name, topMid)
@@ -594,34 +596,6 @@ func TestNowPlayingTopBarDragsWindow(t *testing.T) {
 	tt.Advance(4 * time.Second)
 	if !tt.DragRegionAt(topMid) {
 		t.Fatal("top bar lost window drag region after edge controls faded out")
-	}
-}
-
-func TestPauseDuringPlaybackStartup(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	p := NewPlayback()
-	var sends []string
-	p.Send = func(cmd string, _ float64) { sends = append(sends, cmd) }
-	p.Begin([]listening.Track{{ID: "101"}, {ID: "102"}}, listening.Start{})
-	p.toggle()
-	// Multiple decoder ticks arrive before the paused song is ready.
-	for range 2 {
-		p.Update(listening.Status{ID: "101", Loading: true})
-	}
-	if sends[0] != "pause" || p.playing.Peek() {
-		t.Fatalf("startup pause was lost: %v", sends)
-	}
-	p.toggle()
-	p.Update(listening.Status{ID: "101", Loading: true})
-	if sends[1] != "resume" || !p.playing.Peek() {
-		t.Fatalf("could not resume during startup: %v", sends)
-	}
-	p.toggle()
-	p.Update(listening.Status{ID: "102", Index: 1, Loading: true})
-	p.toggle()
-	if sends[3] != "pause" {
-		t.Fatalf("old pause followed a new selection: %v", sends)
 	}
 }
 
@@ -871,7 +845,7 @@ func checkNextAtQueueEnd(t *testing.T, large bool) {
 	tt := stillTester(func() {
 		applyTheme(&DarkTokens)
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(0, 0, 0))).Children(func() {
-			p.transport(large, 0)
+			p.Transport(large, 0)
 		})
 	}, 400, 80)
 	defer tt.Close()
@@ -930,7 +904,7 @@ func TestTransportAnimatesGlyphsInsideFixedTargets(t *testing.T) {
 	p.Send = func(cmd string, _ float64) { commands = append(commands, cmd) }
 	tt := ui.NewTester(func() {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#242424"))).Children(func() {
-			p.transport(true, 0)
+			p.Transport(true, 0)
 		})
 	}, 400, 80)
 	defer tt.Close()
@@ -1170,7 +1144,7 @@ func TestPlaybackTransportSelectsBeforeTickAndResumesInPlace(t *testing.T) {
 			p := NewPlayback()
 			a.Player = p
 			p.Begin([]listening.Track{{ID: "1", Cover: "first"}, {ID: "2", Cover: "second"}}, listening.Start{})
-			p.expanded.Set(layout == "expanded")
+			p.Expanded.Set(layout == "expanded")
 			var sent string
 			p.Send = func(action string, value float64) {
 				sent = action
@@ -1263,7 +1237,7 @@ func TestPlaybackVolumeDragAppliesBeforeRelease(t *testing.T) {
 			sent = append(sent, v)
 		}
 	}
-	tt := stillTester(func() { ui.Row().Style().Children(func() { p.playerSlider(volumeSlider) }) }, 360, 80)
+	tt := stillTester(func() { ui.Row().Style().Children(func() { p.PlayerSlider(volumeSlider) }) }, 360, 80)
 	defer tt.Close()
 	tt.Frame()
 	r, ok := tt.Find(locales.PlayerVolume())
@@ -1409,18 +1383,18 @@ func TestPlaybackCoverLeavesMiniWithoutFlashingAtDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := captureForPixelCheck(t, tt, area)
-	if !p.expanded.Peek() {
+	if !p.Expanded.Peek() {
 		t.Fatal("missing presentation")
 	}
 	tt.Advance(150 * time.Millisecond)
 	if err := tt.Click(locales.PlayerCollapse()); err != nil {
 		t.Fatal(err)
 	}
-	if p.expanded.Peek() || !p.present.Peek() {
+	if p.Expanded.Peek() || !p.Present.Peek() {
 		t.Fatal("dialog left before the return trip")
 	}
 	tt.Advance(time.Second)
-	if p.present.Peek() {
+	if p.Present.Peek() {
 		t.Fatal("mini player never returned")
 	}
 	t.Run("cover-pixels", func(t *testing.T) {
@@ -1449,7 +1423,7 @@ func TestPlaybackPaneFadesWithTheReturningCover(t *testing.T) {
 		p.Begin([]listening.Track{{ID: "1", Title: "Song"}}, listening.Start{})
 		p.Update(listening.Status{ID: "1", Duration: time.Minute})
 		p.Lines.Set([]listening.Line{{Text: "Opening verse"}, {Text: "Next verse", At: 3 * time.Second}})
-		p.pane.Set(pane)
+		p.Pane.Set(pane)
 		tt := ui.NewTester(a.View, 1120, 720)
 		defer tt.Close()
 		tt.SetScale(1)
@@ -1459,7 +1433,7 @@ func TestPlaybackPaneFadesWithTheReturningCover(t *testing.T) {
 		}
 		tt.Advance(time.Second)
 		open := testImage(t, tt)
-		p.expanded.Set(false)
+		p.Expanded.Set(false)
 		tt.Advance(160 * time.Millisecond)
 		return open, testImage(t, tt)
 	}
@@ -1559,37 +1533,6 @@ func TestPlaybackPaneToggleCentersCoverAndTransport(t *testing.T) {
 	find(locales.PlayerNoLyrics())
 }
 
-func TestPlaybackPanelCapsuleSharesButtonCenters(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	var group, first, last ui.Element
-	tt := ui.NewTester(func() {
-		ui.Row().Children(func() {
-			group = glassRow()
-			group.Children(func() {
-				first = deckTool("lyrics", locales.PlayerLyrics(), icWords, func() bool { return true }, func() {})
-				last = deckTool("queue", locales.PlayerQueue(), icQueue, func() bool { return false }, func() {})
-			})
-		})
-	}, 240, 100)
-	defer tt.Close()
-	for _, scale := range []float32{1, 1.5, 2} {
-		tt.SetScale(scale)
-		tt.Frame()
-		box := group.Bounds()
-		for i, btn := range []ui.Element{first, last} {
-			c := btn.Bounds().Center()
-			want := box.X + box.H/2
-			if i > 0 {
-				want = box.X + box.W - box.H/2
-			}
-			if c.X != want || c.Y != box.Center().Y {
-				t.Errorf("scale %.1f group %v button %v is not concentric", scale, box, btn.Bounds())
-			}
-		}
-	}
-}
-
 // Occluding the browser must stop its paint work without discarding the
 // mini player's layout, including when the overlay is torn down mid-flight.
 func TestPlaybackSkipsCoveredPageAndRestoresOnStop(t *testing.T) {
@@ -1609,7 +1552,7 @@ func TestPlaybackSkipsCoveredPageAndRestoresOnStop(t *testing.T) {
 		a.attachCtx(ui.Current())
 		page = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
 		page.Draw(func(*ui.Painter, ui.Rect) { painted++ })
-		page.Children(func() { p.origin = ui.Box().Style(s.Width(38), s.Height(38)) })
+		page.Children(func() { p.Origin = ui.Box().Style(s.Width(38), s.Height(38)) })
 		a.playerOverlay(page)
 	}, 960, 700)
 	defer tt.Close()
@@ -1618,25 +1561,25 @@ func TestPlaybackSkipsCoveredPageAndRestoresOnStop(t *testing.T) {
 		painted = 0
 		page.Repaint()
 		tt.Frame()
-		if (painted > 0) != visible || p.origin.LayoutBounds().W != 38 {
-			t.Fatalf("page visible=%t, paint count %d, origin %v", visible, painted, p.origin.LayoutBounds())
+		if (painted > 0) != visible || p.Origin.LayoutBounds().W != 38 {
+			t.Fatalf("page visible=%t, paint count %d, origin %v", visible, painted, p.Origin.LayoutBounds())
 		}
 	}
 	tt.Frame()
 	check(true)
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	// The backdrop covers the page before the controls finish moving.
 	tt.Advance(215 * time.Millisecond)
 	check(false)
 	tt.Advance(time.Second)
 	check(false)
-	p.expanded.Set(false)
+	p.Expanded.Set(false)
 	// The first part of the return still covers the entire page.
 	tt.Advance(20 * time.Millisecond)
 	check(false)
 	tt.Advance(180 * time.Millisecond)
 	check(true)
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.Advance(time.Second)
 	check(false)
 	p.Clear()
@@ -1682,7 +1625,7 @@ func TestPlaybackSelectedToolRetainsContrastUnderPointer(t *testing.T) {
 	var b ui.Element
 	tt := ui.NewTester(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#33264c"))).Children(func() {
-			b = deckTool("lyrics", locales.PlayerLyrics(), icWords, selected.Get, func() { selected.Set(true) })
+			b = playerui.DeckTool("lyrics", locales.PlayerLyrics(), playerui.IcWords, selected.Get, func() { selected.Set(true) })
 		})
 	}, 120, 60)
 	defer tt.Close()
@@ -1908,7 +1851,7 @@ func TestTitleBarSidebarToggleKeepsBackClearAndPlayerLevel(t *testing.T) {
 	if !ok {
 		t.Fatal("missing title player")
 	}
-	minClearX := toggleRight(bar) + 10
+	minClearX := uikit.ToggleRight(bar) + 10
 	if closedBack.X < minClearX-0.5 {
 		t.Fatalf("closed Back button too close to sidebar toggle: X=%.1f < %.1f", closedBack.X, minClearX)
 	}
@@ -2080,7 +2023,7 @@ func TestPlaybackQueueOriginsMatchRingo(t *testing.T) {
 			want: listening.Origin{},
 		},
 	} {
-		if got := jobOrigin(&tc.job); got != tc.want {
+		if got := playerui.JobOrigin(&tc.job); got != tc.want {
 			t.Errorf("%s: jobOrigin = %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
@@ -2386,7 +2329,7 @@ func TestPlayerSlowConnectionNoticeAndGeometryStability(t *testing.T) {
 	}
 
 	// Expand Now Playing deck and record geometry before mid-playback rebuffer.
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt.Advance(600 * time.Millisecond)
 	tt.Frame()
 	baseU, baseW, baseSt, baseSW := len(tt.Untracked()), len(tt.OwnedWrites()), len(tt.StaticEffects()), len(tt.StoreWrites())
@@ -2484,9 +2427,9 @@ func TestCapsuleSliderShaderGeometryAndSmoothHoverGrowth(t *testing.T) {
 				unfilled := s.RGBA(255, 255, 255, 0.25)
 				filled := s.RGBA(255, 255, 255, 0.90)
 				if useShader {
-					paintCapsuleSliderShader(p, &vals, box, h, frac, unfilled, filled)
+					playerui.PaintCapsuleSliderShader(p, &vals, box, h, frac, unfilled, filled)
 				} else {
-					paintCapsuleSlider(p, &vals, box, h, frac, unfilled, filled)
+					playerui.PaintCapsuleSlider(p, &vals, box, h, frac, unfilled, filled)
 				}
 			})
 		}, 200, 24)

@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/region"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -166,7 +167,7 @@ func TestRuleConditionLabelFollowsEditorLocale(t *testing.T) {
 	for _, loc := range locales.Supported {
 		t.Run(loc, func(t *testing.T) {
 			setTestLocale(t, loc)
-			got := ruleConditionLabel("album_id")
+			got := ruleshooks.RuleConditionLabel("album_id")
 			if (loc == "en" && got != "Album ID") || (loc != "en" && (got == "" || got == "Album ID")) {
 				t.Errorf("[%s] ruleConditionLabel(album_id) = %q", loc, got)
 			}

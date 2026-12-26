@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/updater"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -41,8 +43,8 @@ func TestSettingsCategoryRoundTrip(t *testing.T) {
 	click(locales.SettingsNavAccount())
 	resize(1280)
 	f := &a.set
-	if b := f.secEls["account"].Bounds(); f.page != "account" || f.pin != "account" || !f.pinSet || abs32(b.Y-f.areaTop-settingsPinRoom) > 0.5 {
-		t.Errorf("account not pinned: page %q pin %q, heading %v area %g", f.page, f.pin, b, f.areaTop)
+	if b := f.SecEls["account"].Bounds(); f.Page != "account" || f.Pin != "account" || !f.PinSet || abs32(b.Y-f.AreaTop-settingsPinRoom) > 0.5 {
+		t.Errorf("account not pinned: page %q pin %q, heading %v area %g", f.Page, f.Pin, b, f.AreaTop)
 	}
 	click(locales.SettingsNavAppearance())
 	resize(390)
@@ -96,7 +98,7 @@ func TestStatusAccountsStayInsideCard(t *testing.T) {
 		if len(rows) > 1 && w >= 640 || len(rows) > 2 {
 			t.Errorf("%g: account rows %v", w, rows)
 		}
-		if note, ok := tt.Find(accountState(sv.Wrapper, "").note); !ok || note.Y+note.H > card.Y+card.H {
+		if note, ok := tt.Find(uikit.AccountState(sv.Wrapper, "").Note); !ok || note.Y+note.H > card.Y+card.H {
 			t.Errorf("%g: footer %v outside %v", w, note, card)
 		}
 	}
@@ -135,7 +137,7 @@ func TestMediaCDNPresetColumnsFollowSettingsWidth(t *testing.T) {
 	a.ensureSignals()
 	snap := &a.Store.Config.MediaCDNOptimize.Snapshot
 	snap.State = "completed"
-	a.set.cdnOptNodesOpen, a.set.cdnOptAlternativesOpen = true, true
+	a.set.CdnOptNodesOpen, a.set.CdnOptAlternativesOpen = true, true
 	snap.Nodes = []client.MediaCDNNodeResult{{IP: "192.0.2.1", SpeedMBps: 55.8}}
 	snap.Alternatives = []client.MediaCDNPreset{{ID: "single", Value: "192.0.2.2", PoolMBps: 45.9}}
 	for i, id := range []string{"dns", "balanced", "stable"} {
@@ -700,7 +702,7 @@ func TestSettingsNarrowAndTabletRowLayout(t *testing.T) {
 					ad.setMobileSettingsSection("music_video")
 					mobileSettleFrames(td, 5)
 					drmCred := ad.Store.DRM.Credentials[0]
-					drmAllow := []string{"EXPRESSLUCK M53", drmKindTag(drmCred) + " · " + drmSubtitle(drmCred, false)}
+					drmAllow := []string{"EXPRESSLUCK M53", settingsui.DrmKindTag(drmCred) + " · " + settingsui.DrmSubtitle(drmCred, false)}
 					assertRenderedSettingsTextReadable(t, td, ad.uiCtx(), tag+"/nolicense-360", w, 1200-ad.pageBottomInset(), refH, false, nil, drmAllow)
 					td.Resize(640, 1200)
 					ad.GoSettings("music_video")
@@ -713,9 +715,9 @@ func TestSettingsNarrowAndTabletRowLayout(t *testing.T) {
 					ad.GoSettings("music_video")
 					mobileSettleFrames(td, 5)
 					assertRenderedSettingsTextReadable(t, td, ad.uiCtx(), tag+"/nolicense-738", 738, 1200, refH, false, nil, []string{"EXPRESSLUCK M53"})
-					if kr, ok := td.Find(drmKindTag(drmCred)); !ok {
-						t.Errorf("[%s/nolicense-738] missing DRM kind tag %q on desktop row", tag, drmKindTag(drmCred))
-					} else if nat := ad.uiCtx().ShapeText(drmKindTag(drmCred), style.Of(style.Font(MonoFont), style.FontSize(11.5), style.FontFeatures("tnum")), 0).Width; nat > kr.W+0.5 {
+					if kr, ok := td.Find(settingsui.DrmKindTag(drmCred)); !ok {
+						t.Errorf("[%s/nolicense-738] missing DRM kind tag %q on desktop row", tag, settingsui.DrmKindTag(drmCred))
+					} else if nat := ad.uiCtx().ShapeText(settingsui.DrmKindTag(drmCred), style.Of(style.Font(MonoFont), style.FontSize(11.5), style.FontFeatures("tnum")), 0).Width; nat > kr.W+0.5 {
 						t.Errorf("[%s/nolicense-738] DRM kind tag truncated: box=%v nat=%.1f", tag, kr, nat)
 					}
 					td.SetLocale("")

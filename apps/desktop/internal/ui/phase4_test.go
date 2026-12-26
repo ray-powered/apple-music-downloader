@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -23,17 +24,15 @@ import (
 // sig.rev, sig.revLocal, and SyncLocal across non-test UI source files.
 func TestNoGlobalRevOrRevLocalSignals(t *testing.T) {
 	t.Parallel()
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatalf("read ui dir: %v", err)
-	}
 	fset := token.NewFileSet()
-	for _, ent := range entries {
-		name := ent.Name()
-		if ent.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
+	err := filepath.WalkDir(".", func(name string, ent os.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-		file, err := parser.ParseFile(fset, filepath.Join(".", name), nil, 0)
+		if ent.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, name, nil, 0)
 		if err != nil {
 			t.Fatalf("parse %s: %v", name, err)
 		}
@@ -67,6 +66,10 @@ func TestNoGlobalRevOrRevLocalSignals(t *testing.T) {
 			}
 			return true
 		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -93,7 +96,7 @@ func TestConfigSignalHandlesSliceValuesWithoutPanic(t *testing.T) {
 		ui.Column().Children(func() {
 			ui.Text(func() string {
 				qualityRuns++
-				lastQuality = strings.Join(strs(a.configVal("download.quality_priority")), ",")
+				lastQuality = strings.Join(uikit.Strs(a.configVal("download.quality_priority")), ",")
 				return lastQuality
 			})
 			ui.Text(func() string {

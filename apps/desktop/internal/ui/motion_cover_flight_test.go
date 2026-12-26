@@ -15,6 +15,7 @@ import (
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/motion"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -168,15 +169,15 @@ func sampleFlyingCoverCenter(tb testing.TB, a *App, tt *ui.Tester, fallback ui.R
 
 func flyingCoverCenter(a *App, fallback ui.Rect) image.Point {
 	var r ui.Rect
-	if a.fly.moving && a.fly.src[partCover].ok && a.fly.cover.W > 0 {
-		t := unit(a.fly.lead())
-		src := a.fly.src[partCover].box
+	if a.fly.moving && a.fly.src[partCover].Ok && a.fly.cover.W > 0 {
+		t := textmorph.Unit(a.fly.lead())
+		src := a.fly.src[partCover].Box
 		dst := a.fly.cover
 		r = ui.Rect{
-			X: lerp(src.X, dst.X, t),
-			Y: lerp(src.Y, dst.Y, t),
-			W: lerp(src.W, dst.W, t),
-			H: lerp(src.H, dst.H, t),
+			X: textmorph.Lerp(src.X, dst.X, t),
+			Y: textmorph.Lerp(src.Y, dst.Y, t),
+			W: textmorph.Lerp(src.W, dst.W, t),
+			H: textmorph.Lerp(src.H, dst.H, t),
 		}
 	} else {
 		r = fallback

@@ -80,7 +80,7 @@ func TestAPresetAddsAWebhook(t *testing.T) {
 	if err := tt.Click("Add"); err != nil {
 		t.Fatal(err)
 	}
-	run(func() bool { return a.hookAsk.err != "" })
+	run(func() bool { return a.HookAsk.Err != "" })
 	tt.Frame()
 	if !tt.HasText("Topic is needed") {
 		t.Fatalf("an empty topic was sent: %q", tt.Texts())
@@ -97,8 +97,8 @@ func TestAPresetAddsAWebhook(t *testing.T) {
 	run(func() bool { _, ok := hookNamed(a, "ntfy"); return ok })
 	tt.Frame()
 	e, _ := hookNamed(a, "ntfy")
-	if e.Origin != "https://ntfy.sh" || e.Preset != "ntfy" || !slices.Equal(e.Events, []string{"job_finished", "job_failed"}) || a.hookAsk != nil {
-		t.Errorf("added %+v, sheet %v", e, a.hookAsk)
+	if e.Origin != "https://ntfy.sh" || e.Preset != "ntfy" || !slices.Equal(e.Events, []string{"job_finished", "job_failed"}) || a.HookAsk != nil {
+		t.Errorf("added %+v, sheet %v", e, a.HookAsk)
 	}
 	if !tt.HasText("ntfy.sh") {
 		t.Errorf("the new hook's row does not show its host: %q", tt.Texts())
@@ -121,7 +121,7 @@ func TestEditingAHookSendsOnlyWhatChanged(t *testing.T) {
 			t.Fatalf("%s: %v in %q", step, err, tt.Texts())
 		}
 	}
-	noFlash(t, tt, "Save", func() { run(func() bool { return !a.hookAsk.open }) })
+	noFlash(t, tt, "Save", func() { run(func() bool { return !a.HookAsk.Open }) })
 	got, ok := hookNamed(a, "jellyfin")
 	if !ok || !reflect.DeepEqual(got, want) {
 		t.Errorf("edited jellyfin hook = %+v, want %+v", got, want)
@@ -302,7 +302,7 @@ func TestHookErrorTooltipsOnRowAndSheetFooter(t *testing.T) {
 	// 2. Hook Sheet footer save error attaches a tooltip with the full d.err text.
 	const longSaveErr = "webhook validation failed: endpoint URL contains an invalid host and missing required authorization token header"
 	a.OpenHookSheet("ntfy")
-	a.hookAsk.err = longSaveErr
+	a.HookAsk.Err = longSaveErr
 	a.Sync()
 	tt.Frame()
 
@@ -329,8 +329,8 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 			t.Fatal("missing jellyfin hook")
 		}
 		a.openHookSheet(&j, "")
-		a.hookAsk.debounce = "15"
-		a.hookAsk.debounceSig.Set("15")
+		a.HookAsk.Debounce = "15"
+		a.HookAsk.DebounceSig.Set("15")
 		a.Sync()
 		tt.Frame()
 
@@ -341,16 +341,16 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		tt.Frame()
 
 		// Direct saveHook call must also refuse offline without entering busy.
-		a.saveHook(a.hookAsk)
+		a.saveHook(a.HookAsk)
 		tt.Frame()
-		if a.hookAsk == nil || a.hookAsk.busy {
-			t.Fatalf("offline saveHook entered busy state: %+v", a.hookAsk)
+		if a.HookAsk == nil || a.HookAsk.Busy {
+			t.Fatalf("offline saveHook entered busy state: %+v", a.HookAsk)
 		}
-		if a.hookAsk.err != locales.StoreNotConnected() {
-			t.Fatalf("offline saveHook err = %q, want %q", a.hookAsk.err, locales.StoreNotConnected())
+		if a.HookAsk.Err != locales.StoreNotConnected() {
+			t.Fatalf("offline saveHook err = %q, want %q", a.HookAsk.Err, locales.StoreNotConnected())
 		}
-		if a.hookAsk.debounce != "15" {
-			t.Fatalf("offline saveHook dropped draft debounce = %q, want 15", a.hookAsk.debounce)
+		if a.HookAsk.Debounce != "15" {
+			t.Fatalf("offline saveHook dropped draft debounce = %q, want 15", a.HookAsk.Debounce)
 		}
 		// User must still be able to dismiss with Escape.
 		tt.Key(0, ui.KeyEscape)
@@ -395,8 +395,8 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 			t.Fatal("missing jellyfin hook")
 		}
 		a.openHookSheet(&j, "")
-		a.hookAsk.debounce = "22"
-		a.hookAsk.debounceSig.Set("22")
+		a.HookAsk.Debounce = "22"
+		a.HookAsk.DebounceSig.Set("22")
 		a.Sync()
 		tt.Frame()
 
@@ -405,7 +405,7 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		if err := tt.Click(locales.ActionSave()); err != nil {
 			t.Fatalf("click Save: %v", err)
 		}
-		a.saveHook(a.hookAsk)
+		a.saveHook(a.HookAsk)
 		run(func() bool { return a.Store.Server.Hooks != prevHooks })
 		testkit.Await(t, putStarted)
 		tt.Frame()
@@ -417,14 +417,14 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		a.Store.Connect(nil)
 		a.SyncStore()
 		tt.Frame()
-		if a.hookAsk == nil || a.hookAsk.busy {
-			t.Fatalf("disconnect did not release busy hook sheet: %+v", a.hookAsk)
+		if a.HookAsk == nil || a.HookAsk.Busy {
+			t.Fatalf("disconnect did not release busy hook sheet: %+v", a.HookAsk)
 		}
-		if a.hookAsk.err != locales.StoreNotConnected() {
-			t.Fatalf("disconnect err = %q, want %q", a.hookAsk.err, locales.StoreNotConnected())
+		if a.HookAsk.Err != locales.StoreNotConnected() {
+			t.Fatalf("disconnect err = %q, want %q", a.HookAsk.Err, locales.StoreNotConnected())
 		}
-		if a.hookAsk.debounce != "22" {
-			t.Fatalf("disconnect lost draft debounce = %q, want 22", a.hookAsk.debounce)
+		if a.HookAsk.Debounce != "22" {
+			t.Fatalf("disconnect lost draft debounce = %q, want 22", a.HookAsk.Debounce)
 		}
 		tt.Key(0, ui.KeyEscape)
 		tt.Frame()
@@ -437,15 +437,15 @@ func TestHookSheetOfflineSaveDisconnectAndStaleReply(t *testing.T) {
 		a.Store.Connect(freshClient)
 		a.SyncStore()
 		a.OpenHookSheet("ntfy")
-		newSheet := a.hookAsk
-		newSheet.name = "fresh-hook"
-		newSheet.nameSig.Set("fresh-hook")
+		newSheet := a.HookAsk
+		newSheet.Name = "fresh-hook"
+		newSheet.NameSig.Set("fresh-hook")
 		a.Sync()
 		tt.Frame()
 
 		releaseOnce.Do(func() { close(releasePut) })
 		tt.Frame()
-		if a.hookAsk != newSheet || !a.sig.hookOpen.Peek() || newSheet.name != "fresh-hook" || newSheet.err != "" {
+		if a.HookAsk != newSheet || !a.sig.hookOpen.Peek() || newSheet.Name != "fresh-hook" || newSheet.Err != "" {
 			t.Fatalf("stale reply mutated new hook sheet: open=%v sheet=%+v", a.sig.hookOpen.Peek(), newSheet)
 		}
 	})

@@ -14,6 +14,9 @@ import (
 
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/domain"
 	"amdl/internal/format"
@@ -45,7 +48,7 @@ func (a *App) canPlayStandaloneVideo(j *store.Job) bool {
 	}
 	vidID := j.ResourceID
 	if vidID == "" {
-		if it := videoItem(j); it != nil {
+		if it := playerui.VideoItem(j); it != nil {
 			vidID = it.AdamID
 		}
 	}
@@ -119,7 +122,7 @@ func videoTheaterTopBtn(text string, ic *ui.SVG, off bool, rooms ...string) ui.E
 	b := ui.ButtonBase().Disabled(off).Style(
 		s.Height(30), s.Padding(0, 11, 0, 11), s.Gap(6),
 		s.Radius(radiusControl), s.Align(s.Center), s.Justify(s.Center),
-		stPointerCursor,
+		uikit.StPointerCursor,
 		s.Background(s.RGBA(14, 16, 24, 0.46)),
 		s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.20)),
 		s.Hover(s.Background(s.RGBA(14, 16, 24, 0.70))),
@@ -437,14 +440,14 @@ func (a *App) videoTheaterHero(readJob func() *store.Job, theaterHeight, padX fu
 				if a.pageWidth() < 860 {
 					sz = 22
 				}
-				wrapped := titleBreakWith(c, j.Name(), sz, w)
+				wrapped := textmorph.TitleBreakWith(c, j.Name(), sz, w)
 				return titleSpec{raw: j.Name(), wrapped: wrapped, size: sz}
 			})
 			ui.DynamicOn(titleMemo.Get, func(ts titleSpec) {
 				if ts.raw == "" {
 					return
 				}
-				display(ts.wrapped, ts.size).Style(
+				uikit.Display(ts.wrapped, ts.size).Style(
 					s.TextColor(func() s.Color {
 						_ = a.sig.revThemes.Get()
 						_ = a.sig.revThemeDraft.Get()
@@ -551,7 +554,7 @@ func (a *App) videoDossierBody(readJob func() *store.Job, copiedPath *ui.Signal[
 			playable:    a.canPlayStandaloneVideo(j),
 		}
 		if j.PreviewOnly {
-			if it := videoItem(j); it != nil {
+			if it := playerui.VideoItem(j); it != nil {
 				k.durationMS = it.DurationMS
 			}
 			_, k.starting = a.Store.Search.Starting[store.HitKey(a.videoJobHit(j))]
@@ -569,7 +572,7 @@ func (a *App) videoDossierBody(readJob func() *store.Job, copiedPath *ui.Signal[
 		if j.Status == domain.JobFailed {
 			k.accountIssue, k.accountName = store.ClassifyJobAccountIssue(j)
 		}
-		if it := videoItem(j); it != nil {
+		if it := playerui.VideoItem(j); it != nil {
 			k.reason = cmp.Or(it.Error, k.reason)
 			if it.Finished() && (r == nil || r.TracksMissing == 0) {
 				k.saved = true
@@ -625,8 +628,8 @@ func (a *App) videoPreviewDossier(k videoDossierKey, readJob func() *store.Job) 
 					return
 				}
 				ui.Column().Style(s.Gap(3)).Children(func() {
-					label(name)
-					metaText(val, 16).Style(s.FontWeight(600), s.TextColor(adaptiveInk.Fg), s.SingleLine(true))
+					uikit.Label(name)
+					uikit.MetaText(val, 16).Style(s.FontWeight(600), s.TextColor(adaptiveInk.Fg), s.SingleLine(true))
 				})
 			}
 			fullDate, year := releaseDateForms(k.releaseDate)
@@ -689,7 +692,7 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 					return
 				}
 				ui.Column().Style(s.Gap(3)).Children(func() {
-					label(name)
+					uikit.Label(name)
 					ui.Row().Style(s.Align(s.Baseline), s.MinHeight(figLineH), s.Gap(3)).Children(func() {
 						valCol := func() s.Color {
 							if gold {
@@ -700,9 +703,9 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 							}
 							return adaptiveInk.Fg
 						}
-						metaText(val, 16).Style(s.FixedLineHeight(figLineH), s.FontWeight(600), s.TextColor(valCol), s.SingleLine(true))
+						uikit.MetaText(val, 16).Style(s.FixedLineHeight(figLineH), s.FontWeight(600), s.TextColor(valCol), s.SingleLine(true))
 						if unit != "" {
-							metaText(unit, 12).Style(s.FixedLineHeight(figLineH), s.TextColor(adaptiveInk.Muted), s.SingleLine(true))
+							uikit.MetaText(unit, 12).Style(s.FixedLineHeight(figLineH), s.TextColor(adaptiveInk.Muted), s.SingleLine(true))
 						}
 					})
 				})
@@ -730,7 +733,7 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 
 	// Missing-file warning or unified saved-file row
 	if k.missing {
-		inlineBanner("video-missing-row", bannerWarn,
+		uikit.InlineBanner("video-missing-row", bannerWarn,
 			s.Padding(12, 14), s.Gap(12),
 			s.BorderWidth(1), s.BorderColor(adaptiveInk.Warn.Alpha(0.28)),
 			a.revealMotion(),
@@ -757,7 +760,7 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 			ui.Row().Style(s.Align(s.Center), s.Gap(7), s.MinWidth(0)).Children(func() {
 				if k.saved {
 					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(adaptiveInk.OK), s.NoShrink(true))
-					metaText(locales.TrackStateSaved(), 11.5).Style(s.FontWeight(600), s.TextColor(adaptiveInk.OK), s.NoShrink(true))
+					uikit.MetaText(locales.TrackStateSaved(), 11.5).Style(s.FontWeight(600), s.TextColor(adaptiveInk.OK), s.NoShrink(true))
 				}
 				if k.path != "" {
 					ui.Text(base).Tooltip(k.path).Style(
@@ -770,7 +773,7 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 				if dir == "." || dir == "" {
 					dir = k.path
 				}
-				mono(dir, 11.5).Tooltip(k.path).Style(
+				uikit.Mono(dir, 11.5).Tooltip(k.path).Style(
 					s.TextColor(adaptiveInk.Faint), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0),
 				)
 			}
@@ -793,7 +796,7 @@ func (a *App) videoCompletedDossier(c *ui.Context, k videoDossierKey, readJob fu
 						if copied {
 							txt, ic = locales.ActionCopied(), icCheck
 						}
-						btn := buttonRooms(buttonPlain, txt, ic, false, locales.ActionCopyPath(), locales.ActionCopied()).Label(txt).OnClick(func() {
+						btn := uikit.ButtonRooms(buttonPlain, txt, ic, false, locales.ActionCopyPath(), locales.ActionCopied()).Label(txt).OnClick(func() {
 							triggerCopyPath(p)
 						})
 						if copied {
@@ -846,7 +849,7 @@ func computeVideoStageSnap(j *store.Job, now time.Time) videoStageSnap {
 	if j.Status == domain.JobQueued {
 		return snap
 	}
-	it := videoItem(j)
+	it := playerui.VideoItem(j)
 	if it == nil {
 		snap.active = 0
 		snap.fills[0] = 0.35
@@ -1072,7 +1075,7 @@ func (a *App) videoFailedDossier(k videoDossierKey, readJob func() *store.Job) {
 		a.videoPlayPill(readJob)
 	})
 
-	inlineBanner("video-failed-strip", bannerBad,
+	uikit.InlineBanner("video-failed-strip", bannerBad,
 		s.Padding(12, 14), s.Gap(14),
 		s.Background(bg), s.BorderWidth(1), s.BorderColor(border),
 		a.revealMotion(),
@@ -1180,7 +1183,7 @@ func (a *App) videoActivityLog(readJob func() *store.Job) {
 	ui.Show(func() bool { return len(items.Get()) > 0 }, func() {
 		ui.Column().Key("video-activity").Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
-				labelFn(func() string {
+				uikit.LabelFn(func() string {
 					return locales.VideoActivityCount(len(items.Get()))
 				})
 				ui.Show(func() bool { return len(items.Get()) > 2 }, func() {
@@ -1257,7 +1260,7 @@ func (a *App) videoActivityLog(readJob func() *store.Job) {
 							col = adaptiveInk.Bad
 						}
 						ui.Row().Key(e.key).Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-							mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(60), s.NoShrink(true))
+							uikit.Mono(format.Seconds(ev.At), 11).Style(s.TextColor(adaptiveInk.Faint), s.Width(60), s.NoShrink(true))
 							ui.Text(ev.Text).Tooltip(ev.Text).Style(
 								s.FontSize(12), s.FontWeight(w), s.LineHeight(1.4), s.TextColor(col),
 								s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MaxLines(2), s.Ellipsis("…"),

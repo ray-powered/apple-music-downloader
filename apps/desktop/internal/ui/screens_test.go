@@ -9,6 +9,7 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -235,18 +236,18 @@ func TestStatusBoardTilesOpenTheirSections(t *testing.T) {
 			t.Fatalf("no visible %q tile heading", tile.label)
 		}
 		tt.ClickAt(heading.Bounds.Center())
-		if a.set.page != tile.section {
-			t.Errorf("the %q tile opened %q, want %q", tile.label, a.set.page, tile.section)
+		if a.set.Page != tile.section {
+			t.Errorf("the %q tile opened %q, want %q", tile.label, a.set.Page, tile.section)
 		}
 	}
 }
 
 func TestSearchHitRowsSayWhatTheirTypeHas(t *testing.T) {
 	t.Parallel()
-	if got := qualityHints([]string{"atmos", "lossless", "hi-res-lossless", "lossy-stereo"}); strings.Join(got, ",") != "Hi-Res Lossless,Dolby Atmos" {
+	if got := uikit.QualityHints([]string{"atmos", "lossless", "hi-res-lossless", "lossy-stereo"}); strings.Join(got, ",") != "Hi-Res Lossless,Dolby Atmos" {
 		t.Errorf("hints %v", got)
 	}
-	if got := qualityHints([]string{"lossy-stereo"}); len(got) != 0 {
+	if got := uikit.QualityHints([]string{"lossy-stereo"}); len(got) != 0 {
 		t.Errorf("lossy hints %v", got)
 	}
 	if got := shortHints([]string{"atmos", "hi-res-lossless"}, 200); got != "Hi-Res · Atmos" {

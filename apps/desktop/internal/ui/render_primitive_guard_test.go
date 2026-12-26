@@ -39,70 +39,93 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 	// Solid/wallpaper and js/wasm policies are documented per entry.
 	allowed := map[siteKey]int{
 		// --- Element.Mask (NEVER use on ScrollView: causes 6-23MB CPU clipTexture!) ---
-		{"ui/player_quality.go", "Element.Mask"}: 1, // tiny gold Hi-Res/Atmos badge text leaf shimmer (single clip -> GPU linear clip, not ScrollView)
+		{"ui/player/player_quality.go", "Element.Mask"}: 1, // tiny gold Hi-Res/Atmos badge text leaf shimmer (single clip -> GPU linear clip, not ScrollView)
 
 		// --- Element.Blur (only the active lyric halo also runs on JS) ---
-		{"ui/artist_flight.go", "Element.Blur"}:  2, // guarded runtime.GOOS != "js"
-		{"ui/flight.go", "Element.Blur"}:         2, // guarded runtime.GOOS != "js"
-		{"ui/flight_grow.go", "Element.Blur"}:    1, // guarded runtime.GOOS != "js"
-		{"ui/flight_parts.go", "Element.Blur"}:   4, // guarded runtime.GOOS != "js"
-		{"ui/flight_text.go", "Element.Blur"}:    3, // guarded runtime.GOOS != "js"
-		{"ui/hero.go", "Element.Blur"}:           1, // guarded runtime.GOOS != "js"
-		{"ui/player.go", "Element.Blur"}:         1, // guarded runtime.GOOS != "js" (cover play icon shadow)
-		{"ui/player_deck.go", "Element.Blur"}:    1, // guarded runtime.GOOS != "js"
-		{"ui/player_lyrics.go", "Element.Blur"}:  3, // native skeleton and inactive lines, active halo on both
-		{"ui/player_motion.go", "Element.Blur"}:  2, // both guarded runtime.GOOS != "js" (pane switch, deckPartBlur)
-		{"ui/player_spatial.go", "Element.Blur"}: 2, // both guarded runtime.GOOS != "js" (canvas, promptOverlay)
-		{"ui/screens.go", "Element.Blur"}:        1, // guarded runtime.GOOS != "js" (underScreen flight blur)
+		{"ui/artist_flight.go", "Element.Blur"}:         2, // guarded runtime.GOOS != "js"
+		{"ui/flight.go", "Element.Blur"}:                2, // guarded runtime.GOOS != "js"
+		{"ui/flight_grow.go", "Element.Blur"}:           1, // guarded runtime.GOOS != "js"
+		{"ui/flight_parts.go", "Element.Blur"}:          4, // guarded runtime.GOOS != "js"
+		{"ui/flight_text.go", "Element.Blur"}:           3, // guarded runtime.GOOS != "js"
+		{"ui/hero.go", "Element.Blur"}:                  1, // guarded runtime.GOOS != "js"
+		{"ui/player/player.go", "Element.Blur"}:         1, // guarded runtime.GOOS != "js" (cover play icon shadow)
+		{"ui/player/player_deck.go", "Element.Blur"}:    1, // guarded runtime.GOOS != "js"
+		{"ui/player/player_lyrics.go", "Element.Blur"}:  3, // native skeleton and inactive lines, active halo on both
+		{"ui/player/player_motion.go", "Element.Blur"}:  2, // both guarded runtime.GOOS != "js" (pane switch, deckPartBlur)
+		{"ui/player/player_spatial.go", "Element.Blur"}: 2, // both guarded runtime.GOOS != "js" (canvas, promptOverlay)
+		{"ui/screens.go", "Element.Blur"}:               1, // guarded runtime.GOOS != "js" (underScreen flight blur)
 
 		// --- style.Blur (all guarded by searchSwitchBlur==0 or runtime.GOOS != "js") ---
-		{"ui/queue.go", "style.Blur"}:         2, // queue-depart ghost: Blur(0) enter + departBlur (0 on js / wallpaper)
-		{"ui/switch_motion.go", "style.Blur"}: 4, // uses searchSwitchBlur (0 on js); stageBlurOutMotion short-circuits on js
+		{"ui/queue.go", "style.Blur"}:               2, // queue-depart ghost: Blur(0) enter + departBlur (0 on js / wallpaper)
+		{"ui/switch_motion.go", "style.Blur"}:       2, // App-bound motion, skipped on js
+		{"ui/uikit/switch_motion.go", "style.Blur"}: 2, // uses searchSwitchBlur (0 on js); stageBlurOutMotion short-circuits on js
 
 		// --- Element.Material (Liquid Glass backdrop capture + blur) ---
-		{"ui/home_links.go", "Element.Material"}:     1, // floating omnibox download dock (1 instance when links queued)
-		{"ui/home_tiles.go", "Element.Material"}:     2, // compact tile qualityHint pill & corner glass markLook
-		{"ui/layout_mode.go", "Element.Material"}:    1, // floating phone Liquid Glass bottom tab capsule (LayoutPhone only, 1 compact 60 DIP bar)
-		{"ui/player_bar.go", "Element.Material"}:     1, // floating phone Liquid Glass mini player capsule (LayoutPhone active playback only, 1 compact 56 DIP pill)
-		{"ui/player_quality.go", "Element.Material"}: 1, // deckPopoverSurface: guarded runtime.GOOS != "js" (frosted surface on js)
-		{"ui/settings.go", "Element.Material"}:       1, // floating pending-restart bar (rare, 1 instance)
+		{"ui/home_links.go", "Element.Material"}:            1, // floating omnibox download dock (1 instance when links queued)
+		{"ui/home_tiles.go", "Element.Material"}:            1, // corner glass markLook
+		{"ui/uikit/tiles.go", "Element.Material"}:           1, // compact tile qualityHint pill
+		{"ui/layout_mode.go", "Element.Material"}:           1, // floating phone Liquid Glass bottom tab capsule (LayoutPhone only, 1 compact 60 DIP bar)
+		{"ui/player/player_bar.go", "Element.Material"}:     1, // floating phone Liquid Glass mini player capsule (LayoutPhone active playback only, 1 compact 56 DIP pill)
+		{"ui/player/player_quality.go", "Element.Material"}: 1, // deckPopoverSurface: guarded runtime.GOOS != "js" (frosted surface on js)
+		{"ui/settings/settings.go", "Element.Material"}:     1, // floating pending-restart bar (rare, 1 instance)
 
 		// --- Element.Effect (non-nil offscreen ColorEffect / shader layer) ---
-		{"ui/flight_clip.go", "Element.Effect"}:   1, // coverClip shader during active cover flight only
-		{"ui/player_lyrics.go", "Element.Effect"}: 1, // lyrics edgeFade over animated albumLight backdrop (not solid ground)
-		{"ui/scroll.go", "Element.Effect"}:        3, // glassSurface (wallpaper only), wallpaperScrimSurface (wallpaper only), scrollEffect (wallpaperGlass or non-solid edgeFade; skipped on js flights)
-		{"widgets/cover.go", "Element.Effect"}:    1, // host-supplied coverClip pass-through
+		{"ui/flight_clip.go", "Element.Effect"}:          1, // coverClip shader during active cover flight only
+		{"ui/player/player_lyrics.go", "Element.Effect"}: 1, // lyrics edgeFade over animated albumLight backdrop (not solid ground)
+		{"ui/scroll.go", "Element.Effect"}:               3, // glassSurface (wallpaper only), wallpaperScrimSurface (wallpaper only), scrollEffect (wallpaperGlass or non-solid edgeFade; skipped on js flights)
+		{"widgets/cover.go", "Element.Effect"}:           1, // host-supplied coverClip pass-through
 
 		// --- Element.Cache (retained GPU offscreen bitmap) ---
-		{"ui/player_motion.go", "Element.Cache"}: 1, // queuePane ClearType consistency at rest
-		{"ui/wallpaper.go", "Element.Cache"}:     2, // settled blurred wallpaper only (fades draw direct float32 shader)
-		{"widgets/backdrop.go", "Element.Cache"}: 2, // static opaque radial glow layer (invalidated only on palette change)
+		{"ui/player/player_motion.go", "Element.Cache"}: 1, // queuePane ClearType consistency at rest
+		{"ui/wallpaper/layer.go", "Element.Cache"}:      2, // settled blurred wallpaper only (fades draw direct float32 shader)
+		{"widgets/backdrop.go", "Element.Cache"}:        2, // static opaque radial glow layer (invalidated only on palette change)
 
 		// --- fadeEdges / scrollArea / scrollPane (non-solid scroll FBO audit) ---
-		{"ui/hooks.go", "fadeEdges"}:        1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
-		{"ui/player_queue.go", "fadeEdges"}: 1, // miniQueue over translucent sidebar card (tiny 180px height)
-		{"ui/setup.go", "fadeEdges"}:        1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
-		{"ui/home.go", "scrollArea"}:        2, // home-body links/too-long (edgeFade skipped on js flights)
-		{"ui/home_search.go", "scrollArea"}: 2, // home-body search & home-artist (edgeFade skipped on js flights)
-		{"ui/settings.go", "scrollArea"}:    2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
-		{"ui/settings.go", "scrollPane"}:    1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
-		{"ui/recognize.go", "scrollPane"}:   1, // recognize uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
+		{"ui/ruleshooks_bridge.go", "fadeEdges"}:   1, // Host forwards the call below to App
+		{"ui/ruleshooks/hooks.go", "fadeEdges"}:    1, // bounded hook modal sheet body (skipped on wallpaper themes; rare edit modal)
+		{"ui/player_bridge.go", "fadeEdges"}:       1, // Host forwards the call below to App
+		{"ui/player/player_queue.go", "fadeEdges"}: 1, // miniQueue over translucent sidebar card (tiny 180px height)
+		{"ui/setupupgrade_bridge.go", "fadeEdges"}: 1, // Host forwards the call below to App
+		{"ui/setupupgrade/setup.go", "fadeEdges"}:  1, // short-viewport (<640 DIP) upgrade wizard body only (skipped on wallpaper themes)
+		{"ui/home.go", "scrollArea"}:               2, // home-body links/too-long (edgeFade skipped on js flights)
+		{"ui/home_search.go", "scrollArea"}:        2, // home-body search & home-artist (edgeFade skipped on js flights)
+		{"ui/settings_bridge.go", "scrollArea"}:    1, // Host forwards the call below to App
+		{"ui/settings/settings.go", "scrollArea"}:  2, // phone Settings index & drill-down detail scroll views (LayoutPhone only; desktop keeps scrollPane)
+		{"ui/settings_bridge.go", "scrollPane"}:    1, // Host forwards the call below to App
+		{"ui/settings/settings.go", "scrollPane"}:  1, // settings uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
+		{"ui/recognize_bridge.go", "scrollPane"}:   1, // Host forwards the call below to App
+		{"ui/recognize/screen.go", "scrollPane"}:   1, // recognize uses solidScrollEdgeFade on solid themes, wallpaperGlass on wallpaper themes
 
 		// --- MustCompileBackdrop (backdrop-sampling fragment shaders) ---
-		{"ui/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
-		{"ui/scroll.go", "MustCompileBackdrop"}:          2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
-		{"ui/wallpaper.go", "MustCompileBackdrop"}:       1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
-		{"widgets/glow.go", "MustCompileBackdrop"}:       2, // glowOverBackdrop & feather (wallpaper ambient glow)
-		{"widgets/prism_glow.go", "MustCompileBackdrop"}: 1, // setup wizard prism backdrop (one-time onboarding)
-		{"widgets/shadow.go", "MustCompileBackdrop"}:     1, // softShadowBackdrop (wallpaper/radial-glow only; solid themes use 0-FBO softShadowSolid)
+		{"ui/player/player_backdrop.go", "MustCompileBackdrop"}: 1, // albumLight (30fps capped on GPU/Wasm, static in Spatial)
+		{"ui/uikit/scroll.go", "MustCompileBackdrop"}:           2, // wallpaperGlass + 0-FBO wallpaperGlassFill (float32 dithered composite on wallpaper themes only)
+		{"ui/wallpaper/layer.go", "MustCompileBackdrop"}:        1, // wallpaperDim (sharp wallpaper veil on wallpaper themes only)
+		{"widgets/glow.go", "MustCompileBackdrop"}:              2, // glowOverBackdrop & feather (wallpaper ambient glow)
+		{"widgets/prism_glow.go", "MustCompileBackdrop"}:        1, // setup wizard prism backdrop (one-time onboarding)
+		{"widgets/shadow.go", "MustCompileBackdrop"}:            1, // softShadowBackdrop (wallpaper/radial-glow only; solid themes use 0-FBO softShadowSolid)
 	}
 
-	dirs := []struct {
+	type sourceDir struct {
 		prefix string
 		path   string
-	}{
-		{"ui", "."},
-		{"widgets", filepath.Join("..", "widgets")},
+	}
+	dirs := []sourceDir{{"widgets", filepath.Join("..", "widgets")}}
+	// Analyze each package separately. Native guard names are package-local.
+	err := filepath.WalkDir(".", func(path string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !e.IsDir() {
+			return nil
+		}
+		if e.Name() == "fonts" || e.Name() == "testdata" {
+			return filepath.SkipDir
+		}
+		dirs = append(dirs, sourceDir{filepath.ToSlash(filepath.Join("ui", path)), path})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	found := map[siteKey]int{}
@@ -166,7 +189,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 					} else {
 						found[siteKey{rel, "Element.Blur"}]++
 						if !nativeBlurBranch(stack, native) {
-							if rel == "ui/player_lyrics.go" && !haloSeen && activeLyricHalo(stack) {
+							if rel == "ui/player/player_lyrics.go" && !haloSeen && activeLyricHalo(stack) {
 								haloSeen = true
 							} else {
 								t.Errorf("%s: Element.Blur has no recognized native-only guard around the call", fset.Position(call.Pos()))
@@ -201,11 +224,11 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 						}
 						found[siteKey{rel, "Element.Effect"}]++
 					}
-				case "fadeEdges":
+				case "fadeEdges", "FadeEdges":
 					found[siteKey{rel, "fadeEdges"}]++
-				case "scrollArea":
+				case "scrollArea", "ScrollArea":
 					found[siteKey{rel, "scrollArea"}]++
-				case "scrollPane":
+				case "scrollPane", "ScrollPane":
 					if rel != "ui/scroll.go" {
 						found[siteKey{rel, "scrollPane"}]++
 					}
@@ -292,7 +315,7 @@ func activeLyricHalo(stack []ast.Node) bool {
 				return false
 			}
 			recv, ok := fn.Recv.List[0].Type.(*ast.Ident)
-			if !ok || recv.Name != "lyricFace" {
+			if !ok || recv.Name != "LyricFace" {
 				return false
 			}
 		}

@@ -11,6 +11,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/orderlist"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/drm"
@@ -101,23 +103,23 @@ func TestDRMOrderPlaceAndMoveParity(t *testing.T) {
 	off := []string{"k3"}
 
 	// Move k2 down into Not used (min = 0).
-	nextOn, nextOff, ok := moveCodec(on, off, "k2", 1, 0)
+	nextOn, nextOff, ok := orderlist.MoveCodec(on, off, "k2", 1, 0)
 	if !ok || !slices.Equal(nextOn, []string{"k1"}) || !slices.Equal(nextOff, []string{"k2", "k3"}) {
 		t.Fatalf("move k2 down = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 	// Move last enabled key k1 down into Not used (min = 0 allows empty enabled block).
-	nextOn, nextOff, ok = moveCodec(nextOn, nextOff, "k1", 1, 0)
+	nextOn, nextOff, ok = orderlist.MoveCodec(nextOn, nextOff, "k1", 1, 0)
 	if !ok || len(nextOn) != 0 || !slices.Equal(nextOff, []string{"k1", "k2", "k3"}) {
 		t.Fatalf("move last key down = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 	// Move k1 back up into In use.
-	nextOn, nextOff, ok = moveCodec(nextOn, nextOff, "k1", -1, 0)
+	nextOn, nextOff, ok = orderlist.MoveCodec(nextOn, nextOff, "k1", -1, 0)
 	if !ok || !slices.Equal(nextOn, []string{"k1"}) || !slices.Equal(nextOff, []string{"k2", "k3"}) {
 		t.Fatalf("move k1 back up = (%v, %v, %v)", nextOn, nextOff, ok)
 	}
 
 	// Drag placement into empty enabled block top slot.
-	placedOn, placedOff := drmOrderMetrics.place(nil, []string{"k1", "k2"}, "k2", drmOrderMetrics.blocks(1, 1).top(true, 0)+drmOrderRow/2, 0)
+	placedOn, placedOff := settingsui.DrmOrderMetrics.Place(nil, []string{"k1", "k2"}, "k2", settingsui.DrmOrderMetrics.Blocks(1, 1).Top(true, 0)+drmOrderRow/2, 0)
 	if !slices.Equal(placedOn, []string{"k2"}) || !slices.Equal(placedOff, []string{"k1"}) {
 		t.Fatalf("place into empty enabled block = (%v, %v)", placedOn, placedOff)
 	}
@@ -148,16 +150,16 @@ func TestDRMOrderDragKeyboardAndToggleViaSharedEngine(t *testing.T) {
 
 	// Drag disabled Key Two onto enabled Key One: previews during drag and commits on drop.
 	x, y := drag(t, tt, "Key Two", "Key One")
-	if !slices.Equal(a.set.drmOrder.on, []string{"k2", "k1"}) {
-		t.Fatalf("during drag, drmOrder.on = %v, want [k2 k1]", a.set.drmOrder.on)
+	if !slices.Equal(a.set.DrmOrder.On, []string{"k2", "k1"}) {
+		t.Fatalf("during drag, drmOrder.on = %v, want [k2 k1]", a.set.DrmOrder.On)
 	}
 	if !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k1"}) {
 		t.Fatalf("store changed before drop: %v", a.Store.DRM.EnabledIDs())
 	}
 	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
-	if a.set.drmOrder.item != "" || !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k2", "k1"}) {
-		t.Fatalf("after drop: item=%q enabled=%v, want [k2 k1]", a.set.drmOrder.item, a.Store.DRM.EnabledIDs())
+	if a.set.DrmOrder.Item != "" || !slices.Equal(a.Store.DRM.EnabledIDs(), []string{"k2", "k1"}) {
+		t.Fatalf("after drop: item=%q enabled=%v, want [k2 k1]", a.set.DrmOrder.Item, a.Store.DRM.EnabledIDs())
 	}
 
 	// Keyboard Alt+Down moves Key One from enabled into Not used.
@@ -254,7 +256,7 @@ func TestMusicVideoSettingsRenderAndLocaleSingleLine(t *testing.T) {
 
 func fieldDef(key string) *configField {
 	for i := range configFields {
-		if configFields[i].key == key {
+		if configFields[i].Key == key {
 			return &configFields[i]
 		}
 	}
@@ -407,12 +409,12 @@ func TestDRMDeleteConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	pc := a.set.edit.confirm
-	if pc == nil || !pc.open || !pc.danger {
+	pc := a.set.Edit.Confirm
+	if pc == nil || !pc.Open || !pc.Danger {
 		t.Fatalf("expected open danger confirm dialog, got %+v", pc)
 	}
-	if pc.title != locales.DrmDeleteTitle("EXPRESSLUCK M53") {
-		t.Fatalf("confirm title = %q, want %q", pc.title, locales.DrmDeleteTitle("EXPRESSLUCK M53"))
+	if pc.Title != locales.DrmDeleteTitle("EXPRESSLUCK M53") {
+		t.Fatalf("confirm title = %q, want %q", pc.Title, locales.DrmDeleteTitle("EXPRESSLUCK M53"))
 	}
 	if !tt.HasText(locales.DrmDeleteTitle("EXPRESSLUCK M53")) || !tt.HasText(locales.DrmDeleteBody()) {
 		t.Fatal("confirm dialog title/body not visible")
@@ -426,8 +428,8 @@ func TestDRMDeleteConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.set.edit.confirm != nil {
-		t.Fatalf("confirm dialog still open after Cancel: %+v", a.set.edit.confirm)
+	if a.set.Edit.Confirm != nil {
+		t.Fatalf("confirm dialog still open after Cancel: %+v", a.set.Edit.Confirm)
 	}
 	if deleteCalls.Load() != 0 || len(a.Store.DRM.Credentials) != 1 {
 		t.Fatalf("credential changed after Cancel: calls=%d creds=%d", deleteCalls.Load(), len(a.Store.DRM.Credentials))
@@ -443,7 +445,7 @@ func TestDRMDeleteConfirmation(t *testing.T) {
 	}
 	tt.Frame()
 	run(func() bool { return deleteCalls.Load() == 1 && len(a.Store.DRM.Credentials) == 0 })
-	if a.set.edit.confirm != nil {
-		t.Fatalf("confirm dialog still open after Delete: %+v", a.set.edit.confirm)
+	if a.set.Edit.Confirm != nil {
+		t.Fatalf("confirm dialog still open after Delete: %+v", a.set.Edit.Confirm)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -100,9 +101,9 @@ func TestInputHitSelectionModesScrollWheelAndTouch(t *testing.T) {
 						ui.Column().Style(style.Width(style.Fill), style.Gap(12)).Children(func() {
 							bPlain, iPlain = fieldBox("hit-plain", vPlain, "Plain", false)
 							bPlain.Style(style.Grow(0), style.Height(vp.tallH), style.Width(style.Fill))
-							bUnit, iUnit = fieldBoxUnit("hit-unit", vUnit, "Unit", true, "req/s")
+							bUnit, iUnit = uikit.FieldBoxUnit("hit-unit", vUnit, "Unit", true, "req/s")
 							bUnit.Style(style.Grow(0), style.Width(style.Fill))
-							bSecret, iSecret = fieldBoxSecret("hit-secret", vSecret, shown, "Secret", true)
+							bSecret, iSecret = uikit.FieldBoxSecret("hit-secret", vSecret, shown, "Secret", true)
 							bSecret.Style(style.Grow(0), style.Width(style.Fill))
 							bRO, iRO = fieldBox("hit-ro", vRO, "ReadOnly", false)
 							bRO.Style(style.Grow(0), style.Width(style.Fill))
@@ -252,21 +253,21 @@ func TestInputDisabledCursorsRealScreensAndModals(t *testing.T) {
 
 	tt := stillTester(func() {
 		ui.Column().Style(style.Width(420), style.Padding(20), style.Gap(8)).Children(func() {
-			btnOff = buttonOff(buttonPrimary, "BtnOff", nil, true).OnClick(func() { clicks++ })
+			btnOff = uikit.ButtonOff(buttonPrimary, "BtnOff", nil, true).OnClick(func() { clicks++ })
 			btnOn = button(buttonPrimary, "BtnOn", nil).OnClick(func() { clicks++ })
-			swOff = toggle("sw-off", swSig, "SwOff").Disabled(off)
-			swOn = toggle("sw-on", ui.NewSignal(false), "SwOn")
-			selOff = settingsSelect("sel-off", "SelOff", 180, selSig, []settingsChoice{{value: "a", label: "Alpha"}, {value: "b", label: "Beta"}}).Disabled(off)
+			swOff = uikit.Toggle("sw-off", swSig, "SwOff").Disabled(off)
+			swOn = uikit.Toggle("sw-on", ui.NewSignal(false), "SwOn")
+			selOff = uikit.SettingsSelect("sel-off", "SelOff", 180, selSig, []settingsChoice{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta"}}).Disabled(off)
 			a.editableCombo(editableComboSpec{
-				key: "combo-off", title: "ComboOff", unit: "px", off: off.Get,
-				choices: []settingsChoice{{value: "1400", label: "1400"}, {value: "3000", label: "3000"}},
-				saved:   func() string { return "1400" }, shown: func(bool) string { return "1400" },
-				isDirty: func() (string, bool) { return "", false }, setDraft: func(string) {}, clearDraft: func() {},
-				parse: func(s string) (string, bool) { return s, true }, apply: func(string) {},
+				Key: "combo-off", Title: "ComboOff", Unit: "px", Off: off.Get,
+				Choices: []settingsChoice{{Value: "1400", Label: "1400"}, {Value: "3000", Label: "3000"}},
+				Saved:   func() string { return "1400" }, Shown: func(bool) string { return "1400" },
+				IsDirty: func() (string, bool) { return "", false }, SetDraft: func(string) {}, ClearDraft: func() {},
+				Parse: func(s string) (string, bool) { return s, true }, Apply: func(string) {},
 			})
 			_, plainIn = fieldBox("in-off", plainSig, "PlainOff", true)
 			plainIn.Disabled(off)
-			secBox, _ = fieldBoxSecret("sec-off", secSig, secShown, "SecOff", true)
+			secBox, _ = uikit.FieldBoxSecret("sec-off", secSig, secShown, "SecOff", true)
 			secBox.Disabled(off)
 			filterHost = ui.Row().Children(a.appleFilterField)
 		})
@@ -360,8 +361,8 @@ func TestInputDisabledCursorsRealScreensAndModals(t *testing.T) {
 				app.openCloudUploadFile("Fiend.mp3", sampleTestMP3("Fiend"))
 				app.Store.Cloud.CheckingDuplicate = false
 				app.Store.Cloud.Check = &domain.CloudUploadCheckResponse{AccountID: "acc-cn", Total: 1, Duplicates: []domain.CloudUploadDuplicate{{Key: "dup", CloudID: 101, Title: "Fiend"}}}
-				app.cloud.upload.metaExpanded.Set(true)
-				app.cloud.upload.scanNote.Set(locales.CloudSkippedFiles("1"))
+				app.cloud.Upload.MetaExpanded.Set(true)
+				app.cloud.Upload.ScanNote.Set(locales.CloudSkippedFiles("1"))
 				app.SyncStore()
 				app.sig.revCloud.Set(app.sig.revCloud.Peek() + 1)
 			},

@@ -70,7 +70,7 @@ func TestSettingsConfirmLockAndServerSwitch(t *testing.T) {
 			t.Fatalf("click Apply: %v", err)
 		}
 		tt.Frame()
-		if a.set.edit.confirm == nil || !tt.HasText(locales.FieldConfirmFolderTitle()) {
+		if a.set.Edit.Confirm == nil || !tt.HasText(locales.FieldConfirmFolderTitle()) {
 			t.Fatalf("expected downloads_dir confirm dialog open")
 		}
 
@@ -78,8 +78,8 @@ func TestSettingsConfirmLockAndServerSwitch(t *testing.T) {
 		a.Store.Config.LockedKeys = map[string]string{"download.downloads_dir": "env"}
 		a.flushStoreDelta(store.DirtyDelta{Domains: store.DirtyConfig})
 		tt.Frame()
-		if a.set.edit.confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
-			t.Fatalf("confirm dialog stayed open after download.downloads_dir became locked: %+v", a.set.edit.confirm)
+		if a.set.Edit.Confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
+			t.Fatalf("confirm dialog stayed open after download.downloads_dir became locked: %+v", a.set.Edit.Confirm)
 		}
 		if tt.HasText(locales.ActionApplyEllipsis()) || tt.HasText(locales.ActionRevert()) {
 			t.Fatalf("showApply buttons lingered after external lock")
@@ -97,14 +97,14 @@ func TestSettingsConfirmLockAndServerSwitch(t *testing.T) {
 			t.Fatalf("click move temp: %v", err)
 		}
 		tt.Frame()
-		if a.set.edit.confirm == nil || !tt.HasText(locales.StorageConfirmMoveTitle()) {
+		if a.set.Edit.Confirm == nil || !tt.HasText(locales.StorageConfirmMoveTitle()) {
 			t.Fatalf("expected move temp confirm dialog open")
 		}
 		a.Store.Config.LockedKeys["download.temp_dir"] = "file"
 		a.flushStoreDelta(store.DirtyDelta{Domains: store.DirtyConfig})
 		tt.Frame()
-		if a.set.edit.confirm != nil || tt.HasText(locales.StorageConfirmMoveTitle()) || len(puts()) != 0 {
-			t.Fatalf("move confirm lingered or wrote after lock: confirm=%+v puts=%v", a.set.edit.confirm, puts())
+		if a.set.Edit.Confirm != nil || tt.HasText(locales.StorageConfirmMoveTitle()) || len(puts()) != 0 {
+			t.Fatalf("move confirm lingered or wrote after lock: confirm=%+v puts=%v", a.set.Edit.Confirm, puts())
 		}
 		assertZeroDiagnostics(t, tt, "settings-confirm-lock")
 	})
@@ -129,13 +129,13 @@ func TestSettingsConfirmLockAndServerSwitch(t *testing.T) {
 
 		// Stage draft + error + open confirm on Server A.
 		typeField(t, tt, locales.FieldDownloadsDirLabel(), "/server-a-only")
-		a.set.edit.text["catalog.proxy"] = "socks5://server-a:9999"
-		a.set.edit.errs["download.max_running_jobs"] = locales.FieldRangeBetween(1, 32)
+		a.set.Edit.Text["catalog.proxy"] = "socks5://server-a:9999"
+		a.set.Edit.Errs["download.max_running_jobs"] = locales.FieldRangeBetween(1, 32)
 		if err := tt.Click(locales.ActionApplyEllipsis()); err != nil {
 			t.Fatalf("click Apply on Server A: %v", err)
 		}
 		tt.Frame()
-		if a.set.edit.confirm == nil {
+		if a.set.Edit.Confirm == nil {
 			t.Fatalf("expected confirm dialog open on Server A")
 		}
 
@@ -148,11 +148,11 @@ func TestSettingsConfirmLockAndServerSwitch(t *testing.T) {
 		a.Sync()
 		settleTester(tt)
 
-		if a.set.edit.confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
-			t.Fatalf("Server A confirm dialog leaked onto Server B: %+v", a.set.edit.confirm)
+		if a.set.Edit.Confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) {
+			t.Fatalf("Server A confirm dialog leaked onto Server B: %+v", a.set.Edit.Confirm)
 		}
-		if len(a.set.edit.text) != 0 || len(a.set.edit.errs) != 0 {
-			t.Fatalf("Server A drafts/errs leaked onto Server B: text=%v errs=%v", a.set.edit.text, a.set.edit.errs)
+		if len(a.set.Edit.Text) != 0 || len(a.set.Edit.Errs) != 0 {
+			t.Fatalf("Server A drafts/errs leaked onto Server B: text=%v errs=%v", a.set.Edit.Text, a.set.Edit.Errs)
 		}
 		if in, _ := tt.AccessByRole(ui.RoleTextField, locales.FieldDownloadsDirLabel()); in.Value != "/b-music" {
 			t.Fatalf("Server B downloads_dir = %q, want /b-music", in.Value)
@@ -236,8 +236,8 @@ func TestSettingsLateChooseAndProbeCallbacks(t *testing.T) {
 		tt.Frame()
 		a.GoSettings("files")
 		tt.Frame()
-		if a.set.edit.confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) || len(putsA()) != 0 || len(a.Store.Config.Saving) > 0 {
-			t.Fatalf("late ChooseFolder after leaving Settings leaked confirm=%+v puts=%v", a.set.edit.confirm, putsA())
+		if a.set.Edit.Confirm != nil || tt.HasText(locales.FieldConfirmFolderTitle()) || len(putsA()) != 0 || len(a.Store.Config.Saving) > 0 {
+			t.Fatalf("late ChooseFolder after leaving Settings leaked confirm=%+v puts=%v", a.set.Edit.Confirm, putsA())
 		}
 
 		// A picker returning after a round trip must not overwrite a new visit.
@@ -250,7 +250,7 @@ func TestSettingsLateChooseAndProbeCallbacks(t *testing.T) {
 			settleTester(tt)
 			left("/from-previous-visit")
 			tt.Frame()
-			if a.set.edit.confirm != nil || len(a.Store.Config.Saving) > 0 || len(putsA()) > 0 {
+			if a.set.Edit.Confirm != nil || len(a.Store.Config.Saving) > 0 || len(putsA()) > 0 {
 				t.Fatalf("late picker committed on reentry for %q", label)
 			}
 		}
@@ -352,7 +352,7 @@ func TestSettingsLateChooseAndProbeCallbacks(t *testing.T) {
 			}
 
 			// Start applyMediaCDNValue, leave ScreenSettings before GET finishes -> must not PUT.
-			a.set.cdnOptOpen = true
+			a.set.CdnOptOpen = true
 			a.Store.Config.MediaCDNOptimize = store.MediaCDNOptimizeState{
 				Loaded:   true,
 				Snapshot: client.MediaCDNOptimizeSnapshot{State: "completed", CurrentValue: "", MeasuredAt: &measuredAt},
@@ -403,18 +403,18 @@ func TestSettingsDraftAndTokenAcrossPhoneBreakpoint(t *testing.T) {
 
 	// Crossing the 640 DIP breakpoint preserves unsaved drafts with zero PUT,
 	// while fail-safe re-masking the secret token (AccessInfo omits Password values).
-	a.set.edit.text["catalog.proxy"] = "socks5://draft:1080"
+	a.set.Edit.Text["catalog.proxy"] = "socks5://draft:1080"
 	a.Sync()
 	tt.Resize(390, 844)
 	a.setMobileSettingsSection("account")
 	settleTester(tt)
-	if in, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldRemoteWrapperTokenLabel()); !ok || !in.Password || a.set.edit.text["wrapper.token"] != "tok_secret_draft" || a.set.edit.text["catalog.proxy"] != "socks5://draft:1080" {
-		t.Fatalf("phone 390 token/draft state: ok=%v masked=%v tokDraft=%q proxyDraft=%q", ok, in.Password, a.set.edit.text["wrapper.token"], a.set.edit.text["catalog.proxy"])
+	if in, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldRemoteWrapperTokenLabel()); !ok || !in.Password || a.set.Edit.Text["wrapper.token"] != "tok_secret_draft" || a.set.Edit.Text["catalog.proxy"] != "socks5://draft:1080" {
+		t.Fatalf("phone 390 token/draft state: ok=%v masked=%v tokDraft=%q proxyDraft=%q", ok, in.Password, a.set.Edit.Text["wrapper.token"], a.set.Edit.Text["catalog.proxy"])
 	}
 	tt.Resize(1280, 1400)
 	settleTester(tt)
-	if in, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldRemoteWrapperTokenLabel()); !ok || !in.Password || a.set.edit.text["wrapper.token"] != "tok_secret_draft" {
-		t.Fatalf("return 1280 token state: ok=%v masked=%v tokDraft=%q", ok, in.Password, a.set.edit.text["wrapper.token"])
+	if in, ok := tt.AccessByRole(ui.RoleTextField, locales.FieldRemoteWrapperTokenLabel()); !ok || !in.Password || a.set.Edit.Text["wrapper.token"] != "tok_secret_draft" {
+		t.Fatalf("return 1280 token state: ok=%v masked=%v tokDraft=%q", ok, in.Password, a.set.Edit.Text["wrapper.token"])
 	}
 	if err := tt.Click(locales.ActionShow()); err != nil {
 		t.Fatalf("click Show after return to 1280: %v", err)

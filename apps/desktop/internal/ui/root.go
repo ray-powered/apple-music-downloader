@@ -2,13 +2,13 @@ package ui
 
 import (
 	"runtime"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -16,20 +16,6 @@ import (
 
 // shortcutLabel names the field's shortcut as the platform writes it.
 var shortcutLabel = map[bool]string{true: "⌘L", false: "Ctrl L"}[runtime.GOOS == "darwin"]
-
-// The main window's columns, in DIPs.
-const (
-	// sidebarWidth is the sidebar's width.
-	sidebarWidth = 232
-	// compactContent is the page width below which the pages use their
-	// compact layout (the 820×560 board with the sidebar open).
-	compactContent = 768
-	// sidebarFits is the narrowest window the sidebar stays open in by
-	// itself; a narrower one closes it until the user opens it there.
-	sidebarFits = sidebarWidth + compactContent
-	// sidebarSlide is how long the sidebar takes to open or close.
-	sidebarSlide = 200 * time.Millisecond
-)
 
 // WatchChrome runs fn whenever theme, sidebar visibility, setup containment, or
 // UI locale changes so the host window can sync native appearance and menus.
@@ -46,26 +32,6 @@ func (a *App) WatchChrome(fn func()) {
 	})
 }
 
-var appsByContext sync.Map // map[*ui.Context]*App
-
-func bindWindowApp(c *ui.Context, a *App) {
-	if c == nil || a == nil {
-		return
-	}
-	appsByContext.Store(c, a)
-	ui.OnCleanup(func() {
-		appsByContext.Delete(c)
-	})
-}
-
-// windowApp resolves the main window for shared controls. Standalone
-// widgets and secondary panels need not have an App.
-func windowApp(c *ui.Context) *App {
-	v, _ := appsByContext.Load(c)
-	a, _ := v.(*App)
-	return a
-}
-
 // View builds the main window.
 func (a *App) View() {
 	a.ensureSignals()
@@ -74,7 +40,7 @@ func (a *App) View() {
 	}
 	c := ui.Current()
 	a.attachCtx(c)
-	bindWindowApp(c, a)
+	uikit.BindWindowApp(c, a)
 	widgets.BindMotionScaler(c, a.tune.slowed)
 	a.syncTextsLocale()
 	winSize := c.Size()
@@ -93,8 +59,8 @@ func (a *App) View() {
 
 	ui.Effect(func() {
 		_ = a.sig.revLogin.Get()
-		a.set.login.settle(a.Store.Login)
-		a.su.login.settle(a.Store.Login)
+		a.set.Login.Settle(a.Store.Login)
+		a.su.Login.Settle(a.Store.Login)
 	})
 
 	// Follow window width for sidebar auto-collapse and compact layout.
@@ -129,7 +95,7 @@ func (a *App) View() {
 		_ = a.sig.revConfig.Get()
 		_ = a.sig.revConn.Get()
 		_ = a.sig.appRuntime.Get()
-		return a.set.warming && !a.settingsNeedsWarm()
+		return a.set.Warming && !a.settingsNeedsWarm()
 	}, func(ready, _ bool) {
 		if ready {
 			a.finishSettingsWarm()
@@ -318,8 +284,8 @@ func (a *App) View() {
 		return max(0, winSize.Get().Width-sideWidth())
 	}
 	titleClear := &titleClearance{
-		leftW:  ui.NewSignal(float32(0)),
-		rightW: ui.NewSignal(float32(0)),
+		LeftW:  ui.NewSignal(float32(0)),
+		RightW: ui.NewSignal(float32(0)),
 	}
 
 	root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -517,28 +483,6 @@ func (a *App) shortcuts() {
 	})
 }
 
-// captionGap is the room kept between the title bar's buttons and the window
-// buttons at its right. Windows' caption buttons are 46 wide and take
-// the hover over their whole box, so a button 8 from them is a slip away
-// from Close; the other systems' controls are small and round.
-var captionGap = captionGapFor(runtime.GOOS)
-
-func captionGapFor(goos string) float32 {
-	if goos == "windows" {
-		return 16
-	}
-	return 8
-}
-
-// titleClearance tracks the active album title bar's leading (Back) and
-// trailing (actions) widths so the centered title-bar mini player can stay
-// fixed at window center whenever space permits and yield cleanly only when
-// narrow windows would otherwise collide with the buttons.
-type titleClearance struct {
-	leftOwner, rightOwner ui.Element
-	leftW, rightW         *ui.Signal[float32]
-}
-
 // titleBar is the content's top strip, which drags the window, clear of
 // the window controls; with the sidebar closed it keeps the traffic lights
 // and the sidebar button (sidebarToggle) on the content's own ground, and
@@ -569,14 +513,14 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 				if a.isStandaloneVideoScreen() {
 					minPad = a.videoDetailPadX()
 				}
-				return max(minPad, toggleRight(bar.Get())+10-sideWidth())
+				return max(minPad, uikit.ToggleRight(bar.Get())+10-sideWidth())
 			}),
 			s.PaddingEnd(func() float32 {
 				if a.isPhone() {
 					return 12
 				}
 				if r := bar.Get().Right; r > 0 {
-					return r + captionGap
+					return r + uikit.CaptionGap
 				}
 				if a.isStandaloneVideoScreen() {
 					return a.videoDetailPadX()
@@ -590,17 +534,17 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 			ui.Show(album, func() {
 				backWrap := ui.Row().Style(s.Align(s.Center), s.MinWidth(0), s.Shrink(1))
 				if tc != nil {
-					tc.leftOwner = backWrap
+					tc.LeftOwner = backWrap
 					backSize := backWrap.Size()
 					ui.Watch(backSize.Get, func(sz, _ ui.Size) {
-						if tc.leftOwner == backWrap {
-							tc.leftW.Set(sz.Width)
+						if tc.LeftOwner == backWrap {
+							tc.LeftW.Set(sz.Width)
 						}
 					})
 					ui.OnCleanup(func() {
-						if tc.leftOwner == backWrap {
-							tc.leftOwner = ui.Element{}
-							tc.leftW.Set(0)
+						if tc.LeftOwner == backWrap {
+							tc.LeftOwner = ui.Element{}
+							tc.LeftW.Set(0)
 						}
 					})
 				}
@@ -669,17 +613,17 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 			ui.Show(album, func() {
 				acts := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true))
 				if tc != nil {
-					tc.rightOwner = acts
+					tc.RightOwner = acts
 					actsSize := acts.Size()
 					ui.Watch(actsSize.Get, func(sz, _ ui.Size) {
-						if tc.rightOwner == acts {
-							tc.rightW.Set(sz.Width)
+						if tc.RightOwner == acts {
+							tc.RightW.Set(sz.Width)
 						}
 					})
 					ui.OnCleanup(func() {
-						if tc.rightOwner == acts {
-							tc.rightOwner = ui.Element{}
-							tc.rightW.Set(0)
+						if tc.RightOwner == acts {
+							tc.RightOwner = ui.Element{}
+							tc.RightW.Set(0)
 						}
 					})
 				}

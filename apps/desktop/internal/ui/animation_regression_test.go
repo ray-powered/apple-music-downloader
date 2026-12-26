@@ -15,6 +15,7 @@ import (
 
 	"amdl/apps/desktop/internal/artwork"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/internal/client"
 	"amdl/internal/domain"
 )
@@ -179,9 +180,9 @@ func TestAlbumGrowCoverFlightAlignsWithSourceAndDestination(t *testing.T) {
 			if !ok {
 				t.Fatalf("open mid-flight (q=%.3f): cover not visible", f.q)
 			}
-			wantX := lerp(srcRect.X, f.cover.X, f.q)
-			wantY := lerp(srcRect.Y, f.cover.Y, f.q)
-			wantW := lerp(srcRect.W, f.cover.W, f.q)
+			wantX := textmorph.Lerp(srcRect.X, f.cover.X, f.q)
+			wantY := textmorph.Lerp(srcRect.Y, f.cover.Y, f.q)
+			wantW := textmorph.Lerp(srcRect.W, f.cover.W, f.q)
 			if math.Abs(float64(got.X-wantX)) > 3 || math.Abs(float64(got.Y-wantY)) > 3 || math.Abs(float64(got.W-wantW)) > 3 {
 				t.Fatalf("open mid-flight (q=%.3f): cover rect=%+v, want approx (X:%.1f Y:%.1f W:%.1f)", f.q, got, wantX, wantY, wantW)
 			}
@@ -224,9 +225,9 @@ func TestAlbumGrowCoverFlightAlignsWithSourceAndDestination(t *testing.T) {
 			if !ok {
 				t.Fatalf("close mid-flight (q=%.3f): cover not visible", f.q)
 			}
-			wantX := lerp(srcRect.X, dstSlot.X, f.q)
-			wantY := lerp(srcRect.Y, dstSlot.Y, f.q)
-			wantW := lerp(srcRect.W, dstSlot.W, f.q)
+			wantX := textmorph.Lerp(srcRect.X, dstSlot.X, f.q)
+			wantY := textmorph.Lerp(srcRect.Y, dstSlot.Y, f.q)
+			wantW := textmorph.Lerp(srcRect.W, dstSlot.W, f.q)
 			if math.Abs(float64(got.X-wantX)) > 3 || math.Abs(float64(got.Y-wantY)) > 3 || math.Abs(float64(got.W-wantW)) > 3 {
 				t.Fatalf("close mid-flight (q=%.3f): cover rect=%+v, want approx (X:%.1f Y:%.1f W:%.1f)", f.q, got, wantX, wantY, wantW)
 			}
@@ -343,8 +344,8 @@ func TestArtistAvatarFlightHidesSourceTile(t *testing.T) {
 		tt.Advance(16 * time.Millisecond)
 		f := &a.artistFly
 		if f.active() && f.q >= 0.20 && f.resultsOpacity() > 0.15 {
-			curY := lerp(f.src.Y, f.dst.Y, f.q)
-			curH := lerp(f.src.H, f.dst.H, f.q)
+			curY := textmorph.Lerp(f.src.Y, f.dst.Y, f.q)
+			curH := textmorph.Lerp(f.src.H, f.dst.H, f.q)
 			// Sample the bottom-center band inside the original source circle
 			// below the flying avatar's bottom edge (including blur halo margin).
 			sampleX0 := int(srcBox.X + srcBox.W*0.35)
@@ -382,8 +383,8 @@ func TestArtistAvatarFlightHidesSourceTile(t *testing.T) {
 		tt.Advance(16 * time.Millisecond)
 		f := &a.artistFly
 		if f.active() && f.q >= 0.20 && f.q <= 0.7 && f.resultsOpacity() > 0.15 {
-			curY := lerp(f.src.Y, f.dst.Y, f.q)
-			curH := lerp(f.src.H, f.dst.H, f.q)
+			curY := textmorph.Lerp(f.src.Y, f.dst.Y, f.q)
+			curH := textmorph.Lerp(f.src.H, f.dst.H, f.q)
 			sampleX0 := int(srcBox.X + srcBox.W*0.35)
 			sampleX1 := int(srcBox.X + srcBox.W*0.65)
 			sampleY0 := int(curY + curH + 6)
@@ -1105,9 +1106,9 @@ func TestAlbumGrowBadgeGlassKeepsCoverBackdropDuringFlight(t *testing.T) {
 
 			badgeRectAt := func(f *flight) ui.Rect {
 				t := f.lead()
-				atX := lerp(coverBox.X, f.cover.X, t)
-				atY := lerp(coverBox.Y, f.cover.Y, t)
-				atH := lerp(coverBox.H, f.cover.H, t)
+				atX := textmorph.Lerp(coverBox.X, f.cover.X, t)
+				atY := textmorph.Lerp(coverBox.Y, f.cover.Y, t)
+				atH := textmorph.Lerp(coverBox.H, f.cover.H, t)
 				return ui.Rect{
 					X: atX + badgeBox.X - coverBox.X,
 					Y: atY + atH - (coverBox.Y + coverBox.H - badgeBox.Y),
@@ -1392,7 +1393,7 @@ func TestSearchCoverGrowCloseLandingHasNoBorderShrinkOrWhiteTail(t *testing.T) {
 				lastMovingImg = cloneRGBAForTest(testImage(t, tt))
 			}
 			lastMovingGrowW = f.growRect.W
-			lastMovingCovW = lerp(srcRect.W, f.cover.W, f.lead())
+			lastMovingCovW = textmorph.Lerp(srcRect.W, f.cover.W, f.lead())
 		} else if f.q == 0 {
 			break
 		}

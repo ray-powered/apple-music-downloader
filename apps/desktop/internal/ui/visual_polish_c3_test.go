@@ -55,7 +55,7 @@ func TestCommit3ShortViewportMiniQueueDoesNotCoverNav(t *testing.T) {
 
 	a, _ := newTestApp(remoteSettings())
 	a.Player = NewPlayback()
-	a.Player.order.Set([]listening.Track{
+	a.Player.Order.Set([]listening.Track{
 		{Entry: "e1", ID: "1", Title: "Track One", Artist: "Artist"},
 		{Entry: "e2", ID: "2", Title: "Track Two", Artist: "Artist"},
 		{Entry: "e3", ID: "3", Title: "Track Three", Artist: "Artist"},
@@ -101,7 +101,7 @@ func TestCommit3SidebarCollapseSyncPageWidthAndImmediateTitlePlayer(t *testing.T
 	run(func() bool { return a.Store.Loaded })
 	a.PageMotion = true
 	a.Player = NewPlayback()
-	a.Player.order.Set([]listening.Track{{Entry: "e1", ID: "1", Title: "Now Playing", Artist: "Artist"}})
+	a.Player.Order.Set([]listening.Track{{Entry: "e1", ID: "1", Title: "Now Playing", Artist: "Artist"}})
 	a.Player.Update(listening.Status{ID: "1", Playing: true, Index: 0, Duration: 180 * time.Second})
 	a.GoSettings("appearance")
 

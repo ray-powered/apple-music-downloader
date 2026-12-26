@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -58,18 +59,7 @@ func (f *flight) overSidebar() bool {
 // until q reaches the tune's Text, all of it a little after.
 func (a *App) lateShown() float32 {
 	from := a.tune.Text
-	return smoothstep(from, min(1, from+0.35), a.fly.q)
-}
-
-func smoothstep(a, b, x float32) float32 {
-	if b <= a {
-		if x >= b {
-			return 1
-		}
-		return 0
-	}
-	t := unit((x - a) / (b - a))
-	return t * t * (3 - 2*t)
+	return textmorph.Smoothstep(from, min(1, from+0.35), a.fly.q)
 }
 
 // growBox is the surface's box in this frame, in the main column's
@@ -81,14 +71,14 @@ func (f *flight) growBox(main ui.Rect) (ui.Rect, float32) {
 	if !f.growing() {
 		return full, 0
 	}
-	if src := f.src[partCover]; src.ok && src.box.W > 0 {
+	if src := f.src[partCover]; src.Ok && src.Box.W > 0 {
 		// The part of the cover its list shows: a tile cut by the bar over
 		// its list grows from under that bar, as the cover is cut
 		// (clipCover).
-		top, bottom := f.flightClip(src.box)
-		b := src.box
+		top, bottom := f.flightClip(src.Box)
+		b := src.Box
 		b.Y, b.H = b.Y+top, max(0, b.H-top-bottom)
-		f.growFrom, f.growRadius = b, src.size
+		f.growFrom, f.growRadius = b, src.Size
 	} else if f.growFrom.W <= 0 && f.pick.W > 0 {
 		// On the opening sync frame before evaluateFlightParts has populated
 		// f.src[partCover], seed from the visible part of the clicked cover
@@ -98,8 +88,8 @@ func (f *flight) growBox(main ui.Rect) (ui.Rect, float32) {
 		b.Y, b.H = b.Y+top, max(0, b.H-top-bottom)
 		f.growFrom = b
 	}
-	if f.card.ok {
-		f.growFrom, f.growRadius = f.card.box, f.card.size
+	if f.card.Ok {
+		f.growFrom, f.growRadius = f.card.Box, f.card.Size
 	}
 	from := f.growFrom
 	if from.W <= 0 {
@@ -109,24 +99,24 @@ func (f *flight) growBox(main ui.Rect) (ui.Rect, float32) {
 	from.X, from.Y = from.X-main.X, from.Y-main.Y
 	q := f.lead()
 	surfQ := q
-	if !f.card.ok {
-		surfQ = q * smoothstep(0, growSurfaceTighten, q)
+	if !f.card.Ok {
+		surfQ = q * textmorph.Smoothstep(0, growSurfaceTighten, q)
 	}
-	r := ui.Rect{X: lerp(from.X, 0, surfQ), Y: lerp(from.Y, 0, surfQ), W: lerp(from.W, full.W, surfQ), H: lerp(from.H, full.H, surfQ)}
-	if !f.card.ok && surfQ < q && f.cover.W > 0 {
+	r := ui.Rect{X: textmorph.Lerp(from.X, 0, surfQ), Y: textmorph.Lerp(from.Y, 0, surfQ), W: textmorph.Lerp(from.W, full.W, surfQ), H: textmorph.Lerp(from.H, full.H, surfQ)}
+	if !f.card.Ok && surfQ < q && f.cover.W > 0 {
 		// Always enclose the flying cover so tightening the surface margin
 		// never clips any edge of the cover artwork.
-		covX := lerp(from.X, f.cover.X-main.X, q)
-		covY := lerp(from.Y, f.cover.Y-main.Y, q)
-		covW := lerp(from.W, f.cover.W, q)
-		covH := lerp(from.H, f.cover.H, q)
+		covX := textmorph.Lerp(from.X, f.cover.X-main.X, q)
+		covY := textmorph.Lerp(from.Y, f.cover.Y-main.Y, q)
+		covW := textmorph.Lerp(from.W, f.cover.W, q)
+		covH := textmorph.Lerp(from.H, f.cover.H, q)
 		x0 := min(r.X, covX)
 		y0 := min(r.Y, covY)
 		x1 := max(r.X+r.W, covX+covW)
 		y1 := max(r.Y+r.H, covY+covH)
 		r = ui.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
 	}
-	return r, lerp(f.growRadius, 0, unit(surfQ))
+	return r, textmorph.Lerp(f.growRadius, 0, textmorph.Unit(surfQ))
 }
 
 // growSurface builds the album page as the surface it grows on: over the
@@ -193,12 +183,12 @@ func (a *App) growSurface(sideWidth func() float32, page func() float32, tc *tit
 			// backing cleanly to Transparent before q=1 so the landing frame
 			// matches settled Album with zero snap.
 			rk := a.rawTokens(c)
-			alpha := min(float32(0.55), rk.CardOpacity*0.75) * (1 - smoothstep(0.50, 0.98, unit(f.q)))
+			alpha := min(float32(0.55), rk.CardOpacity*0.75) * (1 - textmorph.Smoothstep(0.50, 0.98, textmorph.Unit(f.q)))
 			return rk.Ground.Alpha(alpha)
 		}),
 		style.Shadow(func() style.BoxShadow {
 			_ = a.sig.fly.Get()
-			t := unit(f.q)
+			t := textmorph.Unit(f.q)
 			if lift := 4 * t * (1 - t); f.growing() && lift > 0.01 {
 				return style.BoxShadow{X: 0, Y: 10 * lift, Blur: 24 * lift, Spread: 0, Color: style.RGBA(0, 0, 0, 0.18*lift)}
 			}
@@ -216,17 +206,17 @@ func (a *App) growSurface(sideWidth func() float32, page func() float32, tc *tit
 				// spring's slow last stretch, which would leave it veiled; gone,
 				// it leaves the pointer to the card, whose hover would else come
 				// back only after the flight.
-				return smoothstep(0.04, 0.2, f.q) <= 0
+				return textmorph.Smoothstep(0.04, 0.2, f.q) <= 0
 			}
 			return false
 		}),
 		ui.LiveOpacity(func() float32 {
 			_ = a.sig.fly.Get()
 			if f.lostAt > 0 {
-				return unit(f.q / f.lostAt)
+				return textmorph.Unit(f.q / f.lostAt)
 			}
 			if f.ready && f.overSidebar() {
-				return smoothstep(0.04, 0.2, f.q)
+				return textmorph.Smoothstep(0.04, 0.2, f.q)
 			}
 			return 1
 		}),
@@ -290,7 +280,7 @@ func (a *App) growSurface(sideWidth func() float32, page func() float32, tc *tit
 				b := paletteBackdrop(rk, a.screenPalette(ScreenAlbum), false)
 				if f.growing() {
 					plain := paletteBackdrop(rk, Palette{}, false)
-					b.From, b.Mix = &plain, unit(f.q)
+					b.From, b.Mix = &plain, textmorph.Unit(f.q)
 				}
 				if a.hasHeroCoverShadow(ScreenAlbum, true) {
 					b.Shadow = &a.growBackdropShadow
@@ -340,7 +330,7 @@ func (a *App) growUnder(el ui.Element) {
 			return 1
 		}
 		if f.growing() {
-			return 1 - smoothstep(0.08, 0.55, unit(f.q))
+			return 1 - textmorph.Smoothstep(0.08, 0.55, textmorph.Unit(f.q))
 		}
 		if f.grow && a.sig.screen.Get() == ScreenAlbum {
 			return 0
@@ -353,7 +343,7 @@ func (a *App) growUnder(el ui.Element) {
 			if !f.growing() {
 				return 0
 			}
-			if t := unit(f.q); a.tune.Blur > 0 && t > 0 {
+			if t := textmorph.Unit(f.q); a.tune.Blur > 0 && t > 0 {
 				return float64(a.tune.Blur * t)
 			}
 			return 0
@@ -376,7 +366,7 @@ func (a *App) growDim() {
 			style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0),
 			style.Background(func() style.Color {
 				_ = a.sig.fly.Get()
-				return style.RGBA(0, 0, 0, a.tune.Dim*unit(f.q))
+				return style.RGBA(0, 0, 0, a.tune.Dim*textmorph.Unit(f.q))
 			}),
 		).PassThrough(true)
 	})
@@ -408,12 +398,12 @@ func (f *flight) growCover(src flightSrc, dst ui.Rect, size float32) widgets.Pla
 	at := ui.Rect{X: dst.X - ridePrev.X, Y: dst.Y - ridePrev.Y, W: dst.W, H: dst.H}
 	f.cover = at
 	t := f.lead()
-	sc := lerp(src.box.W, dst.W, t) / dst.W
+	sc := textmorph.Lerp(src.Box.W, dst.W, t) / dst.W
 	return widgets.Placement{
-		X:      lerp(src.box.X, at.X, t) - (at.X + f.ride.X),
-		Y:      lerp(src.box.Y, at.Y, t) - (at.Y + f.ride.Y),
+		X:      textmorph.Lerp(src.Box.X, at.X, t) - (at.X + f.ride.X),
+		Y:      textmorph.Lerp(src.Box.Y, at.Y, t) - (at.Y + f.ride.Y),
 		Scale:  sc,
-		Radius: lerp(src.size, size, t),
-		Effect: f.clipCover(src.box, t, sc),
+		Radius: textmorph.Lerp(src.Size, size, t),
+		Effect: f.clipCover(src.Box, t, sc),
 	}
 }

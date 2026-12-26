@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -211,23 +212,23 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 		ui.DynamicOn(pillKey, func(pk linkPillKey) {
 			switch pk.kind {
 			case linkPillNotConnected:
-				pill(pillWait, nil, locales.LinkNotConnected())
+				uikit.Pill(pillWait, nil, locales.LinkNotConnected())
 			case linkPillLookingUp:
-				pill(pillWait, nil, locales.LinkLookingUp())
+				uikit.Pill(pillWait, nil, locales.LinkLookingUp())
 			case linkPillUnsupported:
-				pill(pillBad, icCross, locales.LinkNotSupported())
+				uikit.Pill(pillBad, icCross, locales.LinkNotSupported())
 			case linkPillNotFound:
-				pill(pillBad, icCross, locales.LinkNotFound())
+				uikit.Pill(pillBad, icCross, locales.LinkNotFound())
 			case linkPillFailed:
-				pill(pillBad, icCross, locales.LinkLookupFailed())
+				uikit.Pill(pillBad, icCross, locales.LinkLookupFailed())
 			case linkPillRunning:
 				if pk.openable && !inButton {
 					ui.ButtonBase().Key("open-running").Style(style.Radius(radiusInner), style.Cursor(style.CursorPointer)).
 						Label(locales.TileInQueueOpenLabel()).OnClick(openLink).Children(func() {
-						pill(pillRun, icClock, locales.LinkAlreadyRunning())
+						uikit.Pill(pillRun, icClock, locales.LinkAlreadyRunning())
 					})
 				} else {
-					pill(pillWarn, icWarn, locales.LinkAlreadyRunning())
+					uikit.Pill(pillWarn, icWarn, locales.LinkAlreadyRunning())
 				}
 			case linkPillHeld:
 				if pk.openable && !inButton {
@@ -236,16 +237,16 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 					).Label(func() string {
 						return locales.LinkOpenInLibrary(textMemo.Get()[0])
 					}).Tooltip(locales.LinkOpenInLibraryTip()).OnClick(openLink)
-					btn.Children(func() { pill(pillWait, icCheck, locales.LinkInYourLibrary()) })
+					btn.Children(func() { uikit.Pill(pillWait, icCheck, locales.LinkInYourLibrary()) })
 				} else {
-					pill(pillWait, icCheck, locales.LinkInYourLibrary())
+					uikit.Pill(pillWait, icCheck, locales.LinkInYourLibrary())
 				}
 			case linkPillNoShelves:
-				pill(pillWarn, icWarn, locales.LinkNoShelvesSelected())
+				uikit.Pill(pillWarn, icWarn, locales.LinkNoShelvesSelected())
 			case linkPillRefused:
-				pill(pillBad, icCross, locales.LinkRefused())
+				uikit.Pill(pillBad, icCross, locales.LinkRefused())
 			default:
-				pill(pillOK, icCheck, locales.LinkReady())
+				uikit.Pill(pillOK, icCheck, locales.LinkReady())
 			}
 		})
 	}
@@ -329,7 +330,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 								Wide:        ck.video,
 								Radius:      rad,
 								Color:       1,
-								Border:      lightCoverBorder(),
+								Border:      uikit.LightCoverBorder(),
 							}
 						})
 						if ck.video {
@@ -399,7 +400,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 							}).Style(style.FontSize(13.5), style.FontWeight(600), style.Ellipsis("…"), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 						}
 						ui.Show(explicitMemo.Get, func() {
-							explicitBadge()
+							uikit.ExplicitBadge()
 						})
 					})
 					ui.Text(facts).Style(metaTextStyle(11), style.TextColor(adaptiveInk.Faint), style.Ellipsis("…"), style.SingleLine(true))
@@ -537,7 +538,7 @@ func (a *App) linkCard(item *ui.Store[omniLinkSnap], width func() float32) {
 					for i := range sh.count {
 						sec := sh.items[i]
 						secID := sec.ID
-						label := locales.ArtistSectionLabel(sec.ID, firstNonEmptyStr(sec.Label, domain.ArtistSectionLabel(sec.ID)))
+						label := locales.ArtistSectionLabel(sec.ID, uikit.FirstNonEmptyStr(sec.Label, domain.ArtistSectionLabel(sec.ID)))
 						selected := sec.Selected
 						bg := adaptiveInk.Wash
 						border := adaptiveInk.Line
@@ -598,7 +599,7 @@ func linkTextSnap(l omniLinkSnap) (title, meta string) {
 		},
 	}
 	if l.State == store.LinkReady && l.LookupType == "artist" && l.Err != "" {
-		return firstNonEmptyStr(l.Title, l.ArtistName), linkFailedReason(l.ErrCode, l.Err)
+		return uikit.FirstNonEmptyStr(l.Title, l.ArtistName), linkFailedReason(l.ErrCode, l.Err)
 	}
 	if l.LookupType == "artist" && l.ArtistShelfCount > 0 {
 		return linkArtistText(link, "", l.ArtistReleases, l.ArtistTracks, l.ArtistVideos)
@@ -641,7 +642,7 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			artistID = cmp.Or(lk.ArtistID, ampapi.ArtistIDFromURL(lk.ArtistURL))
 		}
 		hit := client.SearchHit{
-			Type: lk.Type, ID: lk.ID, Name: lk.Title, ArtistName: firstNonEmptyStr(lk.ArtistName, lk.CuratorName),
+			Type: lk.Type, ID: lk.ID, Name: lk.Title, ArtistName: uikit.FirstNonEmptyStr(lk.ArtistName, lk.CuratorName),
 			ArtistID: artistID, ArtistCredits: lk.ArtistCredits,
 			URL: l.URL, ArtworkURL: lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
 			ArtworkTextColor1: lk.ArtworkTextColor1, ArtworkTextColor2: lk.ArtworkTextColor2,
@@ -654,7 +655,7 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			sf := cmp.Or(lk.Storefront, store.LinkStorefront(l.URL))
 			hit := client.SearchHit{
 				Type: "album", ID: lk.Resource.ID, URL: catalogAlbumURL(sf, lk.Resource.ID),
-				Name: firstNonEmptyStr(lk.AlbumName, lk.Title), ArtistName: lk.ArtistName,
+				Name: uikit.FirstNonEmptyStr(lk.AlbumName, lk.Title), ArtistName: lk.ArtistName,
 				ArtistID:      cmp.Or(lk.ArtistID, ampapi.ArtistIDFromURL(lk.ArtistURL)),
 				ArtistCredits: lk.ArtistCredits,
 				ArtworkURL:    lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
@@ -669,8 +670,8 @@ func (a *App) linkOpenAction(l *store.Link) func() {
 			return nil
 		}
 		hit := client.SearchHit{
-			Type: "artist", ID: lk.ID, Name: firstNonEmptyStr(lk.Title, lk.ArtistName),
-			URL: firstNonEmptyStr(lk.ArtistURL, l.URL), Genre: lk.Genre,
+			Type: "artist", ID: lk.ID, Name: uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName),
+			URL: uikit.FirstNonEmptyStr(lk.ArtistURL, l.URL), Genre: lk.Genre,
 			ArtworkURL: lk.ArtworkURL, ArtworkBgColor: lk.ArtworkBgColor,
 			ArtworkTextColor1: lk.ArtworkTextColor1, ArtworkTextColor2: lk.ArtworkTextColor2,
 			ArtworkTextColor3: lk.ArtworkTextColor3, ArtworkTextColor4: lk.ArtworkTextColor4,
@@ -713,7 +714,7 @@ func linkFailedReason(errCode, errMsg string) string {
 
 func linkArtistText(l *store.Link, storefront string, releases, tracks, videos int) (title, meta string) {
 	lk := l.Lookup
-	title = firstNonEmptyStr(lk.Title, lk.ArtistName)
+	title = uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName)
 	parts := []string{locales.MediaKind("artist")}
 	if releases > 0 {
 		parts = append(parts, locales.CountReleases(releases))
@@ -748,13 +749,13 @@ func linkText(l *store.Link) (title, meta string) {
 	}
 	if lk.Type == "artist" {
 		if l.Err != "" {
-			return firstNonEmptyStr(lk.Title, lk.ArtistName), linkFailedReason(l.ErrCode, l.Err)
+			return uikit.FirstNonEmptyStr(lk.Title, lk.ArtistName), linkFailedReason(l.ErrCode, l.Err)
 		}
 		releases, tracks, videos := l.ArtistSelectedCounts()
 		return linkArtistText(l, "", releases, tracks, videos)
 	}
 	parts := []string{}
-	if by := firstNonEmptyStr(lk.ArtistName, lk.CuratorName); by != "" {
+	if by := uikit.FirstNonEmptyStr(lk.ArtistName, lk.CuratorName); by != "" {
 		parts = append(parts, by)
 	}
 	title, kind := lk.Title, lk.Type
@@ -1056,7 +1057,7 @@ func (a *App) dock(width func() float32) {
 					}),
 					style.Radius(radiusFull),
 					style.Align(style.Center), style.Justify(style.Center),
-					style.Background(adaptiveInk.Pill), stPointerCursor,
+					style.Background(adaptiveInk.Pill), uikit.StPointerCursor,
 					style.Hover(style.Opacity(0.92)),
 					style.Disabled(style.Opacity(0.45)),
 				).Disabled(func() bool { return !isReady() }).Label(buttonText)
@@ -1074,7 +1075,7 @@ func (a *App) dock(width func() float32) {
 						style.FontWeight(650), style.TextColor(adaptiveInk.PillInk), style.SingleLine(true),
 					)
 					ui.Show(func() bool { return !a.isTouch() }, func() {
-						mono(submitLabel, 11).Style(style.TextColor(adaptiveInk.PillInk.Alpha(0.6)))
+						uikit.Mono(submitLabel, 11).Style(style.TextColor(adaptiveInk.PillInk.Alpha(0.6)))
 					})
 				})
 			})
@@ -1125,13 +1126,4 @@ func summaryNoun(kinds map[string]int, n int) string {
 		}
 	}
 	return locales.CountLinks(n)
-}
-
-func firstNonEmptyStr(s ...string) string {
-	for _, v := range s {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

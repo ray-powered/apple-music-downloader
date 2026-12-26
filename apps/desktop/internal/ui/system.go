@@ -9,9 +9,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
-	"amdl/internal/client"
 	"amdl/internal/format"
 )
 
@@ -126,10 +127,10 @@ func healthRoutesToAccount(sv *store.Server) bool {
 	if sv == nil || sv.Health == nil || sv.Health.Status != "ok" || sv.Health.DatabaseError != "" {
 		return false
 	}
-	if allLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
+	if settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
 		return true
 	}
-	if activeAccountIssue(sv.Accounts) != accountIssueNone {
+	if settingsui.ActiveAccountIssue(sv.Accounts) != accountIssueNone {
 		return true
 	}
 	if sv.Wrapper != nil && sv.Wrapper.Ready && !sv.Wrapper.LoggedIn {
@@ -151,11 +152,11 @@ func (a *App) domainCard(id string, span int) ui.Element {
 	case "files":
 		if a.BrowserFiles != nil {
 			return statusCard("files", span, icDisk, locales.SettingsNavFiles(), func() {}, func() {
-				if s := a.set.browserFiles; s != nil {
+				if s := a.set.BrowserFiles; s != nil {
 					ui.Text(func() string { return locales.BrowserFilesCount(s.Get().Count) }).
 						Style(style.FontSize(24), style.FontWeight(600), style.SingleLine(true))
 					ui.Spacer()
-					cardFootFn(func() string { return s.Get().help() })
+					cardFootFn(func() string { return s.Get().Help() })
 				} else {
 					cardFoot(locales.BrowserFilesUnavailable())
 				}
@@ -177,7 +178,7 @@ func (a *App) domainCard(id string, span int) ui.Element {
 // statusCard keeps the same heading, inset and surface as a settings group.
 // Let the text shrink before crowding the adjacent column.
 func statusCard(key string, span int, ic *ui.SVG, title string, chips, body func()) ui.Element {
-	el := settingsCard().Key(key).Label(title).Style(style.MinWidth(0),
+	el := uikit.SettingsCard().Key(key).Label(title).Style(style.MinWidth(0),
 		style.Height(statusCardHeight), style.Padding(14, padCard), style.Gap(6))
 	if span > 1 {
 		el.Style(style.ColumnSpan(span))
@@ -185,7 +186,7 @@ func statusCard(key string, span int, ic *ui.SVG, title string, chips, body func
 	el.Children(func() {
 		ui.Row().Style(style.Height(22), style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Icon(ic).Style(style.FontSize(14), style.TextColor(adaptiveInk.Muted))
-			settingsHeading(title).Style(style.NoShrink(true))
+			uikit.SettingsHeading(title).Style(style.NoShrink(true))
 			ui.Spacer()
 			chips()
 		})
@@ -233,11 +234,11 @@ func (a *App) healthCard(sv *store.Server, span int) ui.Element {
 			if sv.Health.DatabaseError != "" {
 				problems = append(problems, locales.StatusDatabaseErr(sv.Health.DatabaseError))
 			}
-			if p := accountState(sv.Wrapper, sv.WrapperErr).problem; p != "" {
+			if p := uikit.AccountState(sv.Wrapper, sv.WrapperErr).Problem; p != "" {
 				problems = append(problems, p)
-			} else if allLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
+			} else if settingsui.AllLocalAccountsDisabled(sv.Accounts, sv.Wrapper) {
 				problems = append(problems, locales.StatusAllAccountsDisabled())
-			} else if p := accountIssueLabel(activeAccountIssue(sv.Accounts)); p != "" {
+			} else if p := settingsui.AccountIssueLabel(settingsui.ActiveAccountIssue(sv.Accounts)); p != "" {
 				problems = append(problems, p)
 			}
 			if sv.Health.Status != "ok" || len(problems) > 0 {
@@ -245,7 +246,7 @@ func (a *App) healthCard(sv *store.Server, span int) ui.Element {
 			}
 		}
 		if sv.System != nil {
-			hs.ver, hs.rev = sv.System.Version, shortCommit(sv.System.Commit)
+			hs.ver, hs.rev = sv.System.Version, uikit.ShortCommit(sv.System.Commit)
 			hs.foot = locales.StatusAllAnswerUptime(uptime(sv.System.UptimeSeconds))
 		}
 		if len(problems) > 0 {
@@ -270,7 +271,7 @@ func (a *App) healthCard(sv *store.Server, span int) ui.Element {
 			}
 			for _, ch := range [2]string{ck.ver, ck.rev} {
 				if ch != "" {
-					chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+					uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 				}
 			}
 		})
@@ -397,13 +398,13 @@ func (a *App) workersCard(sv *store.Server, span int) ui.Element {
 	return statusCard("workers", span, icQueue, locales.SettingsNavJobs(), func() {
 		ui.DynamicOn(depthChipMemo.Get, func(ch string) {
 			if ch != "" {
-				chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+				uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}, func() {
 		ui.Show(hasSysMemo.Get, func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(3)).Children(func() {
-				ui.Textf("%d", activeMemo).Style(displayStyle(30), style.SingleLine(true))
+				ui.Textf("%d", activeMemo).Style(uikit.DisplayStyle(30), style.SingleLine(true))
 				ui.Text(ofBusyMemo.Get).Style(style.FontSize(30*0.44), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 			})
 			ui.Show(busyBeforeMemo.Get, func() {
@@ -421,7 +422,7 @@ func (a *App) workersCard(sv *store.Server, span int) ui.Element {
 			})
 			cardFootFn(func() string { return locales.StatusDownloadPool(wm.Get().poolDL) })
 		}, func() {
-			bigValue("—", "", 30)
+			uikit.BigValue("—", "", 30)
 			cardFootFn(func() string {
 				if wm.Get().loadFailed {
 					return locales.StatusLoadFailed()
@@ -434,7 +435,7 @@ func (a *App) workersCard(sv *store.Server, span int) ui.Element {
 
 func (a *App) downloadedCard(sv *store.Server, span int) ui.Element {
 	firstCodecMemo := ui.NewMemo(func() string {
-		if first := strs(a.configVal("download.quality_priority")); len(first) > 0 {
+		if first := uikit.Strs(a.configVal("download.quality_priority")); len(first) > 0 {
 			return locales.StatusCodecFirst(codecName(first[0]))
 		}
 		return ""
@@ -477,13 +478,13 @@ func (a *App) downloadedCard(sv *store.Server, span int) ui.Element {
 	return statusCard("downloaded", span, icNote, locales.StatusDownloadedCardTitle(), func() {
 		ui.DynamicOn(firstCodecMemo.Get, func(ch string) {
 			if ch != "" {
-				chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+				uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}, func() {
 		ui.Show(hasStatsMemo.Get, func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(3)).Children(func() {
-				ui.Textf("%d", tracksMemo).Style(displayStyle(30), style.SingleLine(true))
+				ui.Textf("%d", tracksMemo).Style(uikit.DisplayStyle(30), style.SingleLine(true))
 				ui.Text(func() string { return locales.SettingsTracksUnit(tracksMemo.Get()) }).Style(style.FontSize(30*0.44), style.FontWeight(600), style.TextColor(adaptiveInk.Muted), style.SingleLine(true))
 			})
 			ui.DynamicOn(nDaysMemo.Get, func(slots int) {
@@ -504,7 +505,7 @@ func (a *App) downloadedCard(sv *store.Server, span int) ui.Element {
 				return locales.StatusDays(store.StatsDays) + " · " + written
 			})
 		}, func() {
-			bigValue("—", "", 30)
+			uikit.BigValue("—", "", 30)
 			cardFootFn(func() string {
 				if dm.Get().loadFailed {
 					return locales.StatusLoadFailed()
@@ -592,13 +593,13 @@ func (a *App) filesCard(sv *store.Server, span int) ui.Element {
 	return statusCard("files", span, icDisk, locales.SettingsNavFiles(), func() {
 		ui.DynamicOn(totalChipMemo.Get, func(ch string) {
 			if ch != "" {
-				chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+				uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}, func() {
 		ui.DynamicOn(fm.Get, func(fs filesSnap) {
 			if !fs.hasDL || fs.dlErr != "" || fs.dlTotal == 0 {
-				bigValue("—", "", 30)
+				uikit.BigValue("—", "", 30)
 				ui.Box().Style(style.Height(8))
 				why := locales.SettingsLogsNoSay()
 				if fs.dlErr != "" {
@@ -610,7 +611,7 @@ func (a *App) filesCard(sv *store.Server, span int) ui.Element {
 				return
 			}
 			v, unit := format.Scale(float64(fs.dlFree))
-			bigValue(format.Number(v, 2), locales.PanelFreeUnit(unit), 30)
+			uikit.BigValue(format.Number(v, 2), locales.PanelFreeUnit(unit), 30)
 			used := 1 - float64(fs.dlFree)/float64(fs.dlTotal)
 			ui.Box().Style(style.Height(barsHeight), style.Justify(style.Center)).Children(func() {
 				meter(used, 8)
@@ -640,58 +641,6 @@ func meter(used float64, h float32) {
 	})
 }
 
-// account is the Apple Music account's state in words: what the Account
-// card shows and what Health lists as a problem.
-type account struct {
-	word, state string
-	kind        pillKind
-	icon        *ui.SVG
-	// note is the next step, or what went wrong.
-	note string
-	// problem is Health's line; empty when downloads can decrypt.
-	problem string
-	// signIn means an account can log in through the API now.
-	signIn bool
-}
-
-// accountState summarizes the Apple Music engine and account readiness for
-// the Status page. Health's line stays localized and matches client.WrapperStatus.Problem.
-func accountState(w *client.WrapperStatus, err string) account {
-	if w == nil {
-		return account{word: locales.StatusUnreachable(), state: locales.StatusNoAnswer(), kind: pillBad, icon: icCross, note: err, problem: locales.StatusWrapperNoAnswer()}
-	}
-	st := wrapperWords(w)
-	switch {
-	case !w.Ready:
-		st.problem = locales.StatusEngineNotReady()
-	case !w.LoggedIn:
-		if w.Remote != nil && w.Remote.Configured && w.Remote.Error != "" {
-			st.problem = locales.StatusRemoteWrapperUnreachable(w.Remote.Error)
-		} else {
-			st.problem = locales.StatusNoAppleIDSignedIn()
-		}
-	}
-	return st
-}
-
-func wrapperWords(w *client.WrapperStatus) account {
-	switch {
-	case !w.Ready:
-		return account{word: locales.StatusStarting(), state: locales.StatusNotReady(), kind: pillWait, note: locales.StatusWrapperNotReady()}
-	case !w.LoggedIn:
-		note := locales.StatusLogInWrapperMachine()
-		if w.LoginSupported {
-			note = locales.StatusLogInToDecrypt()
-		}
-		return account{word: locales.StatusSignedOut(), state: locales.StatusNoAccount(), kind: pillWarn, icon: icWarn, note: note, signIn: w.LoginSupported}
-	}
-	note := locales.StatusSignedIn()
-	if len(w.Regions) > 0 {
-		note = locales.StatusStorefronts(strings.ToUpper(strings.Join(w.Regions, ", ")))
-	}
-	return account{word: locales.StatusSignedIn(), state: locales.SetupReady(), kind: pillOK, icon: icCheck, note: note}
-}
-
 func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 	type accountSnap struct {
 		engineChip string
@@ -703,14 +652,14 @@ func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 	am := ui.NewMemo(func() accountSnap {
 		_ = a.sig.revServer.Get()
 		w := sv.Wrapper
-		st := accountState(w, sv.WrapperErr)
-		if w != nil && w.Ready && allLocalAccountsDisabled(sv.Accounts, w) {
-			st.word = locales.AccountStatusDisabled()
-			st.note = locales.StatusAllAccountsDisabled()
+		st := uikit.AccountState(w, sv.WrapperErr)
+		if w != nil && w.Ready && settingsui.AllLocalAccountsDisabled(sv.Accounts, w) {
+			st.Word = locales.AccountStatusDisabled()
+			st.Note = locales.StatusAllAccountsDisabled()
 		}
 		as := accountSnap{
-			word:       st.word,
-			note:       st.note,
+			word:       st.Word,
+			note:       st.Note,
 			hasWrapper: w != nil,
 		}
 		if w != nil && w.Ready {
@@ -738,13 +687,13 @@ func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 	return statusCard("account", span, icPerson, locales.SettingsNavAccount(), func() {
 		ui.DynamicOn(engineChipMemo.Get, func(ch string) {
 			if ch != "" {
-				chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+				uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}, func() {
 		ui.DynamicOn(am.Get, func(as accountSnap) {
 			ui.Column().Style(style.Grow(1), style.Justify(style.Center), style.Gap(6)).Children(func() {
-				display(as.word, 30).TooltipTruncated().Style(style.SingleLine(true), style.Ellipsis("…"))
+				uikit.Display(as.word, 30).TooltipTruncated().Style(style.SingleLine(true), style.Ellipsis("…"))
 				if as.hasWrapper && len(sv.Accounts) > 0 {
 					// The fixed-height card fits one desktop row or at most two
 					// phone rows. Keep each label shrinkable within its column.
@@ -756,10 +705,10 @@ func (a *App) accountCard(sv *store.Server, span int) ui.Element {
 					}
 					row.Children(func() {
 						for _, acc := range sv.Accounts {
-							col, stateText, _ := accountStatusVisual(acc.State, acc.Enabled, acc.Locked, acc.DeviceLimitReached, acc.NeedsLogin)
+							col, stateText, _ := settingsui.AccountStatusVisual(acc.State, acc.Enabled, acc.Locked, acc.DeviceLimitReached, acc.NeedsLogin)
 							ui.Row().Key(acc.ID).Style(style.MinWidth(0), style.Shrink(1), style.Gap(6), style.Align(style.Center)).Children(func() {
 								ui.Box().Tooltip(stateText).Style(style.Width(6), style.Height(6), style.Radius(radiusFull), style.Background(col), style.NoShrink(true))
-								metaText(accountLabel(acc), 12).TooltipTruncated().Style(style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
+								uikit.MetaText(accountLabel(acc), 12).TooltipTruncated().Style(style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
 							})
 						}
 					})
@@ -791,7 +740,7 @@ func (a *App) syncCard(sv *store.Server, span int) ui.Element {
 		}
 		var foot string
 		if l.Enabled {
-			foot = syncFoot(syncShown(l))
+			foot = settingsui.SyncFoot(settingsui.SyncShown(l))
 		}
 		return syncSnap{
 			hasSync:  true,
@@ -811,13 +760,13 @@ func (a *App) syncCard(sv *store.Server, span int) ui.Element {
 	return statusCard("sync", span, icSync, locales.SettingsNavLibrarySync(), func() {
 		ui.DynamicOn(intervalChipMemo.Get, func(ch string) {
 			if ch != "" {
-				chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
+				uikit.Chip(ch, style.Color{}).Style(style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}, func() {
 		ui.DynamicOn(sm.Get, func(ss syncSnap) {
 			if !ss.hasSync {
-				display("—", 24)
+				uikit.Display("—", 24)
 				if ss.loadFailed {
 					cardFoot(locales.StatusLoadFailed())
 				} else {
@@ -826,13 +775,13 @@ func (a *App) syncCard(sv *store.Server, span int) ui.Element {
 				return
 			}
 			if ss.enabled {
-				display(locales.StatusOn(), 26)
+				uikit.Display(locales.StatusOn(), 26)
 				cardFoot(ss.foot)
 			} else if ss.appleOn {
-				display(locales.StatusLibrarySynced(), 24)
+				uikit.Display(locales.StatusLibrarySynced(), 24)
 				cardFoot(locales.StatusLibrarySyncAutoOff())
 			} else {
-				display(locales.StatusOff(), 26)
+				uikit.Display(locales.StatusOff(), 26)
 			}
 		})
 	})
@@ -889,7 +838,7 @@ func (a *App) hooksCard(sv *store.Server, span int) ui.Element {
 	countMemo := ui.NewMemo(func() int { return hm.Get().count })
 	return statusCard("hooks", span, icLink, locales.SettingsNavHooks(), func() {
 		ui.Show(func() bool { return countMemo.Get() > 0 }, func() {
-			chipF(style.Color{}, "%d", countMemo).Style(style.Shrink(1), style.MinWidth(0))
+			uikit.ChipF(style.Color{}, "%d", countMemo).Style(style.Shrink(1), style.MinWidth(0))
 		})
 	}, func() {
 		displayFn(func() string {
@@ -922,19 +871,12 @@ func (a *App) hooksCard(sv *store.Server, span int) ui.Element {
 // are known: a development build has no commit.
 func versionText(version, commit string) string {
 	var parts []string
-	for _, p := range []string{version, shortCommit(commit)} {
+	for _, p := range []string{version, uikit.ShortCommit(commit)} {
 		if p != "" {
 			parts = append(parts, p)
 		}
 	}
 	return strings.Join(parts, " · ")
-}
-
-func shortCommit(s string) string {
-	if len(s) > 7 {
-		return s[:7]
-	}
-	return s
 }
 
 // uptime writes how long the backend has run: "19 min", "5 h", "3 days".

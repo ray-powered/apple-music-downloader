@@ -117,7 +117,7 @@ func (a *App) prepareQueueReturn() bool {
 // A feed update can remove a cover after the spring started. Keep the last
 // painted position for the fade, but stop hiding or hit-testing the old slot.
 func (f *flight) holdLostQueueCover() {
-	if f.queueReturn() && f.animStarted && f.srcWas[partCover].ok && !f.src[partCover].ok {
+	if f.queueReturn() && f.animStarted && f.srcWas[partCover].Ok && !f.src[partCover].Ok {
 		f.lostAt = f.q
 		f.from = ""
 	}

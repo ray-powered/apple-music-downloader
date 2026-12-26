@@ -12,6 +12,8 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -19,17 +21,12 @@ import (
 	"amdl/internal/format"
 )
 
-// monoFn is mono for reactive text closures.
-func monoFn(fn func() string, size float32) ui.Element {
-	return ui.Text(fn).Style(monoStyle(size))
-}
-
 // metaTextFn is metaText for reactive text closures.
 func metaTextFn(fn func() string, size float32) ui.Element {
 	if isCJK() {
-		return ui.Text(fn).Style(metaCJKStyle(size))
+		return ui.Text(fn).Style(uikit.MetaCJKStyle(size))
 	}
-	return monoFn(fn, size)
+	return uikit.MonoFn(fn, size)
 }
 
 // displayFn is display for reactive text closures.
@@ -197,7 +194,7 @@ func (a *App) backdrop() {
 					// instead of double-painting it behind the album page.
 					plain := paletteBackdrop(rk, Palette{}, false)
 					b = plain
-					b.From, b.Mix = &from, smoothstep(0.08, 0.65, unit(f.q))
+					b.From, b.Mix = &from, textmorph.Smoothstep(0.08, 0.65, textmorph.Unit(f.q))
 				} else {
 					// The page brings its own light (growSurface); the screen under
 					// it keeps its own, as a mix, so that the light it keeps at rest
@@ -292,12 +289,12 @@ func (a *App) heroCoverBackdropShadows(host ui.Rect, forGrow bool) [2]widgets.Ba
 			}
 			box := ui.Rect{X: sb.X + p.X, Y: sb.Y + p.Y, W: sb.W * p.Scale, H: sb.H * p.Scale}
 			elev := float32(1)
-			if f.src[partCover].ok {
-				elev = lerp(f.src[partCover].shadow, 1, unit(f.lead()))
+			if f.src[partCover].Ok {
+				elev = textmorph.Lerp(f.src[partCover].Shadow, 1, textmorph.Unit(f.lead()))
 			}
 			op := float32(1)
 			if f.lostAt > 0 && !f.grow {
-				op = unit(f.q / f.lostAt)
+				op = textmorph.Unit(f.q / f.lostAt)
 			}
 			return makeHeroBackdropShadow(host, box, p.Radius, elev, op)
 		}
@@ -305,12 +302,12 @@ func (a *App) heroCoverBackdropShadows(host ui.Rect, forGrow bool) [2]widgets.Ba
 		// place at full resting elevation so it stays locked to the cover.
 		var op float32
 		if f.lostAt > 0 && !f.grow {
-			op = unit(f.q / f.lostAt)
+			op = textmorph.Unit(f.q / f.lostAt)
 		} else if f.growing() {
 			op = a.lateShown()
 		} else {
 			from := f.partsFrom()
-			op = unit((f.q - from) / (1 - from))
+			op = textmorph.Unit((f.q - from) / (1 - from))
 		}
 		return makeHeroBackdropShadow(host, sb, radiusCover, 1, op)
 	}
@@ -378,7 +375,7 @@ func (a *App) screenPalette(s Screen) Palette {
 	case ScreenRecognize:
 		r := &a.Store.Recognize
 		if r.Result != nil && r.Result.Matched && r.Result.Song != nil && r.Err == "" {
-			return hitPalette(*r.Result.Song)
+			return uikit.HitPalette(*r.Result.Song)
 		}
 	case ScreenQueue:
 		if j := a.heroJob(); j != nil {
@@ -553,17 +550,6 @@ func jobQuality(j *store.Job) string {
 		}
 	}
 	return ""
-}
-
-// isHiRes gives a quality the gold tag: the design gilds every 24-bit lossless,
-// 24/48 included.
-func isHiRes(q string) bool {
-	return strings.HasPrefix(q, "ALAC 24/") || strings.HasPrefix(q, "FLAC 24/")
-}
-
-// Share both the full label and the queue's gold treatment with Now Playing.
-func qualitySpec(codec string, depth, rate, bitrate int) (string, bool) {
-	return format.LongQuality(codec, depth, rate, bitrate), isHiRes(format.Quality(codec, depth, rate, bitrate))
 }
 
 // The window heights, in DIPs, below which the queue's top gives up room
@@ -926,7 +912,7 @@ func (a *App) beginQueueGlide(c *ui.Context, prevTab, nextTab store.Tab) {
 			}
 			qf.ghostSig.Set(gen)
 			hasDeparting = true
-			dur := a.tune.scaleDuration(searchSwitchOut.Duration) + 32*time.Millisecond
+			dur := a.tune.scaleDuration(uikit.SearchSwitchOut.Duration) + 32*time.Millisecond
 			qf.ghostCancel = c.After(dur, func() {
 				if qf.ghost != nil && qf.ghost.gen == gen {
 					qf.ghostCancel = nil
@@ -961,7 +947,7 @@ func (a *App) beginQueueGlide(c *ui.Context, prevTab, nextTab store.Tab) {
 	})
 
 	if qf.listEl != nil && qf.listEl.Valid() {
-		qf.listEl.MoveAnimation(a.tune.slowed(switchGlide))
+		qf.listEl.MoveAnimation(a.tune.slowed(uikit.SwitchGlide))
 	}
 	restoreTargetScroll()
 }
@@ -1218,7 +1204,7 @@ func (a *App) queueScreen(_ bool) {
 		if ui.Untrack(hasShowcase) {
 			initMask = 1
 		}
-		groundMask := ui.NewAnimated(initMask, ui.Animation{Duration: revealOutDuration, Ease: revealEase})
+		groundMask := ui.NewAnimated(initMask, ui.Animation{Duration: revealOutDuration, Ease: uikit.RevealEase})
 		ui.Watch(hasShowcase, func(show, _ bool) {
 			target := float32(0)
 			dur := revealOutDuration
@@ -1230,7 +1216,7 @@ func (a *App) queueScreen(_ bool) {
 				groundMask.Jump(target)
 				return
 			}
-			groundMask.Animate(target, a.tune.slowed(ui.Animation{Duration: dur, Ease: revealEase}))
+			groundMask.Animate(target, a.tune.slowed(ui.Animation{Duration: dur, Ease: uikit.RevealEase}))
 		})
 		// Keep queue-header as a non-collapsing wrapper so header-ground-feather
 		// stays anchored to queue-stage's exact top edge on every frame —
@@ -1363,7 +1349,7 @@ func (a *App) queueScreen(_ bool) {
 							if phone {
 								ui.Column().Style(style.Width(style.Fill), style.Padding(16, 16, 10, 16), style.Gap(12)).Children(func() {
 									ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
-										display(locales.NavQueue(), 22).Style(style.SingleLine(true))
+										uikit.Display(locales.NavQueue(), 22).Style(style.SingleLine(true))
 										ui.Spacer()
 										ui.Row().Style(style.Height(32), style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 											ui.Show(func() bool {
@@ -1374,15 +1360,15 @@ func (a *App) queueScreen(_ bool) {
 											a.clearMenuButton(isCompact)
 										})
 									})
-									scrollXStrip("queue-tabs-scroll", func() {
+									uikit.ScrollXStrip("queue-tabs-scroll", func() {
 										a.queuePhoneTabs("tabs", a.sig.tab, tabLabels, tabColors)
 									}).Style(style.Width(style.Fill))
 								})
 								return
 							}
 							ui.Row().Style(style.Padding(14, 18, 10, 18), style.Gap(12), style.Align(style.Center)).Children(func() {
-								display(locales.NavQueue(), 22).Style(style.SingleLine(true))
-								segmentedRoomFn("tabs", a.sig.tab, tabLabels, tabRooms, tabColors)
+								uikit.Display(locales.NavQueue(), 22).Style(style.SingleLine(true))
+								uikit.SegmentedRoomFn("tabs", a.sig.tab, tabLabels, tabRooms, tabColors)
 								ui.Spacer()
 								// As tall as a button whatever it holds, so Failed's Download missing
 								// moves nothing.
@@ -1496,7 +1482,7 @@ func (a *App) queueScreen(_ bool) {
 					a.stopQueueGlide()
 					qf.stageFadeIn = false
 					if a.PageMotion && !c.Preferences().ReduceMotion && nonReading {
-						qf.stageSlideDir = switchDir(int(prevTab), int(cur.tab))
+						qf.stageSlideDir = uikit.SwitchDir(int(prevTab), int(cur.tab))
 						a.beginMotionCapture(queueTabDebugName(prevTab)+" → "+queueTabDebugName(cur.tab), stageSwitchCaptureWindow)
 					} else {
 						qf.stageSlideDir = 0
@@ -1527,7 +1513,7 @@ func (a *App) queueScreen(_ bool) {
 				if a.PageMotion {
 					switch {
 					case qf.stageSlideDir != 0:
-						attrs = append(attrs, a.stageSwitchMotion(stageEnterForDir(qf.stageSlideDir, false), true))
+						attrs = append(attrs, a.stageSwitchMotion(uikit.StageEnterForDir(qf.stageSlideDir, false), true))
 					case qf.stageFadeIn:
 						attrs = append(attrs, a.stageSwitchMotion(stageEnterFade, true))
 					case !qf.fadeInAt.IsZero() && c.Now().Equal(qf.fadeInAt):
@@ -1537,11 +1523,11 @@ func (a *App) queueScreen(_ bool) {
 								Animation:    groupFade,
 								Opacity:      true,
 								Colors:       true,
-								ExitDuration: searchSwitchOut.Duration,
-								ExitEase:     searchSwitchOut.Ease,
+								ExitDuration: uikit.SearchSwitchOut.Duration,
+								ExitEase:     uikit.SearchSwitchOut.Ease,
 								ExitDelay:    -1,
 							})
-							return style.Of(style.Enter(style.Opacity(0)), style.Exit(searchExitBlur), ui.Animate(&tr))
+							return style.Of(style.Enter(style.Opacity(0)), style.Exit(uikit.SearchExitBlur), ui.Animate(&tr))
 						}))
 					default:
 						attrs = append(attrs, a.stageSwitchMotion(stageEnterNone, true))
@@ -1738,8 +1724,8 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 				if gen == 0 || g == nil || g.gen != gen || g.listGen != stageGen || g.snap == nil || len(g.bands) == 0 {
 					return
 				}
-				tr := a.tune.slowedTransition(ui.Transition{Animation: searchSwitchOut, Opacity: true})
-				departBlur := searchSwitchBlur
+				tr := a.tune.slowedTransition(ui.Transition{Animation: uikit.SearchSwitchOut, Opacity: true})
+				departBlur := uikit.SearchSwitchBlur
 				if a.hasWallpaperNow() {
 					// Avoid blurring a rectangular slice of sharp wallpaper on desktop.
 					departBlur = 0
@@ -1781,7 +1767,7 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 			switch {
 			case qf.glide.firstShared < 0:
 				if qf.glide.hasDeparting {
-					tr := a.tune.slowedTransition(ui.Transition{Animation: searchSwitchIn, Opacity: true})
+					tr := a.tune.slowedTransition(ui.Transition{Animation: uikit.SearchSwitchIn, Opacity: true})
 					lr.Element().Style(style.Enter(style.Opacity(0)), ui.Animate(&tr))
 				} else {
 					tr := a.tune.slowedTransition(ui.Transition{Animation: groupFade, Opacity: true})
@@ -1797,7 +1783,7 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 				// Interleaved between gliding rows: de-blur from soft focus so
 				// crisp gliding rows never collide with crisp appearing rows (U-03).
 				tr := a.tune.slowedTransition(groupEnterBlurTransition)
-				lr.Element().Style(style.Enter(searchExitBlur), ui.Animate(&tr))
+				lr.Element().Style(style.Enter(uikit.SearchExitBlur), ui.Animate(&tr))
 			case !qf.glide.sharedMoved:
 				// Entering below stationary shared rows (e.g. Active -> All).
 				tr := a.tune.slowedTransition(ui.Transition{Animation: groupFade, Opacity: true})
@@ -1930,7 +1916,7 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 			ui.Effect(func() {
 				_ = a.sig.revTune.Get()
 				if qf.glide.active {
-					list.MoveAnimation(a.tune.slowed(switchGlide))
+					list.MoveAnimation(a.tune.slowed(uikit.SwitchGlide))
 				} else {
 					list.MoveAnimation(a.tune.slowed(queueRowMotion))
 				}
@@ -2009,9 +1995,9 @@ func (a *App) pausedHeader() {
 			rows, _ := s.QueueRows(store.TabActive)
 			return max(s.PausedCount(), len(rows))
 		})
-		badge, ink := tagBox(0, adaptiveInk.Muted)
+		badge, ink := uikit.TagBox(0, adaptiveInk.Muted)
 		badge.Key("paused-count-badge").Children(func() {
-			monoFn(func() string {
+			uikit.MonoFn(func() string {
 				return fmt.Sprint(countMemo.Get())
 			}, 11).Style(style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(ink))
 		})
@@ -2074,7 +2060,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 					style.BorderWidth(0, 0, 1, 0),
 				)
 			}
-			return stQueueRow
+			return uikit.StQueueRow
 		}),
 		style.Shadow(func() []style.BoxShadow {
 			_ = a.sig.revJobStatus.Get()
@@ -2121,7 +2107,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 					ui.Text(func() string {
 						_ = a.sig.revJobStatus.Get()
 						return curJob().Name()
-					}).Style(stRowTitle)
+					}).Style(uikit.StRowTitle)
 					metaLine := func() string {
 						_ = a.jobRev(jobID)
 						_ = a.sig.revJobStatus.Get()
@@ -2153,7 +2139,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 								regionTag(reg)
 							}
 						})
-						ui.Text(metaLine).Style(stRowSub, style.TextColor(metaCol), style.Shrink(1))
+						ui.Text(metaLine).Style(uikit.StRowSub, style.TextColor(metaCol), style.Shrink(1))
 					})
 					ui.Show(func() bool {
 						_ = a.jobRev(jobID)
@@ -2183,14 +2169,14 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 						})
 					})
 				})
-				moreIconButton("more", menu).Style(style.Width(40), style.Height(40)).Label(a.moreActionsLabel())
+				uikit.MoreIconButton("more", menu).Style(style.Width(40), style.Height(40)).Label(a.moreActionsLabel())
 				return
 			}
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 				ui.Text(func() string {
 					_ = a.sig.revJobStatus.Get()
 					return curJob().Name()
-				}).Style(stRowTitle)
+				}).Style(uikit.StRowTitle)
 				a.rowSubFn(func() string {
 					_ = a.sig.revJobStatus.Get()
 					return a.liveJobSubtitle(curJob())
@@ -2236,7 +2222,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 					return notePair{text: note, col: col}
 				})
 				ui.Row().Children(func() {
-					monoFn(countText.Get, 11).Style(style.TextColor(adaptiveInk.Muted))
+					uikit.MonoFn(countText.Get, 11).Style(style.TextColor(adaptiveInk.Muted))
 					ui.Spacer()
 					metaTextFn(func() string {
 						return noteMemo.Get().text
@@ -2309,7 +2295,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 				})
 			})
 			// PopoverMenu would open only for the secondary button.
-			moreIconButton("more", menu).Label(a.moreActionsLabel())
+			uikit.MoreIconButton("more", menu).Label(a.moreActionsLabel())
 		})
 	})
 }
@@ -2387,21 +2373,21 @@ func rowNote(j *store.Job, quality string, compact bool) (string, style.Color) {
 func statusPill(j *store.Job) {
 	switch j.Phase() {
 	case store.PhaseQueued:
-		pill(pillWait, icClock, locales.QueueStatusQueued())
+		uikit.Pill(pillWait, icClock, locales.QueueStatusQueued())
 	case store.PhaseResolving:
-		pill(pillRun, icSearch, locales.QueueStatusResolving())
+		uikit.Pill(pillRun, icSearch, locales.QueueStatusResolving())
 	case store.PhaseDownloading:
-		pill(pillRun, icDown, locales.QueueStatusDownloading())
+		uikit.Pill(pillRun, icDown, locales.QueueStatusDownloading())
 	case store.PhaseDecrypting:
-		pill(pillRun, icLock, locales.QueueStatusDecrypting())
+		uikit.Pill(pillRun, icLock, locales.QueueStatusDecrypting())
 	case store.PhaseFinishing:
-		pill(pillRun, icNote, locales.QueueStatusTagging())
+		uikit.Pill(pillRun, icNote, locales.QueueStatusTagging())
 	case store.PhaseDone:
-		pill(pillOK, icCheck, locales.QueueStatusDone())
+		uikit.Pill(pillOK, icCheck, locales.QueueStatusDone())
 	case store.PhaseFailed:
-		pill(pillBad, icCross, locales.QueueStatusFailed())
+		uikit.Pill(pillBad, icCross, locales.QueueStatusFailed())
 	case store.PhaseCancelled:
-		pill(pillWait, icCross, locales.QueueStatusCancelled())
+		uikit.Pill(pillWait, icCross, locales.QueueStatusCancelled())
 	}
 }
 
@@ -2509,7 +2495,7 @@ func (a *App) queuePhoneTabs(key string, selected *ui.Signal[int], labels []func
 		style.Radius(radiusFull), style.Background(adaptiveInk.Wash), style.Align(style.Center),
 	)
 	segs := make([]ui.Element, len(labels))
-	still := segmentSelection(track, selected, segs, labels, segmentSlide)
+	still := uikit.SegmentSelection(track, selected, segs, labels, uikit.SegmentSlide)
 	selIdx := ui.NewSelector(selected)
 	track.Children(func() {
 		for i, lFn := range labels {

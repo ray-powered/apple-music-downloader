@@ -65,14 +65,14 @@ func TestOpenSetupEmptyDefaultsToLocalWithRemoteFootnote(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
 	a, _, tt, _, _ := setupApp(t, mode.DefaultSettings(), "")
-	if a.su.mode != mode.Standalone {
-		t.Fatalf("default setup mode = %q, want standalone", a.su.mode)
+	if a.su.Mode != mode.Standalone {
+		t.Fatalf("default setup mode = %q, want standalone", a.su.Mode)
 	}
 	if err := tt.Click("Connect to remote AMDL server"); err != nil {
 		t.Fatalf("click remote footnote: %v", err)
 	}
-	if a.su.mode != mode.Remote {
-		t.Fatalf("after clicking remote footnote mode = %q, want remote", a.su.mode)
+	if a.su.Mode != mode.Remote {
+		t.Fatalf("after clicking remote footnote mode = %q, want remote", a.su.Mode)
 	}
 }
 
@@ -92,14 +92,14 @@ func TestSetupRemoteWrapperCardToggle(t *testing.T) {
 		t.Fatalf("click remote wrapper toggle: %v", err)
 	}
 	tt.Frame()
-	if !a.su.remoteWrapperMode || !tt.HasText("Connect Remote Decryption Backend") || !tt.HasText("Sign in with Apple ID instead") {
-		t.Fatalf("remote wrapper card not shown: mode=%v texts=%q", a.su.remoteWrapperMode, tt.Texts())
+	if !a.su.RemoteWrapperMode || !tt.HasText("Connect Remote Decryption Backend") || !tt.HasText("Sign in with Apple ID instead") {
+		t.Fatalf("remote wrapper card not shown: mode=%v texts=%q", a.su.RemoteWrapperMode, tt.Texts())
 	}
 	if err := tt.Click("Sign in with Apple ID instead"); err != nil {
 		t.Fatalf("click back to Apple ID: %v", err)
 	}
 	tt.Frame()
-	if a.su.remoteWrapperMode {
+	if a.su.RemoteWrapperMode {
 		t.Fatalf("expected remoteWrapperMode=false after back click")
 	}
 }
@@ -113,7 +113,7 @@ func TestFirstLaunchSetupShowsSignInImmediatelyWhileStarting(t *testing.T) {
 	act.starting = true
 	tt := stillTester(a.View, 1280, 800)
 
-	if !a.su.first {
+	if !a.su.First {
 		t.Fatalf("expected first=true on initial empty mode")
 	}
 	if tt.HasText("Start") {
@@ -251,8 +251,8 @@ func TestSetupSignInFooterSingleRowAndHeightSpring(t *testing.T) {
 	footerY(back)
 
 	// Successful probe shows latency inside the Test button without expanding an error row.
-	a.su.rwAddr = "https://wrapper.example.com"
-	a.su.rwAddrSig.Set("https://wrapper.example.com")
+	a.su.RwAddr = "https://wrapper.example.com"
+	a.su.RwAddrSig.Set("https://wrapper.example.com")
 	a.Store.Config.Probes = map[string]store.NetworkProbe{
 		setupRemoteWrapperProbeKey: {
 			Value:     "https://wrapper.example.com",
@@ -305,8 +305,8 @@ func TestSetupSignInFooterSingleRowAndHeightSpring(t *testing.T) {
 		tt.Advance(step)
 		tt.Frame()
 	}
-	if a.su.remoteWrapperMode || !tt.HasText("Add remote decryption backend") {
-		t.Fatalf("expected return to Apple ID sign-in, mode=%v texts=%q", a.su.remoteWrapperMode, tt.Texts())
+	if a.su.RemoteWrapperMode || !tt.HasText("Add remote decryption backend") {
+		t.Fatalf("expected return to Apple ID sign-in, mode=%v texts=%q", a.su.RemoteWrapperMode, tt.Texts())
 	}
 }
 
@@ -375,8 +375,8 @@ func TestSetupUpgradeScreenClearTransitionsToPrefilledSignIn(t *testing.T) {
 	}
 	finishClear("permission denied")
 	tt.Frame()
-	if !tt.HasText("permission denied") || a.su.upgrade == nil {
-		t.Fatalf("expected inline error on failed clear: upgrade=%v texts=%q", a.su.upgrade, tt.Texts())
+	if !tt.HasText("permission denied") || a.su.Upgrade == nil {
+		t.Fatalf("expected inline error on failed clear: upgrade=%v texts=%q", a.su.Upgrade, tt.Texts())
 	}
 
 	// Retrying succeeds and glides directly into Apple ID sign-in with email prefilled.
@@ -387,11 +387,11 @@ func TestSetupUpgradeScreenClearTransitionsToPrefilledSignIn(t *testing.T) {
 	act.starting = true
 	finishClear("")
 	tt.Frame()
-	if a.su.upgrade != nil || a.Screen != ScreenSetup {
-		t.Fatalf("expected native sign-in on setup screen, upgrade=%v screen=%v", a.su.upgrade, a.Screen)
+	if a.su.Upgrade != nil || a.Screen != ScreenSetup {
+		t.Fatalf("expected native sign-in on setup screen, upgrade=%v screen=%v", a.su.Upgrade, a.Screen)
 	}
-	if a.su.login.user != "me@icloud.com" || a.su.login.userSig.Peek() != "me@icloud.com" {
-		t.Fatalf("expected prefilled email me@icloud.com, got user=%q sig=%q", a.su.login.user, a.su.login.userSig.Peek())
+	if a.su.Login.User != "me@icloud.com" || a.su.Login.UserSig.Peek() != "me@icloud.com" {
+		t.Fatalf("expected prefilled email me@icloud.com, got user=%q sig=%q", a.su.Login.User, a.su.Login.UserSig.Peek())
 	}
 	if !tt.HasText("Sign in to Apple Music") || !tt.HasText("Log in") {
 		t.Fatalf("sign-in card missing after upgrade clear: %q", tt.Texts())
@@ -413,8 +413,8 @@ func TestSetupUpgradeScreenKeepConfigSkipsToHome(t *testing.T) {
 		t.Fatalf("click keep: %v", err)
 	}
 	tt.Frame()
-	if act.legacySkipCalls != 1 || a.su.upgrade != nil || a.Screen != ScreenHome {
-		t.Fatalf("keep did not dismiss to home: skips=%d upgrade=%v screen=%v", act.legacySkipCalls, a.su.upgrade, a.Screen)
+	if act.legacySkipCalls != 1 || a.su.Upgrade != nil || a.Screen != ScreenHome {
+		t.Fatalf("keep did not dismiss to home: skips=%d upgrade=%v screen=%v", act.legacySkipCalls, a.su.Upgrade, a.Screen)
 	}
 }
 
@@ -432,8 +432,8 @@ func TestConnectionSettingsSyncAfterSetupAndCancel(t *testing.T) {
 
 	applyRemote := func(addr string) {
 		t.Helper()
-		a.su.serverAddr = addr
-		a.su.serverAddrSig.Set(addr)
+		a.su.ServerAddr = addr
+		a.su.ServerAddrSig.Set(addr)
 		a.Setup.Server = setup.Server{
 			Address: addr, State: setup.Ready,
 			Reach: setup.Line{State: setup.Ready, Text: "OK"}, Account: setup.Line{State: setup.Ready, Text: "OK"},
@@ -465,26 +465,26 @@ func TestConnectionSettingsSyncAfterSetupAndCancel(t *testing.T) {
 	assertConn("standalone->remote", "https://srv1.example.com", true)
 
 	// 2. Remote(srv1) -> Setup checks -> Remote(srv2) replaces URL and clears stale checks.
-	a.set.checks = []mode.Check{{OK: true, Text: "old"}}
-	a.set.testing, a.set.tested = true, "https://srv1.example.com"
+	a.set.Checks = []mode.Check{{OK: true, Text: "old"}}
+	a.set.Testing, a.set.Tested = true, "https://srv1.example.com"
 	if err := tt.Click(locales.SettingsSetupChecks()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	applyRemote("https://srv2.example.com")
 	inCenter := assertConn("remote switch", "https://srv2.example.com", true)
-	if len(a.set.checks) != 0 || a.set.testing {
-		t.Fatalf("stale test kept after switch: checks=%v testing=%v", a.set.checks, a.set.testing)
+	if len(a.set.Checks) != 0 || a.set.Testing {
+		t.Fatalf("stale test kept after switch: checks=%v testing=%v", a.set.Checks, a.set.Testing)
 	}
 
 	// 3. Editing URL invalidates in-flight test, and Escape from Setup preserves unsaved draft.
-	a.set.testing, a.set.tested = true, "https://srv2.example.com"
+	a.set.Testing, a.set.Tested = true, "https://srv2.example.com"
 	tt.ClickAt(inCenter)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("https://draft.example.com")
 	tt.Frame()
-	if a.set.testing || a.set.tested != "" {
-		t.Fatalf("edit kept in-flight test: testing=%v tested=%q", a.set.testing, a.set.tested)
+	if a.set.Testing || a.set.Tested != "" {
+		t.Fatalf("edit kept in-flight test: testing=%v tested=%q", a.set.Testing, a.set.Tested)
 	}
 	if err := tt.Click(locales.SidebarThisComputer()); err != nil {
 		t.Fatal(err)

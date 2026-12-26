@@ -36,8 +36,8 @@ func TestLogoutDialogKeepsInputWhileTyping(t *testing.T) {
 	if _, ok := tt.Find("Apple ID"); !ok {
 		t.Fatalf("Apple ID input disappeared while typing: %q", tt.Texts())
 	}
-	if a.set.login.logout != "someone@icloud.com" {
-		t.Fatalf("logout draft = %q, want someone@icloud.com", a.set.login.logout)
+	if a.set.Login.Logout != "someone@icloud.com" {
+		t.Fatalf("logout draft = %q, want someone@icloud.com", a.set.Login.Logout)
 	}
 	if tt.HasText("Log out s?") {
 		t.Fatalf("dialog title mutated to single typed char: %q", tt.Texts())
@@ -64,15 +64,15 @@ func TestGoSettingsStatusScrollsBackToTop(t *testing.T) {
 	for range 6 {
 		tt.Frame()
 	}
-	if st.Y() != 0 || a.set.page != "" {
-		t.Fatalf("GoSettings(\"\") left scroll at Y=%v page=%q, want Y=0 page=\"\"", st.Y(), a.set.page)
+	if st.Y() != 0 || a.set.Page != "" {
+		t.Fatalf("GoSettings(\"\") left scroll at Y=%v page=%q, want Y=0 page=\"\"", st.Y(), a.set.Page)
 	}
 	// Legacy "status" alias and clicking the sidebar server card must also
 	// normalize to "" so the Status nav item highlights properly.
 	a.GoSettings("status")
 	tt.Frame()
-	if a.set.page != "" || a.set.pin != "" {
-		t.Fatalf("GoSettings(\"status\") left page=%q pin=%q, want \"\"", a.set.page, a.set.pin)
+	if a.set.Page != "" || a.set.Pin != "" {
+		t.Fatalf("GoSettings(\"status\") left page=%q pin=%q, want \"\"", a.set.Page, a.set.Pin)
 	}
 }
 

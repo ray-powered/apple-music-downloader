@@ -25,7 +25,7 @@ func TestBrowserDemoSidebarKeepsAppSettings(t *testing.T) {
 	a, _ := newTestApp(s)
 	a.BrowserDemo = &BrowserDemo{
 		Label: "main ca6351cc · Wisp", Current: "build",
-		Versions: []BrowserDemoVersion{{"build", "main ca6351cc"}},
+		Versions: []BrowserDemoVersion{{ID: "build", Label: "main ca6351cc"}},
 		Welcome:  func() {}, Clear: func() {},
 	}
 	tt := stillTester(a.View, 1280, 800)
@@ -43,8 +43,8 @@ func TestBrowserDemoSidebarKeepsAppSettings(t *testing.T) {
 	if err := tt.Click(locales.SidebarDemoMode()); err != nil {
 		t.Fatal(err)
 	}
-	if a.Screen != ScreenSettings || a.set.page != "connection" {
-		t.Fatalf("demo click: screen=%v page=%s", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "connection" {
+		t.Fatalf("demo click: screen=%v page=%s", a.Screen, a.set.Page)
 	}
 }
 
@@ -58,7 +58,7 @@ func TestBrowserDemoSidebarUpdatePromptOpensSettingsAndInstalls(t *testing.T) {
 	installed := false
 	a.BrowserDemo = &BrowserDemo{
 		Label: "正式版 · v2.6.5", Current: "channel:stable",
-		Versions:        []BrowserDemoVersion{{"channel:stable", "正式版 · v2.6.5"}},
+		Versions:        []BrowserDemoVersion{{ID: "channel:stable", Label: "正式版 · v2.6.5"}},
 		AvailableUpdate: func() *BrowserDemoUpdate { return avail },
 		InstallUpdate:   func() bool { installed = true; return true },
 		Welcome:         func() {}, Clear: func() {},
@@ -78,8 +78,8 @@ func TestBrowserDemoSidebarUpdatePromptOpensSettingsAndInstalls(t *testing.T) {
 	if err := tt.Click(locales.SidebarUpdateAvailable()); err != nil {
 		t.Fatal(err)
 	}
-	if a.Screen != ScreenSettings || a.set.page != "connection" {
-		t.Fatalf("update prompt click: screen=%v page=%s", a.Screen, a.set.page)
+	if a.Screen != ScreenSettings || a.set.Page != "connection" {
+		t.Fatalf("update prompt click: screen=%v page=%s", a.Screen, a.set.Page)
 	}
 	tt.Frame()
 	if err := tt.Click(locales.UpdatesInstall()); err != nil {
@@ -103,7 +103,7 @@ func TestBrowserSelfHostedBrandingAndFirstRunSetup(t *testing.T) {
 		SelfHosted: true,
 		Label:      "Stable · v2.6.5",
 		Current:    "channel:stable",
-		Versions:   []BrowserDemoVersion{{"channel:stable", "Stable · v2.6.5"}},
+		Versions:   []BrowserDemoVersion{{ID: "channel:stable", Label: "Stable · v2.6.5"}},
 		Welcome:    func() {},
 		Clear:      func() {},
 		Apply:      func(string, string) bool { return true },
@@ -173,7 +173,7 @@ func TestBrowserPresetWrapperFirstSetupAvoidsLoginFlashAndOffersSignIn(t *testin
 		HasWrapperURL: true,
 		Label:         "Stable · v2.6.5",
 		Current:       "channel:stable",
-		Versions:      []BrowserDemoVersion{{"channel:stable", "Stable · v2.6.5"}},
+		Versions:      []BrowserDemoVersion{{ID: "channel:stable", Label: "Stable · v2.6.5"}},
 		Welcome:       func() {},
 		Clear:         func() {},
 	}
@@ -233,13 +233,13 @@ func TestBrowserDemoSettingsDatabaseSelectorAppliesChoice(t *testing.T) {
 		Current:  "channel:main",
 		Database: "amdl-demo-shared",
 		Versions: []BrowserDemoVersion{
-			{"channel:stable", "Stable · v2.6.7"},
-			{"channel:main", "main · 4d07101c"},
+			{ID: "channel:stable", Label: "Stable · v2.6.7"},
+			{ID: "channel:main", Label: "main · 4d07101c"},
 		},
 		Databases: []BrowserDemoVersion{
-			{"amdl-demo-shared", "Default database · v17"},
-			{"amdl-demo-v15", "Schema v15"},
-			{"__new__", "New blank database"},
+			{ID: "amdl-demo-shared", Label: "Default database · v17"},
+			{ID: "amdl-demo-v15", Label: "Schema v15"},
+			{ID: "__new__", Label: "New blank database"},
 		},
 		ApplyDatabase: func(id, wisp, db string) bool {
 			appliedID, appliedWisp, appliedDB = id, wisp, db
@@ -255,7 +255,7 @@ func TestBrowserDemoSettingsDatabaseSelectorAppliesChoice(t *testing.T) {
 	if !tt.HasText(locales.DemoDatabase()) || !tt.HasText("Default database · v17") {
 		t.Fatalf("expected local database row in demo settings: %q", tt.Texts())
 	}
-	a.set.demoDatabase.Set("__new__")
+	a.set.DemoDatabase.Set("__new__")
 	tt.Frame()
 	if err := tt.Click(locales.DemoApply()); err != nil {
 		t.Fatal(err)

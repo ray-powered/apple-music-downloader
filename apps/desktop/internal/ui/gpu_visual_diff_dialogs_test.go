@@ -88,7 +88,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			{ID: "l.1", CatalogID: "1001", URL: "https://music.apple.com/jp/album/a/1001", Name: "Specter", ArtistName: "Hoshimachi Suisei"},
 			{ID: "l.2", CatalogID: "1002", URL: "https://music.apple.com/jp/album/b/1002", Name: "Meisekiha", ArtistName: "MyGO!!!!!"},
 		}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/apple-library/status": func(w http.ResponseWriter, _ *http.Request) {
 				testkit.Reply(w, http.StatusOK, client.AppleLibraryStatus{Accounts: []client.AppleLibraryAccountStatus{{
 					AccountID: "a1", Region: "jp", Default: true, Enabled: true, Available: true, State: "idle",
@@ -145,7 +145,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 	// 2. Artist Download All confirmation modal (home_search.go)
 	if sess.wantSuite("desktop", []string{"artist", "modals", "actions"}, "artist-confirm-modal-1280") {
 		artist := client.SearchHit{Type: "artist", ID: "9", Name: "Ado", URL: "https://music.apple.com/jp/artist/ado/9"}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/artists/9/albums": func(w http.ResponseWriter, r *http.Request) {
 				inc := r.URL.Query().Get("include")
 				if inc == "" {
@@ -283,11 +283,11 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		tt.Type("/new")
 		tt.Key(0, ui.KeyEnter)
 		gpuDiffSettle(tt, 4)
-		if a.set.edit.confirm == nil || !a.set.edit.confirm.open || !strings.Contains(a.set.edit.confirm.detail, "/new") {
-			t.Fatalf("%s (%s): settings confirm dialog did not open (confirm=%+v)", id, gpuDiffLocale(), a.set.edit.confirm)
+		if a.set.Edit.Confirm == nil || !a.set.Edit.Confirm.Open || !strings.Contains(a.set.Edit.Confirm.Detail, "/new") {
+			t.Fatalf("%s (%s): settings confirm dialog did not open (confirm=%+v)", id, gpuDiffLocale(), a.set.Edit.Confirm)
 		}
 		gpuDiffDialogAssertOpen(t, tt, id,
-			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.edit.confirm.detail},
+			[]string{locales.FieldConfirmFolderTitle(), locales.FieldConfirmFolderBody(), a.set.Edit.Confirm.Detail},
 			[]string{locales.ActionCancel(), locales.FieldConfirmFolderVerb()}, nil,
 		)
 		sess.capture(tt, gpuDiffCaptureOpts{
@@ -295,7 +295,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Downloads folder change confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.edit.confirm != nil && a.set.edit.confirm.open })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.Edit.Confirm != nil && a.set.Edit.Confirm.Open })
 		tt.Close()
 	}
 
@@ -312,7 +312,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		const id = "settings-logout-modal-1280"
 		gpuDiffDialogClick(t, tt, ui.RoleButton, locales.ActionLogOutEllipsis(), id)
 		gpuDiffSettle(tt, 4)
-		if !a.set.login.logoutOpen || !a.set.login.logoutOpenSig.Peek() {
+		if !a.set.Login.LogoutOpen || !a.set.Login.LogoutOpenSig.Peek() {
 			t.Fatalf("%s (%s): settings logout dialog did not open", id, gpuDiffLocale())
 		}
 		if fld, ok := tt.AccessByRole(ui.RoleTextField, locales.AccountAppleID()); !ok || fld.Offscreen || fld.Bounds.W <= 0 {
@@ -327,7 +327,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Description: "Desktop 1280x800 Settings Account log out confirmation modal",
 			Width:       1280, Height: 800, Theme: theme,
 		})
-		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.login.logoutOpen || a.set.login.logoutOpenSig.Peek() })
+		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool { return a.set.Login.LogoutOpen || a.set.Login.LogoutOpenSig.Peek() })
 		tt.Close()
 	}
 
@@ -335,7 +335,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 	if sess.wantSuite("desktop", []string{"settings", "account", "modals", "actions"}, "settings-device-slots-modal-1280") {
 		accts := threeAccounts()[:2]
 		accts[0].DeviceLimitReached = true
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/wrapper/status": func(w http.ResponseWriter, _ *http.Request) {
 				testkit.Reply(w, http.StatusOK, client.WrapperStatus{Ready: true, LoggedIn: true, LoginSupported: true, Regions: []string{"us", "jp"}})
 			},
@@ -390,7 +390,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 
 	// 8. Remote Wrapper Connect deep-link confirmation modal (wrapper_connect_dialog.go)
 	if sess.wantSuite("desktop", []string{"settings", "modals", "actions"}, "wrapper-connect-modal-1280") {
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/wrapper/status": func(w http.ResponseWriter, _ *http.Request) {
 				testkit.Reply(w, http.StatusOK, client.WrapperStatus{
 					Ready: true, LoggedIn: true, LoginSupported: true, Regions: []string{"jp"},
@@ -416,7 +416,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 		})
 		gpuDiffSettle(tt, 4)
 		const id = "wrapper-connect-modal-1280"
-		if a.wrapperConnect == nil || !a.wrapperConnect.open || !a.sig.wrapperConnectOpen.Peek() {
+		if a.wrapperConnect == nil || !a.wrapperConnect.Open || !a.sig.wrapperConnectOpen.Peek() {
 			t.Fatalf("%s (%s): wrapper connect modal did not open", id, gpuDiffLocale())
 		}
 		gpuDiffDialogAssertOpen(t, tt, id,
@@ -432,7 +432,7 @@ func runGPUDiffDialogsSuites(sess *gpuDiffSession, theme string) {
 			Width:       1280, Height: 800, Theme: theme,
 		})
 		gpuDiffDialogAssertEscClosed(t, tt, id, func() bool {
-			return a.sig.wrapperConnectOpen.Peek() || (a.wrapperConnect != nil && a.wrapperConnect.open)
+			return a.sig.wrapperConnectOpen.Peek() || (a.wrapperConnect != nil && a.wrapperConnect.Open)
 		})
 		tt.Close()
 	}

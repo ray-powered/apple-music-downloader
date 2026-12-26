@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SyngUp/amcore-hiro-go/lyrics"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/playerstate"
+	playerui "amdl/apps/desktop/internal/ui/player"
 	"amdl/apps/desktop/locales"
 )
 
@@ -25,7 +25,7 @@ func TestLyricWaitFadesAtTheRowAnchorAndHandsOff(t *testing.T) {
 	a, _ := newTestApp(remoteSettings())
 	p := NewPlayback()
 	a.Player, a.PageMotion = p, true
-	p.pane.Set(lyricsPane)
+	p.Pane.Set(lyricsPane)
 	tt := ui.NewTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#101218"))).Children(func() {
 			a.syncedLyrics(ui.NewAnimated(1, ui.Animation{}), func() string { return "" })
@@ -36,7 +36,7 @@ func TestLyricWaitFadesAtTheRowAnchorAndHandsOff(t *testing.T) {
 	tt.Frame()
 	// Sample beyond the short lyric, on its first baseline and far from
 	// the old spinner. The wait must neither flash nor jump to full opacity.
-	font, _, padY, anchor := lyricMetrics(ui.Size{Width: 490, Height: 660}, 1)
+	font, _, padY, anchor := playerui.LyricMetrics(ui.Size{Width: 490, Height: 660}, 1)
 	sampleY := int(anchor + (font*1.32+2*padY)/2)
 	probe := func() *image.RGBA { return captureForPixelCheck(t, tt, image.Rect(180, sampleY, 181, sampleY+1)) }
 	blank := probe()
@@ -193,53 +193,6 @@ func TestNowPlayingLyricsBoundLayersAndKeepSeekTargets(t *testing.T) {
 	}
 }
 
-func TestLyricClockBetweenSamples(t *testing.T) {
-	t.Parallel()
-	k := lyricClock{listening.Status{Playing: true, Position: 6 * time.Second}, time.Unix(0, 0)}
-	between := k.at.Add(125 * time.Millisecond)
-	if got := k.position(between); got != 6125*time.Millisecond {
-		t.Fatalf("between audio samples: %v", got)
-	}
-	if got := k.position(k.at.Add(time.Minute)); got >= 7*time.Second {
-		t.Fatalf("stalled audio advanced a full second: %v", got)
-	}
-	k.st.Loading = true
-	k.st.Position = time.Second
-	if got := k.position(between); got != time.Second {
-		t.Fatalf("interpolated through a seek: %v", got)
-	}
-	k.st.Loading, k.st.Playing = false, false
-	if got := k.position(between); got != time.Second {
-		t.Fatalf("advanced while paused: %v", got)
-	}
-}
-
-func TestLyricSyllableSpanningWrappedRows(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	line := listening.Line{Text: "青空と青空", Sung: true, Words: []lyrics.Word{
-		{Text: "青", End: time.Second},
-		{Text: "空と青空", Start: time.Second, End: 3 * time.Second},
-	}}
-	var face lyricFace
-	tt := ui.NewTester(func() { face = shapeLyric(line, 30, 65) }, 160, 240)
-	tt.Frame()
-	spans := face.spans
-	if len(spans) < 3 || spans[0].box.Y == spans[len(spans)-1].box.Y {
-		t.Fatalf("missing wrapped highlights: %+v", spans)
-	}
-	var end time.Duration
-	for _, s := range spans {
-		if s.box.W <= 0 || s.start != end || s.end <= s.start {
-			t.Fatalf("non-contiguous syllables: %+v", spans)
-		}
-		end = s.end
-	}
-	if spans[0].end != time.Second || (end-3*time.Second).Abs() > time.Microsecond {
-		t.Fatalf("wrap changed the word boundaries: %+v", spans)
-	}
-}
-
 func TestNowPlayingHiDPILyricSeek(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -357,7 +310,7 @@ func TestPlaybackPaneReopensAtBrowsedVerse(t *testing.T) {
 		lines = append(lines, listening.Line{Text: fmt.Sprintf("Verse %d", i), At: time.Duration(i+1) * time.Second})
 	}
 	p.Lines.Set(lines)
-	p.expanded.Set(true)
+	p.Expanded.Set(true)
 	tt := ui.NewTester(a.View, 1280, 800)
 	defer tt.Close()
 	tt.Advance(time.Second)
@@ -370,7 +323,7 @@ func TestPlaybackPaneReopensAtBrowsedVerse(t *testing.T) {
 		t.Fatalf("scroll failed: %v", r)
 	}
 	for _, pane := range []playerPane{closedPane, queuePane, lyricsPane} {
-		p.pane.Set(pane)
+		p.Pane.Set(pane)
 		tt.Advance(130 * time.Millisecond)
 		if _, ok := tt.Find(lines[15].Text); pane == queuePane && ok {
 			t.Fatal("opening the queue from a centered cover brought back the lyrics")
@@ -459,7 +412,7 @@ func TestPlaybackPaneSwitchSeparatesSharpEdges(t *testing.T) {
 		ui.Box().Style(s.Width(80), s.Height(60), s.Background(s.RGB(0, 0, 0))).Children(func() {
 			for i, kind := range []playerPane{lyricsPane, queuePane} {
 				a.deckPane(kind, func() float32 { return 1 }, func() {
-					ui.Box().Style(s.Width(2), s.Height(24), s.MarginLeft(20+float32(i)*30), s.Background(deckWhite))
+					ui.Box().Style(s.Width(2), s.Height(24), s.MarginLeft(20+float32(i)*30), s.Background(playerui.DeckWhite))
 				})
 			}
 		})
@@ -467,7 +420,7 @@ func TestPlaybackPaneSwitchSeparatesSharpEdges(t *testing.T) {
 	defer tt.Close()
 	tt.Frame()
 	for _, kind := range []playerPane{queuePane, lyricsPane} {
-		a.Player.pane.Set(kind)
+		a.Player.Pane.Set(kind)
 		for frame := range 22 {
 			tt.Frame()
 			im := testImage(t, tt)
@@ -526,47 +479,6 @@ func TestNowPlayingLyricTranslationHasStableAnchor(t *testing.T) {
 	}
 }
 
-// Regression test: when prepareLyricFaces hits its per-frame shaping budget on
-// multiple consecutive travel updates, re-running ui.Watch must not orphan or
-// stall the OnFrame pump before all lines finish shaping.
-func TestPrepareLyricFacesResumesPumpAcrossProgressUpdates(t *testing.T) {
-	t.Parallel()
-	ui.TakeTurn(t)
-	lines := make([]listening.Line, 20)
-	for i := range lines {
-		lines[i] = listening.Line{Text: fmt.Sprintf("Line %d", i), At: time.Duration(i+1) * time.Second}
-	}
-	var travel *ui.Animated
-	var ready func() bool
-	var faces []lyricFace
-	tt := ui.NewTester(func() {
-		travel = ui.NewAnimated(0, ui.Animation{})
-		faces, ready = prepareLyricFacesWithBudget(ui.Current(), lines, 24, 400, 0, travel, 0)
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
-	}, 440, 440)
-	defer tt.Close()
-
-	for _, progress := range []float32{0, .2, .1, .35, .65, 1} {
-		travel.Jump(progress)
-		tt.Frame()
-	}
-	for range 30 {
-		if ready() {
-			break
-		}
-		tt.Frame()
-	}
-	shaped := 0
-	for _, f := range faces {
-		if f.layout != nil {
-			shaped++
-		}
-	}
-	if !ready() || shaped != len(lines) {
-		t.Fatalf("ready=%v with %d/%d lines shaped", ready(), shaped, len(lines))
-	}
-}
-
 func TestLyricMetricsAndLiveSizeScaling(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -574,16 +486,16 @@ func TestLyricMetricsAndLiveSizeScaling(t *testing.T) {
 	// Reference 1381x834 window lyric pane (587x714 DIP) matches Apple Music's
 	// ~37 DIP glyph size and generous row pitch, while large/xlarge presets
 	// still scale cleanly on fullscreen viewports above the 48 DIP base cap.
-	stdFont, padX, padY, _ := lyricMetrics(ui.Size{Width: 587, Height: 714}, lyricSizeScale(mode.LyricSizeStandard))
+	stdFont, padX, padY, _ := playerui.LyricMetrics(ui.Size{Width: 587, Height: 714}, playerui.LyricSizeScale(mode.LyricSizeStandard))
 	if stdFont < 36.5 || stdFont > 38.0 {
 		t.Fatalf("standard lyric font at 587x714 = %.2f, want ~37.1 DIP", stdFont)
 	}
 	if padY <= padX {
 		t.Fatalf("expected vertical lyric padding > horizontal padding, got padX=%.2f padY=%.2f", padX, padY)
 	}
-	fullStd, _, _, _ := lyricMetrics(ui.Size{Width: 768, Height: 960}, lyricSizeScale(mode.LyricSizeStandard))
-	fullLarge, _, _, _ := lyricMetrics(ui.Size{Width: 768, Height: 960}, lyricSizeScale(mode.LyricSizeLarge))
-	fullXL, _, _, _ := lyricMetrics(ui.Size{Width: 768, Height: 960}, lyricSizeScale(mode.LyricSizeExtraLarge))
+	fullStd, _, _, _ := playerui.LyricMetrics(ui.Size{Width: 768, Height: 960}, playerui.LyricSizeScale(mode.LyricSizeStandard))
+	fullLarge, _, _, _ := playerui.LyricMetrics(ui.Size{Width: 768, Height: 960}, playerui.LyricSizeScale(mode.LyricSizeLarge))
+	fullXL, _, _, _ := playerui.LyricMetrics(ui.Size{Width: 768, Height: 960}, playerui.LyricSizeScale(mode.LyricSizeExtraLarge))
 	if !(fullStd < fullLarge && fullLarge < fullXL) {
 		t.Fatalf("fullscreen lyric presets did not scale strictly upward: std=%.1f large=%.1f xlarge=%.1f", fullStd, fullLarge, fullXL)
 	}

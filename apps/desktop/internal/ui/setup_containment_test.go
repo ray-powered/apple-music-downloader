@@ -131,7 +131,7 @@ func TestSetupContainmentBlocksRoutingDuringFirstRunAndLockedUpgrade(t *testing.
 		if a.Settings.HideSidebar || act.applied != nil {
 			t.Fatalf("%s: sidebar toggle mutated settings during containment", label)
 		}
-		if a.set.pinSet {
+		if a.set.PinSet {
 			t.Fatalf("%s: blocked GoSettings mutated pinned settings section", label)
 		}
 		if a.Store.DetailID != "" {
@@ -183,7 +183,7 @@ func TestSetupContainmentBlocksRoutingDuringFirstRunAndLockedUpgrade(t *testing.
 	t.Run("locked legacy upgrade busy", func(t *testing.T) {
 		a, act := newTestApp(remoteSettings())
 		a.OpenUpgradePipeline(&mode.LegacyWrapper{HasWrapperDir: true}, false, false)
-		a.su.upgradeBusy = true
+		a.su.UpgradeBusy = true
 		assertBlocked(t, "locked legacy busy", a, act)
 	})
 }
@@ -245,8 +245,8 @@ func TestSetupAuthorizedExitsRunHooksAndLeaveSetup(t *testing.T) {
 		if a.Screen != ScreenSettings {
 			t.Fatalf("expected ScreenSettings after finishWelcomeToSettings, got %v", a.Screen)
 		}
-		if a.set.pin != "music_video" {
-			t.Fatalf("expected pinned section music_video, got %q", a.set.pin)
+		if a.set.Pin != "music_video" {
+			t.Fatalf("expected pinned section music_video, got %q", a.set.Pin)
 		}
 	})
 

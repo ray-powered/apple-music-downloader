@@ -415,13 +415,13 @@ func repocheckOnlyFiles() map[string]bool {
 // allowed to assemble base card/banner/well/input surfaces from raw ui.Row /
 // ui.Column / ui.Box elements.
 var desktopPrimitiveFiles = map[string]bool{
-	"primitives.go":        true,
-	"parts.go":             true,
-	"styles.go":            true,
-	"theme.go":             true,
-	"settings_controls.go": true,
-	"states.go":            true,
-	"scroll.go":            true,
+	"uikit/primitives.go": true,
+	"uikit/parts.go":      true,
+	"uikit/styles.go":     true,
+	"theme/theme.go":      true,
+	"uikit/controls.go":   true,
+	"states.go":           true,
+	"scroll.go":           true,
 }
 
 // bareSurfaceRatchet caps remaining bespoke raw styled containers (ui.Row /
@@ -429,39 +429,39 @@ var desktopPrimitiveFiles = map[string]bool{
 // files. Ratchet-only: new violations fail CI and lowering a file's count
 // requires tightening its entry here.
 var bareSurfaceRatchet = map[string]int{
-	"album.go":             1, // reactive track-row warning highlight
-	"cdn_optimizer.go":     3, // CDN preset cards & node table (deferred while #630 parity PR edits this file)
-	"detail.go":            1, // reactive job-row warning highlight
-	"flight_tune.go":       2, // dev-only -tune motion debugger HUD
-	"home.go":              1, // animated hero search/drop input shell
-	"home_links.go":        1, // link tile card matching stSongCardBase
-	"layout_mode.go":       1, // mobile floating Liquid Glass bottom pill dock
-	"orderfield.go":        2, // sortable dual-order list drop wells
-	"panel.go":             1, // macOS menu-bar tray popover frame
-	"player_quality.go":    2, // cinema Liquid Glass codec popover cards
-	"player_video_deck.go": 1, // cinema caption subtitle plate
-	"queueorder.go":        1, // sortable queue drag well
-	"root.go":              1, // floating bottom pill toast
-	"settings_theme.go":    1, // miniature wireframe theme card illustration
+	"album.go":                    1, // reactive track-row warning highlight
+	"cdnopt/cdn_optimizer.go":     3, // CDN preset cards & node table (deferred while #630 parity PR edits this file)
+	"detail.go":                   1, // reactive job-row warning highlight
+	"flight_tune.go":              2, // dev-only -tune motion debugger HUD
+	"home.go":                     1, // animated hero search/drop input shell
+	"home_links.go":               1, // link tile card matching stSongCardBase
+	"layout_mode.go":              1, // mobile floating Liquid Glass bottom pill dock
+	"orderlist/orderlist.go":      2, // sortable dual-order list drop wells
+	"panel.go":                    1, // macOS menu-bar tray popover frame
+	"player/player_quality.go":    2, // cinema Liquid Glass codec popover cards
+	"player/player_video_deck.go": 1, // cinema caption subtitle plate
+	"queueorder.go":               1, // sortable queue drag well
+	"root.go":                     1, // floating bottom pill toast
+	"settings/settings_theme.go":  1, // miniature wireframe theme card illustration
 }
 
 // magicRadiusRatchet caps remaining numeric Radius(n >= 4) literals outside
-// theme.go / primitives.go / settings_controls.go. Ratchet-only: any new magic
+// theme.go / primitives.go / controls.go. Ratchet-only: any new magic
 // radius fails CI and must use theme.go tokens or primitives.go helpers.
 var magicRadiusRatchet = map[string]int{
-	"flight_tune.go":          2, // dev-only -tune motion debugger HUD
-	"home_tiles.go":           1, // mini badge inside artwork tile
-	"player_chrome.go":        4, // cinema Liquid Glass popover frame/rows
-	"player_lyric_options.go": 1, // cinema lyric popover row
-	"player_notch.go":         2, // macOS notch Dynamic Island cover/well
-	"player_queue.go":         1, // cinema queue active row
-	"player_spatial.go":       7, // Spatial 3D Liquid Glass popover/controls
-	"player_video_deck.go":    9, // cinema floating video deck & PiP buttons
-	"settings_theme.go":       1, // miniature wireframe theme preview card
+	"flight_tune.go":                 2, // dev-only -tune motion debugger HUD
+	"home_tiles.go":                  1, // mini badge inside artwork tile
+	"player/player_chrome.go":        4, // cinema Liquid Glass popover frame/rows
+	"player/player_lyric_options.go": 1, // cinema lyric popover row
+	"player/player_notch.go":         2, // macOS notch Dynamic Island cover/well
+	"player/player_queue.go":         1, // cinema queue active row
+	"player/player_spatial.go":       7, // Spatial 3D Liquid Glass popover/controls
+	"player/player_video_deck.go":    9, // cinema floating video deck & PiP buttons
+	"settings/settings_theme.go":     1, // miniature wireframe theme preview card
 }
 
 // TestDesktopUIPrimitiveSurfaceGate enforces reusing canonical surface
-// primitives (apps/desktop/internal/ui/primitives.go, settings_controls.go,
+// primitives (apps/desktop/internal/ui/uikit/primitives.go, controls.go,
 // parts.go) instead of hand-rolling raw ui.Row / ui.Column / ui.Box cards,
 // notices, banners, wells, or editor boxes with Background + Radius + Padding.
 func TestDesktopUIPrimitiveSurfaceGate(t *testing.T) {
@@ -500,9 +500,9 @@ func TestDesktopUIPrimitiveSurfaceGate(t *testing.T) {
 			t.Errorf(
 				"%s has %d hand-rolled styled container(s) (lines %v, ratchet max %d): "+
 					"do not style raw ui.Row/Column/Box with Background+Radius+Padding; "+
-					"reuse canonical primitives in apps/desktop/internal/ui/primitives.go "+
-					"(settingsNoticeCard, settingsNoticeRow, inlineBanner, inlineBannerColumn, insetRow, insetWell, editorBox, inputRowBox), "+
-					"settings_controls.go (settingsCard, settingsGroupCard), or parts.go (card, pill, button)",
+					"reuse canonical primitives in apps/desktop/internal/ui/uikit/primitives.go "+
+					"(SettingsNoticeCard, SettingsNoticeRow, InlineBanner, InlineBannerColumn, InsetRow, InsetWell, EditorBox, InputRowBox), "+
+					"controls.go (SettingsCard, SettingsGroupCard), or parts.go (Card, Pill, Button)",
 				name, actual, linesByFile[name], allowed,
 			)
 		}
@@ -532,9 +532,9 @@ func TestDesktopUIRadiusTokenGate(t *testing.T) {
 	files := walkDesktopUIGoFiles(t, uiDir)
 
 	skip := map[string]bool{
-		"theme.go":             true,
-		"primitives.go":        true,
-		"settings_controls.go": true,
+		"theme/theme.go":      true,
+		"uikit/primitives.go": true,
+		"uikit/controls.go":   true,
 	}
 
 	fset := token.NewFileSet()
@@ -1004,15 +1004,15 @@ func good() {
 // 3 DIP negative margin + padding bleed so outward focus rings are never
 // clipped) or scrollArea/scrollPane.
 var bareScrollViewRatchet = map[string]int{
-	"page.go":                 1, // album-mobile full-bleed phone scroll
-	"player_lyrics.go":        1, // fractional-scroll edge-faded lyrics viewport
-	"player_spatial.go":       1, // cinema floating head-model list (focus uses background fill, no outward ring)
-	"player_video_deck.go":    1, // cinema floating stream list (focus uses background fill, no outward ring)
-	"settings.go":             1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
-	"setup.go":                1, // setup-scroll full-bleed page scroll with outer padding
-	"setup_upgrade_review.go": 1, // read-only hairline-divided file list (no focusable controls)
-	"update_notes_dialog.go":  1, // read-only release notes body with inner Padding(14, padX, 18, padX)
-	"video_detail.go":         1, // video-detail-scroll full-bleed page scroll
+	"page.go":                              1, // album-mobile full-bleed phone scroll
+	"player/player_lyrics.go":              1, // fractional-scroll edge-faded lyrics viewport
+	"player/player_spatial.go":             1, // cinema floating head-model list (focus uses background fill, no outward ring)
+	"player/player_video_deck.go":          1, // cinema floating stream list (focus uses background fill, no outward ring)
+	"settings/settings.go":                 1, // settings-nav sidebar with explicit inner Padding(4, 10, 12, 10)
+	"setupupgrade/setup.go":                1, // setup-scroll full-bleed page scroll with outer padding
+	"setupupgrade/setup_upgrade_review.go": 1, // read-only hairline-divided file list (no focusable controls)
+	"setupupgrade/update_notes_dialog.go":  1, // read-only release notes body with inner Padding(14, padX, 18, padX)
+	"video_detail.go":                      1, // video-detail-scroll full-bleed page scroll
 }
 
 func findBareScrollViews(fset *token.FileSet, f *ast.File) []int {
@@ -1050,7 +1050,7 @@ func TestDesktopScrollViewPrimitiveGate(t *testing.T) {
 
 	for _, file := range files {
 		name := file.rel
-		if name == "scroll.go" {
+		if name == "scroll.go" || name == "uikit/scroll.go" {
 			continue
 		}
 		if !matchesOnlyFile(only, name) {
@@ -1126,9 +1126,9 @@ func good() {
 // down and remounts the inner subtree whenever the outer key flips, silently
 // dropping enter/exit fades and desynchronizing sibling animations.
 var transitionRemountRatchet = map[string]int{
-	"page.go":        1, // pageBand: valKeyMemo -> suffixMemo statSuffixTransition (scoped to one base value)
-	"settings_mv.go": 1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
-	"sync_guide.go":  1, // syncGuideDialog: dialog instance pointer -> hasStaleAnchor revealMotion
+	"page.go":                    1, // pageBand: valKeyMemo -> suffixMemo statSuffixTransition (scoped to one base value)
+	"settings/settings_mv.go":    1, // drmKeyPoolGroup: empty vs populated DRM.Err revealMotion
+	"setupupgrade/sync_guide.go": 1, // syncGuideDialog: dialog instance pointer -> hasStaleAnchor revealMotion
 }
 
 var desktopTransitionHelpers = map[string]bool{
@@ -1141,6 +1141,16 @@ var desktopTransitionHelpers = map[string]bool{
 	"playerTitleFade":      true,
 	"barMotion":            true,
 	"qualityTag":           true,
+}
+
+// A feature invokes the same transitions through exported Host methods.
+func desktopTransitionHelper(name string) bool {
+	for helper := range desktopTransitionHelpers {
+		if strings.EqualFold(name, helper) {
+			return true
+		}
+	}
+	return false
 }
 
 func isDesktopTransitionCall(call *ast.CallExpr) bool {
@@ -1157,9 +1167,9 @@ func isDesktopTransitionCall(call *ast.CallExpr) bool {
 			}
 			return false
 		}
-		return desktopTransitionHelpers[fn.Sel.Name]
+		return desktopTransitionHelper(fn.Sel.Name)
 	case *ast.Ident:
-		return desktopTransitionHelpers[fn.Name]
+		return desktopTransitionHelper(fn.Name)
 	}
 	return false
 }

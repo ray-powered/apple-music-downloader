@@ -19,12 +19,12 @@ import (
 func gpuDiffSettingsNavPages() []settingsPage {
 	var pages []settingsPage
 	for _, grp := range settingsNav {
-		pages = append(pages, grp.pages...)
+		pages = append(pages, grp.Pages...)
 	}
 	return pages
 }
 
-func gpuDiffSettingsSectionID(pg settingsPage) string { return cmp.Or(pg.id, "status") }
+func gpuDiffSettingsSectionID(pg settingsPage) string { return cmp.Or(pg.Id, "status") }
 
 type gpuDiffSettingsFixtureOpts struct {
 	Theme, Locale string
@@ -64,9 +64,9 @@ func rectWithin(in, out ui.Rect, tol float32) bool {
 // nav selection, content body/alignment, heading, and scroll stop from live
 // layout bounds instead of hardcoded pixel boundaries.
 func checkGPUDiffSettingsArrival(a *App, tt *ui.Tester, pg settingsPage) gpuDiffSettingsArrival {
-	wantLabel, st := a.settingsPageForHost(pg).label(), a.scrollState("settings")
-	top, hasTop := a.set.tops[pg.id]
-	el, hasEl := a.set.secEls[pg.id]
+	wantLabel, st := a.settingsPageForHost(pg).Label(), a.scrollState("settings")
+	top, hasTop := a.set.Tops[pg.Id]
+	el, hasEl := a.set.SecEls[pg.Id]
 	mounted, scrollY, maxY := hasTop && hasEl && el.Valid(), st.Y(), st.MaxY()
 	var navPane, contentPane ui.Rect
 	var hasNav, hasContent, hasMod bool
@@ -83,7 +83,7 @@ func checkGPUDiffSettingsArrival(a *App, tt *ui.Tester, pg settingsPage) gpuDiff
 		case ui.RoleScroll:
 			if !hasNav && n.Bounds.W <= settingsNavWidth+2 {
 				navPane, hasNav = n.Bounds, true
-			} else if !hasContent && n.Bounds.W > settingsNavWidth+2 && nearFloat(n.Bounds.Y, a.set.areaTop, 2) && (!hasNav || n.Bounds.X >= navPane.X+navPane.W-2) {
+			} else if !hasContent && n.Bounds.W > settingsNavWidth+2 && nearFloat(n.Bounds.Y, a.set.AreaTop, 2) && (!hasNav || n.Bounds.X >= navPane.X+navPane.W-2) {
 				contentPane, hasContent = n.Bounds, true
 			}
 		case ui.RoleButton:
@@ -115,17 +115,17 @@ func checkGPUDiffSettingsArrival(a *App, tt *ui.Tester, pg settingsPage) gpuDiff
 		}
 	}
 	add(a.Screen != ScreenSettings, "OTHER_SCREEN")
-	add(a.Player != nil && a.Player.expanded.Peek(), "PLAYER_OVERLAY")
+	add(a.Player != nil && a.Player.Expanded.Peek(), "PLAYER_OVERLAY")
 	add(hasMod, "MODAL")
 	add(!a.showSettingsPage(pg), "UNSUPPORTED")
 	add(!mounted, "UNMOUNTED")
-	add(a.set.pageSig == nil || a.set.pageSig.Peek() != pg.id, "OTHER_SELECTION")
+	add(a.set.PageSig == nil || a.set.PageSig.Peek() != pg.Id, "OTHER_SELECTION")
 	add(len(navCurrent) != 1 || navCurrent[0] != wantLabel, "NAV_SELECTION")
 	add(!hasContent, "NO_CONTENT_PANE")
 	add(!mounted || !hasContent || sec.W <= 0 || lay.W <= 0 || sec.X < contentPane.X-1 || sec.X+sec.W > contentPane.X+contentPane.W+1 || sec.Y < contentPane.Y-1 || sec.Y >= contentPane.Y+contentPane.H || visH < settingsHeadingHeight-1, "SECTION_NOT_IN_CONTENT")
 	add(mounted && hasContent && visH < minVisH, "BODY_CLIPPED")
-	add(mounted && hasContent && !nearFloat(lay.Y, a.set.areaTop+settingsPinRoom+(top-scrollY), 2), "SECTION_MISALIGNED")
-	add(st.Scrolling() || a.set.gliding || a.set.pinPending || !mounted || !nearFloat(scrollY, min(max(top, 0), maxY), 1), "SCROLL")
+	add(mounted && hasContent && !nearFloat(lay.Y, a.set.AreaTop+settingsPinRoom+(top-scrollY), 2), "SECTION_MISALIGNED")
+	add(st.Scrolling() || a.set.Gliding || a.set.PinPending || !mounted || !nearFloat(scrollY, min(max(top, 0), maxY), 1), "SCROLL")
 	add(!res.headingVisible, "NO_VISIBLE_HEADING")
 	add(res.headingVisible && mounted && !slices.ContainsFunc(headings, func(h ui.Rect) bool { return h.Y >= sec.Y-2 && h.Y+h.H <= sec.Y+sec.H+2 }), "HEADING_OUTSIDE_SECTION")
 	return res
@@ -206,7 +206,7 @@ func TestGPUDiffSettingsHostCapabilityMatrix(t *testing.T) {
 			for _, loc := range locales.Supported {
 				for _, pg := range pages {
 					withSettingsSection(gpuDiffSettingsFixtureOpts{Locale: loc, ReduceMotion: true, WithPlayer: withPlayer}, pg, func(_ *App, tt *ui.Tester, res gpuDiffSettingsArrival) {
-						if !withPlayer && pg.id == "playback" {
+						if !withPlayer && pg.Id == "playback" {
 							requireReasons(t, loc+"/playback", res.reasons, "UNSUPPORTED", "UNMOUNTED", "NAV_SELECTION", "NO_VISIBLE_HEADING")
 							unsup++
 							return
@@ -218,7 +218,7 @@ func TestGPUDiffSettingsHostCapabilityMatrix(t *testing.T) {
 							n, ok := tt.AccessByRole(r, lbl)
 							return ok && !n.Offscreen && rectWithin(n.Bounds, res.contentPane, 1)
 						}
-						if pg.id == "playback" && (!hasCtrl(ui.RolePopUpButton, locales.PlayerStreamQuality()) || !hasCtrl(ui.RoleSwitch, locales.PlayerSoundCheck())) {
+						if pg.Id == "playback" && (!hasCtrl(ui.RolePopUpButton, locales.PlayerStreamQuality()) || !hasCtrl(ui.RoleSwitch, locales.PlayerSoundCheck())) {
 							t.Fatalf("%s/playback missing expected content controls", loc)
 						}
 						okCount++
@@ -240,7 +240,7 @@ func TestGPUDiffSettingsArrivalAndIsolation(t *testing.T) {
 	ui.TakeTurn(t)
 	pages := gpuDiffSettingsNavPages()
 	pageByID := func(id string) settingsPage {
-		return pages[slices.IndexFunc(pages, func(p settingsPage) bool { return p.id == id })]
+		return pages[slices.IndexFunc(pages, func(p settingsPage) bool { return p.Id == id })]
 	}
 	closeTT := func(tt *ui.Tester) { tt.SetLocale(""); tt.Close() }
 
@@ -262,7 +262,7 @@ func TestGPUDiffSettingsArrivalAndIsolation(t *testing.T) {
 				if i == 0 {
 					fullOK++
 				}
-				if pg.id == "about" && (!res.headingVisible || !nearFloat(res.scrollY, res.maxY, 1) || !slices.Contains(res.reasons, "OTHER_SELECTION") || !slices.Contains(res.reasons, "NAV_SELECTION")) {
+				if pg.Id == "about" && (!res.headingVisible || !nearFloat(res.scrollY, res.maxY, 1) || !slices.Contains(res.reasons, "OTHER_SELECTION") || !slices.Contains(res.reasons, "NAV_SELECTION")) {
 					t.Fatalf("%s tail swap updates->about: heading=%t scroll=%.1f/%.1f reasons=%v", loc, res.headingVisible, res.scrollY, res.maxY, res.reasons)
 				}
 			}
@@ -287,7 +287,7 @@ func TestGPUDiffSettingsArrivalAndIsolation(t *testing.T) {
 			revert()
 			gpuDiffSettle(tt, 5)
 		}
-		checkBad("PLAYER_OVERLAY", func() { a.Player.expanded.Set(true) }, func() { a.Player.expanded.Set(false) })
+		checkBad("PLAYER_OVERLAY", func() { a.Player.Expanded.Set(true) }, func() { a.Player.Expanded.Set(false) })
 		checkBad("SCROLL", func() { tt.SetReduceMotion(false); a.scrollState("settings").ScrollTo(0, 0, settingsGlide) }, func() { tt.SetReduceMotion(true); a.GoSettings("account") })
 		checkBad("OTHER_SCREEN", func() { a.Go(ScreenHome) }, func() { a.GoSettings("account") })
 		for _, n := range tt.AccessAll() {

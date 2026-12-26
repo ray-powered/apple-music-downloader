@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/config"
@@ -72,7 +73,7 @@ func (a *App) downloadWith(h client.SearchHit, forceAgain bool) {
 		a.Sync()
 		return
 	}
-	priority := strs(s.Config.Value("download.quality_priority"))
+	priority := uikit.Strs(s.Config.Value("download.quality_priority"))
 	var codecs []string
 	if h.Type != "music-video" {
 		codecs = format.QualityChoices(h.AudioTraits, priority)
@@ -86,9 +87,9 @@ func (a *App) downloadWith(h client.SearchHit, forceAgain bool) {
 		priority:    priority,
 		codecs:      codecs,
 		codecAlt:    codecAlt,
-		losslessFmt: strings.TrimSpace(valueText(s.Config.Value("download.lossless_format"))),
-		mvQuality:   strings.TrimSpace(valueText(s.Config.Value("download.music_video_quality"))),
-		mvCodec:     strings.TrimSpace(valueText(s.Config.Value("download.music_video_codec"))),
+		losslessFmt: strings.TrimSpace(uikit.ValueText(s.Config.Value("download.lossless_format"))),
+		mvQuality:   strings.TrimSpace(uikit.ValueText(s.Config.Value("download.music_video_quality"))),
+		mvCodec:     strings.TrimSpace(uikit.ValueText(s.Config.Value("download.music_video_codec"))),
 	}
 	songsOnly := h.Type == "album" && r != nil && r.Kind == domain.ResourceAlbum && !r.WantedAll
 	switch {
@@ -218,7 +219,7 @@ func (a *App) start(d *downloadAsk) {
 			replaceSlots = &confirmed
 		}
 	}
-	s.ResetWithReplaceSlots(ref, songs, d.codecOrder(), replaceSlots, hitName(d.hit))
+	s.ResetWithReplaceSlots(ref, songs, d.codecOrder(), replaceSlots, uikit.HitName(d.hit))
 }
 
 // downloadSheet asks what download waits on: its quality, or whether to
@@ -239,7 +240,7 @@ func (a *App) downloadSheet() {
 			if d == nil {
 				return locales.ActionDownload()
 			}
-			name := clip(hitName(d.hit), 44)
+			name := clip(uikit.HitName(d.hit), 44)
 			if d.again == store.MarkDone {
 				return locales.DownloadSheetTitleAgain(name)
 			}
@@ -276,7 +277,7 @@ func (a *App) downloadSheet() {
 				a.inspectDownloadOverwrite(d, true)
 			})
 
-			name := clip(hitName(d.hit), 44)
+			name := clip(uikit.HitName(d.hit), 44)
 			title := locales.DownloadSheetTitle(name)
 			if d.again == store.MarkDone {
 				title = locales.DownloadSheetTitleAgain(name)
@@ -284,20 +285,20 @@ func (a *App) downloadSheet() {
 			ui.Text(title).Style(style.FontSize(15), style.FontWeight(650), style.MaxLines(2), style.Ellipsis("…"))
 			if d.codecs != nil {
 				ui.Column().Style(style.Gap(8)).Children(func() {
-					label(locales.DownloadSheetQuality())
+					uikit.Label(locales.DownloadSheetQuality())
 					names := make([]string, len(d.codecs))
 					for i, cd := range d.codecs {
 						names[i] = downloadCodecName(cd)
 					}
 					// A row, so the track is as wide as its choices.
-					ui.Row().Style(style.Wrap(true)).Children(func() { segmented("codec", codecSig, names, nil) })
+					ui.Row().Style(style.Wrap(true)).Children(func() { uikit.Segmented("codec", codecSig, names, nil) })
 				})
 			}
 			if d.again == store.MarkPartial {
 				ui.Column().Style(style.Gap(8)).Children(func() {
-					label(locales.DownloadSheetInLibrary())
+					uikit.Label(locales.DownloadSheetInLibrary())
 					ui.Row().Style(style.Wrap(true)).Children(func() {
-						segmented("all", allSig, []string{locales.DownloadSheetMissingTracks(), locales.DownloadSheetAllTracks()}, nil)
+						uikit.Segmented("all", allSig, []string{locales.DownloadSheetMissingTracks(), locales.DownloadSheetAllTracks()}, nil)
 					})
 				})
 			}
@@ -334,7 +335,7 @@ func (a *App) downloadSheet() {
 					if ck.replaces {
 						text = locales.ActionDownloadAgain()
 					}
-					buttonRooms(buttonPrimary, text, icDown, ck.disabled, locales.ActionDownload(), locales.ActionDownloadAgain()).OnClick(func() {
+					uikit.ButtonRooms(buttonPrimary, text, icDown, ck.disabled, locales.ActionDownload(), locales.ActionDownloadAgain()).OnClick(func() {
 						if ck.replaces && d.overwriteSig != nil {
 							ov := d.overwriteSig.Peek()
 							if !ov.Loaded || ov.Err != "" {
@@ -564,7 +565,7 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 						if base == "" {
 							base = p
 						}
-						mono(base, 11.5).Key(i).Tooltip(p).Style(
+						uikit.Mono(base, 11.5).Key(i).Tooltip(p).Style(
 							style.TextColor(adaptiveInk.Muted),
 							style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0),
 						)
@@ -594,11 +595,11 @@ func (a *App) downloadOverwriteSummary(d *downloadAsk, codecSig *ui.Signal[int])
 				ui.Row().Key("overwrite-codecs").Style(
 					style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(10),
 				).Children(func() {
-					label(locales.DownloadSheetFormatChange())
+					uikit.Label(locales.DownloadSheetFormatChange())
 					ui.Row().Style(style.Align(style.Center), style.Gap(6), style.Shrink(1), style.MinWidth(0)).Children(func() {
-						metaText(savedText, 12).Style(style.FontWeight(500), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
-						metaText("→", 12).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
-						metaText(targetText, 12).Style(style.FontWeight(650), style.TextColor(targetCol), style.SingleLine(true), style.Ellipsis("…"))
+						uikit.MetaText(savedText, 12).Style(style.FontWeight(500), style.TextColor(adaptiveInk.Muted), style.SingleLine(true), style.Ellipsis("…"))
+						uikit.MetaText("→", 12).Style(style.TextColor(adaptiveInk.Faint), style.NoShrink(true))
+						uikit.MetaText(targetText, 12).Style(style.FontWeight(650), style.TextColor(targetCol), style.SingleLine(true), style.Ellipsis("…"))
 					})
 				})
 			}

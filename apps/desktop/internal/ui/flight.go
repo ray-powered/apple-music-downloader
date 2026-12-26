@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"amdl/apps/desktop/internal/ui/textmorph"
 	"amdl/apps/desktop/internal/widgets"
 )
 
@@ -82,9 +83,6 @@ const (
 	coverVideoTo   = 0.92
 )
 
-// flightPart is a part of the page that can fly from the screen under it.
-type flightPart int
-
 const (
 	partCover flightPart = iota
 	partKicker
@@ -126,55 +124,6 @@ const (
 	// (flightCopies).
 	swaps
 )
-
-// flightSrc is a part of the element the page opened from: its box in the
-// window as the frame before showed it, what it says, and its font size,
-// or a cover's corner radius; a text's or a tag's color, a text's widest
-// line, and build, which builds it again (flightCopies); whether a tag is
-// gilt, and whether it is a tile's glass hint rather than a tag; a cover's
-// tone (widgets.Cover's Color), dim and how much of a hero cover's shadow
-// it drops, which the page's cover takes on its way (flySourceCover).
-type flightSrc struct {
-	box        ui.Rect
-	text       string
-	size       float32
-	maxLines   int
-	color      style.Color
-	ink        float32
-	build      func() ui.Element
-	hi         bool
-	ok         bool
-	truncated  bool
-	truncKnown bool
-
-	tone, dim, shadow float32
-	border            style.Color
-	hasVideo          bool
-}
-
-// flightText is where a text of the page that morphs is laid out, its
-// font size and color.
-type flightText struct {
-	box          ui.Rect
-	size         float32
-	color        style.Color
-	truncated    bool
-	truncKnown   bool
-	advance      textAdvance // native, unellipsized widths, not the column widths
-	resizeArtist bool        // keep the ellipsis on a single independently sized copy
-}
-
-type textAdvance struct{ from, to float32 }
-
-func (w textAdvance) valid() bool { return w.from > 0 && w.to > 0 }
-
-func (w textAdvance) scale(t float32, useDst bool) float32 {
-	base := w.from
-	if useDst {
-		base = w.to
-	}
-	return lerp(w.from, w.to, t) / base
-}
 
 // flightLabel is where the page's label is laid out, what it says and its
 // color, when it swaps with its match (flyLabel).
@@ -798,7 +747,7 @@ func (a *App) stepFlight(now time.Time) bool {
 	waitingClose := false
 	if inPage {
 		f.closeWait = 0
-	} else if !f.still && a.PageMotion && f.from != "" && f.q >= 1 && !f.animStarted && f.closeWait < 2 && !(f.src[partCover].ok && f.src[partCover].box.W > 0) {
+	} else if !f.still && a.PageMotion && f.from != "" && f.q >= 1 && !f.animStarted && f.closeWait < 2 && !(f.src[partCover].Ok && f.src[partCover].Box.W > 0) {
 		// Wait up to 2 frames for the newly remounted underlying screen to
 		// lay out its source elements before launching the close spring, so
 		// texts and covers morph from frame 0 instead of snapping mid-flight.
@@ -921,7 +870,7 @@ func (a *App) evaluateFlightParts() {
 			}
 			if reg.from == f.from && reg.el.Valid() {
 				if box := reg.el.Bounds(); box.W > 0 && box.H > 0 {
-					f.card = flightSrc{box: box, size: reg.radius, ok: true}
+					f.card = flightSrc{Box: box, Size: reg.radius, Ok: true}
 				}
 			}
 		}
@@ -940,7 +889,7 @@ func (a *App) evaluateFlightParts() {
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if src.ok && dst.W > 0 && src.box.W > 0 && !f.still {
+		if src.Ok && dst.W > 0 && src.Box.W > 0 && !f.still {
 			f.paired[partCover] = flies
 			if !f.growing() {
 				f.cover = dst
@@ -1023,7 +972,7 @@ func (f *flight) updateSourceHiding() {
 		}
 		box := reg.el.Bounds()
 		cur := f.src[reg.part]
-		reg.hidden = cur.ok && centerDist(box, cur.box) <= max(2, min(cur.box.W, cur.box.H)/2)
+		reg.hidden = cur.Ok && centerDist(box, cur.Box) <= max(2, min(cur.Box.W, cur.Box.H)/2)
 	}
 	for _, reg := range f.badges {
 		if !f.moving || f.still || !f.ready || reg.from == "" || reg.from != f.from || !reg.el.Valid() {
@@ -1032,7 +981,7 @@ func (f *flight) updateSourceHiding() {
 		}
 		cur := f.src[reg.part]
 		box := reg.el.Bounds()
-		reg.hidden = cur.ok && box.W > 0 && centerDist(box, cur.box) <= max(2, min(cur.box.W, cur.box.H)/2)
+		reg.hidden = cur.Ok && box.W > 0 && centerDist(box, cur.Box) <= max(2, min(cur.Box.W, cur.Box.H)/2)
 	}
 }
 
@@ -1045,13 +994,13 @@ func (f *flight) updateSourceHiding() {
 // cover comes down to its place.
 func (f *flight) cross() float32 {
 	if f.out {
-		return unit((f.q - outLand) / outCross)
+		return textmorph.Unit((f.q - outLand) / outCross)
 	}
-	return unit(f.q / inCross)
+	return textmorph.Unit(f.q / inCross)
 }
 
 // underShown is how much the screen under the page shows (cross).
-func (f *flight) underShown() float32 { return unit(2 * (1 - f.cross())) }
+func (f *flight) underShown() float32 { return textmorph.Unit(2 * (1 - f.cross())) }
 
 // underLayerOpacity is the live opacity of the screen mounted under ScreenAlbum
 // during a non-grow flight, shared by screens.go and Queue's hero backdrop shadow.
@@ -1064,7 +1013,7 @@ func (f *flight) underLayerOpacity(wallpaper bool) float32 {
 		// than opaque; clear the outgoing screen completely by cross=0.5 before
 		// incoming track rows fade in across [0.5, 1] so two sharp lists never
 		// overlap (U-03).
-		return 1 - smoothstep(0, 0.5, f.cross())
+		return 1 - textmorph.Smoothstep(0, 0.5, f.cross())
 	}
 	return f.underShown()
 }
@@ -1096,7 +1045,7 @@ func (f *flight) partsFrom() float32 {
 // the screens.
 func (f *flight) light() float32 {
 	if f.out {
-		return unit((f.q - outLand) / (1 - outLand))
+		return textmorph.Unit((f.q - outLand) / (1 - outLand))
 	}
 	return f.q
 }
@@ -1106,7 +1055,7 @@ func (f *flight) light() float32 {
 // at crossover, once the page's lower panel is coming in over the screen
 // under it, and sets off and comes to rest smoothly.
 func (f *flight) travel() float32 {
-	x := unit((f.q - crossover) / (1 - crossover))
+	x := textmorph.Unit((f.q - crossover) / (1 - crossover))
 	t := x * x * (3 - 2*x)
 	// Snap the final sub-0.01% tail onto the exact endpoint so targets lying on
 	// a half-pixel (.5) boundary do not straddle math.Round (e.g. 179.4997 ->
@@ -1124,7 +1073,7 @@ func (f *flight) travel() float32 {
 // tag, opening room ahead of arriving pieces when widening and holding room
 // open until departing pieces fade out when narrowing.
 func (f *flight) tagExpand() float32 {
-	return tagMorphExpand(f.src[partTag].box.W, f.tag.box.W, f.travel())
+	return textmorph.TagMorphExpand(f.src[partTag].Box.W, f.tag.box.W, f.travel())
 }
 
 // pillPos returns the live window coordinates of a flying shared trailing pill
@@ -1132,16 +1081,16 @@ func (f *flight) tagExpand() float32 {
 // while clamping strictly clear of the morphing quality tag (and any preceding
 // flying pill) so badges never touch or overlap mid-flight.
 func (f *flight) pillPos(part flightPart) (float32, float32) {
-	src, dst := f.src[part].box, f.pills[part].box
+	src, dst := f.src[part].Box, f.pills[part].box
 	t := f.travel()
-	x := lerp(src.X, dst.X, t)
-	y := lerp(src.Y, dst.Y, t)
-	if f.paired[partTag] == morphs && f.src[partTag].ok && f.tag.box.W > 0 {
-		tagRight := lerp(f.src[partTag].box.X, f.tag.box.X, t) + lerp(f.src[partTag].box.W, f.tag.box.W, f.tagExpand())
+	x := textmorph.Lerp(src.X, dst.X, t)
+	y := textmorph.Lerp(src.Y, dst.Y, t)
+	if f.paired[partTag] == morphs && f.src[partTag].Ok && f.tag.box.W > 0 {
+		tagRight := textmorph.Lerp(f.src[partTag].Box.X, f.tag.box.X, t) + textmorph.Lerp(f.src[partTag].Box.W, f.tag.box.W, f.tagExpand())
 		minX := tagRight + 10
-		if part == partFallback && f.paired[partALAC] == flies && f.src[partALAC].ok && f.pills[partALAC].box.W > 0 {
+		if part == partFallback && f.paired[partALAC] == flies && f.src[partALAC].Ok && f.pills[partALAC].box.W > 0 {
 			alacX, _ := f.pillPos(partALAC)
-			alacW := lerp(f.src[partALAC].box.W, f.pills[partALAC].box.W, t)
+			alacW := textmorph.Lerp(f.src[partALAC].Box.W, f.pills[partALAC].box.W, t)
 			minX = max(minX, alacX+alacW+10)
 		}
 		if x < minX {
@@ -1163,19 +1112,19 @@ func (f *flight) heroAnchorDelta(parts ...flightPart) (float32, float32, bool) {
 	for _, p := range parts {
 		switch p {
 		case partTag:
-			if f.paired[partTag] != morphs || !f.src[partTag].ok || f.src[partTag].box.W <= 0 || f.tag.box.W <= 0 {
+			if f.paired[partTag] != morphs || !f.src[partTag].Ok || f.src[partTag].Box.W <= 0 || f.tag.box.W <= 0 {
 				continue
 			}
-			src, dst := f.src[partTag].box, f.tag.box
-			curRight := lerp(src.X, dst.X, t) + lerp(src.W, dst.W, f.tagExpand())
-			return curRight - (src.X + src.W), lerp(src.Y, dst.Y, t) - src.Y, true
+			src, dst := f.src[partTag].Box, f.tag.box
+			curRight := textmorph.Lerp(src.X, dst.X, t) + textmorph.Lerp(src.W, dst.W, f.tagExpand())
+			return curRight - (src.X + src.W), textmorph.Lerp(src.Y, dst.Y, t) - src.Y, true
 		case partALAC, partFallback:
-			if f.paired[p] != flies || !f.src[p].ok || f.src[p].box.W <= 0 || f.pills[p].box.W <= 0 {
+			if f.paired[p] != flies || !f.src[p].Ok || f.src[p].Box.W <= 0 || f.pills[p].box.W <= 0 {
 				continue
 			}
-			src, dst := f.src[p].box, f.pills[p].box
+			src, dst := f.src[p].Box, f.pills[p].box
 			px, py := f.pillPos(p)
-			curRight := px + lerp(src.W, dst.W, t)
+			curRight := px + textmorph.Lerp(src.W, dst.W, t)
 			return curRight - (src.X + src.W), py - src.Y, true
 		}
 	}
@@ -1192,7 +1141,7 @@ func (f *flight) lead() float32 {
 	// its last fraction to one, still a physical pixel for a low tile.
 	// Let surface and cover land together before that final sample.
 	if f.grow && q > .984 {
-		return lerp(q, 1, smoothstep(.984, .999, q))
+		return textmorph.Lerp(q, 1, textmorph.Smoothstep(.984, .999, q))
 	}
 	return q
 }
@@ -1217,7 +1166,7 @@ func (a *App) flyPage(el ui.Element, part flightPart, text string, size float32)
 		if dst.W > 0 {
 			f.matched = true
 		}
-		if !src.ok || dst.W <= 0 || src.box.W <= 0 || f.still {
+		if !src.Ok || dst.W <= 0 || src.Box.W <= 0 || f.still {
 			f.paired[partCover] = unpaired
 			if !f.growing() && !f.still {
 				rest.Y = flightRise * (1 - f.travel())
@@ -1230,13 +1179,13 @@ func (a *App) flyPage(el ui.Element, part flightPart, text string, size float32)
 		}
 		t := f.lead()
 		f.cover = dst
-		sc := lerp(src.box.W, dst.W, t) / dst.W
+		sc := textmorph.Lerp(src.Box.W, dst.W, t) / dst.W
 		return widgets.Placement{
-			X:      lerp(src.box.X, dst.X, t) - dst.X,
-			Y:      lerp(src.box.Y, dst.Y, t) - dst.Y,
+			X:      textmorph.Lerp(src.Box.X, dst.X, t) - dst.X,
+			Y:      textmorph.Lerp(src.Box.Y, dst.Y, t) - dst.Y,
 			Scale:  sc,
-			Radius: lerp(src.size, size, t),
-			Effect: f.clipCover(src.box, t, sc),
+			Radius: textmorph.Lerp(src.Size, size, t),
+			Effect: f.clipCover(src.Box, t, sc),
 		}
 	}
 
@@ -1253,9 +1202,9 @@ func (a *App) flyPage(el ui.Element, part flightPart, text string, size float32)
 					return a.lateShown()
 				}
 				from := f.partsFrom()
-				return unit((f.q - from) / (1 - from))
+				return textmorph.Unit((f.q - from) / (1 - from))
 			case crosses:
-				return unit((f.q - f.partsFrom()) / 0.45)
+				return textmorph.Unit((f.q - f.partsFrom()) / 0.45)
 			default:
 				return 1
 			}
@@ -1274,17 +1223,17 @@ func (a *App) flyPage(el ui.Element, part flightPart, text string, size float32)
 			case flies, crosses:
 				src := f.src[part]
 				dst := el.LayoutBounds()
-				if !src.ok || dst.W <= 0 {
+				if !src.Ok || dst.W <= 0 {
 					return style.Transform{}
 				}
 				t := f.travel()
 				sc := float32(1)
 				if (part == partTitle || part == partArtist) && size > 0 {
-					sc = lerp(src.size/size, 1, t)
+					sc = textmorph.Lerp(src.Size/size, 1, t)
 				}
 				return style.Transform{
-					X:       lerp(src.box.X, dst.X, t) - dst.X,
-					Y:       lerp(src.box.Y, dst.Y, t) - dst.Y,
+					X:       textmorph.Lerp(src.Box.X, dst.X, t) - dst.X,
+					Y:       textmorph.Lerp(src.Box.Y, dst.Y, t) - dst.Y,
 					Scale:   sc,
 					OriginX: style.Frac(0),
 					OriginY: style.Frac(0),
@@ -1304,9 +1253,9 @@ func (a *App) flyPage(el ui.Element, part flightPart, text string, size float32)
 			switch f.paired[part] {
 			case unpaired:
 				from := f.partsFrom()
-				op = unit((f.q - from) / (1 - from))
+				op = textmorph.Unit((f.q - from) / (1 - from))
 			case crosses:
-				op = unit((f.q - f.partsFrom()) / 0.45)
+				op = textmorph.Unit((f.q - f.partsFrom()) / 0.45)
 			}
 			return flightBlurRadius(op)
 		})
@@ -1334,7 +1283,7 @@ func (a *App) flyCoverSlot(el ui.Element) {
 	el.Style(ui.LiveOpacity(func() float32 {
 		_ = a.sig.fly.Get()
 		if f.lostAt > 0 && !f.grow {
-			return unit(f.q / f.lostAt)
+			return textmorph.Unit(f.q / f.lostAt)
 		}
 		if !f.moving || f.paired[partCover] == flies {
 			return 1
@@ -1343,7 +1292,7 @@ func (a *App) flyCoverSlot(el ui.Element) {
 			return a.lateShown()
 		}
 		from := f.partsFrom()
-		return unit((f.q - from) / (1 - from))
+		return textmorph.Unit((f.q - from) / (1 - from))
 	}))
 	if runtime.GOOS != "js" {
 		el.Blur(func() float64 {
@@ -1352,7 +1301,7 @@ func (a *App) flyCoverSlot(el ui.Element) {
 				return 0
 			}
 			from := f.partsFrom()
-			return flightBlurRadius(unit((f.q - from) / (1 - from)))
+			return flightBlurRadius(textmorph.Unit((f.q - from) / (1 - from)))
 		})
 	}
 }
@@ -1382,9 +1331,9 @@ func (a *App) flyStandalonePage(el ui.Element) {
 			return a.lateShown()
 		}
 		if f.out {
-			return smoothstep(0.35, 0.95, f.q)
+			return textmorph.Smoothstep(0.35, 0.95, f.q)
 		}
-		return smoothstep(0.22, 0.85, f.q)
+		return textmorph.Smoothstep(0.22, 0.85, f.q)
 	}))
 }
 
@@ -1398,17 +1347,17 @@ func (a *App) flyStandalonePage(el ui.Element) {
 func (a *App) flyCover() (tone, dim, shadow float32, border style.Color, videoFade float32, jump bool) {
 	f := &a.fly
 	src := f.src[partCover]
-	if !f.moving || f.still || !src.ok {
+	if !f.moving || f.still || !src.Ok {
 		return 1, 0, 1, style.Color{}, 0, false
 	}
-	t := unit(f.lead())
-	if src.border.A > 0 && t < 1 {
-		border = src.border.Alpha(1 - t)
+	t := textmorph.Unit(f.lead())
+	if src.Border.A > 0 && t < 1 {
+		border = src.Border.Alpha(1 - t)
 	}
-	if !src.hasVideo && f.lostAt == 0 {
-		videoFade = 1 - smoothstep(coverVideoFrom, coverVideoTo, float32(math.Sqrt(float64(t))))
+	if !src.HasVideo && f.lostAt == 0 {
+		videoFade = 1 - textmorph.Smoothstep(coverVideoFrom, coverVideoTo, float32(math.Sqrt(float64(t))))
 	}
-	shadow = lerp(src.shadow, 1, t)
+	shadow = textmorph.Lerp(src.Shadow, 1, t)
 	if f.under == ScreenQueue {
 		_ = a.sig.revThemes.Get()
 		_ = a.sig.revThemeDraft.Get()
@@ -1416,10 +1365,5 @@ func (a *App) flyCover() (tone, dim, shadow float32, border style.Color, videoFa
 			shadow *= over
 		}
 	}
-	return lerp(src.tone, 1, t), lerp(src.dim, 0, t), shadow, border, videoFade, true
+	return textmorph.Lerp(src.Tone, 1, t), textmorph.Lerp(src.Dim, 0, t), shadow, border, videoFade, true
 }
-
-func lerp(a, b, k float32) float32 { return a + (b-a)*k }
-
-// unit clamps v to [0, 1].
-func unit(v float32) float32 { return max(0, min(v, 1)) }

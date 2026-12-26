@@ -127,9 +127,9 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 			},
 		}
 		for _, st := range steps {
-			if a.Screen != ScreenSetup || a.currentUpgradeStage() != st.stage || a.su.upgradeStep != st.step {
+			if a.Screen != ScreenSetup || a.currentUpgradeStage() != st.stage || a.su.UpgradeStep != st.step {
 				t.Fatalf("%s (%s): unexpected wizard state screen=%v stage=%q step=%d, want ScreenSetup/%q/%d",
-					st.id, gpuDiffLocale(), a.Screen, a.currentUpgradeStage(), a.su.upgradeStep, st.stage, st.step)
+					st.id, gpuDiffLocale(), a.Screen, a.currentUpgradeStage(), a.su.UpgradeStep, st.stage, st.step)
 			}
 			if hasWizardBtn(locales.NavHome()) {
 				t.Fatalf("%s (%s): exited upgrade wizard to Home", st.id, gpuDiffLocale())
@@ -222,7 +222,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 	// C. Artist Detail Page + Shelf Tabs + 2D Keyboard Navigation (home_search.go, home_tiles.go)
 	if sess.wantSuite("desktop", []string{"core", "artist", "search", "actions", "tabs"}, "artist-detail-1280", "artist-detail-keynav-1280") {
 		artist := client.SearchHit{Type: "artist", ID: "9", Name: "Hoshimachi Suisei", URL: "https://music.apple.com/jp/artist/hoshimachi-suisei/9"}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/artists/9/albums": func(w http.ResponseWriter, r *http.Request) {
 				inc := r.URL.Query().Get("include")
 				if inc == "" {
@@ -298,7 +298,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		playlists := []domain.AppleLibraryItem{
 			{ID: "p.1", CatalogID: "pl.1", URL: "https://music.apple.com/jp/playlist/p/pl.1", Name: "Night Drive Mix", TrackCount: 24},
 		}
-		a, run := demoOver(t, map[string]http.HandlerFunc{
+		a, run := gpuDiffDemoOver(t, map[string]http.HandlerFunc{
 			"GET /api/v1/apple-library/albums": func(w http.ResponseWriter, r *http.Request) {
 				testkit.Reply(w, http.StatusOK, client.AppleLibraryPage{Kind: "albums", Items: albums, Total: len(albums)})
 			},
@@ -473,7 +473,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 				{Slot: playerstate.SlotHigh, Codec: "aac", BitRate: 256000, SampleRate: 44100},
 			}, nil
 		}
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		tt := ui.NewTester(a.View, 1280, 800)
 		gpuDiffConfigureTester(tt, theme, scale, true)
 		gpuDiffSettleWithArt(art, tt, 6)
@@ -592,13 +592,13 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		a.openThemeEditor(BuiltinThemeByID("default"), false, a.uiCtx())
 		blur := float32(12)
 		wpURL := srv.URL + "/wallpaper.png"
-		a.ensureThemeEditor().draft.Background = &themes.Background{Mode: "image", ImageURL: wpURL, Blur: &blur}
+		a.ensureThemeEditor().Draft.Background = &themes.Background{Mode: "image", ImageURL: wpURL, Blur: &blur}
 		bumpSignal(a.sig.revThemeDraft)
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
-			if ent, _ := a.wallpapers.getCached(wpURL); ent != nil && a.wallpapers.hasImage(ent) && a.wallpapers.blurPair(ent, 12) != nil {
+			if ent, _ := a.wallpapers.GetCached(wpURL); ent != nil && a.wallpapers.HasImage(ent) && a.wallpapers.BlurPair(ent, 12) != nil {
 				break
 			}
 		}
@@ -614,10 +614,10 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		for time.Now().Before(deadline) {
 			tt.Frame()
 			tt.Advance(16 * time.Millisecond)
-			if ent, _ := a.wallpapers.getCached(wpURL); ent != nil {
-				a.wallpapers.mu.Lock()
-				hasFull := ent.bmp != nil
-				a.wallpapers.mu.Unlock()
+			if ent, _ := a.wallpapers.GetCached(wpURL); ent != nil {
+				a.wallpapers.Mu.Lock()
+				hasFull := ent.Bmp != nil
+				a.wallpapers.Mu.Unlock()
 				if hasFull {
 					break
 				}
@@ -743,7 +743,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 			Total:      1,
 			Duplicates: []domain.CloudUploadDuplicate{{Key: "dup", CloudID: 101, Title: "Fiend"}},
 		}
-		a.cloud.upload.metaExpanded.Set(true)
+		a.cloud.Upload.MetaExpanded.Set(true)
 		a.SyncStore()
 		a.sig.revCloud.Set(a.sig.revCloud.Peek() + 1)
 		gpuDiffSettle(tt, 6)
@@ -798,7 +798,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		})
 
 		// 3. Cross-region transfer modal: mixed (3 catalog + 2 restricted) with ALAC warning.
-		a.cloud.transfer.quality.Set(1)
+		a.cloud.Transfer.Quality.Set(1)
 		a.Store.Cloud.Preview = &domain.CloudTransferPreview{
 			AccountID: "a-jp", SourceAccountID: "a-cn", SourceStorefront: "cn", TargetStorefront: "jp",
 			Title: "Burning - EP", Summary: domain.CloudTransferPreviewSummary{Total: 5, CatalogAdd: 3, Upload: 2},
@@ -896,7 +896,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 
 		// Mobile 390x844 Portrait Fullscreen Player (Now Playing | Lyrics | Queue | Spatial)
 		tt.Resize(390, 844)
-		a.Player.expanded.Set(true)
+		a.Player.Expanded.Set(true)
 		gpuDiffSettleWithArt(art, tt, 6)
 		sess.capture(tt, gpuDiffCaptureOpts{
 			ID: "mobile-player-portrait-390", Group: "mobile", Kind: "screen", Tags: []string{"mobile", "player"},
@@ -920,7 +920,7 @@ func runGPUDiffDeepCoverageSuites(sess *gpuDiffSession, theme string) {
 		}
 
 		// Mobile Settings Level 1 -> Level 2 drill-down + Safe Area / Soft Keyboard inset!
-		a.Player.expanded.Set(false)
+		a.Player.Expanded.Set(false)
 		a.GoSettings("status")
 		gpuDiffSettle(tt, 5)
 		sess.capture(tt, gpuDiffCaptureOpts{

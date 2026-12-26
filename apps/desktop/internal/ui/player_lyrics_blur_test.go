@@ -11,13 +11,15 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/listening"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	spatialui "amdl/apps/desktop/internal/ui/spatial"
 )
 
 func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 	ui.TakeTurn(t)
-	prevForce := lyricForcePrebakedForTest
-	lyricForcePrebakedForTest = true
-	t.Cleanup(func() { lyricForcePrebakedForTest = prevForce })
+	prevForce := spatialui.LyricForcePrebakedForTest
+	spatialui.LyricForcePrebakedForTest = true
+	t.Cleanup(func() { spatialui.LyricForcePrebakedForTest = prevForce })
 
 	line := listening.Line{
 		At:          0,
@@ -38,15 +40,15 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 
 	const w, h = 540, 150
 	tt := ui.NewTester(func() {
-		if face.layout == nil {
-			face = shapeLyric(line, 34, 480)
+		if face.Layout == nil {
+			face = playerui.ShapeLyric(line, 34, 480)
 		}
 		box := ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			m := lyricMix{translation: transSig.Peek()}
+			m := lyricMix{Translation: transSig.Peek()}
 			// Simulate live animated row container height during 300ms translation expand.
-			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.height(m)}
-			rb.paintDepth(p, textRect, face, m, sigmaSig.Peek(), opSig.Peek())
+			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.Height(m)}
+			playerui.PaintDepth(rb, p, textRect, face, m, sigmaSig.Peek(), opSig.Peek())
 		})
 		ui.Effect(func() {
 			_ = sigmaSig.Get()
@@ -70,8 +72,8 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 
 	// 1. Sharp text at sigma=0 triggers zero bakes.
 	tt.Frame()
-	if rb.main.bakes != 0 {
-		t.Fatalf("expected 0 bakes at sigma=0, got %d", rb.main.bakes)
+	if rb.Main.Bakes != 0 {
+		t.Fatalf("expected 0 bakes at sigma=0, got %d", rb.Main.Bakes)
 	}
 	t.Run("sharp-pixels", func(t *testing.T) {
 		if got := litPixels(testImage(t, tt), 20); got < 100 {
@@ -94,8 +96,8 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		sigmaSig.Set(tc.sigma)
 		opSig.Set(tc.op)
 		tt.Frame()
-		if rb.main.bakes != 1 {
-			t.Fatalf("at sigma=%.1f expected exactly 1 main bake, got %d", tc.sigma, rb.main.bakes)
+		if rb.Main.Bakes != 1 {
+			t.Fatalf("at sigma=%.1f expected exactly 1 main bake, got %d", tc.sigma, rb.Main.Bakes)
 		}
 		t.Run(fmt.Sprintf("blur-%.1f-pixels", tc.sigma), func(t *testing.T) {
 			spread := litPixels(testImage(t, tt), 8)
@@ -121,24 +123,24 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		}
 		return sum
 	}
-	extraTop := int(24 + face.layout.Height + face.font*.08)
+	extraTop := int(24 + face.Layout.Height + face.Font*.08)
 	for _, weight := range []float32{0.15, 0.35, 0.50} {
 		transSig.Set(weight)
 		tt.Frame()
-		if rb.main.bakes != 1 || rb.extra.bakes != 0 {
-			t.Fatalf("at weight=%.2f expected main=1 extra=0 bakes, got main=%d extra=%d", weight, rb.main.bakes, rb.extra.bakes)
+		if rb.Main.Bakes != 1 || rb.Extra.Bakes != 0 {
+			t.Fatalf("at weight=%.2f expected main=1 extra=0 bakes, got main=%d extra=%d", weight, rb.Main.Bakes, rb.Extra.Bakes)
 		}
 	}
 	transSig.Set(0.65)
 	tt.Frame()
-	if rb.main.bakes != 1 || rb.extra.bakes != 1 {
-		t.Fatalf("at weight=0.65 expected main=1 extra=1 bakes, got main=%d extra=%d", rb.main.bakes, rb.extra.bakes)
+	if rb.Main.Bakes != 1 || rb.Extra.Bakes != 1 {
+		t.Fatalf("at weight=0.65 expected main=1 extra=1 bakes, got main=%d extra=%d", rb.Main.Bakes, rb.Extra.Bakes)
 	}
 	midExtra := captureFrameForPixelCheck(t, tt)
 	transSig.Set(1.0)
 	tt.Frame()
-	if rb.main.bakes != 1 || rb.extra.bakes != 1 {
-		t.Fatalf("at weight=1.0 expected main=1 extra=1 bakes, got main=%d extra=%d", rb.main.bakes, rb.extra.bakes)
+	if rb.Main.Bakes != 1 || rb.Extra.Bakes != 1 {
+		t.Fatalf("at weight=1.0 expected main=1 extra=1 bakes, got main=%d extra=%d", rb.Main.Bakes, rb.Extra.Bakes)
 	}
 	t.Run("translation-pixels", func(t *testing.T) {
 		skipHeadlessPixelProbe(t)
@@ -154,8 +156,8 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 	// Wasm VRAM constant).
 	tt.SetScale(2)
 	tt.Frame()
-	if rb.main.bakes != 1 {
-		t.Fatalf("expected 1 main bake across scale change 1x->2x, got %d", rb.main.bakes)
+	if rb.Main.Bakes != 1 {
+		t.Fatalf("expected 1 main bake across scale change 1x->2x, got %d", rb.Main.Bakes)
 	}
 
 	// 4. Active syllable halo clips sharp glyphs into a single native Blur
@@ -165,11 +167,11 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		skipHeadlessPixelProbe(t)
 		haloTT := ui.NewTester(func() {
 			ui.Box().Style(s.Width(w), s.Height(h), s.Background(s.Hex("#000000"))).Children(func() {
-				row := ui.Box().Style(s.Position(s.Absolute), s.Left(30), s.Top(24), s.Width(480), s.Height(face.layout.Height))
-				row.Blur(float64(face.font * .18))
+				row := ui.Box().Style(s.Position(s.Absolute), s.Left(30), s.Top(24), s.Width(480), s.Height(face.Layout.Height))
+				row.Blur(float64(face.Font * .18))
 				row.Children(func() {
 					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
-						face.paint(p, r, 750*time.Millisecond, 1, 1, true)
+						face.Paint(p, r, 750*time.Millisecond, 1, 1, true)
 					})
 				})
 			})
@@ -184,7 +186,7 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 		// Far ahead of the 750ms frontier (well into "lights up the stage" starting
 		// at 1100ms), zero unsung-text bloom may appear.
 		var unsungLit int
-		unsungStartX := int(30 + face.spans[2].box.X + 40)
+		unsungStartX := int(30 + face.Spans[2].Box.X + 40)
 		if unsungStartX < 0 || unsungStartX >= w {
 			t.Fatalf("empty unsung region at x=%d, width=%d", unsungStartX, w)
 		}
@@ -202,20 +204,20 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 
 	// 5. On pure CPU software fallback (!paint.Accelerated()), paintDepth
 	// degrades cleanly to crisp text with zero shader bakes.
-	lyricForcePrebakedForTest = false
+	spatialui.LyricForcePrebakedForTest = false
 	cpuRB := &lyricRowBlur{}
 	cpuTT := ui.NewTester(func() {
 		ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.layout.Height}
-			cpuRB.paintDepth(p, textRect, face, lyricMix{}, 2.5, 0.7)
+			textRect := ui.Rect{X: 30, Y: 24, W: 480, H: face.Layout.Height}
+			playerui.PaintDepth(cpuRB, p, textRect, face, lyricMix{}, 2.5, 0.7)
 		})
 	}, w, h)
 	defer cpuTT.Close()
 	cpuTT.SetScale(1)
 	cpuTT.Frame()
-	if cpuRB.main.bakes != 0 || cpuRB.extra.bakes != 0 {
-		t.Fatalf("expected 0 shader bakes on unaccelerated CPU painter, got main=%d extra=%d", cpuRB.main.bakes, cpuRB.extra.bakes)
+	if cpuRB.Main.Bakes != 0 || cpuRB.Extra.Bakes != 0 {
+		t.Fatalf("expected 0 shader bakes on unaccelerated CPU painter, got main=%d extra=%d", cpuRB.Main.Bakes, cpuRB.Extra.Bakes)
 	}
 	t.Run("fallback-pixels", func(t *testing.T) {
 		if got := litPixels(testImage(t, cpuTT), 20); got < 100 {
@@ -229,9 +231,9 @@ func TestLyricPrebakedBlurBakesOnceAndProgressesSmoothly(t *testing.T) {
 // opacity to ~0.75 before snapping back to 1.0 at the sigma cutoff.
 func TestLyricHoverTransitionHasNoBrightnessDipOrSnap(t *testing.T) {
 	ui.TakeTurn(t)
-	prevForce := lyricForcePrebakedForTest
-	lyricForcePrebakedForTest = true
-	t.Cleanup(func() { lyricForcePrebakedForTest = prevForce })
+	prevForce := spatialui.LyricForcePrebakedForTest
+	spatialui.LyricForcePrebakedForTest = true
+	t.Cleanup(func() { spatialui.LyricForcePrebakedForTest = prevForce })
 
 	line := listening.Line{At: 0, Text: "Hovering this blurred line stays bright"}
 	var face lyricFace
@@ -240,13 +242,13 @@ func TestLyricHoverTransitionHasNoBrightnessDipOrSnap(t *testing.T) {
 
 	const w, h = 560, 110
 	tt := ui.NewTester(func() {
-		if face.layout == nil {
-			face = shapeLyric(line, 36, 500)
+		if face.Layout == nil {
+			face = playerui.ShapeLyric(line, 36, 500)
 		}
 		box := ui.Box().Style(s.Width(w), s.Height(h)).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(r, s.Hex("#000000"), 0)
-			textRect := ui.Rect{X: 30, Y: 28, W: 500, H: face.layout.Height}
-			rb.paintDepth(p, textRect, face, lyricMix{}, sigmaSig.Peek(), 1.0)
+			textRect := ui.Rect{X: 30, Y: 28, W: 500, H: face.Layout.Height}
+			playerui.PaintDepth(rb, p, textRect, face, lyricMix{}, sigmaSig.Peek(), 1.0)
 		})
 		ui.Effect(func() {
 			_ = sigmaSig.Get()

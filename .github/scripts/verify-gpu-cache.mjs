@@ -595,7 +595,7 @@ export async function listVerifyGpuGoDeps({ cwd = process.cwd(), goBin = 'go', g
       ),
       execFileAsync(
         goBin,
-        ['list', ...goBuildFlags, '-json', '-deps', '-test', './apps/desktop', './apps/desktop/internal/app', './apps/desktop/internal/ui'],
+        ['list', ...goBuildFlags, '-json', '-deps', '-test', './apps/desktop', './apps/desktop/internal/app', './apps/desktop/internal/ui/...'],
         { cwd, env, timeout: 30000, maxBuffer: 64 * 1024 * 1024 },
       ),
     ]);

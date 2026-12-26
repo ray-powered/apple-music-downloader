@@ -8,21 +8,11 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/format"
 )
-
-// skeletonPulse returns a shared breathing opacity attribute for skeleton
-// placeholders, falling back to a steady opacity under ReduceMotion or when
-// the window is hidden.
-func skeletonPulse() style.Attr {
-	if c := ui.Current(); c != nil && ui.Untrack(func() bool { return c.Preferences().ReduceMotion || c.WindowHidden().Get() }) {
-		return style.Opacity(0.75)
-	}
-	pulse := ui.Loop(1400*time.Millisecond, ui.Bounce(ui.EaseInOut))
-	return ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() })
-}
 
 // settingsSkeletonPulse avoids spinning 60fps skeleton loops on offscreen
 // settings sections or while another screen/modal covers Settings.
@@ -38,8 +28,8 @@ func (a *App) settingsSkeletonPulse(sectionID string) style.Attr {
 		if a.sig.screen.Get() != ScreenSettings || a.playerExpanded() {
 			return false
 		}
-		if a.set.pageSig != nil {
-			cur := a.set.pageSig.Get()
+		if a.set.PageSig != nil {
+			cur := a.set.PageSig.Get()
 			return cur == sectionID
 		}
 		return false
@@ -47,30 +37,7 @@ func (a *App) settingsSkeletonPulse(sectionID string) style.Attr {
 	if !visible {
 		return style.Opacity(0.75)
 	}
-	return skeletonPulse()
-}
-
-// skeleton is a translucent, shimmering placeholder bar. All skeleton shapes
-// derive from foreground-alpha ink (Wash / Track) rather than opaque surface
-// tokens (Raise) so they blend uniformly over both solid and wallpaper themes.
-func skeleton(w, h float32) ui.Element {
-	widthAttr := style.Width(style.Fill)
-	if w > 0 {
-		widthAttr = style.Width(w)
-	}
-	return ui.Box().Style(
-		widthAttr, style.Height(h), style.Radius(radiusInner), style.Background(adaptiveInk.Track),
-		skeletonPulse(),
-	)
-}
-
-// skeletonCard is a translucent card-shaped skeleton container matching card()'s
-// padding and radius without using opaque adaptiveInk.Raise.
-func skeletonCard() ui.Element {
-	return ui.Column().Style(
-		style.Padding(padCard), style.Gap(10), style.Radius(radiusCard),
-		style.Background(adaptiveInk.Wash),
-	)
+	return uikit.SkeletonPulse()
 }
 
 // loadingState holds the queue's place while the first list loads: rows
@@ -86,15 +53,15 @@ func (a *App) loadingState() {
 		}
 		ui.Column().Style(style.Grow(1)).Children(func() {
 			ui.Row().Style(style.Padding(18, 28), style.Gap(18), style.Align(style.Center)).Children(func() {
-				skeleton(120, 120).Style(style.Radius(radiusCover))
+				uikit.Skeleton(120, 120).Style(style.Radius(radiusCover))
 				ui.Column().Style(style.Grow(1), style.Gap(10)).Children(func() {
-					skeleton(140, 10)
-					skeleton(360, 22)
-					skeleton(0, 8)
+					uikit.Skeleton(140, 10)
+					uikit.Skeleton(360, 22)
+					uikit.Skeleton(0, 8)
 				})
 			})
 			ui.Row().Style(style.Padding(14, 18, 10, 18), style.Gap(10), style.Align(style.Center)).Children(func() {
-				display(locales.NavQueue(), 22)
+				uikit.Display(locales.NavQueue(), 22)
 				ui.DynamicOn(func() bool {
 					_ = a.sig.appRuntime.Get()
 					return a.Act.Starting()
@@ -103,15 +70,15 @@ func (a *App) loadingState() {
 					if starting {
 						text = locales.StateStartingBackend()
 					}
-					pill(pillWait, nil, text)
+					uikit.Pill(pillWait, nil, text)
 				})
 			})
 			for i := 0; i < 5; i++ {
 				ui.Row().Key(i).Style(style.Padding(10, 18), style.Gap(14), style.Align(style.Center), style.BorderColor(adaptiveInk.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-					skeleton(44, 44)
+					uikit.Skeleton(44, 44)
 					ui.Column().Style(style.Grow(1), style.Gap(7)).Children(func() {
-						skeleton(float32(120+i*37%140), 10)
-						skeleton(0, 5)
+						uikit.Skeleton(float32(120+i*37%140), 10)
+						uikit.Skeleton(0, 5)
 					})
 				})
 			}
@@ -124,7 +91,7 @@ func (a *App) loadingState() {
 func (a *App) offlineBanner() {
 	c := ui.Current()
 	s := a.Store
-	where := hostOf(a.Settings.RemoteURL)
+	where := uikit.HostOf(a.Settings.RemoteURL)
 	heading := locales.StateCantReachServer()
 	if a.Settings.Mode == mode.Standalone {
 		heading, where = locales.StateCantReachBackend(), locales.StateThisComputerLower()
@@ -239,9 +206,9 @@ func (a *App) emptyQueue(quiet bool) {
 			_ = a.sig.tab.Get()
 			return a.narrowTab()
 		}, func() {
-			display(locales.LibraryNothingHere(), 24)
+			uikit.Display(locales.LibraryNothingHere(), 24)
 		}, func() {
-			display(locales.StateNothingDownloading(), 24)
+			uikit.Display(locales.StateNothingDownloading(), 24)
 			signedOut := func() bool {
 				_ = a.sig.revServer.Get()
 				w := a.Store.Server.Wrapper
@@ -276,7 +243,7 @@ func (a *App) unreachable() bool {
 			if a.Act.Starting() {
 				text = locales.StateStartingBackend()
 			}
-			pill(pillWait, nil, text)
+			uikit.Pill(pillWait, nil, text)
 			if a.Settings.Mode == "" {
 				button(buttonPrimary, locales.StateSetUpAMDL(), nil).OnClick(func() {
 					a.OpenSetup("")

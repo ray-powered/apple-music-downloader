@@ -9,6 +9,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/mode"
+	"amdl/apps/desktop/internal/ui/ruleshooks"
+	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/outputrule"
@@ -33,8 +35,8 @@ func TestRuleEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 
 	a.EditRule("r-join")
 	tt.Frame()
-	if a.ruleAsk == nil || a.ruleAsk.conflictKind != "" {
-		t.Fatalf("unexpected initial conflict state: %+v", a.ruleAsk)
+	if a.RuleAsk == nil || a.RuleAsk.ConflictKind != "" {
+		t.Fatalf("unexpected initial conflict state: %+v", a.RuleAsk)
 	}
 
 	// Simulate an external CLI update arriving via SSE.
@@ -44,15 +46,15 @@ func TestRuleEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 	a.sig.revRules.Set(a.sig.revRules.Peek() + 1)
 	tt.Frame()
 
-	if a.ruleAsk.conflictKind != "changed" {
-		t.Fatalf("conflictKind = %q, want changed", a.ruleAsk.conflictKind)
+	if a.RuleAsk.ConflictKind != "changed" {
+		t.Fatalf("conflictKind = %q, want changed", a.RuleAsk.ConflictKind)
 	}
 	if !tt.HasText(locales.EditorConflictChanged()) {
 		t.Fatalf("missing conflict banner text; texts=%v", tt.Texts())
 	}
 	// Blind save must be blocked until Reload or Overwrite.
-	a.saveRule(a.ruleAsk)
-	if a.ruleAsk == nil || !a.ruleAsk.open || a.ruleAsk.busy {
+	a.saveRule(a.RuleAsk)
+	if a.RuleAsk == nil || !a.RuleAsk.Open || a.RuleAsk.Busy {
 		t.Fatal("saveRule should block blind overwrite when externally modified")
 	}
 
@@ -61,22 +63,22 @@ func TestRuleEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 		t.Fatalf("click Reload: %v", err)
 	}
 	tt.Frame()
-	if a.ruleAsk.conflictKind != "" || a.ruleAsk.actions[0].Params["separator"] != " / " {
-		t.Fatalf("after reload: conflict=%q separator=%q, want empty and ' / '", a.ruleAsk.conflictKind, a.ruleAsk.actions[0].Params["separator"])
+	if a.RuleAsk.ConflictKind != "" || a.RuleAsk.Actions[0].Params["separator"] != " / " {
+		t.Fatalf("after reload: conflict=%q separator=%q, want empty and ' / '", a.RuleAsk.ConflictKind, a.RuleAsk.Actions[0].Params["separator"])
 	}
 
 	// Simulate external CLI deletion arriving via SSE.
 	a.Store.Server.Rules = &client.Rules{Rules: nil}
 	a.sig.revRules.Set(a.sig.revRules.Peek() + 1)
 	tt.Frame()
-	if a.ruleAsk.conflictKind != "deleted" {
-		t.Fatalf("conflictKind = %q, want deleted", a.ruleAsk.conflictKind)
+	if a.RuleAsk.ConflictKind != "deleted" {
+		t.Fatalf("conflictKind = %q, want deleted", a.RuleAsk.ConflictKind)
 	}
 	if !tt.HasText(locales.EditorConflictDeleted()) {
 		t.Fatalf("missing deleted conflict banner; texts=%v", tt.Texts())
 	}
-	a.saveRule(a.ruleAsk)
-	if a.ruleAsk == nil || !a.ruleAsk.open || a.ruleAsk.busy {
+	a.saveRule(a.RuleAsk)
+	if a.RuleAsk == nil || !a.RuleAsk.Open || a.RuleAsk.Busy {
 		t.Fatal("saveRule should block silent resurrection of deleted rule")
 	}
 }
@@ -92,8 +94,8 @@ func TestHookEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 	}
 	a.openHookSheet(&entry, "")
 	tt.Frame()
-	if a.hookAsk == nil || a.hookAsk.conflictKind != "" {
-		t.Fatalf("unexpected initial hook conflict: %+v", a.hookAsk)
+	if a.HookAsk == nil || a.HookAsk.ConflictKind != "" {
+		t.Fatalf("unexpected initial hook conflict: %+v", a.HookAsk)
 	}
 
 	// External CLI edit adds job_failed to jellyfin hook via SSE.
@@ -108,12 +110,12 @@ func TestHookEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 	a.sig.revHooks.Set(a.sig.revHooks.Peek() + 1)
 	tt.Frame()
 
-	if a.hookAsk.conflictKind != "changed" || !tt.HasText(locales.EditorConflictChanged()) {
-		t.Fatalf("hook external edit not surfaced: conflict=%q texts=%v", a.hookAsk.conflictKind, tt.Texts())
+	if a.HookAsk.ConflictKind != "changed" || !tt.HasText(locales.EditorConflictChanged()) {
+		t.Fatalf("hook external edit not surfaced: conflict=%q texts=%v", a.HookAsk.ConflictKind, tt.Texts())
 	}
 	// Blind save is blocked.
-	a.saveHook(a.hookAsk)
-	if a.hookAsk == nil || !a.hookAsk.open || a.hookAsk.busy {
+	a.saveHook(a.HookAsk)
+	if a.HookAsk == nil || !a.HookAsk.Open || a.HookAsk.Busy {
 		t.Fatal("saveHook should block blind overwrite when externally modified")
 	}
 	// Reload picks up job_failed and clears conflict.
@@ -121,8 +123,8 @@ func TestHookEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 		t.Fatalf("click Reload: %v", err)
 	}
 	tt.Frame()
-	if a.hookAsk.conflictKind != "" || !a.hookAsk.events["job_failed"] {
-		t.Fatalf("reload did not refresh hook events: conflict=%q events=%v", a.hookAsk.conflictKind, a.hookAsk.events)
+	if a.HookAsk.ConflictKind != "" || !a.HookAsk.Events["job_failed"] {
+		t.Fatalf("reload did not refresh hook events: conflict=%q events=%v", a.HookAsk.ConflictKind, a.HookAsk.Events)
 	}
 
 	// External CLI delete sets conflictKind == "deleted".
@@ -131,8 +133,8 @@ func TestHookEditorConflictGuardDetectsExternalEditAndDelete(t *testing.T) {
 	a.Store.Server.Hooks = &empty
 	a.sig.revHooks.Set(a.sig.revHooks.Peek() + 1)
 	tt.Frame()
-	if a.hookAsk.conflictKind != "deleted" || !tt.HasText(locales.EditorConflictDeleted()) {
-		t.Fatalf("hook external delete not surfaced: conflict=%q", a.hookAsk.conflictKind)
+	if a.HookAsk.ConflictKind != "deleted" || !tt.HasText(locales.EditorConflictDeleted()) {
+		t.Fatalf("hook external delete not surfaced: conflict=%q", a.HookAsk.ConflictKind)
 	}
 }
 
@@ -141,19 +143,19 @@ func TestRuleValidationLocalizesErrorsMapsFieldAndDisablesCopyJSON(t *testing.T)
 	ui.TakeTurn(t)
 
 	// 1. Localization + stripping Go/draft internals + pointer mapping + line/col.
-	msg, fields := localizeRuleError(errors.New(`rule "draft": /conditions/0/value: enter a value`), "")
+	msg, fields := ruleshooks.LocalizeRuleError(errors.New(`rule "draft": /conditions/0/value: enter a value`), "")
 	if msg != locales.RuleErrEnterValue() || strings.Contains(msg, "draft") || fields["cond:0:value"] != msg {
 		t.Fatalf("enter a value -> (%q, %v)", msg, fields)
 	}
-	msg, fields = localizeRuleError(errors.New(`rule "draft": /actions/0/params/pattern: error parsing regexp: missing closing ]`), "")
+	msg, fields = ruleshooks.LocalizeRuleError(errors.New(`rule "draft": /actions/0/params/pattern: error parsing regexp: missing closing ]`), "")
 	if msg != locales.RuleErrInvalidRegex() || fields["action:0:pattern"] != msg {
 		t.Fatalf("regex -> (%q, %v)", msg, fields)
 	}
-	msg, _ = localizeRuleError(errors.New(`json: cannot unmarshal JSON object into Go outputrule.Document: unknown object member name "bogus"`), "")
+	msg, _ = ruleshooks.LocalizeRuleError(errors.New(`json: cannot unmarshal JSON object into Go outputrule.Document: unknown object member name "bogus"`), "")
 	if msg != locales.RuleErrUnknownKey("bogus") || strings.Contains(msg, "outputrule.Document") {
 		t.Fatalf("unknown member -> %q", msg)
 	}
-	msg, _ = localizeRuleError(errors.New(`jsontext: unexpected EOF after offset 9`), "{\n  \"a\": ")
+	msg, _ = ruleshooks.LocalizeRuleError(errors.New(`jsontext: unexpected EOF after offset 9`), "{\n  \"a\": ")
 	if msg != locales.RuleErrSyntaxAt("2", "8") {
 		t.Fatalf("syntax offset -> %q, want %q", msg, locales.RuleErrSyntaxAt("2", "8"))
 	}
@@ -215,7 +217,7 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 		{"data:image/png;base64,AAAA", false},
 		{"not-a-url", false},
 	} {
-		if got := isValidWallpaperURL(tc.raw); got != tc.want {
+		if got := wallpaperui.IsValidWallpaperURL(tc.raw); got != tc.want {
 			t.Fatalf("isValidWallpaperURL(%q) = %v, want %v", tc.raw, got, tc.want)
 		}
 	}
@@ -228,12 +230,12 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 	a.Store.Server.Read = time.Now()
 	a.Store.Server.Health = &client.Health{Status: "ok"}
 	ed := a.ensureThemeEditor()
-	ed.open = true
-	ed.bgModeSig.Set(1) // Custom image
-	bg := ed.ensureBackground()
+	ed.Open = true
+	ed.BgModeSig.Set(1) // Custom image
+	bg := ed.EnsureBackground()
 	bg.Mode = "image"
 	bg.ImageURL = "http://127.0.0.1:1/old.jpg"
-	ed.bgURLSig.Set("")
+	ed.BgURLSig.Set("")
 
 	tt := stillTester(a.View, 1280, 920)
 	defer tt.Close()
@@ -248,7 +250,7 @@ func TestWallpaperURLValidationRejectsLocalPathsAndClearsStaleURL(t *testing.T) 
 	}
 	tt.Type("/etc/passwd")
 	tt.Frame()
-	if got := ed.draft.Background.ImageURL; got != "" {
+	if got := ed.Draft.Background.ImageURL; got != "" {
 		t.Fatalf("stale ImageURL was not cleared on invalid input: got %q, want empty", got)
 	}
 	if !tt.HasText(locales.SettingsThemeInvalidURL()) {

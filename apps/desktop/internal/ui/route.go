@@ -196,8 +196,8 @@ func normalizeSettingsRouteSection(raw string) string {
 		return ""
 	}
 	for _, g := range settingsNav {
-		for _, p := range g.pages {
-			if p.id == sec {
+		for _, p := range g.Pages {
+			if p.Id == sec {
 				return sec
 			}
 		}
@@ -305,13 +305,13 @@ func catalogEntityURL(kind, storefront, id string) string {
 // flows never overwrite a deep-linked browser hash.
 func (a *App) CurrentRoute() (Route, bool) {
 	a.ensureSignals()
-	a.set.ensureSignals()
+	a.set.EnsureSignals()
 	screen := a.sig.screen.Get()
 	if screen == ScreenSetup {
 		return Route{}, false
 	}
-	if a.set.warming {
-		sec := normalizeSettingsRouteSection(cmp.Or(a.mobileSettingsPending, a.set.pageSig.Get()))
+	if a.set.Warming {
+		sec := normalizeSettingsRouteSection(cmp.Or(a.mobileSettingsPending, a.set.PageSig.Get()))
 		return Route{Kind: RouteSettings, Section: sec}, true
 	}
 	switch screen {
@@ -322,7 +322,7 @@ func (a *App) CurrentRoute() (Route, bool) {
 	case ScreenRecognize:
 		return Route{Kind: RouteRecognize}, true
 	case ScreenSettings:
-		sec := a.set.pageSig.Get()
+		sec := a.set.PageSig.Get()
 		if a.isPhone() {
 			sec = a.sig.mobileSettingsSection.Get()
 		}
@@ -393,7 +393,7 @@ type routeWatchSnapshot struct {
 // and invokes fn whenever the browser route or readiness changes.
 func (a *App) WatchRoute(fn func(Route, bool)) {
 	a.ensureSignals()
-	a.set.ensureSignals()
+	a.set.EnsureSignals()
 	ui.Watch(func() routeWatchSnapshot {
 		r, ok := a.CurrentRoute()
 		_ = a.sig.revConn.Get()

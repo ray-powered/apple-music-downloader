@@ -10,6 +10,9 @@ import (
 
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
+	playerui "amdl/apps/desktop/internal/ui/player"
+	settingsui "amdl/apps/desktop/internal/ui/settings"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
 	"amdl/internal/domain"
@@ -50,7 +53,7 @@ func TestButtonRoomsSymmetricAcrossLocales(t *testing.T) {
 				{"unbind", []string{locales.AccountDeviceUnbind(), locales.AccountDeviceUnbinding()}},
 				{"download-again", []string{locales.ActionDownload(), locales.ActionDownloadAgain()}},
 				{"check-updates", []string{locales.UpdatesCheckNow(), locales.UpdatesCheckingShort()}},
-				{"wrapper-actions", wrapperActionLabels()},
+				{"wrapper-actions", settingsui.WrapperActionLabels()},
 				{"flac-migrate-guide", []string{locales.FieldFLACMigrateOpenGuide(), locales.SettingsMigrationsViewProgress()}},
 				{"wrapper-import", []string{locales.MigrationWrapperAction(), locales.MigrationWrapperImporting()}},
 				{"copy-path", []string{locales.ActionCopyPath(), locales.ActionCopied()}},
@@ -70,7 +73,7 @@ func TestButtonRoomsSymmetricAcrossLocales(t *testing.T) {
 				tt := stillTester(func() {
 					ui.Row().Children(func() {
 						ui.DynamicOn(idx.Get, func(i int) {
-							el := buttonRooms(buttonPlain, p.labels[i], nil, false, p.labels...)
+							el := uikit.ButtonRooms(buttonPlain, p.labels[i], nil, false, p.labels...)
 							ui.Effect(func() {
 								if w := el.Size().Get().Width; w > 0 {
 									widths[i] = w
@@ -231,7 +234,7 @@ func TestSettingsStateTransitionHeightStability(t *testing.T) {
 		}
 		var field *configField
 		for i := range configFields {
-			if configFields[i].key == "catalog.proxy" {
+			if configFields[i].Key == "catalog.proxy" {
 				field = &configFields[i]
 				break
 			}
@@ -336,20 +339,20 @@ func TestSettingsStateTransitionHeightStability(t *testing.T) {
 		tt.Frame()
 		hIdle := lastH
 
-		a.set.cfgFeedback = locales.SettingsConfigExported("amdl-config.json")
-		a.set.cfgFeedbackTone = cfgToneOK
+		a.set.CfgFeedback = locales.SettingsConfigExported("amdl-config.json")
+		a.set.CfgFeedbackTone = cfgToneOK
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hExported := lastH
 
-		a.set.cfgFeedback = locales.SettingsConfigImportedSkipped(6, 2)
-		a.set.cfgFeedbackTone = cfgToneWarn
+		a.set.CfgFeedback = locales.SettingsConfigImportedSkipped(6, 2)
+		a.set.CfgFeedbackTone = cfgToneWarn
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hImported := lastH
 
-		a.set.cfgFeedback = "non-portable or unknown config keys: wrapper.token, download.downloads_dir"
-		a.set.cfgFeedbackTone = cfgToneBad
+		a.set.CfgFeedback = "non-portable or unknown config keys: wrapper.token, download.downloads_dir"
+		a.set.CfgFeedbackTone = cfgToneBad
 		a.sig.revSettingsForm.Set(a.sig.revSettingsForm.Peek() + 1)
 		tt.Frame()
 		hErr := lastH
@@ -468,7 +471,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 			var segs []ui.Element
 			tt := stillTester(func() {
 				ui.Row().Children(func() {
-					track, segs = buildSegments(
+					track, segs = uikit.BuildSegments(
 						"guard-seg",
 						sel,
 						[]func() string{
@@ -476,7 +479,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 							func() string { return "Songs" },
 							func() string { return "Playlists" },
 						},
-						nil, nil, nil, segmentSlide,
+						nil, nil, nil, uikit.SegmentSlide,
 					)
 				})
 			}, tc.width, 100)
@@ -495,10 +498,10 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 		var row, first, last ui.Element
 		tt := stillTester(func() {
 			ui.Row().Children(func() {
-				row = glassRow().Style(style.Gap(2))
+				row = playerui.GlassRow().Style(style.Gap(2))
 				row.Children(func() {
-					first = deckTool("guard-first", "First", icQueue, func() bool { return true }, func() {})
-					last = deckTool("guard-last", "Last", icSettings, func() bool { return false }, func() {})
+					first = playerui.DeckTool("guard-first", "First", icQueue, func() bool { return true }, func() {})
+					last = playerui.DeckTool("guard-last", "Last", icSettings, func() bool { return false }, func() {})
 				})
 			})
 		}, 320, 100)
@@ -515,7 +518,7 @@ func TestConcentricCapsuleInsets(t *testing.T) {
 		tt := stillTester(func() {
 			ui.Row().Children(func() {
 				host = ui.Row().Children(func() {
-					deckSegments("guard-deck-seg", sel, []func() string{
+					playerui.DeckSegments("guard-deck-seg", sel, []func() string{
 						func() string { return "Orbit" },
 						func() string { return "First Person" },
 					}, nil)
@@ -676,7 +679,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var cardEl, iconEl, textEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				cardEl = settingsNoticeRow("guard-notice-row", func() {
+				cardEl = uikit.SettingsNoticeRow("guard-notice-row", func() {
 					iconEl = ui.Icon(icLock).Style(style.FontSize(14), style.TextColor(adaptiveInk.OK), style.NoShrink(true))
 					textEl = ui.Text("Credentials encrypted with environment key").Style(
 						style.Grow(1), style.Shrink(1), style.MinWidth(0),
@@ -698,7 +701,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var cardEl, textEl, btnEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				cardEl = settingsNoticeRow("guard-notice-action", func() {
+				cardEl = uikit.SettingsNoticeRow("guard-notice-action", func() {
 					textEl = ui.Text("Sign in to a local Apple Music account to configure this section.").Style(
 						style.Grow(1), style.Shrink(1), style.MinWidth(0),
 						style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"),
@@ -719,7 +722,7 @@ func TestSingleRowCardVerticalCentering(t *testing.T) {
 		var outerEl, textEl ui.Element
 		tt := stillTester(func() {
 			ui.Column().Style(style.Width(680)).Children(func() {
-				outerEl = settingsNoticeCard("guard-bad-wrap").Children(func() {
+				outerEl = uikit.SettingsNoticeCard("guard-bad-wrap").Children(func() {
 					ui.Row().Style(
 						style.Width(style.Fill), style.Padding(8, 0), style.MinHeight(settingsRowHeight),
 						style.Gap(12), style.Align(style.Center), style.Wrap(true),

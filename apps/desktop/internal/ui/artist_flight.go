@@ -8,6 +8,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"amdl/apps/desktop/internal/store"
+	"amdl/apps/desktop/internal/ui/textmorph"
+	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
@@ -127,9 +129,9 @@ func (f *artistFlight) resultsOpacity() float32 {
 		return 1 - f.q
 	}
 	if f.out {
-		return 1 - smoothstep(outLand, 0.55, f.q)
+		return 1 - textmorph.Smoothstep(outLand, 0.55, f.q)
 	}
-	return 1 - smoothstep(0, 0.45, f.q)
+	return 1 - textmorph.Smoothstep(0, 0.45, f.q)
 }
 
 func (f *artistFlight) artistOpacity() float32 {
@@ -140,9 +142,9 @@ func (f *artistFlight) artistOpacity() float32 {
 		return f.q
 	}
 	if f.out {
-		return smoothstep(0.5, 0.95, f.q)
+		return textmorph.Smoothstep(0.5, 0.95, f.q)
 	}
-	return smoothstep(0.47, 0.88, f.q)
+	return textmorph.Smoothstep(0.47, 0.88, f.q)
 }
 
 func (f *artistFlight) artistRise() float32 {
@@ -150,9 +152,9 @@ func (f *artistFlight) artistRise() float32 {
 		return 0
 	}
 	if f.out {
-		return flightRise * (1 - smoothstep(0.5, 1, f.q))
+		return flightRise * (1 - textmorph.Smoothstep(0.5, 1, f.q))
 	}
-	return flightRise * (1 - smoothstep(0.47, 1, f.q))
+	return flightRise * (1 - textmorph.Smoothstep(0.47, 1, f.q))
 }
 
 func (f *artistFlight) stageBounds(stage ui.Element) {
@@ -798,18 +800,18 @@ func (a *App) artistFlyOverlay(_ ui.Element) {
 						HoldArt:     a.holdArt,
 						ArtKey:      artKey,
 						Image:       a.artistAvatarFallback(h),
-						Placeholder: hitPalette(h).Bg,
+						Placeholder: uikit.HitPalette(h).Bg,
 						Size:        f.dst.W,
 						Radius:      radiusFull,
 						Color:       1,
 						Place: func(ui.Element) widgets.Placement {
 							_ = a.sig.fly.Get()
-							t := unit(f.q)
+							t := textmorph.Unit(f.q)
 							cur := ui.Rect{
-								X: lerp(f.src.X, f.dst.X, t),
-								Y: lerp(f.src.Y, f.dst.Y, t),
-								W: lerp(f.src.W, f.dst.W, t),
-								H: lerp(f.src.H, f.dst.H, t),
+								X: textmorph.Lerp(f.src.X, f.dst.X, t),
+								Y: textmorph.Lerp(f.src.Y, f.dst.Y, t),
+								W: textmorph.Lerp(f.src.W, f.dst.W, t),
+								H: textmorph.Lerp(f.src.H, f.dst.H, t),
 							}
 							sc := float32(1)
 							if f.dst.W > 0 {
