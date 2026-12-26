@@ -564,6 +564,11 @@ type replacementScope struct {
 
 func (s *replacementScope) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &s.keys); err != nil {
+		// The nested decoder only knows the path inside the array.
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) {
+			typeErr.Field = strings.TrimSuffix("replace_slots."+typeErr.Field, ".")
+		}
 		return err
 	}
 	if s.keys == nil {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,8 @@ func TestResetHonorsExplicitReplacementScope(t *testing.T) {
 		{"wrong song", path, `{"what":"audio","replace_slots":["101:main"]}`, http.StatusConflict, CodeOverwriteChanged},
 		{"wrong slot", path, `{"what":"audio","replace_slots":["102:aac"]}`, http.StatusConflict, CodeOverwriteChanged},
 		{"null", path, `{"what":"audio","replace_slots":null}`, http.StatusBadRequest, CodeInvalidRequest},
+		{"not an array", path, `{"what":"audio","replace_slots":"102:main"}`, http.StatusBadRequest, CodeInvalidRequest},
+		{"non-string slot", path, `{"what":"audio","replace_slots":[123]}`, http.StatusBadRequest, CodeInvalidRequest},
 		{"bulk null", "/api/v1/library/reset", `{"what":"audio","replace_slots":null,"filter":{"source":"manual"}}`, http.StatusBadRequest, CodeInvalidRequest},
 		{"client empty selection", "", "", http.StatusConflict, CodeOverwriteChanged},
 	} {
@@ -57,6 +60,9 @@ func TestResetHonorsExplicitReplacementScope(t *testing.T) {
 			if tc.route != "" {
 				rec := requestJSON(t, h, http.MethodPost, tc.route, tc.body)
 				assertErrorCode(t, rec, tc.status, tc.code)
+				if tc.code == CodeInvalidRequest && !strings.Contains(rec.Body.String(), "replace_slots") {
+					t.Errorf("error does not identify the invalid field: %s", rec.Body.String())
+				}
 			} else {
 				c, err := client.New(newHTTPServer(t, h).URL)
 				if err != nil {
