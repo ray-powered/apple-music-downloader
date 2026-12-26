@@ -982,7 +982,7 @@ func (a View) cloudTargetRow(rowLabel string, accounts []client.Account, onSwitc
 	choices := make([]uikit.SettingsChoice, len(accounts))
 	selected := 0
 	for i, acc := range accounts {
-		choices[i] = uikit.SettingsChoice{acc.ID, CloudAccountLabel(acc)}
+		choices[i] = uikit.SettingsChoice{Value: acc.ID, Label: CloudAccountLabel(acc)}
 		if acc.ID == s.Cloud.AccountID {
 			selected = i
 		}

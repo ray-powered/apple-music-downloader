@@ -13,6 +13,22 @@ import (
 	"amdl/apps/desktop/internal/widgets"
 )
 
+// The album page comes in over the screen it was opened from and goes back
+// out over it: while it moves both are built, the page above. The cover of
+// what was clicked, and from the queue's hero its label, title, artist and
+// tags too, fly from where that screen shows them to their places on the
+// page (shared elements), a text as one copy of itself that changes size
+// and place; the page's lower panel comes in over the screen under it,
+// which thins out only once the panel is half in (cross), and the rest of
+// the page fades in as it rises a little. The page's lower panel slides
+// from the top of the list under it, and the light behind both turns from
+// the one screen's to the other's (backdrop). Everything follows one value,
+// q, from 0 (the screen under) to 1 (the page), on a spring, which Back
+// turns round from wherever it is: the cover goes with q itself, so it sets
+// off at once and leads, and the rest follows from crossover (travel).
+// While the desktop asks for less motion, q is a short fade, and nothing
+// flies.
+
 // flightSpring is how q comes in: critically damped, so nothing
 // overshoots, 95% of the way in 0.29 s and 99% in 0.4 s; it comes to rest
 // within a thousandth of the way, under half a DIP of the longest flight.

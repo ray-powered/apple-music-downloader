@@ -15,6 +15,12 @@ import (
 	"amdl/apps/desktop/locales"
 )
 
+// The setup screen: where downloads run, then a checklist of what that mode
+// needs, each missing part with the action that fixes it. It opens on the
+// first launch, when Settings switches modes, and from Settings to check
+// again. It changes the settings only through its own buttons: Start for
+// this computer, Use this server for a remote one.
+
 // setupWidth is the focused welcome card column's width; setupUpgradeWidth
 // gives the unified multi-version upgrade pipeline spacious macOS-style room.
 const (

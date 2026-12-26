@@ -11,6 +11,18 @@ import (
 	"amdl/apps/desktop/internal/widgets"
 )
 
+// An album page opened from a cover other than the queue hero's (a search
+// tile, a row, the wall, a song) grows out of that cover: it is an opaque
+// surface whose rounded box goes from the cover's box to the main column's,
+// with the page, title bar included, laid out at its full size from the
+// box's top-left corner, so what is on the page moves with it. The screen
+// under it stays whole, blurred and dimmed (motionTune), and nothing of the
+// two washes out over the other. The cover flies on q like the box, so it
+// stays inside it all the way; the page's light comes in from the plain
+// ground; its other parts fade in late, in place on the surface
+// (lateShown). Going out runs the same way back. The hero's page morphs
+// into place instead (flight.go).
+
 // growPast is how far below 0 q aims going out on a grow flight, mirroring
 // flightPast so the cover crosses 0 smoothly without lingering in the spring's
 // asymptotic tail.

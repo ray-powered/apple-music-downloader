@@ -535,7 +535,7 @@ func TestNowPlayingLyricChoiceFollowsSongWithoutSeeking(t *testing.T) {
 		t.Fatal("missing lyric options")
 	}
 	base, _ := tt.Find("空")
-	for _, ch := range []settingsChoice{{"pronunciation", locales.PlayerPronunciation()}, {"translation", locales.PlayerTranslation()}, {"", locales.PlayerOff()}} {
+	for _, ch := range []settingsChoice{{Value: "pronunciation", Label: locales.PlayerPronunciation()}, {Value: "translation", Label: locales.PlayerTranslation()}, {Value: "", Label: locales.PlayerOff()}} {
 		tt.MoveTo(btn.Center())
 		click(locales.PlayerLyricDetail())
 		tt.Advance(4 * time.Second)

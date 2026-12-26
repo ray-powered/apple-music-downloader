@@ -161,7 +161,7 @@ func TestPlayerSpatialStageInteractiveControlsAndLifecycle(t *testing.T) {
 	// A system gesture can take over a press without releasing it. Exercise
 	// the same visible channel with both buttons before committing a click.
 	cam := buildSpatialCamera(ui.Rect{W: 1280, H: 800}, false, 0, .52, 9.3, 1, vec3{}, curOrient)
-	x, y, _, _, _ := cam.Project(vec3{-spatialMixRadius, spatialMixRadius, 0})
+	x, y, _, _, _ := cam.Project(vec3{X: -spatialMixRadius, Y: spatialMixRadius, Z: 0})
 	point := ui.Point{X: x, Y: y}
 	for _, button := range []int{0, 1} {
 		tt.PressButton(point, button, 1)
@@ -1108,7 +1108,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	st.Focus.Set(0.70)
 	st.LfeLevel = 0.65
 	orient := spatial.Orientation{Yaw: 20, Pitch: 15, Roll: 10}
-	listener := vec3{0, 0, 0}
+	listener := vec3{X: 0, Y: 0, Z: 0}
 
 	renderShader := func(camAz, camPitch, camDist float32, fpv bool, includeGimbal bool) (*image.RGBA, spatialCamera) {
 		st.CamAz, st.CamPitch, st.CamDist = camAz, camPitch, camDist
@@ -1142,7 +1142,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	// of an illuminated ring pixel (zero polygon chord sagitta or gaps).
 	for i := range 72 {
 		a := float64(i)*2*math.Pi/72 + 0.017
-		p := vec3{float32(math.Cos(a)) * spatialSpeakerRadius, float32(math.Sin(a)) * spatialSpeakerRadius, spatialFloorZ}
+		p := vec3{X: float32(math.Cos(a)) * spatialSpeakerRadius, Y: float32(math.Sin(a)) * spatialSpeakerRadius, Z: spatialFloorZ}
 		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
@@ -1156,7 +1156,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	// Ear-level horizon ring must also be continuous around 360°.
 	for i := range 60 {
 		a := float64(i)*2*math.Pi/60 + 0.023
-		p := vec3{float32(math.Cos(a)) * spatialSpeakerRadius, float32(math.Sin(a)) * spatialSpeakerRadius, 0}
+		p := vec3{X: float32(math.Cos(a)) * spatialSpeakerRadius, Y: float32(math.Sin(a)) * spatialSpeakerRadius, Z: 0}
 		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
@@ -1168,7 +1168,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	}
 
 	// Dead edge-on Front-Back meridian (x=0 at camAz=0) must remain visible at apex.
-	if sx, sy, _, _, ok := cam.Project(vec3{0, 0, spatialSpeakerRadius}); ok {
+	if sx, sy, _, _, ok := cam.Project(vec3{X: 0, Y: 0, Z: spatialSpeakerRadius}); ok {
 		r, _, _ := maxLumaNear(img, sx, sy, 1)
 		if r < 10 {
 			t.Fatalf("edge-on front-back meridian missing at apex (%.1f, %.1f): maxR=%d", sx, sy, r)
@@ -1179,7 +1179,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	var ceilLit, ceilDark int
 	for i := range 192 {
 		a := float64(i) * 2 * math.Pi / 192
-		p := vec3{float32(math.Cos(a)) * spatialCeilingRadius, float32(math.Sin(a)) * spatialCeilingRadius, spatialCeilingZ}
+		p := vec3{X: float32(math.Cos(a)) * spatialCeilingRadius, Y: float32(math.Sin(a)) * spatialCeilingRadius, Z: spatialCeilingZ}
 		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
@@ -1201,7 +1201,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	goldHits := 0
 	for i := range 24 {
 		a := float64(i) * 2 * math.Pi / 24
-		p := vec3{float32(math.Cos(a)) * lfeRad, float32(math.Sin(a)) * lfeRad, spatialFloorZ + 0.01}
+		p := vec3{X: float32(math.Cos(a)) * lfeRad, Y: float32(math.Sin(a)) * lfeRad, Z: spatialFloorZ + 0.01}
 		sx, sy, _, _, ok := cam.Project(p)
 		if !ok {
 			continue
@@ -1233,7 +1233,7 @@ func TestSpatialAnalyticDomeAndGimbalShaders(t *testing.T) {
 	// 2. Oblique zoomed view + camera crossing z=0 plane (ear-level edge-on).
 	eyeZeroPitch := float32(math.Asin(0.36 / 6.0))
 	imgEdge, camEdge := renderShader(0.55, eyeZeroPitch, 6.0, false, false)
-	if sx, sy, _, _, ok := camEdge.Project(vec3{0, spatialSpeakerRadius, 0}); ok {
+	if sx, sy, _, _, ok := camEdge.Project(vec3{X: 0, Y: spatialSpeakerRadius, Z: 0}); ok {
 		r, _, _ := maxLumaNear(imgEdge, sx, sy, 1)
 		if r < 14 {
 			t.Fatalf("edge-on ear-level ring missing at Eye.z==0 (%.1f, %.1f): maxR=%d", sx, sy, r)
@@ -1350,7 +1350,7 @@ func TestSpatialStageTopHaloUnclippedAndRearSpeakerDriverVisible(t *testing.T) {
 
 	// Find a world coordinate that projects right below y = 64 DIP (e.g. y ≈ 74)
 	// so its radial halo spans y = 30..118.
-	targetPos := vec3{0.45 * spatialMixRadius, 0.95 * spatialMixRadius, 0.95 * spatialMixRadius}
+	targetPos := vec3{X: 0.45 * spatialMixRadius, Y: 0.95 * spatialMixRadius, Z: 0.95 * spatialMixRadius}
 	ox, oy, _, _, ok := cam.Project(targetPos)
 	if !ok {
 		t.Fatal("failed to project high-elevation object")

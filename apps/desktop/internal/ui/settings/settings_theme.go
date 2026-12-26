@@ -677,13 +677,13 @@ func (a View) ThemePairingRow() {
 		for _, th := range list {
 			names[th.Name]++
 		}
-		opts := []uikit.SettingsChoice{{"", locales.SettingsThemePairingFollow()}}
+		opts := []uikit.SettingsChoice{{Value: "", Label: locales.SettingsThemePairingFollow()}}
 		for _, th := range list {
 			name := th.Name
 			if names[name] > 1 {
 				name += " · " + th.ID
 			}
-			opts = append(opts, uikit.SettingsChoice{th.ID, name})
+			opts = append(opts, uikit.SettingsChoice{Value: th.ID, Label: name})
 		}
 		picker := func(key, title string, dark bool) {
 			read := func() string {

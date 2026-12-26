@@ -22,6 +22,11 @@ import (
 	"amdl/internal/fontpack"
 )
 
+// The app's own settings: where downloads run, and how the app looks and
+// tells. A switch applies at once; a remote server address applies with its
+// button, since applying it connects again; the other mode opens the setup
+// screen.
+
 type BrowserDemoVersion struct{ ID, Label string }
 
 type BrowserDemoUpdate struct{ ID, Version, Label string }
@@ -56,11 +61,11 @@ func (a View) demoSettings(d *BrowserDemo) {
 	}
 	choices := make([]uikit.SettingsChoice, 0, len(d.Versions))
 	for _, v := range d.Versions {
-		choices = append(choices, uikit.SettingsChoice{v.ID, v.Label})
+		choices = append(choices, uikit.SettingsChoice{Value: v.ID, Label: v.Label})
 	}
 	dbChoices := make([]uikit.SettingsChoice, 0, len(d.Databases))
 	for _, db := range d.Databases {
-		dbChoices = append(dbChoices, uikit.SettingsChoice{db.ID, db.Label})
+		dbChoices = append(dbChoices, uikit.SettingsChoice{Value: db.ID, Label: db.Label})
 	}
 	edited := func() { f.demoSaveError.Set(false) }
 	uikit.SettingsGroup("browser-demo-settings", func() {
@@ -886,11 +891,11 @@ func webNotifyHelp(perm shell.NotifyPermission) string {
 
 func (a View) languageSettingRow() {
 	choices := []uikit.SettingsChoice{
-		{"", locales.SettingsLanguageSystem()},
-		{"en", "English"},
-		{"zh-Hans", "简体中文"},
-		{"zh-Hant", "繁體中文"},
-		{"ja", "日本語"},
+		{Value: "", Label: locales.SettingsLanguageSystem()},
+		{Value: "en", Label: "English"},
+		{Value: "zh-Hans", Label: "简体中文"},
+		{Value: "zh-Hant", Label: "繁體中文"},
+		{Value: "ja", Label: "日本語"},
 	}
 	current := func() string {
 		_ = a.RevSettingsForm().Get()

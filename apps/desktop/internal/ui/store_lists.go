@@ -11,6 +11,11 @@ import (
 	"amdl/internal/domain"
 )
 
+// All bounded ForStore snapshot types below are strictly flat (scalars and
+// strings only — no time.Time, error, slices, maps, pointers, interfaces, or
+// localized strings) so MyGo's ui.NewStore + ui.Reconcile diff fields by ==
+// and wake only changed rows.
+
 type failedAddSnap struct {
 	ID         int64
 	Kind       domain.PendingAddKind

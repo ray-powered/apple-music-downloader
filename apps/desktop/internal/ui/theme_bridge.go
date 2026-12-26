@@ -135,3 +135,18 @@ const scrollGutter = uitheme.ScrollGutter
 const scrollFade = uitheme.ScrollFade
 const scrollHold = uitheme.ScrollHold
 const scrollFadeOut = uitheme.ScrollFadeOut
+
+type Ink = uitheme.Ink
+
+func Readable(fg, bg style.Color, k *Tokens) style.Color { return uitheme.Readable(fg, bg, k) }
+func ThemeHasWallpaper(th *themes.Theme) bool            { return uitheme.ThemeHasWallpaper(th) }
+func ThemeBackgroundBlurFor(th *themes.Theme, dark bool) float32 {
+	return uitheme.ThemeBackgroundBlurFor(th, dark)
+}
+func ThemeBackgroundCardOpacity(th *themes.Theme) float32 {
+	return uitheme.ThemeBackgroundCardOpacity(th)
+}
+func PreviewTheme(th *themes.Theme, dark bool, osAccent style.Color) *ui.Theme {
+	return uitheme.PreviewTheme(th, dark, osAccent)
+}
+func FormatHex(c style.Color) string { return uitheme.FormatHex(c) }

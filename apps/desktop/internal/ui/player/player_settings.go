@@ -133,8 +133,8 @@ func (a View) streamSettings() {
 			return desc + " · " + help
 		}, func() {
 			a.playbackChoice("quality", locales.PlayerStreamQuality(), prefs.Level, []uikit.SettingsChoice{
-				{"efficient", locales.PlayerEfficient()}, {"high", locales.PlayerHigh()},
-				{"lossless", locales.PlayerLossless()}, {"hires", locales.PlayerHiRes()},
+				{Value: "efficient", Label: locales.PlayerEfficient()}, {Value: "high", Label: locales.PlayerHigh()},
+				{Value: "lossless", Label: locales.PlayerLossless()}, {Value: "hires", Label: locales.PlayerHiRes()},
 			}, func(s *mode.Settings, v string) { s.Stream.Level = v; level.Set(v) })
 		})
 		policy := ui.NewSignal(prefs.Policy)
@@ -149,13 +149,13 @@ func (a View) streamSettings() {
 			}
 		}, func() {
 			a.playbackChoice("policy", locales.PlayerPolicy(), prefs.Policy, []uikit.SettingsChoice{
-				{"", locales.PlayerPreferQuality()}, {"stable", locales.PlayerPreferStable()}, {"strict", locales.PlayerStrict()},
+				{Value: "", Label: locales.PlayerPreferQuality()}, {Value: "stable", Label: locales.PlayerPreferStable()}, {Value: "strict", Label: locales.PlayerStrict()},
 			}, func(s *mode.Settings, v string) { s.Stream.Policy = v; policy.Set(v) })
 		})
 		atmos := ui.NewSignal(prefs.Atmos)
 		uikit.SettingsRow("Dolby Atmos", locales.PlayerAtmosHelp, func() {
 			a.playbackChoice("atmos", "Dolby Atmos", prefs.Atmos, []uikit.SettingsChoice{
-				{"", locales.PlayerOff()}, {"ec3", locales.PlayerSpatialMode()}, {"headphones", locales.PlayerHeadphones()}, {"speakers", locales.PlayerSpeakers()},
+				{Value: "", Label: locales.PlayerOff()}, {Value: "ec3", Label: locales.PlayerSpatialMode()}, {Value: "headphones", Label: locales.PlayerHeadphones()}, {Value: "speakers", Label: locales.PlayerSpeakers()},
 			}, func(s *mode.Settings, v string) { s.Stream.Atmos = v; atmos.Set(v) })
 		})
 		if runtime.GOOS != "js" {
@@ -163,11 +163,11 @@ func (a View) streamSettings() {
 				spatialPrefs := a.Settings().Spatial.Normalized()
 				uikit.SettingsRow(locales.PlayerSpatialOutput(), locales.PlayerSpatialOutputHelp, func() {
 					a.playbackChoice("spatial-output", locales.PlayerSpatialOutput(), spatialPrefs.Output, []uikit.SettingsChoice{
-						{"binaural", locales.PlayerBinaural()},
-						{"5.1", "5.1"},
-						{"7.1", "7.1"},
-						{"5.1.2", "5.1.2"},
-						{"7.1.4", "7.1.4"},
+						{Value: "binaural", Label: locales.PlayerBinaural()},
+						{Value: "5.1", Label: "5.1"},
+						{Value: "7.1", Label: "7.1"},
+						{Value: "5.1.2", Label: "5.1.2"},
+						{Value: "7.1.4", Label: "7.1.4"},
 					}, func(s *mode.Settings, v string) { s.Spatial.Output = v })
 				})
 			})
@@ -189,9 +189,9 @@ func (a View) playerOutputSettings() {
 			a.outputDevice()
 		}
 		uikit.SettingsRow(locales.PlayerTransition(), locales.PlayerTransitionHelp, func() {
-			options := []uikit.SettingsChoice{{"0", locales.PlayerGapless()}}
+			options := []uikit.SettingsChoice{{Value: "0", Label: locales.PlayerGapless()}}
 			for _, n := range []string{"3", "6", "9"} {
-				options = append(options, uikit.SettingsChoice{n, locales.PlayerCrossfadeOption(n)})
+				options = append(options, uikit.SettingsChoice{Value: n, Label: locales.PlayerCrossfadeOption(n)})
 			}
 			a.playbackChoice("transition", locales.PlayerTransition(), strconv.Itoa(prefs.CrossfadeSeconds), options,
 				func(s *mode.Settings, v string) { s.CrossfadeSeconds, _ = strconv.Atoi(v) })
@@ -226,10 +226,10 @@ func (a View) playerLyricsSettings() {
 					Placeholder: "100",
 					Unit:        "%",
 					Choices: []uikit.SettingsChoice{
-						{mode.LyricSizeSmall, locales.PlayerLyricSizeSmall()},
-						{mode.LyricSizeStandard, locales.PlayerLyricSizeStandard()},
-						{mode.LyricSizeLarge, locales.PlayerLyricSizeLarge()},
-						{mode.LyricSizeExtraLarge, locales.PlayerLyricSizeExtraLarge()},
+						{Value: mode.LyricSizeSmall, Label: locales.PlayerLyricSizeSmall()},
+						{Value: mode.LyricSizeStandard, Label: locales.PlayerLyricSizeStandard()},
+						{Value: mode.LyricSizeLarge, Label: locales.PlayerLyricSizeLarge()},
+						{Value: mode.LyricSizeExtraLarge, Label: locales.PlayerLyricSizeExtraLarge()},
 					},
 					Saved: saved,
 					Shown: func(bool) string {
@@ -333,17 +333,17 @@ func (a View) outputDevice() {
 			}
 		})
 		choices := func() []uikit.SettingsChoice {
-			options := []uikit.SettingsChoice{{"", locales.PlayerSystemOutput()}}
+			options := []uikit.SettingsChoice{{Value: "", Label: locales.PlayerSystemOutput()}}
 			id := chosen.Get()
 			found := id == ""
 			if d := p.Details.Get(); d != nil {
 				for _, device := range d.Devices {
-					options = append(options, uikit.SettingsChoice{device.ID, device.Name})
+					options = append(options, uikit.SettingsChoice{Value: device.ID, Label: device.Name})
 					found = found || device.ID == id
 				}
 			}
 			if !found {
-				options = append(options, uikit.SettingsChoice{id, locales.PlayerOutputMissing()})
+				options = append(options, uikit.SettingsChoice{Value: id, Label: locales.PlayerOutputMissing()})
 			}
 			return options
 		}
@@ -413,7 +413,7 @@ func (a View) playbackCache() {
 			}
 			limit := a.Settings().AudioPreferences.Normalized().CacheMiB
 			choices := []uikit.SettingsChoice{
-				{"-1", locales.PlayerOff()}, {"512", "512 MiB"}, {"1024", "1 GiB"}, {"2048", "2 GiB"}, {"5120", "5 GiB"}, {"10240", "10 GiB"},
+				{Value: "-1", Label: locales.PlayerOff()}, {Value: "512", Label: "512 MiB"}, {Value: "1024", Label: "1 GiB"}, {Value: "2048", Label: "2 GiB"}, {Value: "5120", Label: "5 GiB"}, {Value: "10240", Label: "10 GiB"},
 			}
 			ui.DynamicOn(a.IsPhone, func(phone bool) {
 				if phone {

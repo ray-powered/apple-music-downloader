@@ -282,7 +282,7 @@ func (a *App) scrollPane(key string, gutter float32, children func(scrollViewpor
 			}
 		}
 		sc.Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(0, gutter, 0, 0)).Children(func() { children(scrollViewport{sc, edges}) })
+			ui.Column().Style(s.Width(s.Fill), s.Padding(0, gutter, 0, 0)).Children(func() { children(scrollViewport{Element: sc, Edges: edges}) })
 		})
 		overlayEdges = a.scrollEdgeOverlayInset(key, st, func() s.Color { return adaptiveInk.Ground }, nil, cards, solid, false, 0, 0)
 	})

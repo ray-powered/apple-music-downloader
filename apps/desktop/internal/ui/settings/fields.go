@@ -11,6 +11,13 @@ import (
 	"amdl/internal/config"
 )
 
+// Settings edit the runtime keys of GET /api/v1/config. Embedded tags and
+// the ALAC diagnostic switch share one exclusion list. The classic console
+// maps the same keys in apps/console/static/js/lib/settings.js (FIELDS).
+// Switches, choices and lists apply immediately. Numbers and paths commit
+// on Return or blur. Changing the downloads folder or naming templates
+// requires confirmation because it can cause repeated downloads.
+
 // fieldKind is how a key is edited.
 type fieldKind int
 

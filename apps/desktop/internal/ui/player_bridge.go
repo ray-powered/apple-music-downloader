@@ -44,6 +44,9 @@ const closedPane = playerui.ClosedPane
 const deckBottom = playerui.DeckBottom
 const spatialRibbonHeight = playerui.SpatialRibbonHeight
 const portraitSpatialInset = playerui.PortraitSpatialInset
+const NotchOpenW = playerui.NotchOpenW
+const NotchIdleW = playerui.NotchIdleW
+const NotchHelloW = playerui.NotchHelloW
 const NotchFullW = playerui.NotchFullW
 const NotchFullH = playerui.NotchFullH
 

@@ -93,7 +93,7 @@ func (a View) lyricOptions(detail *ui.Signal[string], open *ui.Signal[bool]) ui.
 		sel.Popup(func(panel ui.Element) {
 			panel.Style(s.MinWidth(148), deckGlassPopoverFrame)
 			a.deckPopoverSurface(panel)
-			for _, choice := range []uikit.SettingsChoice{{"", locales.PlayerOff()}, {"pronunciation", locales.PlayerPronunciation()}, {"translation", locales.PlayerTranslation()}} {
+			for _, choice := range []uikit.SettingsChoice{{Value: "", Label: locales.PlayerOff()}, {Value: "pronunciation", Label: locales.PlayerPronunciation()}, {Value: "translation", Label: locales.PlayerTranslation()}} {
 				item := sel.Item(choice.Value).Label(choice.Label).Disabled(func() bool { return !available(choice.Value) })
 				item.Style(
 					s.Height(func() s.Length {

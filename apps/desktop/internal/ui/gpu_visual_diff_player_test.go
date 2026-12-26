@@ -389,7 +389,7 @@ func runGPUDiffExtraPlayerSuites(sess *gpuDiffSession, theme string) {
 		const targetIdx = 10
 		obj := snap.Object[targetIdx]
 		cam := buildSpatialCamera(ui.Rect{W: 1280, H: 800}, false, 0.0, 0.52, 9.3, 1.0, vec3{}, spatial.Orientation{})
-		sx, sy, _, _, projOK := cam.Project(vec3{obj.X * spatialMixRadius, obj.Y * spatialMixRadius, obj.Z * spatialMixRadius})
+		sx, sy, _, _, projOK := cam.Project(vec3{X: obj.X * spatialMixRadius, Y: obj.Y * spatialMixRadius, Z: obj.Z * spatialMixRadius})
 		if !projOK {
 			t.Fatalf("player-spatial-orb-solo-1280 (%s): failed to project orb %d", gpuDiffLocale(), targetIdx)
 		}

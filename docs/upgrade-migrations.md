@@ -108,7 +108,7 @@ Implement probing and transformation in its domain package (for example,
   progress mid-upgrade.
 - **Spacious, unboxed macOS layout**: render each stage inside `setupUpgradeWidth`
   (`580px`) using the shared primitives in
-  `apps/desktop/internal/ui/setup_upgrade_detail.go` (`upgradePipelineHeader`,
+  `apps/desktop/internal/ui/setupupgrade/setup_upgrade_detail.go` (`upgradePipelineHeader`,
   `upgradeAiryArchCompare`, `upgradeAiryCompare`, `upgradeAiryFactList`,
   `upgradePipelineFooter`). Use semantic visuals—node-and-arrow flow diagrams
   for architecture changes and continuous macOS Storage-bar style tracks for

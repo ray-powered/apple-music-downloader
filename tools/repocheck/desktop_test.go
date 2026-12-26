@@ -446,7 +446,7 @@ var bareSurfaceRatchet = map[string]int{
 }
 
 // magicRadiusRatchet caps remaining numeric Radius(n >= 4) literals outside
-// theme.go / primitives.go / settings_controls.go. Ratchet-only: any new magic
+// theme.go / primitives.go / controls.go. Ratchet-only: any new magic
 // radius fails CI and must use theme.go tokens or primitives.go helpers.
 var magicRadiusRatchet = map[string]int{
 	"flight_tune.go":                 2, // dev-only -tune motion debugger HUD
@@ -461,7 +461,7 @@ var magicRadiusRatchet = map[string]int{
 }
 
 // TestDesktopUIPrimitiveSurfaceGate enforces reusing canonical surface
-// primitives (apps/desktop/internal/ui/primitives.go, settings_controls.go,
+// primitives (apps/desktop/internal/ui/uikit/primitives.go, controls.go,
 // parts.go) instead of hand-rolling raw ui.Row / ui.Column / ui.Box cards,
 // notices, banners, wells, or editor boxes with Background + Radius + Padding.
 func TestDesktopUIPrimitiveSurfaceGate(t *testing.T) {
@@ -500,9 +500,9 @@ func TestDesktopUIPrimitiveSurfaceGate(t *testing.T) {
 			t.Errorf(
 				"%s has %d hand-rolled styled container(s) (lines %v, ratchet max %d): "+
 					"do not style raw ui.Row/Column/Box with Background+Radius+Padding; "+
-					"reuse canonical primitives in apps/desktop/internal/ui/primitives.go "+
-					"(settingsNoticeCard, settingsNoticeRow, inlineBanner, inlineBannerColumn, insetRow, insetWell, editorBox, inputRowBox), "+
-					"settings_controls.go (settingsCard, settingsGroupCard), or parts.go (card, pill, button)",
+					"reuse canonical primitives in apps/desktop/internal/ui/uikit/primitives.go "+
+					"(SettingsNoticeCard, SettingsNoticeRow, InlineBanner, InlineBannerColumn, InsetRow, InsetWell, EditorBox, InputRowBox), "+
+					"controls.go (SettingsCard, SettingsGroupCard), or parts.go (Card, Pill, Button)",
 				name, actual, linesByFile[name], allowed,
 			)
 		}

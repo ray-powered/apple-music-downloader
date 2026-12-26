@@ -21,6 +21,13 @@ import (
 	"amdl/internal/domain"
 )
 
+// The flicker tests. A request that answers within a frame must not show
+// its waiting state, drop what the screen showed, or move anything: the
+// frame the user sees between the click and the answer has to be the one
+// before or the one after. noFlash asserts that for any click; a fix for a
+// screen that flashes comes with a test that calls it, and a new screen with
+// an async action should too.
+
 // frameSnap is what one frame shows: its texts, the box of each, and a hash
 // of its pixels, which also catches a control that greys or dims.
 type frameSnap struct {

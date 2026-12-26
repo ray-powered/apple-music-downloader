@@ -145,9 +145,7 @@ const settingsHelpHeight = uikit.SettingsHelpHeight
 const settingsChoiceWidth = uikit.SettingsChoiceWidth
 
 type settingsChoice = uikit.SettingsChoice
-type settingsRichChoice = uikit.SettingsRichChoice
 type editableComboSpec = uikit.EditableComboSpec
-type account = uikit.Account
 type accountSnap = uikit.AccountSnap
 
 const accountSubActive = uikit.AccountSubActive
