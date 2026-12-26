@@ -7,8 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -390,6 +392,90 @@ func TestDownloadSongWaitParentCancelExits130AndTimeoutZeroLooksOnce(t *testing.
 	mu.Unlock()
 	if stillRes.code != exitWaitTimeout || errorCode(t, stillRes.stderr) != "wait_timeout" || nPolls != 1 {
 		t.Fatalf("--timeout 0 resolving pending = %+v (polls=%d), want wait_timeout with 1 snapshot poll", stillRes, nPolls)
+	}
+}
+
+func TestDownloadWaitMixedBatchReportsEveryJobAndAnyFailure(t *testing.T) {
+	const (
+		albumURL = "https://music.apple.com/us/album/direct/100"
+		songURL  = "https://music.apple.com/us/song/pending/201"
+	)
+	origPoll := pendingPoll
+	pendingPoll = 5 * time.Millisecond
+	defer func() { pendingPoll = origPoll }()
+
+	for _, tc := range []struct {
+		name     string
+		direct   domain.JobStatus
+		resolved domain.JobStatus // Empty when resolution fails before creating a job.
+		wantExit int
+	}{
+		{"pending resolution failed", "completed", "", 7},
+		{"pending job cancelled", "completed", "cancelled", 7},
+		{"direct job failed", "failed", "completed", 7},
+		{"both completed", "completed", "completed", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			mux.HandleFunc("POST /api/v1/downloads", func(w http.ResponseWriter, r *http.Request) {
+				var req domain.DownloadRequest
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Errorf("decode download request: %v", err)
+				} else if len(req.URLs) != 2 || !slices.Contains(req.URLs, albumURL) || !slices.Contains(req.URLs, songURL) {
+					t.Errorf("expected both links in the batch, got %v", req.URLs)
+				}
+				w.WriteHeader(http.StatusAccepted)
+				fmt.Fprintf(w, `{"accepted":2,"rejected":0,"results":[
+					{"url":%q,"status":"accepted","job":{"id":"job_direct","status":"queued"}},
+					{"url":%q,"status":"pending","pending_id":71}
+				]}`, albumURL, songURL)
+			})
+			var polled atomic.Bool
+			mux.HandleFunc("GET /api/v1/library/pending/71", func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case !polled.Swap(true):
+					fmt.Fprint(w, `{"pending_id":71,"status":"resolving"}`)
+				case tc.resolved == "":
+					fmt.Fprint(w, `{"pending_id":71,"status":"failed","error":"song 201 not in storefront us"}`)
+				default:
+					fmt.Fprint(w, `{"pending_id":71,"status":"job_created","job_ids":["job_resolved"]}`)
+				}
+			})
+			mux.HandleFunc("GET /api/v1/downloads/job_direct", func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintf(w, `{"job":{"id":"job_direct","status":%q}}`, tc.direct)
+			})
+			mux.HandleFunc("GET /api/v1/downloads/job_resolved", func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintf(w, `{"job":{"id":"job_resolved","status":%q}}`, tc.resolved)
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			r := run(t, srv, "", "download", albumURL, songURL, "--wait", "--timeout", "5s")
+			if r.code != tc.wantExit {
+				t.Fatalf("download --wait = %+v, want exit %d", r, tc.wantExit)
+			}
+			if tc.wantExit != 0 && errorCode(t, r.stderr) != "job_failed" {
+				t.Fatalf("expected job_failed on stderr, got %s", r.stderr)
+			}
+			if tc.resolved == "" {
+				var job domain.Job
+				if err := json.Unmarshal([]byte(r.stdout), &job); err != nil || job.ID != "job_direct" || job.Status != domain.JobCompleted {
+					t.Fatalf("expected the completed direct job on stdout, got %s", r.stdout)
+				}
+				return
+			}
+			var jobs []domain.Job
+			if err := json.Unmarshal([]byte(r.stdout), &jobs); err != nil {
+				t.Fatalf("decode job summaries: %v (%s)", err, r.stdout)
+			}
+			status := make(map[string]domain.JobStatus)
+			for _, job := range jobs {
+				status[job.ID] = job.Status
+			}
+			if len(jobs) != 2 || status["job_direct"] != tc.direct || status["job_resolved"] != tc.resolved {
+				t.Fatalf("expected direct=%s and resolved=%s, got %s", tc.direct, tc.resolved, r.stdout)
+			}
+		})
 	}
 }
 
