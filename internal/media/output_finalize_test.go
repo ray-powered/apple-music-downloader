@@ -700,18 +700,18 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 
 // forcedDownload runs the output steps of a forced re-download: the existing
 // check, then finalize, then the sweep the retry path runs after a failure.
-func (f *replaceFixture) forcedDownload(t *testing.T) error {
+func (f *replaceFixture) forcedDownload(t *testing.T, ctx context.Context, set publishStage) error {
 	t.Helper()
 	run := newOutputRun(f.d, &recordingReporter{}, true)
-	skip, err := run.handleExistingOutput(context.Background(), f.outPath)
+	skip, err := run.handleExistingOutput(ctx, f.outPath)
 	if err != nil || skip {
 		t.Fatalf("handleExistingOutput = skip %v, err %v, want a replacing download", skip, err)
 	}
 	item := run.item
-	err = f.d.finalizeTrackOutput(context.Background(), f.media, trackOutput{
+	err = f.d.finalizeTrackOutput(ctx, f.media, trackOutput{
 		item: &item, song: applemusic.Song{Name: "Song"}, codec: "alac",
 		lyrics: trackLyrics{lrc: "[00:01.00]new", ttml: "<tt>new</tt>"}, staged: stagedFile{path: f.staged}, outPath: f.outPath, labels: enhancedOutputLabels,
-	}, noopStage)
+	}, set)
 	if err != nil {
 		f.media.discardOutput(f.outPath)
 	}
@@ -756,7 +756,7 @@ func TestForcedRedownloadThatFailsKeepsTheOldFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newReplaceFixture(t)
 			fail(f)
-			if err := f.forcedDownload(t); err == nil {
+			if err := f.forcedDownload(t, t.Context(), noopStage); err == nil {
 				t.Fatal("forced download succeeded, want the injected failure")
 			}
 			f.assertFolder(t, f.old)
@@ -764,12 +764,32 @@ func TestForcedRedownloadThatFailsKeepsTheOldFiles(t *testing.T) {
 	}
 }
 
+func TestForcedRedownloadCancelledBeforeCommitKeepsTheOldFiles(t *testing.T) {
+	t.Parallel()
+	f := newReplaceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var progress domain.ItemProgress
+	err := f.forcedDownload(t, ctx, func(_ domain.ItemStatus, _ string, update func(*domain.ItemProgress)) {
+		if update != nil {
+			update(&progress)
+		}
+		if progress.Tagged {
+			cancel()
+		}
+	})
+	if !progress.Tagged || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancel after tagging: tagged=%v, error=%v, want context.Canceled", progress.Tagged, err)
+	}
+	f.assertFolder(t, f.old)
+}
+
 // A forced re-download that succeeds replaces the track and both sidecars and
 // leaves no staging file.
 func TestForcedRedownloadReplacesTheOldFiles(t *testing.T) {
 	t.Parallel()
 	f := newReplaceFixture(t)
-	if err := f.forcedDownload(t); err != nil {
+	if err := f.forcedDownload(t, t.Context(), noopStage); err != nil {
 		t.Fatal(err)
 	}
 	f.assertFolder(t, map[string]string{

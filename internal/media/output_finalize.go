@@ -1038,6 +1038,9 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if err := ctx.Err(); err != nil {
+		return -1, err
+	}
 	start := time.Now()
 	var wait time.Duration
 	recordCommit := false
@@ -1049,6 +1052,11 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 		}()
 	}
 	if err := prepareStagedFileForRename(src, ops); err != nil {
+		return -1, err
+	}
+	// Sync can block. Check cancellation immediately before each rename:
+	// once it succeeds the new file is visible and the commit must stand.
+	if err := ctx.Err(); err != nil {
 		return -1, err
 	}
 	if err := rename(src, dst); err != nil {
@@ -1064,8 +1072,11 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 			wait = time.Since(queued)
 			defer release()
 		}
+		if err := ctx.Err(); err != nil {
+			return -1, err
+		}
 		recordCommit = true
-		written, _, err := copyIntoPlaceWithSizeOps(src, dst, ops)
+		written, _, err := copyIntoPlaceWithSizeOps(ctx, src, dst, ops)
 		if err != nil {
 			return -1, err
 		}
@@ -1096,18 +1107,22 @@ func copyIntoPlace(src, dst string) error {
 }
 
 func copyIntoPlaceWithSize(src, dst string) (written int64, chmodDone bool, err error) {
-	return copyIntoPlaceWithSizeOps(src, dst, commitFileOps{})
+	return copyIntoPlaceWithSizeOps(context.Background(), src, dst, commitFileOps{})
 }
 
-func copyIntoPlaceWithSizeOps(src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
+func copyIntoPlaceWithSizeOps(ctx context.Context, src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
 	staging, err := os.CreateTemp(filepath.Dir(dst), stagingPattern(dst))
 	if err != nil {
 		return 0, false, err
 	}
 	partPath := staging.Name()
+	defer func() {
+		if err != nil {
+			_ = os.Remove(partPath)
+		}
+	}()
 	written, chmodDone, err = copyFileToHandleOps(src, staging, ops)
 	if err != nil {
-		_ = os.Remove(partPath)
 		return 0, false, err
 	}
 	if !chmodDone {
@@ -1115,8 +1130,10 @@ func copyIntoPlaceWithSizeOps(src, dst string, ops commitFileOps) (written int64
 		// never fail after dst is already committed.
 		chmodDone = ops.chmod(partPath, 0o644) == nil
 	}
+	if err := ctx.Err(); err != nil {
+		return 0, false, err
+	}
 	if err := renameReplace(partPath, dst); err != nil {
-		_ = os.Remove(partPath)
 		return 0, false, err
 	}
 	return written, chmodDone, nil
