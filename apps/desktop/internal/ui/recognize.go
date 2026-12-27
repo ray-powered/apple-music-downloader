@@ -377,50 +377,35 @@ func (a *App) triggerRecognizePick() {
 	a.PickRecognizeFile(a.beginRecognizeFileRead())
 }
 
-func (a *App) beginRecognizeFileRead() func(string, []byte, string) {
+func (a *App) beginRecognizeFileRead() RecognizeFileReady {
 	a.stopMicRecognition()
 	s := a.Store
 	seq := s.BeginRecognizeFile()
 	a.SyncStore()
-	return func(name string, data []byte, errMsg string) {
+	return func(file RecognizeFile, errMsg string) {
 		if a.Store != s || s.RecognizeSeq() != seq || a.Screen != ScreenRecognize {
 			return
 		}
 		if errMsg != "" {
 			s.FailRecognize(seq, errMsg)
 			a.SyncStore()
-		} else if len(data) > 0 {
-			a.submitRecognizeClipFor(seq, name, data)
+		} else if file.Decode != nil {
+			a.submitRecognizeClipFor(seq, file)
 		}
 	}
 }
 
-func (a *App) submitRecognizeClip(name string, data []byte) {
-	a.stopMicRecognition()
-	if a.Store == nil {
-		return
-	}
-	a.submitRecognizeClipFor(a.Store.BeginRecognizeFile(), name, data)
-}
-
-func (a *App) submitRecognizeClipFor(seq uint64, name string, data []byte) {
+func (a *App) submitRecognizeClipFor(seq uint64, file RecognizeFile) {
+	name, size := file.Name, file.Size
 	s := a.Store
-	if s == nil || !s.BeginRecognizeDecodingFor(seq, name, int64(len(data))) {
+	if s == nil || !s.BeginRecognizeDecodingFor(seq, name, size) {
 		return
 	}
 	sf := s.SearchRegion()
 	a.SyncStore()
 
-	if a.DecodeRecognizeAudio == nil {
-		s.FailRecognize(seq, locales.RecognizeInvalidFile())
-		a.SyncStore()
-		return
-	}
-
-	// All audio decoding happens locally on the client (native Go decoders on
-	// desktop; Web Audio + pure-Go ALAC/FLAC/MP3 fallback in browser Wasm).
-	// Only compact (~6 KB) Shazam signatures are ever sent to POST /api/v1/recognize.
-	a.DecodeRecognizeAudio(s.RecognizeContext(seq), name, data, func(pcm []int16, errMsg string) {
+	// File data stays local. Only the selected fingerprints go to the server.
+	file.Decode(s.RecognizeContext(seq), func(pcm []int16, errMsg string) {
 		if a.Store != s || s.RecognizeSeq() != seq {
 			return
 		}
@@ -432,28 +417,17 @@ func (a *App) submitRecognizeClipFor(seq uint64, name string, data []byte) {
 			a.SyncStore()
 			return
 		}
-		wins, err := recognize.SelectWindows(pcm, 3)
+		wins, err := recognize.EncodeWindows(pcm, 3)
 		if err != nil {
 			s.FailRecognize(seq, err.Error())
 			a.SyncStore()
 			return
 		}
-		sigs := make([]client.RecognizeSignature, 0, len(wins))
-		for _, w := range wins {
-			sig := recognize.Generate(w.Samples)
-			uri, err := sig.EncodeURI()
-			if err != nil {
-				s.FailRecognize(seq, err.Error())
-				a.SyncStore()
-				return
-			}
-			sigs = append(sigs, client.RecognizeSignature{
-				URI:      uri,
-				SampleMS: sig.DurationMS(),
-				StartSec: w.StartSec,
-			})
+		sigs := make([]client.RecognizeSignature, len(wins))
+		for i, w := range wins {
+			sigs[i] = client.RecognizeSignature(w)
 		}
-		s.RecognizeSignatures(seq, name, int64(len(data)), sf, sigs)
+		s.RecognizeSignatures(seq, name, size, sf, sigs)
 		a.SyncStore()
 	})
 }

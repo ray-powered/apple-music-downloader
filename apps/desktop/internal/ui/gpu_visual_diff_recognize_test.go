@@ -16,6 +16,12 @@ func init() {
 	gpuDiffRegisterExtraSuite(runGPUDiffRecognizeSuites)
 }
 
+// Cancelling the native dialog never calls done. Keep the probe independent
+// of the file payload so it can also run against the previous desktop host.
+func gpuDiffCancelPicker[T any](pick *func(T)) {
+	*pick = func(T) {}
+}
+
 func gpuDiffNewRecognizeApp(theme string, matched bool) (*App, *gpuDiffArtTracker) {
 	a, _ := newTestApp(remoteSettings())
 	a.Theme = theme
@@ -24,7 +30,7 @@ func gpuDiffNewRecognizeApp(theme string, matched bool) (*App, *gpuDiffArtTracke
 	a.Store.Conn.Phase = client.Live
 	a.Store.Server.Read = gpuDiffFixedNow
 	a.Store.SetClock(func() time.Time { return gpuDiffFixedNow })
-	a.PickRecognizeFile = func(func(string, []byte, string)) {}
+	gpuDiffCancelPicker(&a.PickRecognizeFile)
 	a.CanCaptureSystemAudio = func() bool { return true }
 	a.StartAudioCapture = func(AudioCaptureSource, func([]int16, float32), func(string)) (func(), error) {
 		return func() {}, nil
@@ -83,6 +89,17 @@ func runGPUDiffRecognizeSuites(sess *gpuDiffSession, theme string) {
 		gpuDiffSettleWithArt(art, tt, 6)
 		if a.Screen != ScreenRecognize {
 			sess.t.Fatalf("%s: screen = %v, want ScreenRecognize", sc.id, a.Screen)
+		}
+		if sc.group == "desktop" && !sc.matched {
+			seq := a.Store.RecognizeSeq()
+			if err := tt.Click(locales.RecognizePickFile()); err != nil {
+				sess.t.Fatal(err)
+			}
+			tt.MoveTo(ui.Point{X: 10, Y: 10})
+			gpuDiffSettleWithArt(art, tt, 6)
+			if r := a.Store.Recognize; a.Store.RecognizeSeq() == seq || r.Busy || r.Err != "" {
+				sess.t.Fatalf("%s: cancelled picker did not return to idle", sc.id)
+			}
 		}
 		var keyTexts []string
 		if sc.matched {

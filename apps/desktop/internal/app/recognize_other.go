@@ -3,17 +3,22 @@
 package app
 
 import (
-	"io"
+	"context"
 	"os"
 	"path/filepath"
 
-	"github.com/SyngUp/amcore-hiro-go/recognize"
+	"github.com/SyngUp/amcore-hiro-go/player"
 	"github.com/egoist/mygo"
 
+	appui "amdl/apps/desktop/internal/ui"
 	"amdl/apps/desktop/locales"
 )
 
-func (a *App) pickRecognizeFile(done func(name string, data []byte, err string)) {
+// Native decoding streams from disk. Leave room for 24-bit/192 kHz tracks
+// while bounding work for formats that index the entire container.
+const maxRecognizeFileBytes = 512 << 20
+
+func (a *App) pickRecognizeFile(done appui.RecognizeFileReady) {
 	if done == nil {
 		return
 	}
@@ -29,7 +34,7 @@ func (a *App) pickRecognizeFile(done func(name string, data []byte, err string))
 			}},
 		})
 		if err != nil {
-			a.post(func() { done("", nil, err.Error()) })
+			a.post(func() { done(appui.RecognizeFile{}, err.Error()) })
 			return
 		}
 		if len(paths) == 0 {
@@ -39,39 +44,43 @@ func (a *App) pickRecognizeFile(done func(name string, data []byte, err string))
 	}()
 }
 
-func (a *App) readRecognizePath(path string, done func(name string, data []byte, err string)) {
+func (a *App) readRecognizePath(path string, done appui.RecognizeFileReady) {
 	if done == nil {
 		return
 	}
 	go a.readRecognizePathSync(path, done)
 }
 
-func (a *App) readRecognizePathSync(path string, done func(name string, data []byte, err string)) {
-	fail := func(msg string) { a.post(func() { done("", nil, msg) }) }
-	f, err := os.Open(path)
+func (a *App) readRecognizePathSync(path string, done appui.RecognizeFileReady) {
+	file, msg := a.recognizePath(path)
+	a.post(func() { done(file, msg) })
+}
+
+func (a *App) recognizePath(path string) (appui.RecognizeFile, string) {
+	info, err := os.Stat(path)
 	if err != nil {
-		fail(err.Error())
-		return
+		return appui.RecognizeFile{}, err.Error()
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		fail(err.Error())
-		return
+	if !info.Mode().IsRegular() {
+		return appui.RecognizeFile{}, locales.RecognizeInvalidFile()
 	}
 	name := filepath.Base(path)
 	if msg := validateRecognizeFile(name, info.Size()); msg != "" {
-		fail(msg)
-		return
+		return appui.RecognizeFile{}, msg
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, recognize.MaxAudioFileBytes+1))
-	if err != nil {
-		fail(err.Error())
-		return
-	}
-	if len(raw) > recognize.MaxAudioFileBytes {
-		fail(locales.RecognizeInvalidFile())
-		return
-	}
-	a.post(func() { done(name, raw, "") })
+	return a.recognizeFile(name, info.Size(), func(ctx context.Context) ([]int16, error) {
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		current, err := f.Stat()
+		if err != nil {
+			return nil, err
+		}
+		if !os.SameFile(info, current) || info.Size() != current.Size() {
+			return nil, player.ErrStreamChanged
+		}
+		return player.DecodeFileTo16k(ctx, f, current.Size())
+	}), ""
 }

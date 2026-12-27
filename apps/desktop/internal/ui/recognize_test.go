@@ -50,6 +50,12 @@ func testRecognizeFileDropData(t *testing.T, dir, name string) transfer.Data {
 	return d
 }
 
+func testRecognizeFile(name string) RecognizeFile {
+	return RecognizeFile{Name: name, Size: 158 << 20, Decode: func(_ context.Context, done func([]int16, string)) {
+		done(recognizeTone(4), "")
+	}}
+}
+
 func TestRecognizeScreenFlowAndMatchResult(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -82,16 +88,8 @@ func TestRecognizeScreenFlowAndMatchResult(t *testing.T) {
 			})
 		},
 	})
-	a.PickRecognizeFile = func(done func(name string, data []byte, err string)) {
-		done("clip.m4a", []byte("fake-clip-bytes"), "")
-	}
-	a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func(pcm []int16, err string)) {
-		pcm := make([]int16, 4*recognize.TargetSampleRate)
-		for i := range pcm {
-			ts := float64(i) / float64(recognize.TargetSampleRate)
-			pcm[i] = int16(18000 * math.Sin(2*math.Pi*880*ts))
-		}
-		done(pcm, "")
+	a.PickRecognizeFile = func(done RecognizeFileReady) {
+		done(testRecognizeFile("clip.m4a"), "")
 	}
 
 	tt := stillTester(a.View, 1280, 800)
@@ -120,6 +118,9 @@ func TestRecognizeScreenFlowAndMatchResult(t *testing.T) {
 		return a.Store.Recognize.Result != nil && tt.HasText("アイドル")
 	})
 
+	if r := a.Store.Recognize; r.FileSize != 158<<20 || r.FileName != "clip.m4a" {
+		t.Fatalf("lost original file metadata after matching: %q (%d bytes)", r.FileName, r.FileSize)
+	}
 	if !tt.HasText(locales.RecognizeOpenAlbum()) || !tt.HasText(locales.RecognizeHistory()) {
 		t.Fatalf("expected matched actions and history; texts=%v", tt.Texts())
 	}
@@ -162,15 +163,8 @@ func TestRecognizeOpenAlbumCarriesMatchedStorefront(t *testing.T) {
 			})
 		},
 	})
-	a.PickRecognizeFile = func(done func(name string, data []byte, err string)) {
-		done("clip.m4a", []byte("fake-clip-bytes"), "")
-	}
-	a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func(pcm []int16, err string)) {
-		pcm := make([]int16, 4*recognize.TargetSampleRate)
-		for i := range pcm {
-			pcm[i] = int16(18000 * math.Sin(2*math.Pi*880*float64(i)/float64(recognize.TargetSampleRate)))
-		}
-		done(pcm, "")
+	a.PickRecognizeFile = func(done RecognizeFileReady) {
+		done(testRecognizeFile("clip.m4a"), "")
 	}
 
 	tt := stillTester(a.View, 1280, 800)
@@ -747,9 +741,8 @@ func TestRecognizeLateFileCallbacksAndErrorReset(t *testing.T) {
 		})
 		var p *Playback
 		p = playingRecognizePlayer(a, func(cmd string) { p.Update(listening.Status{ID: "9001", Playing: cmd == "resume"}) })
-		var finishPick func(string, []byte, string)
-		a.PickRecognizeFile = func(done func(string, []byte, string)) { finishPick = done }
-		a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func([]int16, string)) { done(recognizeTone(4), "") }
+		var finishPick RecognizeFileReady
+		a.PickRecognizeFile = func(done RecognizeFileReady) { finishPick = done }
 		a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 			return func() { stopped.Add(1) }, nil
 		}
@@ -757,8 +750,8 @@ func TestRecognizeLateFileCallbacksAndErrorReset(t *testing.T) {
 
 		tt := openRecognizeScreen(t, a, run)
 		clickAll(t, tt, locales.RecognizePickFile(), locales.RecognizeListen())
-		finishPick("", nil, "file dialog failed")
-		finishPick("late.m4a", []byte("late"), "")
+		finishPick(RecognizeFile{}, "file dialog failed")
+		finishPick(testRecognizeFile("late.m4a"), "")
 		tt.Frame()
 		if !a.Store.Recognize.Listening || a.Store.Recognize.Err != "" || stopped.Load() != 0 || calls.Load() != 0 {
 			t.Fatalf("late pick disrupted listen: listening=%v err=%q stopped=%d calls=%d", a.Store.Recognize.Listening, a.Store.Recognize.Err, stopped.Load(), calls.Load())
@@ -780,12 +773,11 @@ func TestRecognizeLateFileCallbacksAndErrorReset(t *testing.T) {
 				testkit.Reply(w, http.StatusOK, idolRecognizeMatch())
 			},
 		})
-		var finishRead func(string, []byte, string)
+		var finishRead RecognizeFileReady
 		a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 			return func() {}, nil
 		}
-		a.ReadRecognizePath = func(_ string, done func(string, []byte, string)) { finishRead = done }
-		a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func([]int16, string)) { done(recognizeTone(4), "") }
+		a.ReadRecognizePath = func(_ string, done RecognizeFileReady) { finishRead = done }
 
 		tt := openRecognizeScreen(t, a, run)
 		dropData := testRecognizeFileDropData(t, t.TempDir(), "slow.m4a")
@@ -794,10 +786,10 @@ func TestRecognizeLateFileCallbacksAndErrorReset(t *testing.T) {
 		}
 		tt.Frame()
 		clickAll(t, tt, locales.NavHome())
-		finishRead("slow.m4a", []byte("fake"), "")
+		finishRead(testRecognizeFile("slow.m4a"), "")
 		tt.Frame()
 		clickAll(t, tt, locales.NavRecognize())
-		finishRead("slow.m4a", []byte("fake"), "")
+		finishRead(testRecognizeFile("slow.m4a"), "")
 		tt.Frame()
 		if calls.Load() != 0 || a.Store.Recognize.Busy || a.Store.Recognize.Result != nil {
 			t.Fatalf("late drop ran across leave/return: calls=%d busy=%v result=%+v", calls.Load(), a.Store.Recognize.Busy, a.Store.Recognize.Result)
@@ -815,7 +807,7 @@ func TestRecognizeLateFileCallbacksAndErrorReset(t *testing.T) {
 		a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 			return nil, errors.New("NotAllowedError: Permission denied")
 		}
-		a.PickRecognizeFile = func(done func(string, []byte, string)) { done("", nil, locales.RecognizeInvalidFile()) }
+		a.PickRecognizeFile = func(done RecognizeFileReady) { done(RecognizeFile{}, locales.RecognizeInvalidFile()) }
 		a.Store.Recognize.Result = &client.RecognizeResult{Matched: false}
 		tt := stillTester(a.View, 1280, 800)
 		defer tt.Close()
@@ -1108,9 +1100,10 @@ func TestRecognizeSupersededDecodeAndCancelledPicker(t *testing.T) {
 	a, _ := newTestApp(remoteSettings())
 	a.Screen, a.Store.Conn.Phase = ScreenRecognize, client.Live
 	var finish func([]int16, string)
-	a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func([]int16, string)) { finish = done }
-	a.PickRecognizeFile = func(done func(string, []byte, string)) { done("", nil, "") }
-	a.submitRecognizeClip("first.wav", []byte{1})
+	a.PickRecognizeFile = func(done RecognizeFileReady) { done(RecognizeFile{}, "") }
+	first := testRecognizeFile("first.wav")
+	first.Decode = func(_ context.Context, done func([]int16, string)) { finish = done }
+	a.beginRecognizeFileRead()(first, "")
 	if !a.Store.Recognize.Busy {
 		t.Fatal("not decoding")
 	}
@@ -1250,10 +1243,11 @@ func TestRecognizeRateLimitStorefrontBusyCancelAndSettingsWarm(t *testing.T) {
 		a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 			return func() { stopped.Add(1) }, nil
 		}
-		a.ReadRecognizePath = func(_ string, done func(string, []byte, string)) { done("clip.wav", []byte{1, 2}, "") }
-		a.DecodeRecognizeAudio = func(_ context.Context, _ string, _ []byte, done func([]int16, string)) {
-			decodes.Add(1)
-			finishDecode = done
+		a.ReadRecognizePath = func(_ string, ready RecognizeFileReady) {
+			ready(RecognizeFile{Name: "clip.wav", Size: 2, Decode: func(_ context.Context, done func([]int16, string)) {
+				decodes.Add(1)
+				finishDecode = done
+			}}, "")
 		}
 		defer a.stopMicRecognition()
 
@@ -1328,11 +1322,10 @@ func TestRecognizeUICancelDecodeAndRequests(t *testing.T) {
 		emitChunk = onChunk
 		return func() { stopped.Add(1) }, nil
 	}
-	a.ReadRecognizePath = func(path string, done func(string, []byte, string)) {
-		done(path, []byte{1, 2}, "")
-	}
-	a.DecodeRecognizeAudio = func(ctx context.Context, _ string, _ []byte, _ func([]int16, string)) {
-		decodeCtxs = append(decodeCtxs, ctx)
+	a.ReadRecognizePath = func(path string, done RecognizeFileReady) {
+		done(RecognizeFile{Name: filepath.Base(path), Size: 158 << 20, Decode: func(ctx context.Context, _ func([]int16, string)) {
+			decodeCtxs = append(decodeCtxs, ctx)
+		}}, "")
 	}
 	defer a.stopMicRecognition()
 

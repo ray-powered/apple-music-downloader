@@ -10,6 +10,17 @@ import (
 	appui "amdl/apps/desktop/internal/ui"
 )
 
+func TestBrowserRecognizeFileLimit(t *testing.T) {
+	t.Parallel()
+	// Web Audio needs the whole file in memory, even for a short excerpt.
+	if err := validateRecognizeFile("track.flac", 64<<20); err != "" {
+		t.Fatalf("rejected a clip at the browser limit: %s", err)
+	}
+	if err := validateRecognizeFile("track.flac", (64<<20)+1); err == "" {
+		t.Fatal("allowed an oversized clip into the browser decoder")
+	}
+}
+
 func TestBrowserFileSettings(t *testing.T) {
 	global := js.Global()
 	prev := global.Get("__amdlFS")

@@ -12,6 +12,8 @@ import (
 	"amdl/internal/client"
 )
 
+type RecognizeFile = recognizeui.File
+type RecognizeFileReady = recognizeui.FileReady
 type AudioCaptureSource = recognizeui.AudioCaptureSource
 
 const AudioCaptureMic = recognizeui.AudioCaptureMic
@@ -34,7 +36,7 @@ func (h recognizeHost) ArtistText(read func() artistByline, color func() style.C
 
 func (h recognizeHost) AutoFocusHome() bool { return h.App.autoFocusHome() }
 
-func (h recognizeHost) BeginRecognizeFileRead() func(string, []byte, string) {
+func (h recognizeHost) BeginRecognizeFileRead() RecognizeFileReady {
 	return h.App.beginRecognizeFileRead()
 }
 
@@ -90,7 +92,7 @@ func (h recognizeHost) PageMotion() bool { return h.App.PageMotion }
 
 func (h recognizeHost) PageWidth() float32 { return h.App.pageWidth() }
 
-func (h recognizeHost) PickRecognizeFile() func(done func(name string, data []byte, err string)) {
+func (h recognizeHost) PickRecognizeFile() func(done RecognizeFileReady) {
 	return h.App.PickRecognizeFile
 }
 
@@ -100,7 +102,7 @@ func (host recognizeHost) PlaySongSynced(h client.SearchHit, account string, fal
 
 func (h recognizeHost) PlayerEnabled() bool { return h.App.Player.Enabled() }
 
-func (h recognizeHost) ReadRecognizePath() func(path string, done func(name string, data []byte, err string)) {
+func (h recognizeHost) ReadRecognizePath() func(path string, done RecognizeFileReady) {
 	return h.App.ReadRecognizePath
 }
 

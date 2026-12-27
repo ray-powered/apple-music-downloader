@@ -233,12 +233,9 @@ type App struct {
 	ScanAudioPaths func(paths []string, done func(AudioSelection))
 	// PickRecognizeFile opens a native or browser file chooser for audio/video
 	// clips to recognize and invokes done on the UI thread.
-	PickRecognizeFile func(done func(name string, data []byte, err string))
-	// ReadRecognizePath reads a local dropped file path off the UI thread.
-	ReadRecognizePath func(path string, done func(name string, data []byte, err string))
-	// DecodeRecognizeAudio optionally decodes audio to 16 kHz mono PCM on the
-	// client (used in browser Wasm to avoid uploading raw audio files).
-	DecodeRecognizeAudio func(ctx context.Context, name string, data []byte, done func(pcm []int16, err string))
+	PickRecognizeFile func(done RecognizeFileReady)
+	// ReadRecognizePath checks a dropped file off the UI thread.
+	ReadRecognizePath func(path string, done RecognizeFileReady)
 	// StartAudioCapture begins live 16 kHz mono capture from either the
 	// microphone or system loopback audio and returns an idempotent stop
 	// function that immediately releases the hardware input.

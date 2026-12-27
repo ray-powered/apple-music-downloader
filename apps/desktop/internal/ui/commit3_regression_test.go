@@ -269,7 +269,7 @@ func TestRecognizeSourceSwitchClearsErrorAndDropYieldsCloudUpload(t *testing.T) 
 	}
 	a.CanCaptureSystemAudio = func() bool { return true }
 	var droppedRecognize string
-	a.ReadRecognizePath = func(path string, _ func(string, []byte, string)) { droppedRecognize = path }
+	a.ReadRecognizePath = func(path string, _ RecognizeFileReady) { droppedRecognize = path }
 	var droppedCloud bool
 	a.ScanAudioPaths = func([]string, func(AudioSelection)) { droppedCloud = true }
 

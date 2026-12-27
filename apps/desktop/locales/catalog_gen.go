@@ -21337,16 +21337,28 @@ func (msgs Messages) RecognizePlay() string {
 	return Catalog.Format(msgs.locale, "recognizePlay", nil)
 }
 
-// RecognizeInvalidFile says "Unsupported audio clip or file exceeds 64 MiB"
+// RecognizeInvalidFile says "Empty file or unsupported audio format"
 // in the language the app shows.
 func RecognizeInvalidFile() string {
 	return Catalog.Say("recognizeInvalidFile", nil)
 }
 
-// RecognizeInvalidFile says "Unsupported audio clip or file exceeds 64 MiB"
+// RecognizeInvalidFile says "Empty file or unsupported audio format"
 // in the language of msgs.
 func (msgs Messages) RecognizeInvalidFile() string {
 	return Catalog.Format(msgs.locale, "recognizeInvalidFile", nil)
+}
+
+// RecognizeFileTooLarge says "Choose a file up to {limit} MiB"
+// in the language the app shows.
+func RecognizeFileTooLarge(limit int) string {
+	return Catalog.Say("recognizeFileTooLarge", map[string]any{"limit": limit})
+}
+
+// RecognizeFileTooLarge says "Choose a file up to {limit} MiB"
+// in the language of msgs.
+func (msgs Messages) RecognizeFileTooLarge(limit int) string {
+	return Catalog.Format(msgs.locale, "recognizeFileTooLarge", map[string]any{"limit": limit})
 }
 
 // RecognizeClearHistory says "Clear"

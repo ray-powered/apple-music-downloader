@@ -53,7 +53,7 @@ func TestDecodeRecognizeClipCancellation(t *testing.T) {
 			}
 			var decoded, delivered bool
 			var pending func()
-			decodeRecognizeClip(ctx, "clip", nil, func(worker context.Context, _ string, _ []byte) ([]int16, error) {
+			decodeRecognizeClip(ctx, func(worker context.Context) ([]int16, error) {
 				decoded = true
 				if worker != ctx {
 					t.Fatal("decoder lost the request context")

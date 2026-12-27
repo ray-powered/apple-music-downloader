@@ -22,7 +22,7 @@ func TestRecognizeControlStaysAnchored(t *testing.T) {
 			a, _ := newTestApp(remoteSettings())
 			a.Screen = ScreenRecognize
 			a.Store.Conn.Phase = client.Live
-			a.PickRecognizeFile = func(func(string, []byte, string)) {}
+			a.PickRecognizeFile = func(RecognizeFileReady) {}
 			a.CanCaptureSystemAudio = func() bool { return true }
 			a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 				return func() {}, nil
@@ -73,6 +73,15 @@ func TestRecognizeControlStaysAnchored(t *testing.T) {
 			}
 			if got := bounds(locales.RecognizeListen()); got != idle {
 				t.Fatalf("target moved after stop: %v -> %v", idle, got)
+			}
+			for _, msg := range []string{locales.RecognizeInvalidFile(), locales.RecognizeFileTooLarge(512)} {
+				a.beginRecognizeFileRead()(RecognizeFile{}, msg)
+				if r := bounds(msg); r.H > 20 {
+					t.Errorf("%s file error wraps: %v", loc, r)
+				}
+				if got := bounds(locales.RecognizeListen()); got != idle {
+					t.Errorf("target moved on file error: %v -> %v", idle, got)
+				}
 			}
 			assertNoHorizontalOverflowAccess(t, tt, loc, 1280)
 			tt.Resize(390, 844)
@@ -160,7 +169,7 @@ func TestRecognizeFirstFrameMatchesSettledLayout(t *testing.T) {
 				a.Screen = ScreenQueue
 			}
 			a.Store.Conn.Phase = client.Live
-			a.PickRecognizeFile = func(func(string, []byte, string)) {}
+			a.PickRecognizeFile = func(RecognizeFileReady) {}
 			a.CanCaptureSystemAudio = func() bool { return true }
 			a.StartAudioCapture = func(_ AudioCaptureSource, _ func([]int16, float32), _ func(string)) (func(), error) {
 				return func() {}, nil

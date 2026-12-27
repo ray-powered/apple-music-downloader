@@ -4600,7 +4600,15 @@
   "recognizeOtherEditions": "Other editions",
   "recognizeHistory": "Recent matches",
   "recognizePlay": "Play",
-  "recognizeInvalidFile": "Unsupported audio clip or file exceeds 64 MiB",
+  "recognizeInvalidFile": "Empty file or unsupported audio format",
+  "recognizeFileTooLarge": "Choose a file up to {limit} MiB",
+  "@recognizeFileTooLarge": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "recognizeClearHistory": "Clear",
   "recognizeListen": "Listen now",
   "recognizeListenAgain": "Listen",
