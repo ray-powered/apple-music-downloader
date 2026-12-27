@@ -25,6 +25,16 @@ type Cover struct {
 	// cross-bucket resizes preserve the previous image until the new bucket
 	// decodes.
 	ArtKey func(template string, px int) (string, int)
+	// UpdateArtSource, when set, delivers a rotated template URL for the same
+	// ArtKey without churning HoldArt so expired-signature retries pick up the
+	// fresh signature immediately.
+	UpdateArtSource func(template string, px int)
+	// EntityKey, when set, identifies the stable domain item (such as a
+	// playlist or album ID) shown by this Cover. If the same entity's artwork
+	// URL changes, the previous image stays visible until the replacement
+	// decodes, preventing any blank gap. Different entities never inherit each
+	// other's artwork.
+	EntityKey string
 	// Placeholder fills the box until the image arrives: the album's
 	// background color, or a neutral one.
 	Placeholder s.Color
@@ -418,22 +428,35 @@ type coverState struct {
 type artIdentity struct {
 	key    string
 	bucket int
+	entity string
 	hasArt bool
 }
 
+type artWatch struct {
+	id       artIdentity
+	template string
+}
+
 // coverImage holds a changing artwork source for either a fixed or a
-// reactive cover. A larger bucket of the same artwork can use the last
-// picture while it decodes. Another item must never inherit that picture.
+// reactive cover. A larger bucket of the same artwork — or an updated URL for
+// the same EntityKey — keeps the previous picture visible until the new image
+// decodes. Another item must never inherit that picture.
 func coverImage(read func() Cover, cv0 Cover) func() ui.ImageSource {
-	artIDOf := func(cv Cover) artIdentity {
+	artWatchOf := func(cv Cover) artWatch {
 		if cv.ArtTemplate == "" || cv.HoldArt == nil {
-			return artIdentity{}
+			return artWatch{}
 		}
 		if cv.ArtKey != nil {
 			k, b := cv.ArtKey(cv.ArtTemplate, cv.ArtPx)
-			return artIdentity{key: k, bucket: b, hasArt: k != ""}
+			return artWatch{
+				id:       artIdentity{key: k, bucket: b, entity: cv.EntityKey, hasArt: k != ""},
+				template: cv.ArtTemplate,
+			}
 		}
-		return artIdentity{key: cv.ArtTemplate, bucket: cv.ArtPx, hasArt: true}
+		return artWatch{
+			id:       artIdentity{key: cv.ArtTemplate, bucket: cv.ArtPx, entity: cv.EntityKey, hasArt: true},
+			template: cv.ArtTemplate,
+		}
 	}
 
 	var heldSig *ui.Signal[*ui.Signal[ui.ImageSource]]
@@ -442,10 +465,10 @@ func coverImage(read func() Cover, cv0 Cover) func() ui.ImageSource {
 		// Acquire the initial artwork hold synchronously during mount so covers
 		// already decoded in cache start at revealAnim=1 with zero 1-frame
 		// placeholder flash (matching showStaticCover).
-		curID := artIDOf(cv0)
+		cur := artWatchOf(cv0)
 		var initSig *ui.Signal[ui.ImageSource]
 		var holdRel func()
-		if curID.hasArt {
+		if cur.id.hasArt {
 			initSig, holdRel = cv0.HoldArt(cv0.ArtTemplate, cv0.ArtPx)
 		}
 		heldSig = ui.NewSignal[*ui.Signal[ui.ImageSource]](initSig)
@@ -456,18 +479,29 @@ func coverImage(read func() Cover, cv0 Cover) func() ui.ImageSource {
 				holdRel = nil
 			}
 		})
-		ui.Watch(func() artIdentity {
-			return artIDOf(read())
-		}, func(next, _ artIdentity) {
-			if next == curID {
+		ui.Watch(func() artWatch {
+			return artWatchOf(read())
+		}, func(next, _ artWatch) {
+			if next.id == cur.id {
+				if next.template != cur.template {
+					cur.template = next.template
+					if next.id.hasArt && next.template != "" {
+						cv := ui.Untrack(read)
+						if cv.UpdateArtSource != nil {
+							cv.UpdateArtSource(next.template, cv.ArtPx)
+						}
+					}
+				}
 				return
 			}
-			prev := curID
-			curID = next
+			prev := cur.id
+			cur = next
 			var carry ui.ImageSource
-			if next.hasArt && prev.hasArt && next.key == prev.key {
-				if cur := heldSig.Peek(); cur != nil {
-					carry = cur.Peek()
+			sameArtwork := next.id.hasArt && prev.hasArt && next.id.key == prev.key
+			sameEntity := next.id.hasArt && prev.hasArt && next.id.entity != "" && next.id.entity == prev.entity
+			if sameArtwork || sameEntity {
+				if s := heldSig.Peek(); s != nil {
+					carry = s.Peek()
 				}
 				if carry == nil {
 					carry = prevImg.Peek()
@@ -475,7 +509,7 @@ func coverImage(read func() Cover, cv0 Cover) func() ui.ImageSource {
 			}
 			var newSig *ui.Signal[ui.ImageSource]
 			var newRel func()
-			if next.hasArt {
+			if next.id.hasArt {
 				cv := ui.Untrack(read)
 				if cv.HoldArt != nil && cv.ArtTemplate != "" {
 					newSig, newRel = cv.HoldArt(cv.ArtTemplate, cv.ArtPx)

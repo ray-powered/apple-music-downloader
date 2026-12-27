@@ -78,8 +78,10 @@ const (
 // covers it asked for first as no longer shown: they lose a load or their
 // place, and are asked for again the next frame.
 const (
-	slots     = 6
-	sameFrame = 4 * time.Millisecond
+	slots           = 6
+	signedNetCap    = 4
+	revalidateSlots = 2
+	sameFrame       = 4 * time.Millisecond
 )
 
 // A download gives up once no byte came for stallAfter, response headers
@@ -107,23 +109,33 @@ var fallbackPx = []int{256, 128}
 type Cache struct {
 	post func(func())
 	http *http.Client
-	// disk, when set, keeps fetched covers across launches.
-	disk     *diskCache
-	entries  map[coverKey]*entry
-	uploads  uploads
-	previews previews
-	refs     map[*ui.Bitmap]int
+	// disk, when set, keeps fetched covers across launches on native OSes.
+	// persist, when set, backs cross-session persistence on platforms without
+	// direct filesystem caching (such as browser IndexedDB on js/wasm).
+	disk       *diskCache
+	persist    persistentStore
+	staleAfter time.Duration
+	revalSem   chan struct{}
+	entries    map[coverKey]*entry
+	uploads    uploads
+	previews   previews
+	refs       map[*ui.Bitmap]int
 	// releasedSet tracks bitmaps whose CPU pixels were released via
 	// ReleasePixelsWith without preventing GC, so an in-flight upload dedup
 	// join cannot publish a pixel-released bitmap.
 	releasedSet map[weak.Pointer[ui.Bitmap]]struct{}
 	// queue are the covers waiting for a slot, in the order asked for;
-	// running counts the ones loading; pumpQueued says a pump waits for the
-	// end of the frame, and waiting that a loading Get-only cover is to be
-	// no longer shown (pump). paused suspends new fetches while the window
-	// is hidden without losing active holds.
+	// running counts the ones loading (localRunning + netRunning);
+	// signedNetRunning tracks active network slots occupied by signed covers
+	// so slow blobstore uploads never starve public CDN covers. pumpQueued
+	// says a pump waits for the end of the frame, and waiting that a loading
+	// Get-only cover is to be no longer shown (pump). paused suspends new
+	// fetches while the window is hidden without losing active holds.
 	queue               []coverKey
 	running             int
+	localRunning        int
+	netRunning          int
+	signedNetRunning    int
 	pumpQueued, waiting bool
 	paused              bool
 	// parts are the downloads that gave up, by the picture's key (keyOf),
@@ -172,6 +184,7 @@ type rawDigest struct {
 type rawCover struct {
 	*original
 	px       int
+	signed   bool
 	fallback []int // larger buckets the CDN refused, scoped to this cache entry
 	prev     string
 	next     string
@@ -212,14 +225,20 @@ type entry struct {
 	used    time.Time
 	lastGet time.Time
 	// loading is set while the cover waits in the queue or loads; running
-	// while it loads, which cancel stops. gen distinguishes in-flight
-	// fetches across Pause/ReleaseDecoded/Resume cycles. pixelsReleased is
-	// set once the offscreen bitmap dropped its CPU RGBA buffer via
-	// ReleasePixels while keeping its compressed backing bytes and GPU texture.
-	loading, running bool
-	pixelsReleased   bool
-	gen              uint64
-	cancel           context.CancelFunc
+	// while it loads, which cancel stops. runningLocal and runningSigned track
+	// which concurrency lane the active load holds. revalidating tracks a
+	// background stale-while-revalidate refresh that keeps img visible until
+	// a new bitmap decodes cleanly. gen distinguishes in-flight fetches across
+	// Pause/ReleaseDecoded/Resume cycles. pixelsReleased is set once the
+	// offscreen bitmap dropped its CPU RGBA buffer via ReleasePixels while
+	// keeping its compressed backing bytes and GPU texture.
+	loading, running            bool
+	runningLocal, runningSigned bool
+	revalidating                bool
+	pixelsReleased              bool
+	gen                         uint64
+	cancel                      context.CancelFunc
+	revalCancel                 context.CancelFunc
 	// failures counts the loads that failed in a row, the last at failedAt.
 	// stopRetry cancels a pending retained-mode retry timer; retryGen guards
 	// stale timer callbacks.
@@ -281,6 +300,7 @@ func NewWith(post func(func()), rt http.RoundTripper) *Cache {
 	return &Cache{
 		post:        post,
 		http:        &http.Client{Transport: rt},
+		revalSem:    make(chan struct{}, revalidateSlots),
 		entries:     map[coverKey]*entry{},
 		keep:        limit,
 		maxReleased: maxReleasedEntries,
@@ -420,6 +440,12 @@ func (c *Cache) Hold(template string, px int) (*ui.Signal[ui.ImageSource], func(
 		e.holdWants[wantIdx]++
 		c.recomputeWant(e)
 	}
+	srcChanged := e.src != "" && e.src != template
+	if srcChanged && e.failures > 0 && !e.loading {
+		e.failures = 0
+		e.failedAt = time.Time{}
+		e.clearRetry()
+	}
 	e.used, e.src, e.pixelsReleased = now, template, false
 	if e.sig == nil {
 		img := e.img
@@ -477,6 +503,62 @@ func (c *Cache) Hold(template string, px int) (*ui.Signal[ui.ImageSource], func(
 	}
 }
 
+// UpdateSource refreshes the live URL template for an existing cover entry
+// without churning its Hold registration. If a previously expired presigned
+// URL failed and is now in retry backoff, supplying a fresh signature clears
+// the backoff and retries immediately.
+func (c *Cache) UpdateSource(template string, px int) {
+	if c == nil || template == "" {
+		return
+	}
+	k, b := Key(template, px)
+	if k == "" {
+		return
+	}
+	key := coverKey{k, b}
+	e := c.entries[key]
+	if e == nil || e.src == template {
+		return
+	}
+	e.src = template
+	if e.failures > 0 && !e.loading && !c.paused && c.shown(e) {
+		e.failures = 0
+		e.failedAt = time.Time{}
+		e.clearRetry()
+		e.used = c.now()
+		c.startOrQueue(key, e)
+	}
+}
+
+// Revalidate refreshes a cached cover in the background while keeping its
+// current decoded image visible on screen until the replacement finishes
+// decoding. Network or decode failures leave the existing image intact.
+func (c *Cache) Revalidate(template string, px int) {
+	if c == nil || template == "" || c.paused {
+		return
+	}
+	k, b := Key(template, px)
+	if k == "" {
+		return
+	}
+	key := coverKey{k, b}
+	e := c.entries[key]
+	if e == nil || e.img == nil || e.pixelsReleased || e.loading || e.revalidating {
+		return
+	}
+	e.src = template
+	want := c.wantFor(key, e)
+	if want == 0 {
+		want = bucket(px)
+	}
+	want = max(want, e.loaded)
+	var prev cachedBlob
+	if raw := c.cachedOriginal(template, want); len(raw) > 0 {
+		prev.data = raw
+	}
+	c.startRevalidate(key, e, want, prev)
+}
+
 // Get returns the cover at template sized to px pixels, or nil while it
 // loads or when it cannot be had; the view redraws once it arrives. Sizes
 // round up to a few steps so one cover is not fetched at every size a
@@ -496,6 +578,12 @@ func (c *Cache) Get(template string, px int) ui.ImageSource {
 		} else {
 			e.getWant = max(e.getWant, bucket(px))
 		}
+	}
+	srcChanged := e.src != "" && e.src != template
+	if srcChanged && e.failures > 0 && !e.loading {
+		e.failures = 0
+		e.failedAt = time.Time{}
+		e.clearRetry()
 	}
 	e.used, e.lastGet, e.src, e.pixelsReleased, c.lastGet = now, now, template, false, now
 	if key.px == 0 {
@@ -528,18 +616,55 @@ func (c *Cache) ensureLoaded(key coverKey, e *entry, now time.Time) {
 	}
 }
 
+func (c *Cache) wantFor(key coverKey, e *entry) int {
+	if key.px > 0 {
+		return key.px
+	}
+	c.recomputeWant(e)
+	return e.want
+}
+
+func (c *Cache) isLocallyCached(key coverKey, e *entry) bool {
+	if e == nil || e.src == "" {
+		return false
+	}
+	want := c.wantFor(key, e)
+	if c.hasCachedOriginal(e.src, want) {
+		return true
+	}
+	return c.diskHas(keyOf(URL(e.src, want)))
+}
+
+func (c *Cache) hasQueuedNonSigned() bool {
+	for _, k := range c.queue {
+		e := c.entries[k]
+		if e != nil && !c.isLocallyCached(k, e) && !isSignedURL(e.src) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Cache) startOrQueue(key coverKey, e *entry) {
 	if c.paused || e.ready() || e.loading {
 		return
 	}
 	e.clearRetry()
 	e.loading = true
-	if c.running < slots {
-		c.start(key, e)
+	if c.isLocallyCached(key, e) {
+		if c.localRunning < slots {
+			c.start(key, e, true)
+			return
+		}
 	} else {
-		c.queue = append(c.queue, key)
-		c.schedulePump()
+		signed := isSignedURL(e.src)
+		if c.netRunning < slots && (!signed || c.signedNetRunning < signedNetCap || !c.hasQueuedNonSigned()) {
+			c.start(key, e, false)
+			return
+		}
 	}
+	c.queue = append(c.queue, key)
+	c.schedulePump()
 }
 
 func (c *Cache) schedulePump() {
@@ -649,26 +774,45 @@ func (c *Cache) shown(e *entry) bool {
 	return e.holders > 0 || c.getShown(e)
 }
 
-// coverLoad snapshots the preview on the UI thread. A worker decoding the same
-// original can skip a second canvas readback without touching the LRU.
+// coverLoad snapshots the preview and UI clock on the UI thread. A worker
+// decoding the same original can skip a second canvas readback without touching
+// the LRU or racing with test clocks.
 type coverLoad struct {
 	*Cache
-	fit   int
-	thumb *ui.Bitmap
+	fit       int
+	thumb     *ui.Bitmap
+	startedAt time.Time
 }
 
-// start loads the cover of e in a slot.
-func (c *Cache) start(key coverKey, e *entry) {
+func (c coverLoad) currentTime() time.Time {
+	if !c.startedAt.IsZero() {
+		return c.startedAt
+	}
+	return time.Now()
+}
+
+// start loads the cover of e in either the fast local-cache lane or the
+// network lane.
+func (c *Cache) start(key coverKey, e *entry, local bool) {
 	ctx, cancel := context.WithCancel(context.Background())
-	c.running++
+	signed := !local && isSignedURL(e.src)
+	if local {
+		c.localRunning++
+	} else {
+		c.netRunning++
+		if signed {
+			c.signedNetRunning++
+		}
+	}
+	c.running = c.localRunning + c.netRunning
 	e.gen++
 	gen := e.gen
-	e.running, e.cancel = true, cancel
+	e.running, e.runningLocal, e.runningSigned, e.cancel = true, local, signed, cancel
 	if key.px == 0 {
 		c.recomputeWant(e)
 	}
-	load := coverLoad{Cache: c, fit: e.fit, thumb: c.previews.reusable(key.template)}
-	go load.fetch(ctx, cancel, key, e, e.src, gen, max(key.px, e.want))
+	load := coverLoad{Cache: c, fit: e.fit, thumb: c.previews.reusable(key.template), startedAt: c.now()}
+	go load.fetch(ctx, cancel, key, e, e.src, gen, max(key.px, e.want), local, signed)
 }
 
 // pump runs after covers are queued or released: unshown covers leave the
@@ -746,39 +890,115 @@ func (c *Cache) dropUnshown() {
 	})
 }
 
-// next starts the queued covers while slots are free, the ones asked for last
-// first.
+// next starts queued covers while lane slots are free: locally cached covers
+// launch first on the local lane so slow remote downloads never stall local
+// hits; network fetches run latest-frame-first while reserving capacity for
+// public CDN covers when slow signed downloads are queued alongside them.
 func (c *Cache) next() {
 	if c.paused {
 		return
 	}
 	c.dropUnshown()
-	for c.running < slots && len(c.queue) > 0 {
+	// Fast local-cache lane: never blocked behind slow remote fetches.
+	for c.localRunning < slots && len(c.queue) > 0 {
 		var last time.Time
+		found := false
 		for _, k := range c.queue {
-			if u := c.entries[k].used; u.After(last) {
-				last = u
+			e := c.entries[k]
+			if !c.isLocallyCached(k, e) {
+				continue
+			}
+			if !found || e.used.After(last) {
+				last = e.used
+				found = true
 			}
 		}
-		i := slices.IndexFunc(c.queue, func(k coverKey) bool { return !c.entries[k].used.Before(last.Add(-sameFrame)) })
+		if !found {
+			break
+		}
+		i := slices.IndexFunc(c.queue, func(k coverKey) bool {
+			e := c.entries[k]
+			return c.isLocallyCached(k, e) && !e.used.Before(last.Add(-sameFrame))
+		})
 		k := c.queue[i]
 		c.queue = slices.Delete(c.queue, i, i+1)
-		c.start(k, c.entries[k])
+		c.start(k, c.entries[k], true)
+	}
+	// Network lane.
+	for c.netRunning < slots && len(c.queue) > 0 {
+		var last time.Time
+		hasNet := false
+		hasNonSigned := false
+		for _, k := range c.queue {
+			e := c.entries[k]
+			if c.isLocallyCached(k, e) {
+				continue
+			}
+			if !hasNet || e.used.After(last) {
+				last = e.used
+				hasNet = true
+			}
+			if !isSignedURL(e.src) {
+				hasNonSigned = true
+			}
+		}
+		if !hasNet {
+			break
+		}
+		preferNonSigned := c.signedNetRunning >= signedNetCap && hasNonSigned
+		i := -1
+		if preferNonSigned {
+			var lastUnsigned time.Time
+			foundUnsigned := false
+			for _, k := range c.queue {
+				e := c.entries[k]
+				if c.isLocallyCached(k, e) || isSignedURL(e.src) {
+					continue
+				}
+				if !foundUnsigned || e.used.After(lastUnsigned) {
+					lastUnsigned = e.used
+					foundUnsigned = true
+				}
+			}
+			i = slices.IndexFunc(c.queue, func(k coverKey) bool {
+				e := c.entries[k]
+				return !c.isLocallyCached(k, e) && !isSignedURL(e.src) && !e.used.Before(lastUnsigned.Add(-sameFrame))
+			})
+		} else {
+			i = slices.IndexFunc(c.queue, func(k coverKey) bool {
+				e := c.entries[k]
+				return !c.isLocallyCached(k, e) && !e.used.Before(last.Add(-sameFrame))
+			})
+		}
+		if i < 0 {
+			break
+		}
+		k := c.queue[i]
+		c.queue = slices.Delete(c.queue, i, i+1)
+		c.start(k, c.entries[k], false)
 	}
 }
 
-func (c coverLoad) fetch(ctx context.Context, cancel context.CancelFunc, key coverKey, origin *entry, template string, gen uint64, want int) {
+func (c coverLoad) fetch(ctx context.Context, cancel context.CancelFunc, key coverKey, origin *entry, template string, gen uint64, want int, local, signed bool) {
 	url := URL(template, want)
 	pic, status, err := c.loadSized(ctx, template, want)
 	cancel()
 	c.post(func() {
-		c.running--
+		if local {
+			c.localRunning--
+		} else {
+			c.netRunning--
+			if signed {
+				c.signedNetRunning--
+			}
+		}
+		c.running = c.localRunning + c.netRunning
 		defer c.next()
 		e := c.entries[key]
 		if e == nil || e != origin || e.gen != gen {
 			return
 		}
-		e.loading, e.running, e.cancel = false, false, nil
+		e.loading, e.running, e.runningLocal, e.runningSigned, e.cancel = false, false, false, false, nil
 		if errors.Is(err, context.Canceled) {
 			// If a retained view is still holding this cover and the cache is
 			// active, re-enqueue immediately rather than waiting for a frame Get.
@@ -830,7 +1050,7 @@ func (c coverLoad) fetch(ctx context.Context, cancel context.CancelFunc, key cov
 		}
 		e.failures, e.bytes, e.pixelsReleased, e.loaded = 0, decodedBytes(pic.img), false, loaded
 		if pic.thumb != nil && !c.isBitmapReleased(pic.thumb) {
-			c.previews.put(key.template, pic.thumb)
+			c.previews.putSigned(key.template, pic.thumb, isSignedURL(template))
 		}
 		e.setImage(pic.img)
 		c.retainCover(pic.img)
@@ -841,6 +1061,8 @@ func (c coverLoad) fetch(ctx context.Context, cancel context.CancelFunc, key cov
 		}
 		if !e.ready() && c.shown(e) {
 			c.ensureLoaded(key, e, now)
+		} else if pic.revalidate != nil && !e.revalidating && !c.paused && c.shown(e) {
+			c.startRevalidate(key, e, want, *pic.revalidate)
 		}
 		if e.holders == 0 && !c.shown(e) && !c.paused {
 			c.scheduleIdleSweep(shownLately + idleSweepGrace)
@@ -851,6 +1073,104 @@ func (c coverLoad) fetch(ctx context.Context, cancel context.CancelFunc, key cov
 			c.maybeScheduleSweep(now)
 		}
 	})
+}
+
+// startRevalidate fetches a fresh copy of a stale cached cover off the UI
+// thread while leaving e.img displayed without any blank gap. The on-screen
+// bitmap and persistent cache are swapped atomically only after a newer valid
+// image finishes decoding.
+func (c *Cache) startRevalidate(key coverKey, e *entry, want int, prev cachedBlob) {
+	if c.paused || e == nil || e.revalidating || e.src == "" {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	e.revalidating = true
+	e.revalCancel = cancel
+	gen := e.gen
+	template := e.src
+	startedAt := c.now()
+	load := coverLoad{Cache: c, fit: e.fit, startedAt: startedAt}
+	go func() {
+		defer cancel()
+		clearReval := func() {
+			c.post(func() {
+				if c.entries[key] == e && e.gen == gen {
+					e.revalidating = false
+					e.revalCancel = nil
+				}
+			})
+		}
+		if c.revalSem != nil {
+			select {
+			case c.revalSem <- struct{}{}:
+				defer func() { <-c.revalSem }()
+			case <-ctx.Done():
+				clearReval()
+				return
+			}
+		}
+		u := URL(template, want)
+		res, err := c.downloadWithMeta(ctx, u, prev.etag, prev.lastModified)
+		if err != nil {
+			clearReval()
+			return
+		}
+		diskKey := keyOf(u)
+		if res.notModified || strongETagMatch(res.etag, prev.etag) || (len(prev.data) > 0 && bytes.Equal(res.data, prev.data)) {
+			c.diskRefreshMeta(diskKey, cachedBlob{
+				etag:         res.etag,
+				lastModified: res.lastModified,
+				storedAt:     startedAt,
+				expiresAt:    parseResponseExpiry(u, res.header, startedAt),
+			})
+			clearReval()
+			return
+		}
+		pic, err := load.decodeCover(ctx, u, res.data, want)
+		if err != nil || ctx.Err() != nil {
+			clearReval()
+			return
+		}
+		stored := res.data
+		if c.hasDisk() && len(stored) > persistCompactThreshold {
+			stored = compactForCache(ctx, stored)
+		}
+		c.diskPut(diskKey, cachedBlob{
+			data:         stored,
+			etag:         res.etag,
+			lastModified: res.lastModified,
+			storedAt:     startedAt,
+			expiresAt:    parseResponseExpiry(u, res.header, startedAt),
+		}, isSignedURL(u))
+		c.putRawMode(template, want, stored, true)
+		c.post(func() {
+			if c.entries[key] != e || e.gen != gen {
+				return
+			}
+			e.revalidating = false
+			e.revalCancel = nil
+			if e.pixelsReleased || e.img == nil {
+				return
+			}
+			if bm, ok := pic.img.(*ui.Bitmap); ok && c.isBitmapReleased(bm) {
+				return
+			}
+			c.forgetCover(e)
+			loaded := want
+			if key.px == 0 && pic.full {
+				loaded = max(want, maxSide)
+			}
+			e.bytes, e.loaded = decodedBytes(pic.img), max(e.loaded, loaded)
+			if pic.thumb != nil && !c.isBitmapReleased(pic.thumb) {
+				c.previews.putSigned(key.template, pic.thumb, isSignedURL(template))
+			}
+			e.setImage(pic.img)
+			c.retainCover(pic.img)
+			if c.bytes > c.keep {
+				c.sweep(c.now())
+			}
+		})
+	}()
 }
 
 // PeekBytes returns already-fetched compressed cover bytes in RAM for template
@@ -951,7 +1271,71 @@ func (c *Cache) dropRaw(key string) {
 	}
 }
 
+func (c *Cache) withStore(s persistentStore) *Cache {
+	c.persist = s
+	return c
+}
+
+func (c *Cache) hasDisk() bool {
+	return c != nil && (c.disk != nil || c.persist != nil)
+}
+
+func (c *Cache) diskHas(key string) bool {
+	if c == nil || key == "" {
+		return false
+	}
+	if c.disk != nil && c.disk.has(key) {
+		return true
+	}
+	return c.persist != nil && c.persist.has(key)
+}
+
+func (c *Cache) diskGet(ctx context.Context, key string) (cachedBlob, bool) {
+	if c == nil || key == "" {
+		return cachedBlob{}, false
+	}
+	if c.disk != nil {
+		if b, ok := c.disk.getBlob(key); ok {
+			return b, true
+		}
+	}
+	if c.persist != nil {
+		if b, ok := c.persist.get(ctx, key); ok {
+			return b, true
+		}
+	}
+	return cachedBlob{}, false
+}
+
+func (c *Cache) diskPut(key string, blob cachedBlob, signed bool) {
+	if c == nil || key == "" || len(blob.data) == 0 {
+		return
+	}
+	if c.disk != nil {
+		c.disk.put(key, blob.data)
+	}
+	if c.persist != nil {
+		c.persist.put(key, blob, signed)
+	}
+}
+
+func (c *Cache) diskRefreshMeta(key string, blob cachedBlob) {
+	if c == nil || key == "" {
+		return
+	}
+	if c.disk != nil {
+		c.disk.touch(key)
+	}
+	if c.persist != nil {
+		c.persist.refreshMeta(key, blob)
+	}
+}
+
 func (c *Cache) putRaw(template string, px int, data []byte) {
+	c.putRawMode(template, px, data, false)
+}
+
+func (c *Cache) putRawMode(template string, px int, data []byte, replace bool) {
 	budget, largest := rawLimits()
 	if c == nil || template == "" || len(data) == 0 || len(data) > largest {
 		return
@@ -962,13 +1346,15 @@ func (c *Cache) putRaw(template string, px int, data []byte) {
 	var digest rawDigest
 	indexed := k != template
 	if indexed {
-		c.rawMu.Lock()
-		if prev, ok := c.raw[k]; ok && prev.px >= size {
-			c.touchRawOrderLocked(k)
+		if !replace {
+			c.rawMu.Lock()
+			if prev, ok := c.raw[k]; ok && prev.px >= size {
+				c.touchRawOrderLocked(k)
+				c.rawMu.Unlock()
+				return
+			}
 			c.rawMu.Unlock()
-			return
 		}
-		c.rawMu.Unlock()
 		digest = rawDigest{sum: sha256.Sum256(data), len: len(data)}
 	}
 	c.rawMu.Lock()
@@ -978,7 +1364,7 @@ func (c *Cache) putRaw(template string, px int, data []byte) {
 	}
 	prev, ok := c.raw[k]
 	if ok {
-		if prev.px >= size {
+		if !replace && prev.px >= size {
 			c.touchRawOrderLocked(k)
 			return
 		}
@@ -1004,7 +1390,7 @@ func (c *Cache) putRaw(template string, px int, data []byte) {
 		}
 	}
 	src.refs++
-	rc := rawCover{original: src, px: size, fallback: prev.fallback}
+	rc := rawCover{original: src, px: size, signed: isSignedURL(template), fallback: prev.fallback}
 	c.appendRawOrderLocked(k, &rc)
 	c.raw[k] = rc
 	for c.rawBytes > budget || len(c.raw) > rawMaxEntries {
@@ -1026,9 +1412,9 @@ func (c *Cache) rememberFallback(template string, want, served int) {
 }
 
 // FetchBytes returns raw encoded image bytes for template at px pixels,
-// checking the in-memory raw cache first, then the disk cache, and falling
-// back to c.download through the cache's HTTP transport. Safe to call from
-// background goroutines.
+// checking the in-memory raw cache first, then the persistent cache, and
+// falling back to c.download through the cache's HTTP transport. Safe to call
+// from background goroutines.
 func (c *Cache) FetchBytes(ctx context.Context, template string, px int) ([]byte, error) {
 	if c == nil || template == "" {
 		return nil, fmt.Errorf("artwork: empty template")
@@ -1038,38 +1424,56 @@ func (c *Cache) FetchBytes(ctx context.Context, template string, px int) ([]byte
 	}
 	want := bucket(px)
 	u := URL(template, want)
-	if data, ok := c.disk.get(keyOf(u)); ok && len(data) > 0 {
-		c.putRaw(template, want, data)
-		return data, nil
+	if blob, ok := c.diskGet(ctx, keyOf(u)); ok && len(blob.data) > 0 {
+		c.putRaw(template, want, blob.data)
+		return blob.data, nil
 	}
 	if strings.Contains(template, "{w}") {
 		for _, alt := range []int{256, 384, 512, 128, 768, 1200, 64} {
-			if data, ok := c.disk.get(keyOf(URL(template, alt))); ok && len(data) > 0 {
-				c.putRaw(template, alt, data)
-				return data, nil
+			if blob, ok := c.diskGet(ctx, keyOf(URL(template, alt))); ok && len(blob.data) > 0 {
+				c.putRaw(template, alt, blob.data)
+				return blob.data, nil
 			}
 		}
 	}
-	data, status, err := c.download(ctx, u)
+	res, err := c.downloadWithMeta(ctx, u, "", "")
 	if err != nil {
-		if refused(status) && strings.Contains(template, "{w}") {
+		if refused(res.status) && strings.Contains(template, "{w}") {
 			for _, alt := range fallbackPx {
 				if alt >= want {
 					continue
 				}
-				if d, _, ferr := c.download(ctx, URL(template, alt)); ferr == nil && len(d) > 0 {
-					c.disk.put(keyOf(u), d)
-					c.putRaw(template, alt, d)
+				if altRes, ferr := c.downloadWithMeta(ctx, URL(template, alt), "", ""); ferr == nil && len(altRes.data) > 0 {
+					now := time.Now()
+					c.diskPut(keyOf(u), cachedBlob{
+						data:         altRes.data,
+						etag:         altRes.etag,
+						lastModified: altRes.lastModified,
+						storedAt:     now,
+						expiresAt:    parseResponseExpiry(u, altRes.header, now),
+					}, isSignedURL(u))
+					c.putRaw(template, alt, altRes.data)
 					c.rememberFallback(template, want, alt)
-					return d, nil
+					return altRes.data, nil
 				}
 			}
 		}
 		return nil, err
 	}
-	c.disk.put(keyOf(u), data)
-	c.putRaw(template, want, data)
-	return data, nil
+	stored := res.data
+	if c.hasDisk() && len(stored) > persistCompactThreshold {
+		stored = compactForCache(ctx, stored)
+	}
+	now := time.Now()
+	c.diskPut(keyOf(u), cachedBlob{
+		data:         stored,
+		etag:         res.etag,
+		lastModified: res.lastModified,
+		storedAt:     now,
+		expiresAt:    parseResponseExpiry(u, res.header, now),
+	}, isSignedURL(u))
+	c.putRaw(template, want, stored)
+	return stored, nil
 }
 
 // loadSized loads the cover at its size, or, when the CDN refuses that size,
@@ -1085,25 +1489,15 @@ func (c coverLoad) loadSized(ctx context.Context, template string, want int) (pi
 		}
 		if smaller, _, ferr := c.load(ctx, template, px, URL(template, px)); ferr == nil {
 			c.rememberFallback(template, want, px)
-			// The disk keeps it under the refused size's URL too, so a later
-			// load of that size finds it without asking the CDN again.
-			if data, ok := c.disk.get(keyOf(URL(template, px))); ok {
-				c.disk.put(keyOf(URL(template, want)), data)
+			// The persistent cache keeps it under the refused size's URL too, so
+			// a later load of that size finds it without asking the CDN again.
+			if blob, ok := c.diskGet(ctx, keyOf(URL(template, px))); ok {
+				c.diskPut(keyOf(URL(template, want)), blob, isSignedURL(template))
 			}
 			return smaller, http.StatusOK, nil
 		}
 	}
 	return pic, status, err
-}
-
-// keyOf is what names the picture at url in the caches: url itself, but
-// for a presigned link, as a private playlist's cover is, whose signature
-// changes with every read of the playlist; its path is the picture.
-func keyOf(url string) string {
-	if i := strings.IndexByte(url, '?'); i >= 0 && strings.Contains(url[i:], "X-Amz-Signature=") {
-		return url[:i]
-	}
-	return url
 }
 
 // refused reports a status that another size of the same cover may not get.
@@ -1124,7 +1518,7 @@ func (c *Cache) cachedOriginal(template string, px int) []byte {
 }
 
 // load tries the encoded bytes already in this session before opening
-// a file or a new HTTP request. Invalid cached bytes fall through.
+// the persistent cache or a new HTTP request. Invalid cached bytes fall through.
 func (c coverLoad) load(ctx context.Context, template string, px int, url string) (picture, int, error) {
 	if data := c.cachedOriginal(template, px); data != nil {
 		if pic, err := c.decodeCover(ctx, url, data, px); err == nil {
@@ -1144,29 +1538,48 @@ func (c coverLoad) load(ctx context.Context, template string, px int, url string
 	}
 	// A newly fetched body can differ from the one behind the old preview.
 	c.thumb = nil
-	if data, ok := c.disk.get(keyOf(url)); ok {
-		if pic, err := c.decodeCover(ctx, url, data, px); err == nil {
-			c.putRaw(template, px, data)
+	if blob, ok := c.diskGet(ctx, keyOf(url)); ok && len(blob.data) > 0 {
+		if pic, err := c.decodeCover(ctx, url, blob.data, px); err == nil {
+			c.putRaw(template, px, blob.data)
+			now := c.currentTime()
+			stale := blob.stale ||
+				(!blob.expiresAt.IsZero() && !now.Before(blob.expiresAt)) ||
+				(c.staleAfter > 0 && !blob.storedAt.IsZero() && now.Sub(blob.storedAt) >= c.staleAfter)
+			if stale {
+				reval := blob
+				pic.revalidate = &reval
+			}
 			return pic, http.StatusOK, nil
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return picture{}, 0, err
 	}
-	data, status, err := c.download(ctx, url)
+	res, err := c.downloadWithMeta(ctx, url, "", "")
 	if err != nil {
-		return picture{}, status, err
+		return picture{}, res.status, err
 	}
 	if err := ctx.Err(); err != nil {
-		return picture{}, status, err
+		return picture{}, res.status, err
 	}
-	pic, err := c.decodeCover(ctx, url, data, px)
+	pic, err := c.decodeCover(ctx, url, res.data, px)
 	if err != nil {
-		return picture{}, status, err
+		return picture{}, res.status, err
 	}
-	c.disk.put(keyOf(url), data)
-	c.putRaw(template, px, data)
-	return pic, status, nil
+	stored := res.data
+	if c.hasDisk() && len(stored) > persistCompactThreshold {
+		stored = compactForCache(ctx, stored)
+	}
+	now := c.currentTime()
+	c.diskPut(keyOf(url), cachedBlob{
+		data:         stored,
+		etag:         res.etag,
+		lastModified: res.lastModified,
+		storedAt:     now,
+		expiresAt:    parseResponseExpiry(url, res.header, now),
+	}, isSignedURL(url))
+	c.putRaw(template, px, stored)
+	return pic, res.status, nil
 }
 
 type picture struct {
@@ -1175,6 +1588,9 @@ type picture struct {
 	// full is true when the decoded bitmap already matches the original's
 	// natural dimensions (not shrunk to a smaller requested bucket).
 	full bool
+	// revalidate, when non-nil, schedules a background stale-while-revalidate
+	// fetch after img is displayed, swapping only once a new image decodes.
+	revalidate *cachedBlob
 }
 
 // decodeAndFitGo decodes a cover once, bounding raster output to limit pixels
@@ -1363,12 +1779,30 @@ func (c *Cache) keepPart(key string, p part) {
 	c.partBytes += len(p.data)
 }
 
+type downloadResult struct {
+	data         []byte
+	etag         string
+	lastModified string
+	header       http.Header
+	status       int
+	notModified  bool
+}
+
 // download reads the picture at url, going on from what an earlier
 // download of it received when the server takes a Range and the picture
 // is the same (If-Range).
 func (c *Cache) download(ctx context.Context, url string) ([]byte, int, error) {
+	res, err := c.downloadWithMeta(ctx, url, "", "")
+	return res.data, res.status, err
+}
+
+func (c *Cache) downloadWithMeta(ctx context.Context, url, ifNoneMatch, ifModifiedSince string) (downloadResult, error) {
 	key := keyOf(url)
-	have := c.takePart(key)
+	conditional := ifNoneMatch != "" || ifModifiedSince != ""
+	var have part
+	if !conditional {
+		have = c.takePart(key)
+	}
 	ctx, cancel := context.WithTimeout(ctx, downloadMost)
 	defer cancel()
 	ctx, stall := context.WithCancelCause(ctx)
@@ -1383,12 +1817,19 @@ func (c *Cache) download(ctx context.Context, url string) ([]byte, int, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, 0, err
+		return downloadResult{}, err
 	}
 	if runtime.GOOS != "js" {
 		req.Header.Set("User-Agent", userAgent)
 		req.Header.Set("Referer", referer)
-		if len(have.data) > 0 {
+		if conditional {
+			if ifNoneMatch != "" {
+				req.Header.Set("If-None-Match", ifNoneMatch)
+			}
+			if ifModifiedSince != "" {
+				req.Header.Set("If-Modified-Since", ifModifiedSince)
+			}
+		} else if len(have.data) > 0 {
 			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", len(have.data)))
 			if have.validator != "" {
 				req.Header.Set("If-Range", have.validator)
@@ -1397,16 +1838,28 @@ func (c *Cache) download(ctx context.Context, url string) ([]byte, int, error) {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		c.keepPart(key, have)
-		return nil, 0, why(err)
+		if !conditional {
+			c.keepPart(key, have)
+		}
+		return downloadResult{}, why(err)
 	}
 	defer resp.Body.Close()
-	validator := resp.Header.Get("ETag")
+	etag := resp.Header.Get("ETag")
+	lastMod := resp.Header.Get("Last-Modified")
+	validator := etag
 	if validator == "" {
-		validator = resp.Header.Get("Last-Modified")
+		validator = lastMod
 	}
 	var data []byte
 	switch {
+	case resp.StatusCode == http.StatusNotModified:
+		return downloadResult{
+			etag:         etag,
+			lastModified: lastMod,
+			header:       resp.Header.Clone(),
+			status:       http.StatusNotModified,
+			notModified:  true,
+		}, nil
 	case resp.StatusCode == http.StatusPartialContent && len(have.data) > 0 &&
 		strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", len(have.data))):
 		data, validator = have.data, have.validator
@@ -1425,7 +1878,7 @@ func (c *Cache) download(ctx context.Context, url string) ([]byte, int, error) {
 			data = make([]byte, 0, int(pre))
 		}
 	default:
-		return nil, resp.StatusCode, fmt.Errorf("artwork %s: %s", url, resp.Status)
+		return downloadResult{status: resp.StatusCode, header: resp.Header.Clone()}, fmt.Errorf("artwork %s: %s", url, resp.Status)
 	}
 	bufPtr := downloadBufPool.Get().(*[]byte)
 	defer downloadBufPool.Put(bufPtr)
@@ -1436,18 +1889,26 @@ func (c *Cache) download(ctx context.Context, url string) ([]byte, int, error) {
 			idle.Reset(stallAfter)
 			data = append(data, buf[:n]...)
 			if len(data) > pictureMost {
-				return nil, resp.StatusCode, errors.New("artwork larger than 16 MiB")
+				return downloadResult{status: resp.StatusCode}, errors.New("artwork larger than 16 MiB")
 			}
 		}
 		if err == io.EOF {
-			return trimBytes(data), http.StatusOK, nil
+			return downloadResult{
+				data:         trimBytes(data),
+				etag:         etag,
+				lastModified: lastMod,
+				header:       resp.Header.Clone(),
+				status:       http.StatusOK,
+			}, nil
 		}
 		if err != nil {
-			if cap(data) > len(data)*2 {
-				data = trimBytes(data)
+			if !conditional {
+				if cap(data) > len(data)*2 {
+					data = trimBytes(data)
+				}
+				c.keepPart(key, part{data, validator})
 			}
-			c.keepPart(key, part{data, validator})
-			return nil, resp.StatusCode, why(err)
+			return downloadResult{status: resp.StatusCode}, why(err)
 		}
 	}
 }
@@ -1530,7 +1991,7 @@ func (c *Cache) sweep(now time.Time) {
 
 	for k, e := range c.entries {
 		switch {
-		case e.loading || e.holders > 0:
+		case e.loading || e.revalidating || e.holders > 0:
 		case e.img == nil:
 			// Unheld canceled/unshown empty entries carry no failure backoff;
 			// drop them immediately instead of waiting failedRelease (2m).
@@ -1682,10 +2143,17 @@ func (c *Cache) Pause() {
 			e.cancel()
 			e.cancel = nil
 		}
-		if e.loading || e.running {
+		if e.revalCancel != nil {
+			e.revalCancel()
+			e.revalCancel = nil
+		}
+		if e.loading || e.running || e.revalidating {
 			e.gen++
 			e.loading = false
 			e.running = false
+			e.runningLocal = false
+			e.runningSigned = false
+			e.revalidating = false
 		}
 	}
 }
@@ -1723,10 +2191,17 @@ func (c *Cache) ReleaseDecoded() {
 			e.cancel()
 			e.cancel = nil
 		}
+		if e.revalCancel != nil {
+			e.revalCancel()
+			e.revalCancel = nil
+		}
 		if e.holders > 0 {
 			e.gen++
 			e.loading = false
 			e.running = false
+			e.runningLocal = false
+			e.runningSigned = false
+			e.revalidating = false
 			e.failures = 0
 			e.failedAt = time.Time{}
 			e.bytes = 0

@@ -71,18 +71,20 @@ func (a *App) latestHero(initial *store.Job, compact bool) {
 				}
 				pal := jobPalette(j, video != nil)
 				return widgets.Cover{
-					ArtTemplate: j.ArtworkURL,
-					ArtPx:       int(width * 2),
-					HoldArt:     holdArt,
-					ArtKey:      artKey,
-					Placeholder: pal.Bg,
-					Size:        width,
-					Wide:        initial.IsMusicVideo(),
-					Radius:      radiusCover,
-					Color:       1,
-					Shadow:      0,
-					Video:       video,
-					HoldVideo:   holdMotion,
+					ArtTemplate:     j.ArtworkURL,
+					ArtPx:           int(width * 2),
+					HoldArt:         holdArt,
+					ArtKey:          artKey,
+					UpdateArtSource: a.updateArtSource,
+					EntityKey:       "job:" + j.ID,
+					Placeholder:     pal.Bg,
+					Size:            width,
+					Wide:            initial.IsMusicVideo(),
+					Radius:          radiusCover,
+					Color:           1,
+					Shadow:          0,
+					Video:           video,
+					HoldVideo:       holdMotion,
 				}
 			})
 		})
@@ -350,16 +352,18 @@ func (a *App) wallCover(item *ui.Store[wallJobSnap], size float32) {
 					video = a.motionPlayer(cv.motionURL)
 				}
 				return widgets.Cover{
-					ArtTemplate: cv.artURL,
-					ArtPx:       int(size * 2),
-					HoldArt:     holdArt,
-					ArtKey:      artKey,
-					Placeholder: ParsePalette(cv.bg, "", "", "", "").Bg,
-					Size:        size,
-					Radius:      radiusControl,
-					Color:       1,
-					Video:       video,
-					HoldVideo:   holdMotion,
+					ArtTemplate:     cv.artURL,
+					ArtPx:           int(size * 2),
+					HoldArt:         holdArt,
+					ArtKey:          artKey,
+					UpdateArtSource: a.updateArtSource,
+					EntityKey:       "job:" + jobID,
+					Placeholder:     ParsePalette(cv.bg, "", "", "", "").Bg,
+					Size:            size,
+					Radius:          radiusControl,
+					Color:           1,
+					Video:           video,
+					HoldVideo:       holdMotion,
 				}
 			})
 		}

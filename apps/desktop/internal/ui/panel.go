@@ -496,14 +496,16 @@ func (a *App) panelNow(initial *store.Job, closing *bool) {
 			j := curJob()
 			p := jobPalette(j, false)
 			return widgets.Cover{
-				ArtTemplate: j.ArtworkURL,
-				ArtPx:       112,
-				HoldArt:     a.holdArt,
-				ArtKey:      artKey,
-				Placeholder: p.Bg,
-				Size:        56,
-				Radius:      radiusInner,
-				Color:       1,
+				ArtTemplate:     j.ArtworkURL,
+				ArtPx:           112,
+				HoldArt:         a.holdArt,
+				ArtKey:          artKey,
+				UpdateArtSource: a.updateArtSource,
+				EntityKey:       "job:" + jobID,
+				Placeholder:     p.Bg,
+				Size:            56,
+				Radius:          radiusInner,
+				Color:           1,
 			}
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(5)).Children(func() {
@@ -563,14 +565,16 @@ func (a *App) panelMini(item *ui.Store[panelMiniSnap]) {
 			cv := coverMemo.Get()
 			pal := ParsePalette(cv.bg, "", "", "", "")
 			return widgets.Cover{
-				ArtTemplate: cv.url,
-				ArtPx:       64,
-				HoldArt:     a.holdArt,
-				ArtKey:      artKey,
-				Placeholder: pal.Bg,
-				Size:        32,
-				Radius:      radiusInner,
-				Color:       1,
+				ArtTemplate:     cv.url,
+				ArtPx:           64,
+				HoldArt:         a.holdArt,
+				ArtKey:          artKey,
+				UpdateArtSource: a.updateArtSource,
+				EntityKey:       "job:" + jobID,
+				Placeholder:     pal.Bg,
+				Size:            32,
+				Radius:          radiusInner,
+				Color:           1,
 			}
 		})
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(func() {

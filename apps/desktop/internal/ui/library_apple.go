@@ -1411,14 +1411,16 @@ func (a *App) appleTile(kind string, curItem func() domain.AppleLibraryItem, siz
 			open.Children(func() {
 				coverBorder := uikit.LightCoverBorder()
 				cover := widgets.Cover{
-					HoldArt:     a.holdArt,
-					ArtKey:      artKey,
-					Placeholder: adaptiveInk.Track,
-					Size:        initSize,
-					Wide:        wide,
-					Radius:      radiusCover,
-					Color:       1,
-					Border:      coverBorder,
+					HoldArt:         a.holdArt,
+					ArtKey:          artKey,
+					UpdateArtSource: a.updateArtSource,
+					EntityKey:       kind + ":" + it.ID,
+					Placeholder:     adaptiveInk.Track,
+					Size:            initSize,
+					Wide:            wide,
+					Radius:          radiusCover,
+					Color:           1,
+					Border:          coverBorder,
 				}.ShowArtwork(func() (string, int) { return curItem().ArtworkURL, a.tileArtPixels(c, size()) }).Style(
 					style.Width(style.Fill), style.Height(style.Fill),
 				)
@@ -1838,12 +1840,14 @@ func (a *App) appleRow(curItem func() domain.AppleLibraryItem) {
 	renderArtwork := func(showOverlay bool) {
 		ui.Box().Style(style.Width(40), style.Height(40), style.NoShrink(true)).Children(func() {
 			widgets.Cover{
-				HoldArt:     a.holdArt,
-				ArtKey:      artKey,
-				Placeholder: adaptiveInk.Track,
-				Size:        40,
-				Radius:      radiusInner,
-				Color:       1,
+				HoldArt:         a.holdArt,
+				ArtKey:          artKey,
+				UpdateArtSource: a.updateArtSource,
+				EntityKey:       "song:" + it.ID,
+				Placeholder:     adaptiveInk.Track,
+				Size:            40,
+				Radius:          radiusInner,
+				Color:           1,
 			}.ShowArtwork(func() (string, int) { return curItem().ArtworkURL, 80 })
 			ui.Show(func() bool { return curItem().ArtworkURL == "" }, func() {
 				ui.Box().Style(

@@ -670,6 +670,19 @@ test('probeLocalGpuDriverEnv works on Linux hosts with /dev/dri even without vul
   writeFakeVk('620.0.0.0', 1);
   assert.equal((await probeLocalGpuDriverEnv({ env: { ...process.env, PATH: vkBinDir } })).ok, false);
 
+  // Stale display-server variables must be stripped before calling vulkaninfo --summary so
+  // Wayland/SSH subshells with a dead DISPLAY do not fail GPU fingerprinting.
+  writeFileSync(
+    vkBin,
+    `#!/bin/sh\nif [ -n "$DISPLAY" ] || [ -n "$WAYLAND_DISPLAY" ] || [ -n "$WAYLAND_SOCKET" ]; then\n  echo "unexpected display env" >&2\n  exit 1\nfi\nprintf '%s\\n' 'Vulkan Instance Version: 1.4.363' 'Devices:' '========' 'GPU0:' '\tdriverVersion = 620.0.0.0' '\tdeviceName = Fake GPU'\n`,
+  );
+  chmodSync(vkBin, 0o755);
+  const vkDisplay = await probeLocalGpuDriverEnv({
+    env: { ...process.env, PATH: vkBinDir, DISPLAY: ':99', WAYLAND_DISPLAY: 'wayland-stale', WAYLAND_SOCKET: '99' },
+  });
+  assert.equal(vkDisplay.ok, true, vkDisplay.reason);
+  assert.equal(vkDisplay.fingerprint, vk2.fingerprint);
+
   // 3. Even without vulkaninfo, Mesa/driver ICD .so binary upgrades and symlink version bumps invalidate the fingerprint.
   const icdDir = mkdtempSync(join(tmpdir(), 'amdl-fake-icd-'));
   const libDir = join(icdDir, 'lib');

@@ -475,24 +475,30 @@ func (a *App) collectionAlbumScreen(c *ui.Context, winSize ui.Reader[ui.Size], h
 						master, _ := a.pageMotion()
 						video := a.motionPlayer(master)
 						tone, dim, _, border, videoFade, jump := a.flyCover()
+						entityKey := p.ID
+						if entityKey == "" && j != nil {
+							entityKey = "job:" + j.ID
+						}
 						return widgets.Cover{
-							ArtTemplate:  artwork,
-							ArtPx:        max(512, int(size*2)),
-							Image:        a.Art.Preview(artwork),
-							HoldArt:      holdArt,
-							ArtKey:       artKey,
-							Placeholder:  a.pagePalette().Bg,
-							Size:         size,
-							Radius:       radiusCover,
-							Color:        tone,
-							Dim:          dim,
-							Jump:         jump,
-							Shadow:       0,
-							Border:       border,
-							Video:        video,
-							VideoFadeOut: videoFade,
-							HoldVideo:    holdMotion,
-							Place:        place,
+							ArtTemplate:     artwork,
+							ArtPx:           max(512, int(size*2)),
+							Image:           a.Art.Preview(artwork),
+							HoldArt:         holdArt,
+							ArtKey:          artKey,
+							UpdateArtSource: a.updateArtSource,
+							EntityKey:       entityKey,
+							Placeholder:     a.pagePalette().Bg,
+							Size:            size,
+							Radius:          radiusCover,
+							Color:           tone,
+							Dim:             dim,
+							Jump:            jump,
+							Shadow:          0,
+							Border:          border,
+							Video:           video,
+							VideoFadeOut:    videoFade,
+							HoldVideo:       holdMotion,
+							Place:           place,
 						}
 					}).Label(locales.AlbumArtworkLabel())
 					a.flyCoverSlot(el)
@@ -618,19 +624,25 @@ func (a *App) albumScreenMobile(c *ui.Context, layoutFn func() heroLayout, hcLiv
 						}
 						master, _ := a.pageMotion()
 						video := a.motionPlayer(master)
+						entityKey := p.ID
+						if entityKey == "" && j != nil {
+							entityKey = "job:" + j.ID
+						}
 						return widgets.Cover{
-							ArtTemplate: artwork,
-							ArtPx:       512,
-							Image:       a.Art.Preview(artwork),
-							HoldArt:     holdArt,
-							ArtKey:      artKey,
-							Placeholder: a.pagePalette().Bg,
-							Size:        size,
-							Radius:      radiusCover,
-							Color:       1,
-							Shadow:      0,
-							Video:       video,
-							HoldVideo:   holdMotion,
+							ArtTemplate:     artwork,
+							ArtPx:           512,
+							Image:           a.Art.Preview(artwork),
+							HoldArt:         holdArt,
+							ArtKey:          artKey,
+							UpdateArtSource: a.updateArtSource,
+							EntityKey:       entityKey,
+							Placeholder:     a.pagePalette().Bg,
+							Size:            size,
+							Radius:          radiusCover,
+							Color:           1,
+							Shadow:          0,
+							Video:           video,
+							HoldVideo:       holdMotion,
 						}
 					}).Label(locales.AlbumArtworkLabel())
 				}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -25,7 +26,9 @@ const (
 // diskCache keeps fetched cover bytes, one file per URL. A nil *diskCache
 // keeps nothing.
 type diskCache struct {
-	dir string
+	dir   string
+	mu    sync.RWMutex
+	known map[string]struct{}
 }
 
 // WithBudget bounds the decoded covers at n bytes instead of keepBytes,
@@ -54,33 +57,81 @@ func (c *Cache) WithDisk(dir string) *Cache {
 	return c
 }
 
-func (d *diskCache) path(url string) string {
+func (d *diskCache) name(url string) string {
 	sum := sha256.Sum256([]byte(url))
-	return filepath.Join(d.dir, hex.EncodeToString(sum[:16]))
+	return hex.EncodeToString(sum[:16])
 }
 
-func (d *diskCache) get(url string) ([]byte, bool) {
+func (d *diskCache) path(url string) string {
+	return filepath.Join(d.dir, d.name(url))
+}
+
+func (d *diskCache) has(url string) bool {
 	if d == nil {
-		return nil, false
+		return false
 	}
-	p := d.path(url)
+	d.mu.RLock()
+	_, ok := d.known[d.name(url)]
+	d.mu.RUnlock()
+	return ok
+}
+
+func (d *diskCache) markKnown(name string, present bool) {
+	if d == nil {
+		return
+	}
+	d.mu.Lock()
+	if present {
+		if d.known == nil {
+			d.known = make(map[string]struct{})
+		}
+		d.known[name] = struct{}{}
+	} else {
+		delete(d.known, name)
+	}
+	d.mu.Unlock()
+}
+
+func (d *diskCache) getBlob(url string) (cachedBlob, bool) {
+	if d == nil {
+		return cachedBlob{}, false
+	}
+	name := d.name(url)
+	p := filepath.Join(d.dir, name)
 	f, err := os.Open(p)
 	if err != nil {
-		return nil, false
+		d.markKnown(name, false)
+		return cachedBlob{}, false
 	}
 	info, statErr := f.Stat()
 	data, err := io.ReadAll(f)
 	_ = f.Close()
 	if err != nil {
-		return nil, false
+		return cachedBlob{}, false
 	}
+	d.markKnown(name, true)
+	var storedAt time.Time
 	if statErr == nil {
+		storedAt = info.ModTime()
 		now := time.Now()
 		if now.Sub(info.ModTime()) >= touchEvery {
 			_ = os.Chtimes(p, now, now) // marks it used for trim
 		}
 	}
-	return data, true
+	return cachedBlob{data: data, storedAt: storedAt}, true
+}
+
+func (d *diskCache) get(url string) ([]byte, bool) {
+	b, ok := d.getBlob(url)
+	return b.data, ok
+}
+
+func (d *diskCache) touch(url string) {
+	if d == nil {
+		return
+	}
+	now := time.Now()
+	_ = os.Chtimes(d.path(url), now, now)
 }
 
 func (d *diskCache) put(url string, data []byte) {
@@ -91,11 +142,14 @@ func (d *diskCache) put(url string, data []byte) {
 	if err != nil {
 		return
 	}
+	name := d.name(url)
 	_, werr := tmp.Write(data)
 	cerr := tmp.Close()
-	if werr != nil || cerr != nil || os.Rename(tmp.Name(), d.path(url)) != nil {
+	if werr != nil || cerr != nil || os.Rename(tmp.Name(), filepath.Join(d.dir, name)) != nil {
 		_ = os.Remove(tmp.Name())
+		return
 	}
+	d.markKnown(name, true)
 }
 
 // trim removes the least recently used covers until the cache holds at most
@@ -103,6 +157,7 @@ func (d *diskCache) put(url string, data []byte) {
 func (d *diskCache) trim(limit int64) {
 	type file struct {
 		path string
+		name string
 		size int64
 		used time.Time
 	}
@@ -116,21 +171,34 @@ func (d *diskCache) trim(limit int64) {
 		if err != nil {
 			return nil
 		}
-		if filepath.Base(p)[0] == '.' && time.Since(info.ModTime()) > time.Hour {
+		base := filepath.Base(p)
+		if base[0] == '.' && time.Since(info.ModTime()) > time.Hour {
 			_ = os.Remove(p)
 			return nil
 		}
-		files = append(files, file{p, info.Size(), info.ModTime()})
+		if base[0] == '.' {
+			return nil
+		}
+		files = append(files, file{p, base, info.Size(), info.ModTime()})
 		total += info.Size()
 		return nil
 	})
 	sort.Slice(files, func(i, j int) bool { return files[i].used.Before(files[j].used) })
+	kept := make(map[string]struct{}, len(files))
 	for _, f := range files {
-		if total <= limit {
-			return
-		}
-		if os.Remove(f.path) == nil {
+		if total > limit && os.Remove(f.path) == nil {
 			total -= f.size
+			continue
+		}
+		kept[f.name] = struct{}{}
+	}
+	d.mu.Lock()
+	if d.known == nil {
+		d.known = kept
+	} else {
+		for k := range kept {
+			d.known[k] = struct{}{}
 		}
 	}
+	d.mu.Unlock()
 }

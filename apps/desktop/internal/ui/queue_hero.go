@@ -52,18 +52,20 @@ func (a *App) hero(initial *store.Job, compact bool) {
 				}
 				pal := jobPalette(j, video != nil)
 				return widgets.Cover{
-					ArtTemplate: j.ArtworkURL,
-					ArtPx:       int(width * 2),
-					HoldArt:     a.holdArt,
-					ArtKey:      artKey,
-					Placeholder: pal.Bg,
-					Size:        width,
-					Wide:        initial.IsMusicVideo(),
-					Radius:      radiusCover,
-					Color:       1,
-					Shadow:      0,
-					Video:       video,
-					HoldVideo:   a.holdMotion,
+					ArtTemplate:     j.ArtworkURL,
+					ArtPx:           int(width * 2),
+					HoldArt:         a.holdArt,
+					ArtKey:          artKey,
+					UpdateArtSource: a.updateArtSource,
+					EntityKey:       "job:" + j.ID,
+					Placeholder:     pal.Bg,
+					Size:            width,
+					Wide:            initial.IsMusicVideo(),
+					Radius:          radiusCover,
+					Color:           1,
+					Shadow:          0,
+					Video:           video,
+					HoldVideo:       a.holdMotion,
 				}
 			})
 		})
