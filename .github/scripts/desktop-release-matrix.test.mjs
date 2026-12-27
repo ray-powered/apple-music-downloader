@@ -233,14 +233,31 @@ test('resolveDesktopReleasePlan supports opting into the full 6-platform matrix 
   assert.equal(stable.expectedCounts.manifests, 6);
 });
 
-test('CLI writes single-line GitHub outputs for RC and stable versions', () => {
+test('only an exact numbered RC from the current source uses Linux for macOS', () => {
+  for (const fullMatrix of [false, true]) {
+    for (const suffix of ['rc', 'rc1', 'RC.1', 'rc.x', 'rc.1.2', 'rc.1-extra', 'beta-rc.1']) {
+      const version = `v2.5.4-${suffix}`;
+      assert.equal(resolveDesktopReleasePlan(version, { fullMatrix }).macosOnLinux, false, version);
+    }
+
+    const version = 'v2.5.4-rc.12';
+    const current = resolveDesktopReleasePlan(version, { fullMatrix });
+    assert.equal(current.macosOnLinux, true);
+    for (const sourceRef of [version, 'a'.repeat(40)]) {
+      const rebuild = resolveDesktopReleasePlan(version, { fullMatrix, sourceRef });
+      assert.deepEqual(rebuild, { ...current, macosOnLinux: false });
+    }
+  }
+});
+
+test('CLI writes single-line GitHub outputs for RC builds and historical rebuilds', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'amdl-desktop-matrix-'));
   try {
     const outPath = path.join(tmpDir, 'github_output.txt');
     const scriptPath = path.join(__dirname, 'desktop-release-matrix.mjs');
 
     execFileSync(process.execPath, [scriptPath, '--version', 'v2.5.4-rc.7'], {
-      env: { ...process.env, GITHUB_OUTPUT: outPath },
+      env: { ...process.env, SOURCE_REF: '', FULL_DESKTOP_MATRIX: 'false', GITHUB_OUTPUT: outPath },
       encoding: 'utf8',
     });
 
@@ -257,6 +274,7 @@ test('CLI writes single-line GitHub outputs for RC and stable versions', () => {
     );
     assert.equal(kv.prerelease, 'true');
     assert.equal(kv.full_matrix, 'false');
+    assert.equal(kv.macos_on_linux, 'true');
     assert.deepEqual(JSON.parse(kv.macos_arches), ['arm64']);
     assert.equal(JSON.parse(kv.build_matrix).include.length, 2);
     assert.equal(kv.artifact_dirs, 'desktop-macOS-arm64 desktop-Linux-amd64 desktop-Windows-amd64');
@@ -265,7 +283,7 @@ test('CLI writes single-line GitHub outputs for RC and stable versions', () => {
 
     const fullOutPath = path.join(tmpDir, 'github_output_full.txt');
     execFileSync(process.execPath, [scriptPath, '--version', 'v2.5.4-rc.7'], {
-      env: { ...process.env, FULL_DESKTOP_MATRIX: 'true', GITHUB_OUTPUT: fullOutPath },
+      env: { ...process.env, SOURCE_REF: '', FULL_DESKTOP_MATRIX: 'true', GITHUB_OUTPUT: fullOutPath },
       encoding: 'utf8',
     });
     const fullContent = fs.readFileSync(fullOutPath, 'utf8');
@@ -275,9 +293,41 @@ test('CLI writes single-line GitHub outputs for RC and stable versions', () => {
     );
     assert.match(fullContent, /^full_matrix=true$/m);
     assert.match(fullContent, /^expected_manifests=6$/m);
+
+    const rebuildPath = path.join(tmpDir, 'github_output_rebuild.txt');
+    execFileSync(process.execPath, [scriptPath], {
+      env: {
+        ...process.env, VERSION: 'v2.5.4-rc.7', SOURCE_REF: 'v2.5.4-rc.7',
+        FULL_DESKTOP_MATRIX: 'true', GITHUB_OUTPUT: rebuildPath,
+      },
+    });
+    assert.equal(fs.readFileSync(rebuildPath, 'utf8'), fullContent.replace('macos_on_linux=true', 'macos_on_linux=false'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('desktop.yml gates the probe and race together and isolates Darwin signing on Linux', () => {
+  const desktopYml = readNormalizedUtf8(path.join(repoRoot, '.github/workflows/desktop.yml'));
+  const jobs = desktopYml.split('\njobs:\n')[1].split(/(?=^  \w+:$)/m);
+  const job = (name) => jobs.find((block) => block.startsWith(`  ${name}:\n`));
+  const prepare = job('prepare');
+  assert.match(prepare, /SOURCE_REF: \$\{\{ inputs\.source_ref \}\}/);
+  assert.match(prepare, /macos_on_linux: \$\{\{ steps\.matrix\.outputs\.macos_on_linux \}\}/);
+  assert.match(prepare, /id: pick\s+if: \$\{\{ steps\.matrix\.outputs\.macos_on_linux == 'false' \}\}/);
+  assert.match(job('macos'), /^    if: .*needs\.prepare\.outputs\.macos_on_linux == 'false' \}\}$/m);
+  assert.match(job('macos'), /uses: \.\/\.github\/workflows\/desktop-macos-race\.yml/);
+
+  const linux = job('macos_linux');
+  assert.match(linux, /^    if: .*needs\.prepare\.outputs\.macos_on_linux == 'true' \}\}$/m);
+  assert.match(linux, /runs-on: ubuntu-latest/);
+  assert.match(linux, /arch: \$\{\{ fromJSON\(needs\.prepare\.outputs\.macos_arches\) \}\}/);
+  assert.match(linux, /permissions:\n      contents: read\n    \S/);
+  assert.match(linux, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(linux, /persist-credentials: false/);
+  assert.match(linux, /uses: \.\/\.github\/actions\/desktop-darwin-linux/);
+  assert.doesNotMatch(linux, /github\.token|MACOS_RUNNER_PROBE_TOKEN|inputs\.source_ref/);
+  assert.doesNotMatch(job('build'), /secrets\.(?:APPLE_|MACOS_)/);
 });
 
 test('desktop.yml and release.yml wire desktop-release-matrix outputs consistently', () => {
@@ -290,6 +340,7 @@ test('desktop.yml and release.yml wire desktop-release-matrix outputs consistent
   assert.match(desktopYml, /fromJSON\(needs\.prepare\.outputs\.macos_arches\)/);
 
   assert.match(releaseYml, /\.github\/scripts\/desktop-release-matrix\.mjs/);
+  assert.doesNotMatch(releaseYml, /^\s+source_ref:/m);
   assert.match(releaseYml, /FULL_DESKTOP_MATRIX:\s+\$\{\{\s*steps\.meta\.outputs\.full_desktop_matrix\s*\}\}/);
   assert.match(releaseYml, /full_desktop_matrix:\s+\$\{\{\s*needs\.prepare\.outputs\.full_desktop_matrix == 'true'\s*\}\}/);
   assert.match(releaseYml, /DESKTOP_ARTIFACT_DIRS:\s+\$\{\{\s*needs\.prepare\.outputs\.desktop_artifact_dirs\s*\}\}/);
@@ -652,6 +703,7 @@ test('desktop and release workflows enforce least-privilege permissions and expl
   const buildBlock = desktopUploadYml.slice(buildIdx, uploadIdx);
   const uploadBlock = desktopUploadYml.slice(uploadIdx);
   assert.match(buildBlock, /uses:\s*\.\/\.github\/workflows\/desktop\.yml/);
+  assert.match(buildBlock, /source_ref: \$\{\{ inputs\.version \}\}/);
   assert.match(buildBlock, /contents:\s*read/);
   assert.match(buildBlock, /actions:\s*write/);
   assert.doesNotMatch(buildBlock, /contents:\s*write/);
