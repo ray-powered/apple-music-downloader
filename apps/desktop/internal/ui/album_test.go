@@ -295,3 +295,88 @@ func TestAPlaylistOpensItsPageWithItsSongs(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumTileDownloadControlHidesAfterPointerOpenAndBack(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, albums := searchApp(t)
+	a.PageMotion = true
+	tt := ui.NewTester(a.View, 1280, 800)
+
+	settle := func() {
+		for range 25 {
+			tt.Advance(30 * time.Millisecond)
+		}
+		tt.Frame()
+	}
+
+	r, ok := tt.Find("Album 1")
+	if !ok {
+		t.Fatalf("no tile for %s: %q", albums[1].Name, tt.Texts())
+	}
+	// Hovering shows the download control.
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	settle()
+	if _, ok := tt.Find("Download Album 1"); !ok {
+		t.Fatalf("pointing at Album 1 did not show its download control")
+	}
+
+	// Open the album with a pointer click, then return via the Back button.
+	if err := tt.Click("Album 1"); err != nil {
+		t.Fatalf("click Album 1: %v", err)
+	}
+	settle()
+	if a.Screen != ScreenAlbum {
+		t.Fatalf("screen after clicking Album 1 = %v, want ScreenAlbum", a.Screen)
+	}
+	if err := tt.Click("Results"); err != nil {
+		t.Fatalf("click Results back button: %v", err)
+	}
+	tt.MoveTo(ui.Point{X: 10, Y: 10})
+	settle()
+
+	if a.Screen != ScreenHome {
+		t.Fatalf("screen after Back = %v, want ScreenHome", a.Screen)
+	}
+	if a.searchSel != store.HitKey(albums[1]) || a.searchKeyed {
+		t.Fatalf("post-Back selection = (%q, keyed=%v), want (%q, keyed=false)", a.searchSel, a.searchKeyed, store.HitKey(albums[1]))
+	}
+	if _, ok := tt.Find("Download Album 1"); ok {
+		t.Fatalf("download control stayed visible on Album 1 after pointer Back without hover")
+	}
+
+	// Re-hovering shows the control again and leaving hides it.
+	r, ok = tt.Find("Album 1")
+	if !ok {
+		t.Fatalf("missing Album 1 after Back")
+	}
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	settle()
+	if _, ok := tt.Find("Download Album 1"); !ok {
+		t.Fatalf("re-hovering Album 1 did not show its download control")
+	}
+	tt.MoveTo(ui.Point{X: 10, Y: 10})
+	settle()
+	if _, ok := tt.Find("Download Album 1"); ok {
+		t.Fatalf("download control stayed visible after leaving Album 1")
+	}
+
+	// Keyboard selection still reveals the control while focused and hides it
+	// once keyboard focus leaves the results grid.
+	tt.Key(0, ui.KeyDown)
+	settle()
+	if a.searchSel != store.HitKey(albums[1]) || !a.searchKeyed {
+		t.Fatalf("KeyDown selection = (%q, keyed=%v), want (%q, keyed=true)", a.searchSel, a.searchKeyed, store.HitKey(albums[1]))
+	}
+	if _, ok := tt.Find("Download Album 1"); !ok {
+		t.Fatalf("keyboard-focused Album 1 did not show its download control")
+	}
+	tt.Key(0, ui.KeyTab)
+	settle()
+	if a.searchKeyed {
+		t.Fatalf("Tab did not clear searchKeyed")
+	}
+	if _, ok := tt.Find("Download Album 1"); ok {
+		t.Fatalf("download control stayed visible after Tab moved keyboard focus off Album 1")
+	}
+}

@@ -952,7 +952,7 @@ func (a *App) hitTile(h client.SearchHit, liveHit func() client.SearchHit, key s
 					a.flySourceBadge(hint, from, partHint, func() ui.Element { return uikit.QualityHint(hints) })
 				})
 			})
-			a.tileControlReactive(h, liveHit, func() bool { return hover.Get() || isSelected() }, nil, false)
+			a.tileControlReactive(h, liveHit, func() bool { return hover.Get() || (isSelected() && a.keyedRing()) }, nil, false)
 		})
 
 		textAttrs := []mygostyle.Attr{
