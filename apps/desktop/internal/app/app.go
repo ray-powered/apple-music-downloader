@@ -305,7 +305,7 @@ func (a *App) initView() error {
 	case a.demo != nil:
 		art = artwork.NewWith(a.postNoSync, a.demo.Transport())
 	case runtime.GOOS == "js":
-		art = artwork.NewWith(a.postNoSync, http.DefaultTransport)
+		art = artwork.NewWith(a.postNoSync, http.DefaultTransport).WithBrowserCache()
 	default:
 		art = artwork.New(a.postNoSync).WithDisk(filepath.Join(dirs.Cache, "artwork"))
 	}

@@ -293,6 +293,58 @@ test("artwork worker closes bitmap and preview when postMessage transfer throws"
   assert.equal(replies[0].transfer, undefined);
 });
 
+test("artwork worker compacts oversized opaque and transparent uploads off main thread", async () => {
+  const blob = new Blob(["raw"]);
+  let closed = 0;
+  let lastConvertType = "";
+  let alphaFill = 255;
+  class FakeOffscreenCanvas {
+    constructor(w, h) { this.width = w; this.height = h; }
+    getContext() {
+      return {
+        imageSmoothingQuality: "",
+        drawImage() {},
+        getImageData(_x, _y, w, h) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          data.fill(alphaFill);
+          return { data };
+        },
+      };
+    }
+    async convertToBlob(opts) {
+      lastConvertType = opts.type;
+      const bytes = new Uint8Array([1, 2, 3, 4]);
+      return { type: opts.type, async arrayBuffer() { return bytes.buffer; } };
+    }
+  }
+  const replies = [];
+  const self = { postMessage(value, transfer) { replies.push({ value, transfer }); } };
+  vm.runInNewContext(source("artwork-worker.js"), {
+    self, WebAssembly: undefined, OffscreenCanvas: FakeOffscreenCanvas,
+    Uint8ClampedArray,
+    async createImageBitmap() {
+      return { width: 2400, height: 1800, close() { closed++; } };
+    },
+  });
+
+  // Opaque PNG shrinks to JPEG <= 1200px.
+  alphaFill = 255;
+  await self.onmessage({ data: { id: 11, action: "compact", blob, maxSide: 1200, opaque: false } });
+  assert.equal(lastConvertType, "image/jpeg");
+  assert.equal(closed, 1);
+  assert.equal(replies[0].value.id, 11);
+  assert.equal(replies[0].value.compacted.byteLength, 4);
+  assert.equal(replies[0].transfer.length, 1);
+
+  // Transparent PNG preserves alpha using WebP.
+  alphaFill = 128;
+  await self.onmessage({ data: { id: 12, action: "compact", blob, maxSide: 1200, opaque: false } });
+  assert.equal(lastConvertType, "image/webp");
+  assert.equal(closed, 2);
+  assert.equal(replies[1].value.id, 12);
+  assert.equal(replies[1].value.compacted.byteLength, 4);
+});
+
 test("app-boot.js transfers binary request bodies without base64 JSON encoding", async () => {
   const posted = [];
   class FakePort {

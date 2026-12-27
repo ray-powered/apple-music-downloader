@@ -717,14 +717,16 @@ func (a *App) nowCard(j *store.Job) {
 			}
 			p := jobPalette(cur, false)
 			return widgets.Cover{
-				ArtTemplate: cur.ArtworkURL,
-				ArtPx:       80,
-				HoldArt:     a.holdArt,
-				ArtKey:      artKey,
-				Placeholder: p.Bg,
-				Size:        40,
-				Radius:      radiusInner,
-				Color:       1,
+				ArtTemplate:     cur.ArtworkURL,
+				ArtPx:           80,
+				HoldArt:         a.holdArt,
+				ArtKey:          artKey,
+				UpdateArtSource: a.updateArtSource,
+				EntityKey:       "job:" + j.ID,
+				Placeholder:     p.Bg,
+				Size:            40,
+				Radius:          radiusInner,
+				Color:           1,
 			}
 		})
 		a.flySourceCoverShown(cover, "now:"+j.ID, radiusInner)

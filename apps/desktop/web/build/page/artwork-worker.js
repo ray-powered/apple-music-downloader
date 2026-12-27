@@ -47,6 +47,73 @@ function extractRGBA(bitmap, kind, w, h, opaque) {
   return data.buffer;
 }
 
+function isOpaqueImageData(rgba) {
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] !== 255) return false;
+  }
+  return true;
+}
+
+async function compactBlob(id, blob, maxSide, opaque) {
+  if (typeof OffscreenCanvas !== "function") {
+    self.postMessage({ id, compacted: null });
+    return;
+  }
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(blob);
+    let w = bitmap.width || 0;
+    let h = bitmap.height || 0;
+    if (w <= 0 || h <= 0) {
+      self.postMessage({ id, compacted: null });
+      return;
+    }
+    const side = Math.max(w, h);
+    if (maxSide > 0 && side > maxSide) {
+      w = Math.max(1, Math.floor(w * maxSide / side));
+      h = Math.max(1, Math.floor(h * maxSide / side));
+    }
+    const canvas = new OffscreenCanvas(w, h);
+    const ctx = canvas.getContext("2d", { willReadFrequently: !opaque });
+    if (!ctx || typeof canvas.convertToBlob !== "function") {
+      self.postMessage({ id, compacted: null });
+      return;
+    }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    let isOpaque = !!opaque;
+    if (!isOpaque) {
+      try {
+        isOpaque = isOpaqueImageData(ctx.getImageData(0, 0, w, h).data);
+      } catch {
+        isOpaque = false;
+      }
+    }
+    let outBlob = null;
+    if (isOpaque) {
+      outBlob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.88 });
+    } else {
+      try {
+        const webp = await canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
+        if (webp && webp.type === "image/webp") outBlob = webp;
+      } catch {}
+      if (!outBlob) {
+        outBlob = await canvas.convertToBlob({ type: "image/png" });
+      }
+    }
+    if (!outBlob) {
+      self.postMessage({ id, compacted: null });
+      return;
+    }
+    const buf = await outBlob.arrayBuffer();
+    self.postMessage({ id, compacted: buf }, [buf]);
+  } catch {
+    self.postMessage({ id, compacted: null });
+  } finally {
+    try { bitmap?.close?.(); } catch {}
+  }
+}
+
 self.onmessage = async ({ data }) => {
   // The boot loader uses a separate, short-lived worker from this same
   // hashed resource. It receives no Go runtime, app state or shared memory.
@@ -66,8 +133,12 @@ self.onmessage = async ({ data }) => {
     }
     return;
   }
-  const { id, blob, options, previewMaxSide, opaque } = data || {};
+  const { id, action, blob, options, previewMaxSide, maxSide, opaque } = data || {};
   const hasId = id !== undefined && id !== null;
+  if (action === "compact" && hasId) {
+    await compactBlob(id, blob, maxSide, opaque);
+    return;
+  }
   let bitmap = null;
   let preview = null;
   try {

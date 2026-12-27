@@ -28,6 +28,7 @@ type preview struct {
 	thumb  *ui.Bitmap
 	full   weak.Pointer[ui.Bitmap]
 	loaded int
+	signed bool
 }
 
 // Both caches are small. Move an existing key to the most recent end
@@ -64,34 +65,48 @@ func (p *previews) aliases(bm *ui.Bitmap) bool {
 }
 
 func (p *previews) put(template string, thumb *ui.Bitmap) {
+	p.putSigned(template, thumb, false)
+}
+
+func (p *previews) putSigned(template string, thumb *ui.Bitmap, signed bool) {
 	if thumb == nil {
 		return
 	}
 	if p.images == nil {
 		p.images = make(map[string]preview)
 	}
-	if old := p.images[template].thumb; old != nil {
-		w, h := old.Size()
+	if old := p.images[template]; old.thumb != nil {
+		w, h := old.thumb.Size()
 		x, y := thumb.Size()
 		if max(w, h) >= max(x, y) {
-			thumb = old
-		} else if thumb != old {
-			p.releaseThumb(old)
+			thumb = old.thumb
+		} else if thumb != old.thumb {
+			p.releaseThumb(old.thumb)
 			p.retainThumb(thumb)
 		}
 		touchCover(p.order, template)
-		p.images[template] = preview{thumb: thumb}
+		p.images[template] = preview{thumb: thumb, signed: old.signed || signed}
 		return
 	}
 	if len(p.order) >= previewCount {
-		evicted := p.images[p.order[0]].thumb
+		// Evict the oldest ordinary CDN preview first so browsing hundreds of
+		// catalog albums does not displace slow private/signed playlist covers.
+		victimIdx := 0
+		for i, k := range p.order {
+			if !p.images[k].signed {
+				victimIdx = i
+				break
+			}
+		}
+		victimKey := p.order[victimIdx]
+		evicted := p.images[victimKey].thumb
 		p.releaseThumb(evicted)
-		delete(p.images, p.order[0])
-		p.order = slices.Delete(p.order, 0, 1)
+		delete(p.images, victimKey)
+		p.order = slices.Delete(p.order, victimIdx, victimIdx+1)
 	}
 	p.order = append(p.order, template)
 	p.retainThumb(thumb)
-	p.images[template] = preview{thumb: thumb}
+	p.images[template] = preview{thumb: thumb, signed: signed}
 }
 
 func (p *previews) get(template string) ui.ImageSource {
@@ -137,7 +152,7 @@ func (p *previews) ready(key string, px int) (*ui.Bitmap, int) {
 	}
 	want := bucket(px)
 	if v.loaded == want {
-		p.images[key] = preview{thumb: v.thumb}
+		p.images[key] = preview{thumb: v.thumb, signed: v.signed}
 		if b := v.full.Value(); b != nil {
 			touchCover(p.order, key)
 			return b, v.loaded

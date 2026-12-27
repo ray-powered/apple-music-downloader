@@ -377,15 +377,16 @@ func (a *App) rowCover(read func() rowCoverState) ui.Element {
 				ground = adaptiveInk.Track
 			}
 			return widgets.Cover{
-				ArtTemplate: st.url,
-				ArtPx:       88,
-				HoldArt:     a.holdArt,
-				ArtKey:      artKey,
-				Placeholder: ground,
-				Size:        44,
-				Radius:      radiusInner,
-				Color:       st.color,
-				Dim:         st.dim,
+				ArtTemplate:     st.url,
+				ArtPx:           88,
+				HoldArt:         a.holdArt,
+				ArtKey:          artKey,
+				UpdateArtSource: a.updateArtSource,
+				Placeholder:     ground,
+				Size:            44,
+				Radius:          radiusInner,
+				Color:           st.color,
+				Dim:             st.dim,
 			}
 		})
 		ui.Show(noURL.Get, func() {

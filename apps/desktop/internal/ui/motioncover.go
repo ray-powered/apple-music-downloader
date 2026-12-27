@@ -32,6 +32,15 @@ func (a *App) holdArt(template string, px int) (*ui.Signal[ui.ImageSource], func
 	return a.Art.Hold(template, px)
 }
 
+// updateArtSource refreshes a mounted cover's live URL template (for example
+// after a presigned URL signature rotation) without churning its Hold.
+func (a *App) updateArtSource(template string, px int) {
+	if a.Art == nil {
+		return
+	}
+	a.Art.UpdateSource(template, px)
+}
+
 // peekArt returns an already-decoded cover without starting a fetch or
 // mutating cache state (used as a flight fallback while the larger target size
 // decodes).

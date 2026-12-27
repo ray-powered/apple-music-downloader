@@ -306,6 +306,124 @@ func TestShowCoverPresignedRotationAvoidsHoldChurn(t *testing.T) {
 	}
 }
 
+// TestShowCoverPresignedRotationCallsUpdateArtSourceWithoutHoldChurn verifies
+// that rotating a presigned URL notifies UpdateArtSource with the fresh URL
+// without releasing or re-acquiring the active HoldArt registration.
+func TestShowCoverPresignedRotationCallsUpdateArtSourceWithoutHoldChurn(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	urlSig := ui.NewSignal("https://cdn.test/pl/image?X-Amz-Signature=expired")
+	artSig := ui.NewSignal[ui.ImageSource](nil)
+	holdCalls, releaseCalls := 0, 0
+	var updated []string
+	tt := ui.NewTester(func() {
+		ShowCover(func() Cover {
+			return Cover{
+				ArtTemplate: urlSig.Get(),
+				ArtPx:       256,
+				HoldArt: func(string, int) (*ui.Signal[ui.ImageSource], func()) {
+					holdCalls++
+					return artSig, func() { releaseCalls++ }
+				},
+				ArtKey: func(string, int) (string, int) {
+					return "https://cdn.test/pl/image", 256
+				},
+				UpdateArtSource: func(tpl string, _ int) {
+					updated = append(updated, tpl)
+				},
+				Placeholder: style.RGB(0, 0, 255),
+				Size:        40,
+				Color:       1,
+			}
+		})
+	}, 40, 40)
+	tt.SetScale(1)
+	tt.Frame()
+	if holdCalls != 1 || releaseCalls != 0 || len(updated) != 0 {
+		t.Fatalf("initial mount: hold=%d rel=%d updated=%v", holdCalls, releaseCalls, updated)
+	}
+
+	fresh := "https://cdn.test/pl/image?X-Amz-Signature=fresh"
+	urlSig.Set(fresh)
+	tt.Frame()
+	if holdCalls != 1 || releaseCalls != 0 {
+		t.Fatalf("after rotation: hold=%d rel=%d, want 1, 0", holdCalls, releaseCalls)
+	}
+	if len(updated) != 1 || updated[0] != fresh {
+		t.Fatalf("UpdateArtSource calls = %v, want [%q]", updated, fresh)
+	}
+	tt.Close()
+}
+
+// TestShowCoverSameEntityURLChangeKeepsOldImageUntilNewDecodes verifies that
+// when the same EntityKey switches to a brand-new artwork URL (e.g. edited
+// playlist cover or refreshed artwork path), the previous image stays visible
+// with zero blank gap until the new image finishes decoding, while switching to
+// a different EntityKey never leaks the old entity's cover.
+func TestShowCoverSameEntityURLChangeKeepsOldImageUntilNewDecodes(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	type state struct {
+		entity string
+		url    string
+	}
+	cur := ui.NewSignal(state{entity: "playlists:p.1", url: "https://cdn.test/cover-old"})
+	sigs := map[string]*ui.Signal[ui.ImageSource]{
+		"https://cdn.test/cover-old":   ui.NewSignal[ui.ImageSource](solidBitmap(color.RGBA{220, 30, 30, 255})),
+		"https://cdn.test/cover-new":   ui.NewSignal[ui.ImageSource](nil),
+		"https://cdn.test/cover-other": ui.NewSignal[ui.ImageSource](nil),
+	}
+	tt := ui.NewTester(func() {
+		ShowCover(func() Cover {
+			st := cur.Get()
+			return Cover{
+				ArtTemplate: st.url,
+				ArtPx:       256,
+				EntityKey:   st.entity,
+				HoldArt: func(tpl string, _ int) (*ui.Signal[ui.ImageSource], func()) {
+					return sigs[tpl], func() {}
+				},
+				ArtKey: func(tpl string, px int) (string, int) {
+					return tpl, px
+				},
+				Placeholder: style.RGB(20, 40, 220),
+				Size:        40,
+				Color:       1,
+			}
+		})
+	}, 40, 40)
+	defer tt.Close()
+	tt.SetScale(1)
+	tt.Frame()
+
+	// Initial red cover shows immediately.
+	if c := testkit.RenderImage(t, tt).RGBAAt(20, 20); c.R < 180 || c.B > 80 {
+		t.Fatalf("initial pixel = %v, want red", c)
+	}
+
+	// Same playlist gets a brand-new artwork URL whose decode is still pending:
+	// must keep showing old red cover, never flashing the blue placeholder.
+	cur.Set(state{entity: "playlists:p.1", url: "https://cdn.test/cover-new"})
+	tt.Frame()
+	if c := testkit.RenderImage(t, tt).RGBAAt(20, 20); c.R < 180 || c.B > 80 {
+		t.Fatalf("during same-entity cover replacement pixel = %v, flashed placeholder instead of holding old cover", c)
+	}
+
+	// Once the new cover finishes decoding, it replaces the old cover cleanly.
+	sigs["https://cdn.test/cover-new"].Set(solidBitmap(color.RGBA{30, 210, 40, 255}))
+	tt.Frame()
+	if c := testkit.RenderImage(t, tt).RGBAAt(20, 20); c.G < 180 || c.R > 80 {
+		t.Fatalf("after replacement decoded pixel = %v, want green", c)
+	}
+
+	// Switching to a different entity must NOT inherit the previous entity's cover.
+	cur.Set(state{entity: "playlists:p.2", url: "https://cdn.test/cover-other"})
+	tt.Frame()
+	if c := testkit.RenderImage(t, tt).RGBAAt(20, 20); c.B < 180 || c.G > 80 {
+		t.Fatalf("different entity inherited previous entity cover: pixel = %v, want blue placeholder", c)
+	}
+}
+
 // TestShowCoverCrossBucketResizeAvoidsPlaceholderFlash verifies that resizing a
 // cover across artwork pixel buckets keeps the previously decoded bucket visible
 // until the larger bucket finishes decoding (zero placeholder flash).
