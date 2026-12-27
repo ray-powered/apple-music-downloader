@@ -516,12 +516,7 @@ func (a View) nowPlaying(travel *ui.Animated) {
 					ui.Show(func() bool { return !paneOpen() && !isSpatial() }, func() {
 						var swipeStartY float32
 						var swiping bool
-						topBar := ui.Row().Style(
-							s.Width(s.Fill), s.Height(44),
-							s.PaddingStart(func() float32 { return portraitPadStart(24) }),
-							s.PaddingEnd(func() float32 { return portraitPadEnd(24) }),
-							s.Align(s.Center), s.NoShrink(true),
-						)
+						topBar := ui.Box().Style(s.Width(s.Fill), s.Height(44), s.NoShrink(true))
 						topBar.OnPointer(func(e ui.PointerEvent) {
 							switch e.Kind {
 							case ui.PointerPress:
@@ -539,13 +534,21 @@ func (a View) nowPlaying(travel *ui.Animated) {
 							}
 						})
 						deckPart(topBar, travel, .52, -10).Children(func() {
-							ui.Row().Style(s.Width(44), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
-								portraitDeckTool("portrait-collapse", locales.PlayerCollapse(), uitheme.IcChevron, nil, collapse).KeyShortcuts(0, ui.KeyEscape)
+							ui.Row().PassThrough(true).Style(
+								s.Width(s.Fill), s.Height(44),
+								s.PaddingStart(func() float32 { return portraitPadStart(24) }),
+								s.Align(s.Center), s.Justify(s.Start),
+							).Children(func() {
+								ui.Row().Style(s.Width(44), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
+									portraitDeckTool("portrait-collapse", locales.PlayerCollapse(), uitheme.IcChevron, nil, collapse).KeyShortcuts(0, ui.KeyEscape)
+								})
 							})
-							ui.Row().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-								ui.Box().Style(s.Width(36), s.Height(4), s.Radius(2), s.Background(DeckWhite.Alpha(.34)))
+							ui.Row().PassThrough(true).Style(
+								s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
+								s.Align(s.Center), s.Justify(s.Center),
+							).Children(func() {
+								ui.Box().Key("portrait-handle").Style(s.Width(36), s.Height(4), s.Radius(2), s.Background(DeckWhite.Alpha(.34)))
 							})
-							ui.Box().Style(s.Width(44), s.NoShrink(true))
 						})
 					})
 					ui.Show(paneOpen, func() {

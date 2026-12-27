@@ -282,32 +282,38 @@ func (a *App) downloadSheet() {
 			if d.again == store.MarkDone {
 				title = locales.DownloadSheetTitleAgain(name)
 			}
-			ui.Text(title).Style(style.FontSize(15), style.FontWeight(650), style.MaxLines(2), style.Ellipsis("…"))
-			if d.codecs != nil {
-				ui.Column().Style(style.Gap(8)).Children(func() {
-					uikit.Label(locales.DownloadSheetQuality())
-					names := make([]string, len(d.codecs))
-					for i, cd := range d.codecs {
-						names[i] = downloadCodecName(cd)
+			ui.Text(title).Style(style.FontSize(15), style.FontWeight(650), style.MaxLines(2), style.Ellipsis("…"), style.NoShrink(true))
+			bodyScroll := dialogScroll("download-sheet-body", style.Shrink(1), style.MinHeight(0))
+			a.bindScrollbar(bodyScroll)
+			bodyScroll.Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(16)).Children(func() {
+					if d.codecs != nil {
+						ui.Column().Style(style.Gap(8)).Children(func() {
+							uikit.Label(locales.DownloadSheetQuality())
+							names := make([]string, len(d.codecs))
+							for i, cd := range d.codecs {
+								names[i] = downloadCodecName(cd)
+							}
+							// A row, so the track is as wide as its choices.
+							ui.Row().Style(style.Wrap(true)).Children(func() { uikit.Segmented("codec", codecSig, names, nil) })
+						})
 					}
-					// A row, so the track is as wide as its choices.
-					ui.Row().Style(style.Wrap(true)).Children(func() { uikit.Segmented("codec", codecSig, names, nil) })
-				})
-			}
-			if d.again == store.MarkPartial {
-				ui.Column().Style(style.Gap(8)).Children(func() {
-					uikit.Label(locales.DownloadSheetInLibrary())
-					ui.Row().Style(style.Wrap(true)).Children(func() {
-						uikit.Segmented("all", allSig, []string{locales.DownloadSheetMissingTracks(), locales.DownloadSheetAllTracks()}, nil)
+					if d.again == store.MarkPartial {
+						ui.Column().Style(style.Gap(8)).Children(func() {
+							uikit.Label(locales.DownloadSheetInLibrary())
+							ui.Row().Style(style.Wrap(true)).Children(func() {
+								uikit.Segmented("all", allSig, []string{locales.DownloadSheetMissingTracks(), locales.DownloadSheetAllTracks()}, nil)
+							})
+						})
+					}
+					ui.Show(func() bool {
+						return d.again == store.MarkDone || (d.again == store.MarkPartial && allSig.Get() == 1)
+					}, func() {
+						a.downloadOverwriteSummary(d, codecSig)
 					})
 				})
-			}
-			ui.Show(func() bool {
-				return d.again == store.MarkDone || (d.again == store.MarkPartial && allSig.Get() == 1)
-			}, func() {
-				a.downloadOverwriteSummary(d, codecSig)
 			})
-			ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(4, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Wrap(true), style.Justify(style.End), style.Padding(4, 0, 0, 0), style.NoShrink(true)).Children(func() {
 				button(buttonPlain, locales.ActionCancel(), nil).OnClick(func() {
 					d.open = false
 					a.asking = nil
