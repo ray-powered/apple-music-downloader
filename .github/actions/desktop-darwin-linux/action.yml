@@ -1,0 +1,89 @@
+name: Package macOS RC on Linux
+description: Produce a notarized disk image and a signed MyGo update with the same stapled app
+inputs:
+  arch:
+    description: Darwin architecture
+    required: true
+  version:
+    description: RC tag including v
+    required: true
+  commit:
+    description: Source revision
+    default: ''
+  build-date:
+    description: UTC build timestamp
+    default: ''
+  mygo-updater-public-key:
+    description: Optional pinned Ed25519 public key
+    default: ''
+  mygo-updater-private-key:
+    description: MyGo update signing key
+    required: true
+  macos-signing-identity:
+    description: Developer ID Application common name
+    required: true
+  macos-certificate:
+    description: Base64 PKCS#12
+    required: true
+  macos-certificate-password:
+    description: PKCS#12 password
+    required: true
+  macos-provisioning-profile:
+    description: Base64 Developer ID provisioning profile
+    required: true
+  apple-notary-key:
+    description: Base64 App Store Connect key
+    required: true
+  apple-notary-key-id:
+    description: App Store Connect key ID
+    required: true
+  apple-notary-issuer-id:
+    description: App Store Connect issuer ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/go
+      with:
+        name: desktop
+        scope: desktop-linux-darwin-${{ inputs.arch }}
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: '26'
+    - name: Verify toolchain and native resources
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+        WORK: ${{ runner.temp }}/darwin-rc
+      run: |
+        bash "$GITHUB_ACTION_PATH/prepare.sh"
+        go mod download
+        go mod verify
+    - name: Sign and notarize app and image, verify update
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+        WORK: ${{ runner.temp }}/darwin-rc
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+        BUILD_DATE: ${{ inputs.build-date }}
+        MYGO_UPDATER_PUBLIC_KEY: ${{ inputs.mygo-updater-public-key }}
+        MYGO_UPDATER_PRIVATE_KEY: ${{ inputs.mygo-updater-private-key }}
+        MACOS_SIGNING_IDENTITY: ${{ inputs.macos-signing-identity }}
+        MACOS_CERTIFICATE: ${{ inputs.macos-certificate }}
+        MACOS_CERTIFICATE_PASSWORD: ${{ inputs.macos-certificate-password }}
+        MACOS_PROVISIONING_PROFILE: ${{ inputs.macos-provisioning-profile }}
+        APPLE_NOTARY_KEY: ${{ inputs.apple-notary-key }}
+        APPLE_NOTARY_KEY_ID: ${{ inputs.apple-notary-key-id }}
+        APPLE_NOTARY_ISSUER_ID: ${{ inputs.apple-notary-issuer-id }}
+      run: |
+        export COMMIT="${COMMIT:-${GITHUB_SHA:0:8}}"
+        export BUILD_DATE="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+        python3 -B "$GITHUB_ACTION_PATH/package.py"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: desktop-macOS-${{ inputs.arch }}
+        path: apps/desktop/out
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 1

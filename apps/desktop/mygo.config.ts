@@ -60,8 +60,12 @@ export function buildConfig(
   const macosNotaryProfile = env.MACOS_NOTARY_PROFILE?.trim() || "";
   const macosNotaryKeychain = env.NOTARY_KEYCHAIN?.trim() || "";
   const macosShareExtension = env.MACOS_SHARE_EXTENSION?.trim() || "";
+  const linuxSigning = env.AMDL_DARWIN_RC_DIR;
   const macosConfig = {
-    icon: "AppIcon.icon",
+    icon: linuxSigning ? `${linuxSigning}/Resources/Assets.car` : "AppIcon.icon",
+    ...(linuxSigning
+      ? { signCommand: "python3 -B ../../.github/actions/desktop-darwin-linux/package.py sign %1" }
+      : {}),
     dmgBackground: "dmg-background.png",
     infoPlist: {
       // Required by macOS TCC for CoreMotion CMHeadphoneMotionManager; without
