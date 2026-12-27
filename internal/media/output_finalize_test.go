@@ -694,6 +694,11 @@ type replaceFixture struct {
 
 func newReplaceFixture(t *testing.T) *replaceFixture {
 	t.Helper()
+	return newReplaceFixtureFor(t, "m4a")
+}
+
+func newReplaceFixtureFor(t *testing.T, ext string) *replaceFixture {
+	t.Helper()
 	cfg := config.Default()
 	cfg.Download.LyricsFiles = []string{"lrc", "ttml"}
 	cfg.Download.CheckIntegrity = false
@@ -703,7 +708,7 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f := &replaceFixture{d: d, media: replaceMedia{realMedia: realMedia{d: d}}, outPath: filepath.Join(dir, "01. Song.m4a")}
+	f := &replaceFixture{d: d, media: replaceMedia{realMedia: realMedia{d: d}}, outPath: filepath.Join(dir, "01. Song."+ext)}
 	f.old = map[string]string{
 		f.outPath:                            "old audio",
 		lyricsSidecarPath(f.outPath, "lrc"):  "[00:01.00]old",
@@ -714,7 +719,7 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 			t.Fatal(err)
 		}
 	}
-	f.staged = filepath.Join(t.TempDir(), "flat.m4a")
+	f.staged = filepath.Join(t.TempDir(), "flat."+ext)
 	if err := os.WriteFile(f.staged, []byte("new audio"), 0o600); err != nil {
 		t.Fatal(err)
 	}

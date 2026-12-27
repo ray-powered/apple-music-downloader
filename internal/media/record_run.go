@@ -883,11 +883,15 @@ func (r *trackRun) writeLyrics(ctx context.Context, path string) error {
 		}
 	}
 	if cfg.EmbedLyrics {
-		if err := r.media.rewriteLyrics(ctx, path, r.lyrics.embedded); err != nil {
+		changed, err := r.media.rewriteLyrics(ctx, path, r.lyrics.embedded)
+		if err != nil {
 			return err
 		}
-		// Match the embedded lyrics that were just committed.
-		ctx = context.WithoutCancel(ctx)
+		// A matching tag publishes nothing. Keep the first sidecar
+		// cancellable until a real write has committed.
+		if changed {
+			ctx = context.WithoutCancel(ctx)
+		}
 	}
 	return sidecars.install(ctx)
 }

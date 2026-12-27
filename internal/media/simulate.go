@@ -89,8 +89,8 @@ func (m simulatedMedia) outputInfo(outPath string) adoptedAudioInfo {
 	return realMedia{}.outputInfo(outPath)
 }
 
-func (simulatedMedia) rewriteLyrics(ctx context.Context, _, _ string) error {
-	return simulatePause(ctx, simulatedTagPause)
+func (simulatedMedia) rewriteLyrics(ctx context.Context, _, _ string) (bool, error) {
+	return false, simulatePause(ctx, simulatedTagPause)
 }
 
 func (simulatedMedia) stage(media encryptedMedia) (stagedFile, func(), error) {

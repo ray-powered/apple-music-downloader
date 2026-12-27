@@ -79,19 +79,54 @@ func TestCommitToOutputCancellationAfterRenameKeepsSuccess(t *testing.T) {
 	}
 }
 
+// An unchanged embedded tag is not a commit. Seed a real tagged track
+// so cancellation can exercise the no-op fast path for both formats.
+func newLyricsRefreshFixture(t *testing.T, format string) (*replaceFixture, *trackRun) {
+	t.Helper()
+	embed := format != "sidecars"
+	if !embed {
+		format = "m4a"
+	}
+	f := newReplaceFixtureFor(t, format)
+	f.d.cfg.Download.EmbedLyrics = embed
+	r := newOutputRun(f.d, &recordingReporter{}, false)
+	r.lyrics = trackLyrics{embedded: "same tag", lrc: "new lrc", ttml: "new ttml"}
+	if !embed {
+		return f, r
+	}
+	seed, write := metadataTestMP4([]byte("audio"), false), writeMP4LyricsWithLimit
+	if format == "flac" {
+		seed, write = buildTinyValidFLACSeed(), rewriteFLACLyrics
+	}
+	if err := os.WriteFile(f.outPath, seed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(t.Context(), f.outPath, r.lyrics.embedded, nil); err != nil {
+		t.Fatal(err)
+	}
+	audio, err := os.ReadFile(f.outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.old[f.outPath] = string(audio)
+	return f, r
+}
+
 func TestLyricsOnlyCancellationDuringStagingPreservesSidecars(t *testing.T) {
 	t.Parallel()
-	f := newReplaceFixture(t)
-	f.d.cfg.Download.EmbedLyrics = false
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	r := newOutputRun(f.d, &recordingReporter{}, false)
-	r.lyrics = trackLyrics{lrc: "new lrc", ttml: "new ttml"}
-	r.media = &tagSpyMedia{mediaBackend: f.media, onStageFile: func(string, []byte) { cancel() }}
-	if err := r.writeLyrics(ctx, f.outPath); !errors.Is(err, context.Canceled) {
-		t.Errorf("cancelled lyrics refresh returned %v, want context.Canceled", err)
+	for _, format := range []string{"sidecars", "m4a", "flac"} {
+		t.Run(format, func(t *testing.T) {
+			t.Parallel()
+			f, r := newLyricsRefreshFixture(t, format)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			r.media = &tagSpyMedia{mediaBackend: f.media, onStageFile: func(string, []byte) { cancel() }}
+			if err := r.writeLyrics(ctx, f.outPath); !errors.Is(err, context.Canceled) {
+				t.Errorf("cancelled lyrics refresh returned %v, want context.Canceled", err)
+			}
+			f.assertFolder(t, f.old)
+		})
 	}
-	f.assertFolder(t, f.old)
 }
 
 func TestForcedRedownloadCancelledAfterCommitFinishesSidecars(t *testing.T) {

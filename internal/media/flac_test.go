@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -279,6 +280,35 @@ func TestRewriteFLACLyricsInPlaceAndOverflow(t *testing.T) {
 	if _, _, err := flacpcm.DecodeInterleaved(f); err != nil {
 		t.Fatalf("FLAC integrity failed after lyrics rewrites: %v", err)
 	}
+}
+
+func TestCancelledFLACCommentWindowPreservesTrack(t *testing.T) {
+	t.Parallel()
+	fixture, _ := newLyricsRefreshFixture(t, "flac")
+	f, err := os.OpenFile(fixture.outPath, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	blocks, _, err := readFLACMetadataBlocks(f, int64(len(fixture.old[fixture.outPath])))
+	if err != nil {
+		t.Fatal(err)
+	}
+	update, err := encodeVorbisCommentPayload("test", []flacTag{{Key: "LYRICS", Value: "new tag"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment := slices.IndexFunc(blocks, func(b flacMetadataBlock) bool { return b.typ == flacBlockVorbisComment })
+	window, padding := flacCommentWindow(blocks, comment, len(update))
+	if len(window) == 0 {
+		t.Fatal("fixture must allow an in-place update")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel() // The tag was prepared, but no bytes were written yet.
+	if err := rewriteFLACCommentWindow(ctx, f, window, update, padding); !errors.Is(err, context.Canceled) {
+		t.Fatalf("in-place update after cancellation: %v", err)
+	}
+	fixture.assertFolder(t, fixture.old)
 }
 
 func TestFLACCommentGrowthAcrossPicture(t *testing.T) {

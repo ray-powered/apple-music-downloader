@@ -309,8 +309,8 @@ audio.m3u8
 		if err != nil || len(items) != 1 || items[0].Status != domain.ItemFailed || !strings.Contains(items[0].Error, "write lyrics file") || file.LastError != items[0].Error {
 			t.Fatalf("failed item/slot: %+v %+v %v", items, file, err)
 		}
-		// The directory at the TTML path produces EEXIST on Unix, but
-		// ERROR_ACCESS_DENIED on Windows. Permission errors stop automatic
+		// Go's os.Rename reports EEXIST for the TTML directory on Unix
+		// and ERROR_ACCESS_DENIED on Windows. Permission errors stop automatic
 		// retries. An explicit RetryRun must recover either state below.
 		want := domain.AudioFailed
 		if runtime.GOOS == "windows" {

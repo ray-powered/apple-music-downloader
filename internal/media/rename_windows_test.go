@@ -73,17 +73,19 @@ func TestCommitToOutputCancellationDuringRetry(t *testing.T) {
 
 func TestLyricsOnlyCancellationDuringRetry(t *testing.T) {
 	t.Parallel()
-	for _, blocked := range []string{"lrc", "ttml"} {
-		t.Run(blocked, func(t *testing.T) {
+	for _, tc := range []struct{ name, format, blocked string }{
+		{"lrc", "sidecars", "lrc"},
+		{"ttml", "sidecars", "ttml"},
+		{"unchanged_m4a", "m4a", "lrc"},
+		{"unchanged_flac", "flac", "lrc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newReplaceFixture(t)
-			f.d.cfg.Download.EmbedLyrics = false
-			r := newOutputRun(f.d, &recordingReporter{}, false)
-			r.lyrics = trackLyrics{lrc: "new lrc", ttml: "new ttml"}
-			err := cancelDuringWindowsRetry(t, lyricsSidecarPath(f.outPath, blocked), func(ctx context.Context) error {
+			f, r := newLyricsRefreshFixture(t, tc.format)
+			err := cancelDuringWindowsRetry(t, lyricsSidecarPath(f.outPath, tc.blocked), func(ctx context.Context) error {
 				return r.writeLyrics(ctx, f.outPath)
 			})
-			if blocked == "lrc" {
+			if tc.blocked == "lrc" {
 				if !errors.Is(err, context.Canceled) {
 					t.Errorf("cancel before first sidecar: got %v, want context.Canceled", err)
 				}
@@ -99,6 +101,36 @@ func TestLyricsOnlyCancellationDuringRetry(t *testing.T) {
 				lyricsSidecarPath(f.outPath, "lrc"):  "new lrc",
 				lyricsSidecarPath(f.outPath, "ttml"): "new ttml",
 			})
+		})
+	}
+}
+
+func TestLyricsOnlyCancellationAfterEmbeddedCommit(t *testing.T) {
+	t.Parallel()
+	for _, format := range []string{"m4a", "flac"} {
+		t.Run(format, func(t *testing.T) {
+			t.Parallel()
+			f, r := newLyricsRefreshFixture(t, format)
+			r.lyrics.embedded = "updated tag"
+			err := cancelDuringWindowsRetry(t, lyricsSidecarPath(f.outPath, "lrc"), func(ctx context.Context) error {
+				return r.writeLyrics(ctx, f.outPath)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := readMP4Lyrics
+			if format == "flac" {
+				read = readFLACLyrics
+			}
+			if tag, ok := read(f.outPath); !ok || tag != r.lyrics.embedded {
+				t.Fatalf("embedded lyrics = %q, ok=%v", tag, ok)
+			}
+			for _, kind := range []string{"lrc", "ttml"} {
+				got, err := os.ReadFile(lyricsSidecarPath(f.outPath, kind))
+				if err != nil || string(got) != r.lyrics.sidecar(kind) {
+					t.Errorf("sidecar %s = %q, err=%v", kind, got, err)
+				}
+			}
 		})
 	}
 }

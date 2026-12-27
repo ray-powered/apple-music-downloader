@@ -112,7 +112,8 @@ type mediaBackend interface {
 	// fits in the head [moov][free] slot are overwritten in place via a single
 	// WriteAt with error rollback; overflows, symlinks, and tail-moov files
 	// stream into a staging file and rename atomically over path.
-	rewriteLyrics(ctx context.Context, path, lyrics string) error
+	// changed is true only when the embedded tag was actually written.
+	rewriteLyrics(ctx context.Context, path, lyrics string) (changed bool, err error)
 	// measureLoudness computes ReplayGain track loudness for a staged stereo
 	// file (using inline PCM analysis when already captured, pure-Go ALAC PCM
 	// decoding for ALAC M4A, or Apple ludt metadata for lossy stereo).
@@ -949,28 +950,28 @@ func (m realMedia) transcodeToFLAC(ctx context.Context, staged stagedFile, song 
 
 // rewriteLyrics assumes the caller (trackRun.refreshLyrics) already holds
 // processOutputLocks for path, matching removeStagedFileParts's invariant.
-func (m realMedia) rewriteLyrics(ctx context.Context, path, lyrics string) error {
+func (m realMedia) rewriteLyrics(ctx context.Context, path, lyrics string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	// Sweep any crash-leftover "<track>.<digits>.part" for path itself while
 	// leaving staged lyrics sidecars untouched.
 	removeStagedFileParts(path)
-	if isFLACFilePath(path) || isFLACMagic(path) {
-		var commitLimit *limits.Semaphore
-		if m.d != nil {
-			commitLimit = m.d.commitLimit
-		}
-		return rewriteFLACLyricsLocked(ctx, path, lyrics, commitLimit)
-	}
-	if existing, ok := readMP4Lyrics(path); ok && existing == lyrics {
-		return nil
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	var commitLimit *limits.Semaphore
 	if m.d != nil {
 		commitLimit = m.d.commitLimit
 	}
-	return writeMP4LyricsWithLimitLocked(ctx, path, lyrics, commitLimit)
+	if isFLACFilePath(path) || isFLACMagic(path) {
+		return rewriteFLACLyricsLocked(ctx, path, lyrics, commitLimit)
+	}
+	if existing, ok := readMP4Lyrics(path); ok && existing == lyrics {
+		return false, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	err := writeMP4LyricsWithLimitLocked(ctx, path, lyrics, commitLimit)
+	return err == nil, err
 }
 
 func (m realMedia) measureLoudness(ctx context.Context, staged stagedFile, codec string, durationMS int) (*trackLoudness, error) {
