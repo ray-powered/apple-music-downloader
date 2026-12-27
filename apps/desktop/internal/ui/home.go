@@ -727,11 +727,14 @@ func (a *App) homeField(width func() float32) {
 				})
 			}, func() {
 				ui.Show(func() bool { return !a.isTouch() }, func() {
+					// Match the vertical inset, including the field's padding and border.
+					const hintHeight = 24
+					const rightMargin = (fieldHeight-hintHeight)/2 - padField - 1
 					ui.Row().Style(
-						style.Padding(3, 7, 3, 7), style.Margin(0, 6, 0, 0),
-						style.Radius(radiusInner), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
+						style.Height(hintHeight), style.Align(style.Center), style.PaddingX(9), style.MarginRight(rightMargin),
+						style.Radius(hintHeight/2), style.BorderWidth(1), style.BorderColor(adaptiveInk.Line2),
 					).Children(func() {
-						uikit.Mono(shortcutLabel, 11).Style(style.TextColor(adaptiveInk.Muted))
+						fieldShortcutHint(shortcutLabel).Style(style.TextColor(adaptiveInk.Muted))
 					})
 				})
 			})
@@ -820,6 +823,21 @@ func (a *App) homeField(width func() float32) {
 			})
 		})
 	})
+}
+
+func fieldShortcutHint(label string) ui.Element {
+	const size = 11
+	key, mac := strings.CutPrefix(label, "⌘")
+	if !mac {
+		return uikit.Mono(label, size)
+	}
+	// In the bundled JetBrains Mono, ⌘ spans 71..670 and L spans
+	// 0..730 in a 1000-unit em. Match both ink edges on one baseline.
+	const commandSize = size * 730.0 / (670 - 71)
+	return ui.RichText(func() {
+		ui.Text("⌘").Style(style.FontSize(commandSize), style.BaselineShift(-commandSize*71/1000))
+		ui.Text(key)
+	}).Style(uikit.MonoStyle(size), style.TextBoxTrim(style.TrimBoth), style.TextBoxEdge(style.EdgeCap, style.EdgeAlphabetic))
 }
 
 // focusRingWhen paints MyGo's focus ring around el whenever show reports true.
