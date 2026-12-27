@@ -100,7 +100,7 @@ type Host interface {
 	Screen() uikit.Screen
 	ScreenSignal() *ui.Signal[uikit.Screen]
 	ScrollArea(key string, gutter float32, children func()) ui.Element
-	ScrollGlassEdgeFade(key string, sc ui.Element, st *ui.ScrollState, padTop float32, padBottom float32)
+	ScrollGlassEdgeFade(sc ui.Element, st *ui.ScrollState, padTop float32, padBottom float32)
 	ScrollPane(key string, gutter float32, children func(uikit.ScrollViewport)) ui.Element
 	ScrollSeen() map[string]float32
 	ScrollState(key string) *ui.ScrollState

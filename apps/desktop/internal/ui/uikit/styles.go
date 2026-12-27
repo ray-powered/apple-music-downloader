@@ -180,7 +180,7 @@ var (
 		style.Background(uitheme.AdaptiveInk.Fg.Alpha(0.05)), style.MinWidth(0),
 	)
 	StQueueRow = style.Of(
-		style.Padding(10, 18), style.Gap(14), style.Align(style.Center),
+		style.Padding(QueueRowPadY, 18), style.Gap(14), style.Align(style.Center),
 		style.BorderColor(uitheme.AdaptiveInk.Line), style.BorderWidth(0, 0, 1, 0),
 	)
 	StTrackRow = style.Of(

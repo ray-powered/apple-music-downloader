@@ -17,14 +17,13 @@ const (
 	// ScrollGutter is the room a list keeps at its trailing edge, so that a
 	// thumb never covers its text.
 	ScrollGutter = 12
-	// ScrollFade is the most a list's edge fades out over while more is
-	// beyond it, instead of showing a line cut in half. The band grows
-	// from nothing as the list scrolls (fadeEdges), so it never appears at
-	// once.
-	ScrollFade = 28
-	// ScrollFadeRamp is how many DIPs of band the edge gains for each DIP
-	// scrolled, until scrollFade.
-	ScrollFadeRamp = 2
+	// Compact controls stay within the room reserved by settings pins.
+	// Song rows and cover grids have progressively more ink to dissolve.
+	ScrollFade     = 28
+	ScrollFadeRow  = 44
+	ScrollFadeGrid = 64
+	// Grow the feather with the amount of content beyond the viewport.
+	ScrollFadeRamp = 3
 	// ScrollHold is how long thumbs stay after the content stops moving,
 	// and scrollFadeOut how long they take to go, as macOS's overlay
 	// scrollers.

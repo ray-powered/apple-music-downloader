@@ -282,7 +282,7 @@ func (a *App) videoDetailScreen() {
 				})
 			})
 		})
-		a.fadeEdgesSolid("album", sc, st, func() s.Color { return adaptiveInk.Ground }, func() float32 { return 1 })
+		a.fadeEdgesSolid(sc, st)
 	})
 }
 

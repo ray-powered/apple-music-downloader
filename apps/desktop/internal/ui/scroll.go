@@ -3,11 +3,13 @@ package ui
 import (
 	"runtime"
 
+	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/apps/desktop/internal/widgets"
@@ -128,8 +130,7 @@ func (a *App) glassTintSurface(el ui.Element, tint func() s.Color) {
 						Color(uikit.WefVeil, ws.Veil).
 						Color(uikit.WefPanelTint, panelTint).
 						Float(uikit.WefIsSharp, isSharp).
-						Float(uikit.WefIsBottom, -1).
-						Float(uikit.WefOpacity, 1)
+						Float(uikit.WefIsBottom, -1)
 					uikit.WallpaperEdgeFade.Draw(p, r, shader.Options{Values: directVals, Images: imgs})
 					return
 				}
@@ -257,20 +258,14 @@ func (a *App) scrollPane(key string, gutter float32, children func(scrollViewpor
 		a.bindScrollbar(sc)
 		a.watchScroll(key, st)
 		a.applyPendingScrollEffect(key, st)
-		// The album and activity lists already sit inside one glass panel.
 		cards := key != "album" && key != "activity"
-		// Settings and Recognize have no radial backdrop on non-wallpaper themes, so solid
-		// edge scrims avoid a full-viewport edgeFade FBO on every scroll frame.
-		// On wallpaper themes, all scrollPane views use zero-FBO 28-DIP wallpaper edge strips.
-		solid := key == "settings" || key == "recognize"
-		effectEdges := a.scrollEffectInset(sc, st, cards, solid, true, 0, 0)
-		var overlayEdges func(float32, float32)
-		edges := func(y, maxY float32) {
-			effectEdges(y, maxY)
-			if overlayEdges != nil {
-				overlayEdges(y, maxY)
-			}
+		opts := scrollEdgeOptions{cards: cards, depth: uitheme.ScrollFadeRow, ground: adaptiveInk.Ground}
+		if key == "settings" {
+			opts.depth = uitheme.ScrollFade
+		} else if key == "recognize" || key == "home-body" || key == "home-artist" {
+			opts.ambient = true
 		}
+		edges := a.bindScrollEdges(sc, st, opts)
 		if cards {
 			switch key {
 			case "settings":
@@ -284,40 +279,100 @@ func (a *App) scrollPane(key string, gutter float32, children func(scrollViewpor
 		sc.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(0, gutter, 0, 0)).Children(func() { children(scrollViewport{Element: sc, Edges: edges}) })
 		})
-		overlayEdges = a.scrollEdgeOverlayInset(key, st, func() s.Color { return adaptiveInk.Ground }, nil, cards, solid, false, 0, 0)
 	})
 	return area
 }
 
-// fadeEdges fades the edges of sc, a scroll container scrolled by st, that
-// have more beyond them (edgeFade, with EdgeFades).
+// A flat surface can use a narrow inverse gradient. Over a hero's shadow
+// or radial light, only the list's premultiplied ink can safely fade.
+type scrollEdgeOptions struct {
+	depth, padTop, padBottom float32
+	cards, ambient, panel    bool
+	toolbar                  *toolbarGlass
+	ground                   s.Color
+}
+
 func (a *App) fadeEdges(sc ui.Element, st *ui.ScrollState) {
-	a.scrollEffectInset(sc, st, false, false, false, 0, 0)
+	a.bindScrollEdges(sc, st, scrollEdgeOptions{depth: uitheme.ScrollFade})
 }
 
-// scrollGlassEdgeFade keeps float32-dithered wallpaperGlass on settled side
-// rail lists and hands off to zero-FBO 28-DIP edge strips while scrolling so
-// copyMoved scroll reuse stays active without full-viewport scroll FBOs.
-func (a *App) scrollGlassEdgeFade(key string, sc ui.Element, st *ui.ScrollState, padTop, padBottom float32) {
-	a.scrollEffectInset(sc, st, true, true, true, padTop, padBottom)
-	a.scrollEdgeOverlayInset(key, st, func() s.Color { return adaptiveInk.Ground }, nil, true, true, false, padTop, padBottom)
+func (a *App) scrollGlassEdgeFade(sc ui.Element, st *ui.ScrollState, padTop, padBottom float32) {
+	a.bindScrollEdges(sc, st, scrollEdgeOptions{
+		depth: uitheme.ScrollFade, padTop: padTop, padBottom: padBottom,
+		cards: true, ground: adaptiveInk.Ground,
+	})
 }
 
-// fadeEdgesSolid uses lightweight top/bottom gradient scrims over an opaque
-// solid theme ground, and zero-FBO 28-DIP wallpaper edge strips on settled
-// wallpaper themes, so scroll lists over the transparent canvas never fall back
-// to a full-viewport edgeFade FBO.
-func (a *App) fadeEdgesSolid(key string, sc ui.Element, st *ui.ScrollState, ground func() s.Color, opacity func() float32) {
-	a.scrollEffectInset(sc, st, false, true, true, 0, 0)
-	a.scrollEdgeOverlayInset(key, st, ground, opacity, false, true, false, 0, 0)
+func (a *App) fadeEdgesSolid(sc ui.Element, st *ui.ScrollState) {
+	a.bindScrollEdges(sc, st, scrollEdgeOptions{depth: uitheme.ScrollFadeRow, ground: adaptiveInk.Ground})
 }
 
-// fadeEdgesPanel is like fadeEdgesSolid for scroll lists sitting inside a
-// translucent glass panel over the wallpaper (such as Album / Detail lower
-// panels), tinting the 28-DIP wallpaper edge strip with ground().
-func (a *App) fadeEdgesPanel(key string, sc ui.Element, st *ui.ScrollState, ground func() s.Color, opacity func() float32) {
-	a.scrollEffectInset(sc, st, false, true, true, 0, 0)
-	a.scrollEdgeOverlayInset(key, st, ground, opacity, false, true, true, 0, 0)
+const toolbarGlassHeight = 40
+
+// The first row moves during layout. ScrollState.Y is published after
+// presentation, too late to reveal the glass on the frame that moved it.
+type toolbarGlass struct {
+	first  ui.Element
+	inset  float32
+	hidden *ui.Memo[bool]
+}
+
+func (g *toolbarGlass) track(row ui.ListRow) {
+	ui.Effect(func() {
+		if row.Index() == 0 {
+			g.first = row.Element()
+		} else if g.first == row.Element() {
+			g.first = ui.Element{}
+		}
+	})
+}
+
+func (g *toolbarGlass) reveal(sc ui.Element) float32 {
+	if !g.first.Valid() {
+		// Row zero has scrolled out of the virtualized window.
+		return 1
+	}
+	origin := sc.LayoutBounds().Y + toolbarGlassHeight + g.inset
+	return textmorph.Smoothstep(0, tileGap, origin-g.first.LayoutBounds().Y)
+}
+
+func (a *App) toolbarListEdges(sc ui.Element, st *ui.ScrollState, depth float32, g *toolbarGlass) {
+	// Scroll behind the toolbar without moving the resting content or thumb.
+	sc.Style(s.Top(-toolbarGlassHeight), s.PaddingTop(toolbarGlassHeight+g.inset)).
+		ScrollbarInsets(s.Pad(toolbarGlassHeight, 0, 0, 0))
+	c := ui.Current()
+	g.hidden = ui.NewMemo(func() bool {
+		if !a.sig.edgeFades.Get() || c.PreparingGPU() || c.Preferences().ReduceTransparency {
+			return true
+		}
+		_ = a.sig.fly.Get()
+		_ = a.sig.revThemes.Get()
+		_ = a.sig.revThemeDraft.Get()
+		if a.fly.moving || a.artistFly.moving {
+			return true
+		}
+		if a.hasWallpaper(c) {
+			_ = a.sig.revWallpaperPresented.Get()
+			return !a.wallpaperPresented.Settled
+		}
+		return false
+	})
+	sc.Style(s.ClipInset(func() s.Inset {
+		if g.hidden.Get() {
+			return s.Inset{Top: toolbarGlassHeight}
+		}
+		return s.Inset{}
+	}))
+	// Hit the glass in the gaps between controls, never the hidden rows.
+	ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(-toolbarGlassHeight), s.Height(toolbarGlassHeight),
+		s.Invisible(g.hidden)).OnHover(func(bool) {})
+	a.bindScrollEdges(sc, st, scrollEdgeOptions{toolbar: g, depth: depth, ground: adaptiveInk.Ground})
+}
+
+func (a *App) fadeEdgesPanel(sc ui.Element, st *ui.ScrollState) {
+	a.bindScrollEdges(sc, st, scrollEdgeOptions{
+		depth: uitheme.ScrollFadeRow, panel: true, ground: detailGround(),
+	})
 }
 
 // detailEdgeFadeOpacity fades solid-theme scroll edge scrims smoothly in step
@@ -333,53 +388,47 @@ func (a *App) detailEdgeFadeOpacity() float32 {
 	return f.groundShown(false) * textmorph.Smoothstep(0.5, 1, f.light())
 }
 
-// scrollUsesWallpaperGlass reports whether a card-bearing ScrollView should
-// keep float32-dithered wallpaperGlass at rest. While actively scrolling or
-// flying, ScrollView drops the full-viewport FBO and hands edge fading to the
-// zero-FBO 28-DIP wallpaperEdgeFade strip so MyGo copyMoved reuse stays active.
-func (a *App) scrollUsesWallpaperGlass(c *ui.Context, cards bool) bool {
-	if !cards {
-		return false
-	}
-	return a.wallpaperCards() && !c.PreparingGPU() && !a.scrolling()
-}
-
-// scrollEdgeOverlayInset paints top/bottom edge-fade strips from a single
-// persistent pass-through leaf without wrapping the ScrollView in an offscreen
-// FBO (preserving MyGo copyMoved scroll reuse). On solid themes it paints a
-// solid-ground gradient; on settled wallpaper themes it paints a 28-DIP
-// wallpaperEdgeFade strip matching wallpaperLayer's authoritative presented
-// texture (+ optional translucent panel tint when inPanel is true).
-func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func() s.Color, opacity func() float32, cards, solidOK, inPanel bool, padTop, padBottom float32) func(float32, float32) {
+// Reuse the edge gradients and uniforms across repaints. A toolbar paints
+// with its scrolling list, other views use a pass-through overlay.
+func (a *App) scrollEdgeOverlay(sc ui.Element, opts scrollEdgeOptions) func(top, bottom float32, wall bool) {
 	c := ui.Current()
 	rootSize := c.Root().Size()
 	var (
-		show          bool
-		isWall        bool
-		top           float32
-		bottom        float32
-		bg            s.Color
-		lastResolved  s.Color
-		lastThemeRev  uint64
-		lastDraftRev  uint64
-		lastPresRev   uint64
-		lastRootSize  ui.Size
-		lastDark      bool
-		lastPreparing bool
-		hasGrad       bool
-		topGrad       ui.LinearGradient
-		botGrad       ui.LinearGradient
-		topVals       *shader.Values
-		botVals       *shader.Values
+		topBand, bottom  float32
+		isWall           bool
+		topVals, botVals *shader.Values
 	)
-	overlay := ui.Box().PassThrough(true).Style(
-		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
-	)
-	if opacity != nil {
-		overlay.Style(ui.LiveOpacity(opacity))
+	topInk := float32(1)
+	gradInk := topInk
+	topGrad := uikit.ScrollFadeGradient(opts.ground, true, gradInk)
+	botGrad := uikit.ScrollFadeGradient(opts.ground, false, 1)
+	var overlay ui.Element
+	if opts.toolbar != nil {
+		// Paint with the list so the reveal sees this frame's row positions.
+		overlay = sc
+	} else {
+		overlay = ui.Box().PassThrough(true).Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+		)
 	}
-	overlay.Draw(func(p *ui.Painter, r ui.Rect) {
-		if !show || (top <= 0 && bottom <= 0) {
+	if opts.panel {
+		overlay.Style(ui.LiveOpacity(a.detailEdgeFadeOpacity))
+	}
+	overlay.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		top := topBand
+		if g := opts.toolbar; g != nil && top > 0 {
+			reveal := g.reveal(sc)
+			if reveal == 0 {
+				top = 0
+			} else {
+				strip := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}
+				glass.Blur{Radius: 13}.PaintMaterial(p, strip, [4]float32{})
+				// Mix the frosted strip back into the original backdrop. At
+				// full strength only a third of the color reaches the controls.
+				topInk = 0.32 * reveal
+			}
+		}
+		if top <= 0 && bottom <= 0 {
 			return
 		}
 		if isWall && !ui.Untrack(c.PreparingGPU) {
@@ -390,21 +439,13 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 					rootRect = r
 				}
 				texMap := wallpaperui.CoverTexMap(rootRect, ws.Hi)
-				var panelTint s.Color
-				if inPanel {
-					if th := p.Theme(); th != nil {
-						panelTint = th.Resolve(bg)
-					} else {
-						panelTint = bg
-					}
-				}
 				isSharp := float32(0)
 				imgs := [4]*ui.Bitmap{ws.Hi, ws.Lo}
 				if ws.IsSharp {
 					isSharp = 1
 					imgs = [4]*ui.Bitmap{ws.Hi}
 				}
-				drawStrip := func(vals **shader.Values, strip ui.Rect, isBottom float32) {
+				drawStrip := func(vals **shader.Values, strip ui.Rect, isBottom, ink float32) {
 					if *vals == nil {
 						*vals = uikit.WallpaperEdgeFade.NewValues()
 					}
@@ -413,155 +454,117 @@ func (a *App) scrollEdgeOverlayInset(key string, st *ui.ScrollState, ground func
 						Vec4(uikit.WefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
 						Color(uikit.WefGround, ws.Ground).
 						Color(uikit.WefVeil, ws.Veil).
-						Color(uikit.WefPanelTint, panelTint).
 						Float(uikit.WefIsSharp, isSharp).
 						Float(uikit.WefIsBottom, isBottom).
-						Float(uikit.WefOpacity, 1)
+						Float(uikit.WefInk, ink)
 					uikit.WallpaperEdgeFade.Draw(p, strip, shader.Options{Values: *vals, Images: imgs})
 				}
 				if top > 0 {
-					drawStrip(&topVals, ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}, 0)
+					drawStrip(&topVals, ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}, 0, topInk)
 				}
 				if bottom > 0 {
-					drawStrip(&botVals, ui.Rect{X: r.X, Y: r.Y + r.H - bottom, W: r.W, H: bottom}, 1)
+					drawStrip(&botVals, ui.Rect{X: r.X, Y: r.Y + r.H - bottom, W: r.W, H: bottom}, 1, 1)
 				}
 				return
 			}
 		}
 		if top > 0 {
+			if gradInk != topInk {
+				gradInk = topInk
+				topGrad = uikit.ScrollFadeGradient(opts.ground, true, gradInk)
+			}
 			p.FillGradient(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}, topGrad, 0)
 		}
 		if bottom > 0 {
 			p.FillGradient(ui.Rect{X: r.X, Y: r.Y + r.H - bottom, W: r.W, H: bottom}, botGrad, 0)
 		}
 	})
-	update := func(y, maxY float32, canShow, wall bool, nextBG s.Color, themeRev, draftRev, presRev uint64, rsz ui.Size, dark, preparing bool) {
-		var nextTop, nextBottom float32
-		if canShow && a.sig.edgeFades.Peek() {
-			nextTop, nextBottom = uikit.ScrollEdgeBands(y, maxY, padTop, padBottom)
-		}
-		bgChanged := canShow && (!hasGrad || nextBG != bg)
-		if bgChanged {
-			bg = nextBG
-			topGrad = uikit.ScrollFadeGradient(bg, true)
-			botGrad = uikit.ScrollFadeGradient(bg, false)
-			hasGrad = true
-		}
-		resolved := nextBG
-		if canShow {
-			if th := c.Theme(); th != nil {
-				resolved = th.Resolve(nextBG)
-			}
-		}
-		themeChanged := canShow && (themeRev != lastThemeRev || draftRev != lastDraftRev || dark != lastDark || resolved != lastResolved ||
-			wall != isWall || preparing != lastPreparing || (wall && (presRev != lastPresRev || rsz != lastRootSize)))
-		if canShow == show && wall == isWall && nextTop == top && nextBottom == bottom && !bgChanged && !themeChanged {
-			return
-		}
-		show, isWall, top, bottom = canShow, wall, nextTop, nextBottom
-		if canShow {
-			lastThemeRev, lastDraftRev, lastPresRev = themeRev, draftRev, presRev
-			lastRootSize, lastDark, lastResolved, lastPreparing = rsz, dark, resolved, preparing
-		}
-		overlay.Repaint()
-	}
+	// Theme changes can resolve an unchanged token to a new color.
 	ui.Effect(func() {
-		themeRev := a.sig.revThemes.Get()
-		draftRev := a.sig.revThemeDraft.Get()
-		dark := a.isDark(c)
-		wall := ThemeHasWallpaperFor(a.activeThemeDef(), dark)
-		preparing := c.PreparingGPU()
-		var presRev uint64
-		var rsz ui.Size
-		flying := false
-		usingGlass := false
-		wallSettled := false
-		if wall {
-			presRev = a.sig.revWallpaperPresented.Get()
-			rsz = rootSize.Get()
-			wallSettled = a.wallpaperPresented.Settled
-			usingGlass = a.scrollUsesWallpaperGlass(c, cards)
-			if opacity == nil {
-				_ = a.sig.fly.Get()
-				flying = a.fly.moving || a.artistFly.moving
-			}
-		}
-		canShow := a.sig.edgeFades.Get() && ((wall && wallSettled && !flying && !usingGlass) || (!wall && solidOK))
-		var nextBG s.Color
-		if canShow {
-			nextBG = ground()
-		}
-		if canShow {
-			update(st.Y(), st.MaxY(), true, wall, nextBG, themeRev, draftRev, presRev, rsz, dark, preparing)
-		} else {
-			update(0, 0, false, wall, nextBG, themeRev, draftRev, presRev, rsz, dark, preparing)
-		}
+		_ = a.sig.revThemes.Get()
+		_ = a.sig.revThemeDraft.Get()
+		_ = a.isDark(c)
+		_ = a.sig.revWallpaperPresented.Get()
+		_ = rootSize.Get()
+		overlay.Repaint()
 	})
-	return func(y, maxY float32) {
-		dark := ui.Untrack(func() bool { return a.isDark(c) })
-		wall := ThemeHasWallpaperFor(a.activeThemeDef(), dark)
-		flying := wall && opacity == nil && (a.fly.moving || a.artistFly.moving)
-		wallSettled := wall && a.wallpaperPresented.Settled
-		usingGlass := wall && ui.Untrack(func() bool { return a.scrollUsesWallpaperGlass(c, cards) })
-		canShow := a.sig.edgeFades.Peek() && ((wall && wallSettled && !flying && !usingGlass) || (!wall && solidOK))
-		var nextBG s.Color
-		if canShow {
-			nextBG = ui.Untrack(ground)
+	return func(t, b float32, wall bool) {
+		if topBand != t || bottom != b || isWall != wall {
+			topBand, bottom, isWall = t, b, wall
+			overlay.Repaint()
 		}
-		preparing := ui.Untrack(c.PreparingGPU)
-		rsz := ui.Untrack(rootSize.Get)
-		update(y, maxY, canShow, wall, nextBG, a.sig.revThemes.Peek(), a.sig.revThemeDraft.Peek(), a.sig.revWallpaperPresented.Peek(), rsz, dark, preparing)
 	}
 }
 
-func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid, hasOverlay bool, padTop, padBottom float32) func(float32, float32) {
+// bindScrollEdges chooses a single owner for both edges. The first layout
+// of an anchored list and subsequent ScrollState updates use the same path.
+func (a *App) bindScrollEdges(sc ui.Element, st *ui.ScrollState, opts scrollEdgeOptions) func(float32, float32) {
 	c := ui.Current()
-	var lastHeight float32
-	var glass func() bool
-	if cards {
-		glass = ui.NewMemo(func() bool {
-			return a.scrollUsesWallpaperGlass(c, true)
-		}).Get
+	size := sc.Size()
+	var overlay func(float32, float32, bool)
+	if opts.ground.IsSet() {
+		overlay = a.scrollEdgeOverlay(sc, opts)
 	}
-	// Avoid nesting a full-viewport edgeFade FBO inside a fading screen's
-	// LiveOpacity group layer during album/artist flights.
-	flyingMemo := ui.NewMemo(func() bool {
+	flying := ui.NewMemo(func() bool {
 		_ = a.sig.fly.Get()
 		return a.fly.moving || a.artistFly.moving
-	}).Get
+	})
 	var active *shader.Shader
 	var values *shader.Values
 	var topUniform, bottomUniform shader.Uniform
 	var lastTop, lastBottom float32
 	paint := func(y, maxY float32) {
-		dark := ui.Untrack(func() bool { return a.isDark(c) })
-		wall := ThemeHasWallpaperFor(a.activeThemeDef(), dark)
-		flying := flyingMemo()
-		wallSettled := wall && a.wallpaperPresented.Settled
-		overlayHandles := hasOverlay && ((wall && wallSettled) || (!wall && solid))
-		skipEdgeFade := overlayHandles || ((runtime.GOOS == "js" || wall) && flying)
-		var fx *shader.Shader
-		var top, bottom float32
-		if a.sig.edgeFades.Peek() {
-			top, bottom = uikit.ScrollEdgeBands(y, maxY, padTop, padBottom)
-		}
-		if glass != nil && glass() {
-			fx = uikit.WallpaperGlass
-		} else if !c.PreparingGPU() && (top > 0 || bottom > 0) && !skipEdgeFade {
-			fx = uikit.EdgeFade
-		}
-		// Ordinary fades keep child paint reuse.
-		var h float32
-		if fx == nil && (top > 0 || bottom > 0) {
-			h = sc.Size().Get().Height
-			if h <= 0 {
-				h = sc.LayoutBounds().H
+		var top, bottom, height float32
+		if a.sig.edgeFades.Get() {
+			depth := opts.depth
+			// Even a short viewport retains a fully legible middle.
+			height = size.Get().Height
+			if height > 0 {
+				depth = min(depth, height/4)
+			}
+			top, bottom = uikit.ScrollEdgeBands(y, maxY, opts.padTop, opts.padBottom, depth)
+			if opts.toolbar != nil {
+				top = 0
+				if !opts.toolbar.hidden.Get() {
+					top = toolbarGlassHeight
+				}
 			}
 		}
-		if fx == active && top == lastTop && bottom == lastBottom && h == lastHeight {
+		_ = a.sig.revThemes.Get()
+		_ = a.sig.revThemeDraft.Get()
+		wall := a.hasWallpaper(c)
+		preparing := c.PreparingGPU()
+		moving := flying.Get()
+		// Detail lists share one pass for glass and fades. Other glass
+		// views can reuse scrolled pixels by switching to flat strips.
+		glass := opts.panel && !moving || opts.cards && !a.scrolling()
+		var fx *shader.Shader
+		var stripTop, stripBottom float32
+		if glass && !preparing && a.wallpaperCards() {
+			fx = uikit.WallpaperGlass
+		} else if top > 0 || bottom > 0 {
+			// A short detail list can end inside the hero's shadow too.
+			layered := opts.panel && (top > 0 || height-bottom < detailPanelFeather) ||
+				opts.ambient && a.backdropLit != nil && a.backdropLit.Get()
+			canOverlay := overlay != nil && !layered
+			if wall && canOverlay {
+				_ = a.sig.revWallpaperPresented.Get()
+				// A settled wallpaper without an image is the theme ground.
+				canOverlay = a.wallpaperPresented.Settled && (!preparing || !a.wallpaperPresented.Ready)
+			}
+			if canOverlay && !(wall && moving && !opts.panel) {
+				stripTop, stripBottom = top, bottom
+			} else if !preparing && !(moving && (runtime.GOOS == "js" || wall || opts.panel)) {
+				fx = uikit.EdgeFade
+			}
+		}
+		if overlay != nil {
+			overlay(stripTop, stripBottom, wall)
+		}
+		if fx == active && top == lastTop && bottom == lastBottom {
 			return
 		}
-		lastTop, lastBottom, lastHeight = top, bottom, h
+		lastTop, lastBottom = top, bottom
 		if fx == nil {
 			if active != nil {
 				active, values = nil, nil
@@ -582,24 +585,13 @@ func (a *App) scrollEffectInset(sc ui.Element, st *ui.ScrollState, cards, solid,
 			sc.Repaint()
 		}
 	}
-	ui.Effect(func() {
-		if solid || hasOverlay {
-			_ = a.sig.revThemes.Get()
-			_ = a.sig.revThemeDraft.Get()
-			_ = a.sig.revWallpaperPresented.Get()
-		}
-		_ = flyingMemo()
-		if a.sig.edgeFades.Get() {
-			paint(st.Y(), st.MaxY())
-		} else {
-			paint(0, 0)
-		}
-	})
+	ui.Effect(func() { paint(st.Y(), st.MaxY()) })
 	return paint
 }
 
-// noteView notes sc, a scroll container of a screen the album page flies
-// from or to, for flightClip: the page's own containers are not noted.
+// noteView registers the visible viewport for cover flights. A list that
+// scrolls behind toolbar glass registers its outer area so the moving cover
+// stays clipped at the toolbar's lower edge.
 func (a *App) noteView(sc ui.Element) {
 	f := &a.fly
 	f.viewEls = append(f.viewEls, screenEl{el: sc, screen: f.mountScreen, hasScreen: f.hasMountScreen})

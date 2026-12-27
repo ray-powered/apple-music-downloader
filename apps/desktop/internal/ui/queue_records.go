@@ -102,7 +102,7 @@ func (a *App) recordRow(ref domain.ResourceRef, initial *store.Record, compact f
 		if a.isPhone() {
 			return style.Of(
 				style.Height(queueRowPhone),
-				style.Padding(10, 16),
+				style.Padding(uikit.QueueRowPadY, 16),
 				style.Gap(12),
 				style.Align(style.Center),
 				style.BorderColor(adaptiveInk.Line),

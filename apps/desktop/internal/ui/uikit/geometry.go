@@ -7,6 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// QueueRowPadY is the space above and below a queue row's cover.
+const QueueRowPadY = 10
+
 // The album screen's track list, in DIPs. The album's songs, a download's own
 // tracks, and the loading skeleton share the same row metrics (trackInset,
 // trackPadY, trackNamesHeight, trackStateWidth, scrollGutter) so every column

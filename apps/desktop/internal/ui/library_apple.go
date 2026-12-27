@@ -14,6 +14,7 @@ import (
 	"amdl/apps/desktop/internal/region"
 	"amdl/apps/desktop/internal/store"
 	playerui "amdl/apps/desktop/internal/ui/player"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -474,7 +475,7 @@ func (a *App) appleList() {
 			// On 390px narrow screens, keep the 4 category tabs on Row 1 and
 			// place the region switcher beside the filter field on Row 2 so the
 			// region pill is never clipped at the right edge (c07-web-dual-14).
-			ui.Column().Style(style.Width(style.Fill), style.Gap(8), style.Padding(0, 16, 10, 16)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(8), style.ZIndex(1), style.Padding(0, 16, 10, 16)).Children(func() {
 				uikit.ScrollXStrip("library-tabs-scroll", func() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 						uikit.Segmented("apple", f.appleSig, appleTabs, nil)
@@ -487,7 +488,7 @@ func (a *App) appleList() {
 			})
 			return
 		}
-		ui.Row().Style(style.Padding(0, libraryPadX, 10, libraryPadX), style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Padding(0, libraryPadX, 10, libraryPadX), style.ZIndex(1), style.Gap(8), style.Align(style.Center)).Children(func() {
 			uikit.Segmented("apple", f.appleSig, appleTabs, nil)
 			ui.Show(func() bool {
 				_ = a.sig.revLibrary.Get()
@@ -534,7 +535,7 @@ func (a *App) appleList() {
 		return f.slideDir
 	}
 
-	stage := ui.Box().Key("apple-stage").Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip))
+	stage := ui.Box().Key("apple-stage").Style(style.Grow(1), style.MinHeight(0), style.ClipInset(style.Inset{Top: -toolbarGlassHeight}))
 	a.bindSwitchStage(stage, activeSlideDir, true)
 	mounted := false
 	stage.Children(func() {
@@ -757,7 +758,7 @@ func (a *App) appleSyncProgressBanner() {
 		}
 		return lastSnap
 	}
-	syncWrap := ui.Box().Key("apple-sync-banner-wrap").Style(
+	syncWrap := ui.Box().Key("apple-sync-banner-wrap").Style(style.ZIndex(1),
 		style.Dynamic(func() style.Attr {
 			padX := a.libraryGutterX()
 			return style.Padding(0, padX, 10, padX)
@@ -832,7 +833,7 @@ func (a *App) appleReadingSkeleton(kind string) {
 			if cols <= 0 {
 				cols = 1
 			}
-			ui.Column().Key("apple-skeleton-grid").Style(style.Padding(0, padX), style.Gap(appleGridGapY)).Children(func() {
+			ui.Column().Key("apple-skeleton-grid").Style(style.Padding(appleGridTopInset(kind), padX, 0, padX), style.Gap(appleGridGapY)).Children(func() {
 				for r := range 2 {
 					ui.Row().Key(r).Style(style.Gap(tileGap)).Children(func() {
 						for c := range cols {
@@ -1167,8 +1168,12 @@ func (a *App) appleSongsFor(acct string, curFilter func() string, filterCache *a
 		}
 		return ids
 	}, slices.Equal)
-	ui.Box().Key("apple-area-"+key).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		list := ui.List(ids, func(id string) string { return id }, func(id string, _ ui.ListRow) {
+	area := ui.Box().Key("apple-area-"+key).Style(style.Grow(1), style.MinHeight(0))
+	a.inScreen(ScreenLibrary, func() { a.noteView(area) })
+	area.Children(func() {
+		var glass toolbarGlass
+		list := ui.List(ids, func(id string) string { return id }, func(id string, lr ui.ListRow) {
+			glass.track(lr)
 			if id == "\x00bottom-pad" {
 				ui.Box().Key("bottom-pad").Style(style.Height(func() style.Length { return style.Px(a.pageBottomInset() + 16) }))
 				return
@@ -1181,8 +1186,7 @@ func (a *App) appleSongsFor(acct string, curFilter func() string, filterCache *a
 		listEl := list.Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Key("apple-" + key).TrackScroll(st)
 		a.bindScrollbar(listEl)
 		a.watchScroll("apple-"+key, st)
-		a.fadeEdgesSolid("apple-"+key, listEl, st, func() style.Color { return adaptiveInk.Ground }, nil)
-		a.inScreen(ScreenLibrary, func() { a.noteView(listEl) })
+		a.toolbarListEdges(listEl, st, uitheme.ScrollFadeRow, &glass)
 	})
 }
 
@@ -1191,6 +1195,14 @@ const appleSongRowHeight = 58
 // appleGridGapY is the room between two rows of the Apple grid, as between
 // home's rows of tiles.
 const appleGridGapY = 24
+
+// Match the leading space and loading placeholders to the column gap.
+func appleGridTopInset(kind string) float32 {
+	if kind == "albums" {
+		return tileGap
+	}
+	return 0
+}
 
 // appleGridRowChrome is the upper-bound vertical overhead of an Apple grid row
 // beyond its square cover: 10px cover-to-text gap, up to 2 lines of 13px title,
@@ -1281,8 +1293,12 @@ func (a *App) appleGridFor(acct, kind string, curFilter func() string, filterCac
 		return rows
 	}, slices.Equal)
 
-	ui.Box().Key("apple-area-"+key).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		list := ui.List(rows, func(r appleGridRow) string { return r.key }, func(r appleGridRow, _ ui.ListRow) {
+	area := ui.Box().Key("apple-area-"+key).Style(style.Grow(1), style.MinHeight(0))
+	a.inScreen(ScreenLibrary, func() { a.noteView(area) })
+	area.Children(func() {
+		glass := toolbarGlass{inset: appleGridTopInset(kind)}
+		list := ui.List(rows, func(r appleGridRow) string { return r.key }, func(r appleGridRow, lr ui.ListRow) {
+			glass.track(lr)
 			if r.count < 0 {
 				ui.Box().Key("bottom-pad").Style(style.Height(func() style.Length { return style.Px(a.pageBottomInset() + 16) }))
 				return
@@ -1305,8 +1321,7 @@ func (a *App) appleGridFor(acct, kind string, curFilter func() string, filterCac
 		listEl := list.Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Key("apple-" + key).TrackScroll(st)
 		a.bindScrollbar(listEl)
 		a.watchScroll("apple-"+key, st)
-		a.fadeEdgesSolid("apple-"+key, listEl, st, func() style.Color { return adaptiveInk.Ground }, nil)
-		a.inScreen(ScreenLibrary, func() { a.noteView(listEl) })
+		a.toolbarListEdges(listEl, st, uitheme.ScrollFadeGrid, &glass)
 	})
 }
 

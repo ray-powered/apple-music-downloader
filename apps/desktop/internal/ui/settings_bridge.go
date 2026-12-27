@@ -241,8 +241,8 @@ func (h settingsHost) ScrollArea(key string, gutter float32, children func()) ui
 	return h.App.scrollArea(key, gutter, children)
 }
 
-func (h settingsHost) ScrollGlassEdgeFade(key string, sc ui.Element, st *ui.ScrollState, padTop float32, padBottom float32) {
-	h.App.scrollGlassEdgeFade(key, sc, st, padTop, padBottom)
+func (h settingsHost) ScrollGlassEdgeFade(sc ui.Element, st *ui.ScrollState, padTop float32, padBottom float32) {
+	h.App.scrollGlassEdgeFade(sc, st, padTop, padBottom)
 }
 
 func (h settingsHost) ScrollPane(key string, gutter float32, children func(scrollViewport)) ui.Element {

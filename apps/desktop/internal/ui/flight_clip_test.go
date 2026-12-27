@@ -166,3 +166,48 @@ func TestCoverClipReleasesShadowWhileMoving(t *testing.T) {
 		}
 	}
 }
+
+// Rows can paint behind the toolbar glass. A departing cover is drawn above
+// the toolbar, so its first frame must still clip to the visible list.
+func TestLibraryFlightClipsAtToolbar(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, tt, _ := bulkApp(t, 80, 1280)
+	first := a.appleFrom("albums", a.Store.Library.Apple.Items[0])
+	for _, src := range a.fly.sources {
+		if src.part != partCover || src.from != first {
+			continue
+		}
+		tt.Scroll(ui.Point{X: 700, Y: 450}, 0, tileGap+30)
+		a.fly.snapshotViews(ScreenLibrary)
+		if top, _ := a.fly.flightClip(src.el.Bounds()); abs32(top-30) > 0.5 {
+			t.Fatalf("first cover should start its flight with 30 DIP behind the toolbar, got %g", top)
+		}
+		return
+	}
+	t.Fatal("missing first library cover")
+}
+
+func TestQueueFlightClipsAtToolbar(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, tt, _, _ := queueMotionFixture(t)
+	area := a.qf.listArea.Bounds()
+	for _, src := range a.fly.sources {
+		if src.part != partCover || !src.el.Valid() {
+			continue
+		}
+		r := src.el.Bounds()
+		if r.Y < area.Y || r.Y-area.Y+12 > a.qf.listScroll.MaxY() {
+			continue
+		}
+		a.qf.listScroll.ScrollTo(0, r.Y-area.Y+12)
+		tt.Frame()
+		a.fly.snapshotViews(ScreenQueue)
+		if top, _ := a.fly.flightClip(src.el.Bounds()); abs32(top-12) > 0.5 {
+			t.Fatalf("queue cover should start its flight with 12 DIP behind the toolbar, got %g", top)
+		}
+		return
+	}
+	t.Fatal("missing scrollable queue cover")
+}

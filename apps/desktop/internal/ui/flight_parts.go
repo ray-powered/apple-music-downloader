@@ -41,12 +41,12 @@ const detailPanelFeather float32 = 120
 // on classic themes its top feathers smoothly into detailGround so the ambient
 // hero glow dissolves naturally without a hard y=350px cut; on wallpaper themes
 // detailGround is transparent so the single full-window wallpaper layer stays
-// continuous across hero and tracks.
+// continuous across hero and tracks. Each list composites its own glass
+// and fades together, so wrapping the panel would add a second pass.
 func (a *App) flyPanel(el ui.Element) {
 	a.ensureSignals()
 	c := ui.Current()
 	f := &a.fly
-	a.glassSurface(el)
 	var (
 		drawCol   style.Color
 		drawAlpha float32

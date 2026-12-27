@@ -8,6 +8,16 @@ import (
 	"amdl/apps/desktop/internal/widgets"
 )
 
+// Leave the outer eighth clear so the last sliver of a cover disappears
+// before it touches the clip. Smootherstep keeps the same flat-ended
+// profile for a composited layer and for the inverse wallpaper overlay.
+const edgeProfile = `
+func edgeInk(d, span float) float {
+	t := clamp((8.0*d/span - 1.0)/7.0, 0.0, 1.0)
+	return t*t*t*(10.0 + t*(6.0*t - 15.0))
+}
+`
+
 // edgeFadeSource fades what an element draws to nothing towards its top over
 // Top DIPs, and towards its bottom over Bottom, 0 for an edge that stays:
 // what goes under the edge thins out over whatever is behind, a backdrop
@@ -16,14 +26,15 @@ const edgeFadeSource = `package main
 
 var Top float
 var Bottom float
+` + edgeProfile + `
 
 func faded(pos vec2, color vec4) vec4 {
 	k := 1.0
 	if Top > 0 {
-		k *= smoothstep(0, Top, pos.y)
+		k *= edgeInk(pos.y, Top)
 	}
 	if Bottom > 0 {
-		k *= smoothstep(0, Bottom, rectSize().y-pos.y)
+		k *= edgeInk(rectSize().y-pos.y, Bottom)
 	}
 	return color * k
 }
@@ -77,9 +88,9 @@ func Fragment(dst vec4, pos vec2) vec4 {
 var WgfTint = WallpaperGlassFill.Uniform("Tint")
 
 // WallpaperEdgeFade paints only the narrow top or bottom edge-fade strip
-// (<=28 DIP) over a wallpaper-backed ScrollView by reconstructing the exact
+// over a wallpaper-backed ScrollView by reconstructing the exact
 // wallpaper color (+ dim veil + optional translucent panel tint) at
-// premultiplied alpha (1 - smoothstep). Because (1-k)*W + k*(fg + W*(1-fg.a))
+// premultiplied alpha (1 - edgeInk * Ink). Because (1-k)*W + k*(fg + W*(1-fg.a))
 // == k*fg + W*(1 - k*fg.a), this matches full-viewport edgeFade algebraically
 // with zero offscreen FBO and zero readBackdrop, keeping MyGo's copyMoved
 // scroll ink reuse active across the entire ScrollView.
@@ -92,17 +103,18 @@ var Veil vec4
 var PanelTint vec4
 var IsSharp float
 var IsBottom float
-var Opacity float
+var Ink float
+` + edgeProfile + `
 
 func Fragment(dst vec4, pos vec2) vec4 {
-	cover := Opacity
+	cover := 1.0
 	if IsBottom >= -0.5 {
 		h := max(rectSize().y, 1.0)
 		d := pos.y
 		if IsBottom > 0.5 {
 			d = h - pos.y
 		}
-		cover = (1.0 - smoothstep(0.0, h, d)) * Opacity
+		cover = 1.0 - edgeInk(d, h) * Ink
 	}
 	if cover <= 0.001 {
 		return vec4(0.0)
@@ -133,7 +145,7 @@ var (
 	WefPanelTint   = WallpaperEdgeFade.Uniform("PanelTint")
 	WefIsSharp     = WallpaperEdgeFade.Uniform("IsSharp")
 	WefIsBottom    = WallpaperEdgeFade.Uniform("IsBottom")
-	WefOpacity     = WallpaperEdgeFade.Uniform("Opacity")
+	WefInk         = WallpaperEdgeFade.Uniform("Ink")
 )
 
 // DialogFocusRingBleed matches MyGo's default outward focus ring extent
@@ -167,44 +179,51 @@ type ScrollViewport struct {
 
 // ScrollEdgeBands returns top and bottom edge-fade heights, excluding static
 // list padding so short lists and scrolled-to-end items stay crisp.
-func ScrollEdgeBands(y, maxY, padTop, padBottom float32) (top, bottom float32) {
+func ScrollEdgeBands(y, maxY, padTop, padBottom, depth float32) (top, bottom float32) {
 	if rem := y - padTop; rem > 1 {
-		top = min(uitheme.ScrollFade, uitheme.ScrollFadeRamp*rem)
+		top = min(depth, uitheme.ScrollFadeRamp*rem)
 	}
 	if rem := maxY - y - padBottom; rem > 1 {
-		bottom = min(uitheme.ScrollFade, uitheme.ScrollFadeRamp*rem)
+		bottom = min(depth, uitheme.ScrollFadeRamp*rem)
 	}
 	return top, bottom
 }
 
-func ScrollFadeGradient(bg s.Color, top bool) ui.LinearGradient {
-	stops := make([]ui.GradientStop, 0, 9)
-	for i := 0; i <= 8; i++ {
-		t := float32(i) / 8
-		k := t * t * (3 - 2*t)
-		if top {
-			k = 1 - k
+// Sample edgeProfile for MyGo gradients, including the software mask.
+const edgeSteps = 16
+
+func edgeInk(t float32) float32 {
+	t = max(0, (8*t-1)/7)
+	return t * t * t * (10 + t*(6*t-15))
+}
+
+func ScrollFadeGradient(bg s.Color, top bool, ink float32) ui.LinearGradient {
+	stops := make([]ui.GradientStop, 0, edgeSteps+1)
+	for i := 0; i <= edgeSteps; i++ {
+		t := float32(i) / edgeSteps
+		d := t
+		if !top {
+			d = 1 - t
 		}
-		stops = append(stops, ui.GradientStop{At: t, Color: bg.Alpha(k)})
+		stops = append(stops, ui.GradientStop{At: t, Color: bg.Alpha(1 - edgeInk(d)*ink)})
 	}
 	return ui.LinearGradient{Angle: 180, Stops: stops}
 }
 
-// ScrollEdgeMask samples the same smoothstep as faded in edgeFadeSource.
+// ScrollEdgeMask samples the same profile as the edge shader.
 // Only the first and last few DIPs fall outside the fully opaque span.
 func ScrollEdgeMask(height, top, bottom float32) ui.Mask {
 	var stops []ui.GradientStop
 	add := func(at, t float32) {
-		stops = append(stops, ui.GradientStop{At: at, Color: s.RGBA(255, 255, 255, t*t*(3-2*t))})
+		stops = append(stops, ui.GradientStop{At: at, Color: s.RGBA(255, 255, 255, edgeInk(t))})
 	}
 	span := max(height, top+bottom)
-	const steps = 8
-	for i := 0; top > 0 && i <= steps; i++ {
-		t := float32(i) / steps
+	for i := 0; top > 0 && i <= edgeSteps; i++ {
+		t := float32(i) / edgeSteps
 		add(t*top/span, t)
 	}
-	for i := steps; bottom > 0 && i >= 0; i-- {
-		t := float32(i) / steps
+	for i := edgeSteps; bottom > 0 && i >= 0; i-- {
+		t := float32(i) / edgeSteps
 		add(1-t*bottom/span, t)
 	}
 	return ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: stops}}

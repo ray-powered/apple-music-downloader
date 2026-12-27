@@ -23,6 +23,9 @@ import (
 const (
 	queueRow      = 65
 	queueRowPhone = 76
+
+	// The cover reaches the toolbar after one tile gap of scrolling.
+	queueListTopInset = tileGap - uikit.QueueRowPadY
 )
 
 func (a *App) queueRowHeight() float32 {
@@ -155,7 +158,7 @@ func (a *App) laidUpNextSlot(id string) (int, bool) {
 // header's LayoutBounds, then a mounted Up next row anchored against the most
 // recently laid-out item order (so same-frame drag previews before layout never
 // mix new order indices with previous-frame LayoutBounds), and falling back to
-// listArea - scrollY + headerH.
+// the padded list origin plus the header height.
 func (a *App) upNextOrigin() (x, y float32, ok bool) {
 	if !a.qf.listArea.Valid() {
 		return 0, 0, false
@@ -188,7 +191,7 @@ func (a *App) upNextOrigin() (x, y float32, ok bool) {
 	if a.qf.listScroll != nil {
 		scrollY = a.qf.listScroll.Y()
 	}
-	return ab.X, ab.Y - scrollY + hdrH, true
+	return ab.X, ab.Y + queueListTopInset - scrollY + hdrH, true
 }
 
 func (a *App) cancelQueueDragAt(c *ui.Context, id string, at ui.Point) {

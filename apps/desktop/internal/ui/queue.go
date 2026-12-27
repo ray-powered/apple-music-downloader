@@ -13,6 +13,7 @@ import (
 	"amdl/apps/desktop/internal/mode"
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/ui/textmorph"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	"amdl/apps/desktop/internal/widgets"
 	"amdl/apps/desktop/locales"
@@ -1218,30 +1219,9 @@ func (a *App) queueScreen(_ bool) {
 			}
 			groundMask.Animate(target, a.tune.slowed(ui.Animation{Duration: dur, Ease: uikit.RevealEase}))
 		})
-		// Keep queue-header as a non-collapsing wrapper so header-ground-feather
-		// stays anchored to queue-stage's exact top edge on every frame —
-		// including mid-collapse on Clear All — while groundMask dissolves both
-		// header-ground-feather and queue-stage's Ground mask in lockstep with
-		// the showcase so an empty or hero-less Queue never slices an outgoing
-		// backdrop at the title bar bottom.
-		ui.Column().Key("queue-header").Children(func() {
-			ui.Show(func() bool {
-				_ = a.sig.revThemes.Get()
-				_ = a.sig.revThemeDraft.Get()
-				return !c.PreparingGPU() && !a.hasWallpaper(c) && groundMask.Get() > 0.001
-			}, func() {
-				featherEl := ui.Box().Key("header-ground-feather").Style(
-					style.Position(style.Absolute),
-					style.Left(0), style.Right(0), style.Bottom(0),
-					style.Height(queueGroundFeatherH),
-					style.MaxHeight(style.Percent(100)),
-				).PassThrough(true).Draw(widgets.GroundFeatherAlpha(adaptiveInk.Ground, groundMask.Peek))
-				ui.Effect(func() {
-					_ = groundMask.Get()
-					featherEl.Repaint()
-				})
-			})
-
+		// The toolbar stays above any rows scrolling behind it.
+		header := ui.Column().Key("queue-header").Style(style.ZIndex(1))
+		header.Children(func() {
 			ui.Show(hasQueueContent, func() {
 				hadShowcase := ui.Untrack(hasShowcase)
 				ui.Column().Key("queue-header-body").Style(a.revealMotion()).Children(func() {
@@ -1401,13 +1381,33 @@ func (a *App) queueScreen(_ bool) {
 			})
 		})
 
+		// Anchor the ground feather at the same boundary as the stage,
+		// behind both the frosted strip and the controls.
+		ui.Box().Style(style.Height(0)).Children(func() {
+			ui.Show(func() bool {
+				_ = a.sig.revThemes.Get()
+				_ = a.sig.revThemeDraft.Get()
+				return !c.PreparingGPU() && !a.hasWallpaper(c) && groundMask.Get() > 0.001
+			}, func() {
+				featherEl := ui.Box().Key("header-ground-feather").Style(
+					style.Position(style.Absolute),
+					style.Left(0), style.Right(0), style.Bottom(0),
+					style.Height(queueGroundFeatherH),
+					style.MaxHeight(func() style.Length { return style.Px(header.Size().Get().Height) }),
+				).PassThrough(true).Draw(widgets.GroundFeatherAlpha(adaptiveInk.Ground, groundMask.Peek))
+				ui.Effect(func() {
+					_ = groundMask.Get()
+					featherEl.Repaint()
+				})
+			})
+		})
 		qf := &a.qf
 		// Paint Ground on queue-stage only while a hero showcase (or its
 		// collapsing transition) is active so empty and failed filter tabs under
 		// a hero backdrop never leak the 560-DIP glow below the Queue toolbar,
 		// while an empty or hero-less Queue stays transparent so outgoing Home
 		// or Album backdrops fade smoothly across the full column.
-		stage := ui.Box().Key("queue-stage").Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip), style.Background(func() style.Color {
+		stage := ui.Box().Key("queue-stage").Style(style.Grow(1), style.MinHeight(0), style.ClipInset(style.Inset{Top: -toolbarGlassHeight}), style.Background(func() style.Color {
 			_ = a.sig.revThemes.Get()
 			_ = a.sig.revThemeDraft.Get()
 			if a.hasWallpaper(c) {
@@ -1699,11 +1699,11 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 		return out
 	}, slices.Equal)
 
-	// The list fades under the bar above it (fadeEdges), letting queue-stage's
-	// ground mask (or transparent pass-through when unlit) own the backdrop cut.
+	// This area stays at the original content origin for drag and glide geometry.
 	area := ui.Box().Key("queue-area-"+key).Style(style.Grow(1), style.MinHeight(0))
 	qf.listGen = stageGen
 	qf.listArea = area
+	a.inScreen(ScreenQueue, func() { a.noteView(area) })
 	a.qd.rows = area
 	qf.listScroll = st
 	qf.rowEls = localRows
@@ -1791,7 +1791,9 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 			}
 		}
 
+		glass := toolbarGlass{inset: queueListTopInset}
 		list := ui.List(items, func(it queueListItem) string { return it.key }, func(it queueListItem, lr ui.ListRow) {
+			glass.track(lr)
 			rowEl := lr.Element()
 			localRows[it.key] = rowEl
 			ui.OnCleanup(func() {
@@ -1952,8 +1954,7 @@ func (a *App) queueList(stageGen int, mountTab store.Tab, compact func() bool) {
 		listEl := list.Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0)).Key(key).TrackScroll(st)
 		a.bindScrollbar(listEl)
 		a.watchScroll(key, st)
-		a.fadeEdgesSolid(key, listEl, st, func() style.Color { return adaptiveInk.Ground }, nil)
-		a.inScreen(ScreenQueue, func() { a.noteView(listEl) })
+		a.toolbarListEdges(listEl, st, uitheme.ScrollFadeRow, &glass)
 		a.bindQueueDrop(listEl)
 		// The next page is read as the end of the list comes near.
 		ui.Effect(func() {
@@ -2053,7 +2054,7 @@ func (a *App) jobRow(jobID string, initial *store.Job, compact func() bool, plac
 			if a.isPhone() {
 				return style.Of(
 					style.Height(queueRowPhone),
-					style.Padding(10, 16),
+					style.Padding(uikit.QueueRowPadY, 16),
 					style.Gap(12),
 					style.Align(style.Center),
 					style.BorderColor(adaptiveInk.Line),

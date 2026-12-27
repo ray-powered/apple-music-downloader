@@ -61,6 +61,7 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 		{"ui/uikit/switch_motion.go", "style.Blur"}: 2, // uses searchSwitchBlur (0 on js); stageBlurOutMotion short-circuits on js
 
 		// --- Element.Material (Liquid Glass backdrop capture + blur) ---
+		{"ui/scroll.go", "Material.PaintMaterial"}:          1, // one fixed-height toolbar strip on scroll, no full-list blur
 		{"ui/home_links.go", "Element.Material"}:            1, // floating omnibox download dock (1 instance when links queued)
 		{"ui/home_tiles.go", "Element.Material"}:            1, // corner glass markLook
 		{"ui/uikit/tiles.go", "Element.Material"}:           1, // compact tile qualityHint pill
@@ -198,6 +199,8 @@ func TestRenderPrimitiveAllowlist(t *testing.T) {
 					}
 				case "Mask":
 					found[siteKey{rel, "Element.Mask"}]++
+				case "PaintMaterial":
+					found[siteKey{rel, "Material.PaintMaterial"}]++
 				case "Material":
 					found[siteKey{rel, "Element.Material"}]++
 				case "Cache":

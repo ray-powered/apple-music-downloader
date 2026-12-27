@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/shader"
 
 	"amdl/apps/desktop/internal/mode"
+	uitheme "amdl/apps/desktop/internal/ui/theme"
 	"amdl/apps/desktop/internal/ui/uikit"
 	wallpaperui "amdl/apps/desktop/internal/ui/wallpaper"
 	"amdl/internal/client"
@@ -53,6 +54,169 @@ func TestScrollFadeDuringGPUPreparation(t *testing.T) {
 					t.Fatalf("edges %v at %gx, row %d: mask %d, shader %d", edges, scale, y, a, b)
 				}
 			}
+		}
+	}
+}
+
+func TestToolbarGlassStaysAboveList(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	checkToolbarList(t, 0, 0)
+}
+
+func TestToolbarGlassRevealsAcrossCoverGap(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	checkToolbarList(t, appleGridTopInset("albums"), 0)
+}
+
+func TestQueueGlassRevealsAcrossCoverGap(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	checkToolbarList(t, queueListTopInset, uikit.QueueRowPadY)
+}
+
+func checkToolbarList(t *testing.T, inset, rowPad float32) {
+	t.Helper()
+	a, _ := newTestApp(remoteSettings())
+	a.EdgeFades = true
+	a.ensureSignals()
+	st := ui.NewScrollState()
+	var clicked int
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		a.syncTheme(c)
+		ui.OnCleanup(func() { a.forgetTheme(c) })
+		c.Root().Style(s.Background(adaptiveInk.Ground))
+		rows := ui.NewSignalFunc([]int{1, 2, 3, 4, 5}, nil)
+		ui.Box().Style(s.MarginTop(50), s.Height(160), s.Width(160)).Children(func() {
+			glass := toolbarGlass{inset: inset}
+			l := ui.List(rows, func(v int) int { return v }, func(v int, r ui.ListRow) {
+				glass.track(r)
+				r.Element().OnClick(func() { clicked = v })
+				ui.Box().Style(s.Width(s.Fill), s.MarginTop(rowPad), s.Height(64-rowPad), s.Background(s.RGB(225, 55, 50)))
+			}).RowHeight(64)
+			sc := l.Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0)).TrackScroll(st)
+			a.toolbarListEdges(sc, st, uitheme.ScrollFadeGrid, &glass)
+		})
+	}, 160, 210)
+	defer tt.Close()
+	for _, scale := range []int{1, 2} {
+		tt.SetScale(float32(scale))
+		st.ScrollTo(0, 0)
+		tt.Frame()
+		tt.Frame()
+		start := testImage(t, tt)
+		const edge = 50
+		x, y := 40*scale, (edge-3)*scale
+		ground := start.RGBAAt(x, 5*scale)
+		firstY := int(edge+inset+rowPad) * scale
+		if start.RGBAAt(x, y) != ground {
+			t.Fatalf("%dx glass visible at rest", scale)
+		}
+		if inset > 0 && (firstY != (edge+tileGap)*scale || start.RGBAAt(x, firstY-1) != ground || start.RGBAAt(x, firstY).R != 225) {
+			t.Fatalf("%dx cover did not start one tile gap below the toolbar", scale)
+		}
+		pt := ui.Point{X: 40, Y: 100}
+		var middle int
+		for _, offset := range []int{1, tileGap / 2, tileGap, 32} {
+			tt.Scroll(pt, 0, float32(offset)-st.Y())
+			first := testImage(t, tt)
+			tt.Frame()
+			settled := testImage(t, tt)
+			if st.Y() != float32(offset) || st.MaxY() != 160+inset {
+				t.Fatalf("scroll position %g of %g", st.Y(), st.MaxY())
+			}
+			for py := (edge - 10) * scale; py < firstY+10*scale; py++ {
+				if first.RGBAAt(x, py) != settled.RGBAAt(x, py) {
+					t.Fatalf("%dx glass lagged a frame at offset %d, y=%d", scale, offset, py)
+				}
+				if py >= max(edge*scale, firstY-offset*scale) && first.RGBAAt(x, py).R != 225 {
+					t.Fatalf("%dx glass softened the cover below the edge at offset %d, y=%d", scale, offset, py)
+				}
+			}
+			ink := colorDeltaMax(first.RGBAAt(x, y), ground)
+			switch offset {
+			case 1:
+				if ink > 2 {
+					t.Fatalf("%dx first DIP flashed by %d levels", scale, ink)
+				}
+			case tileGap / 2:
+				middle = int(ink)
+			case tileGap:
+				if middle == 0 || middle >= int(ink) || ink >= 100 {
+					t.Fatalf("%dx expected the glass to build up inside the gap, got %d then %d", scale, middle, ink)
+				}
+			}
+		}
+		clicked = 0
+		tt.ClickAt(ui.Point{X: 40, Y: 46})
+		if clicked != 0 {
+			t.Fatalf("pressed a covered row %d", clicked)
+		}
+		tt.ClickAt(ui.Point{X: 40, Y: 54 + inset + rowPad})
+		if clicked != 1 {
+			t.Fatalf("visible part of row 1 selected %d", clicked)
+		}
+		tt.Scroll(pt, 0, -32)
+		if got := testImage(t, tt); got.RGBAAt(x, y) != ground || got.RGBAAt(40*scale, firstY-1) != start.RGBAAt(40*scale, firstY-1) {
+			t.Fatalf("%dx toolbar or gap changed on return to the top", scale)
+		}
+		tt.Scroll(pt, 0, 32)
+		a.sig.edgeFades.Set(false)
+		tt.Frame()
+		tt.Frame()
+		off := testImage(t, tt)
+		if off.RGBAAt(40*scale, 46*scale) != ground || off.RGBAAt(40*scale, 50*scale).R != 225 || st.Y() != 32 {
+			t.Fatalf("%dx disabling fades changed scroll position or left rows behind the toolbar", scale)
+		}
+		a.sig.edgeFades.Set(true)
+	}
+}
+
+// The track list starts inside the hero shadow. Fading the ink must leave
+// the unpainted space beside it continuous with the rest of the panel.
+func TestDetailFadePreservesBackdrop(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, _ := newTestApp(remoteSettings())
+	a.EdgeFades = true
+	a.ensureSignals()
+	st := ui.NewScrollState()
+	tt := ui.NewTester(func() {
+		ctx := ui.Current()
+		a.syncTheme(ctx)
+		ui.OnCleanup(func() { a.forgetTheme(ctx) })
+		ctx.Root().Style(s.Background(s.RGB(40, 60, 80)))
+		ui.Box().Style(s.Width(100), s.Height(200)).Children(func() {
+			list := ui.ScrollView().Style(s.Width(100), s.Height(200)).TrackScroll(st)
+			list.Children(func() {
+				ui.Box().Style(s.Width(50), s.Height(400), s.Background(s.RGB(240, 240, 240)))
+			})
+			a.fadeEdgesPanel(list, st)
+		})
+	}, 120, 200)
+	defer tt.Close()
+	for _, scale := range []int{1, 2} {
+		tt.SetScale(float32(scale))
+		tt.Frame()
+		st.ScrollTo(0, 60)
+		tt.Frame()
+		tt.Frame()
+		im := testImage(t, tt)
+		for y := 0; y < im.Bounds().Dy(); y++ {
+			gap, outside := im.RGBAAt(70*scale, y), im.RGBAAt(110*scale, y)
+			if gap != outside {
+				t.Fatalf("%dx row %d: fade painted the gap %v over backdrop %v", scale, y, gap, outside)
+			}
+		}
+		for _, y := range []int{4 * scale, im.Bounds().Dy() - 4*scale} {
+			if d := colorDeltaMax(im.RGBAAt(20*scale, y), im.RGBAAt(110*scale, y)); d > 1 {
+				t.Fatalf("%dx row %d: ink visible near the clip (delta %d)", scale, y, d)
+			}
+		}
+		if im.RGBAAt(20*scale, 100*scale).R != 240 {
+			t.Fatalf("%dx: fade reached the middle of the list", scale)
 		}
 	}
 }
@@ -123,8 +287,7 @@ func TestSolidDetailScrollEdgeFadeAvoidsEffectDuringFlight(t *testing.T) {
 		t.Fatalf("late open detailEdgeFadeOpacity = %v, want in (0.5, 1)", got)
 	}
 
-	// Verify scrollEffect with solid=true keeps sc.Effect(nil) while a.fly.moving
-	// is true on a solid theme, instead of toggling edgeFade FBO on.
+	// A solid panel should never allocate a scroll effect during a flight.
 	st := ui.NewScrollState()
 	st.ScrollTo(0, 0)
 	var listEl ui.Element
@@ -135,7 +298,7 @@ func TestSolidDetailScrollEdgeFadeAvoidsEffectDuringFlight(t *testing.T) {
 			listEl.Children(func() {
 				ui.Box().Style(s.Width(200), s.Height(400), s.Background(s.RGB(200, 200, 200)))
 			})
-			a.fadeEdgesSolid("album", listEl, st, detailGround, a.detailEdgeFadeOpacity)
+			a.fadeEdgesPanel(listEl, st)
 		})
 	}, 200, 100)
 	defer tt.Close()
@@ -177,7 +340,7 @@ func TestSolidScrollEdgeFadeUpdatesOnThemeSwitch(t *testing.T) {
 			listEl.Children(func() {
 				ui.Box().Style(s.Width(100), s.Height(400), s.Background(s.RGB(255, 0, 0)))
 			})
-			a.fadeEdgesSolid("test", listEl, st, func() s.Color { return adaptiveInk.Ground }, nil)
+			a.fadeEdgesSolid(listEl, st)
 		})
 	}, 100, 100)
 	defer tt.Close()
@@ -441,7 +604,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
-				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+				a.fadeEdgesSolid(list, st)
 			})
 		}, 160, 120)
 		defer tt.Close()
@@ -502,7 +665,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
-				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+				a.fadeEdgesSolid(list, st)
 			})
 		}, 160, 120)
 		defer tt.Close()
@@ -555,7 +718,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
-				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+				a.fadeEdgesSolid(list, st)
 			})
 		}, 160, 120)
 		defer tt.Close()
@@ -570,8 +733,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		}
 	})
 
-	// 5. Video detail ("album" key without panel, #6): fadeEdgesSolid("album")
-	// must NOT tint the wallpaper strip with opaque Ground.
+	// 5. Video detail has no lower panel. Its edges must leave the wallpaper visible.
 	t.Run("video-detail-album-key-has-no-panel-tint", func(t *testing.T) {
 		a, _ := newTestApp(remoteSettings())
 		a.Theme = "dark"
@@ -599,7 +761,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
-				a.fadeEdgesSolid("album", list, st, func() s.Color { return adaptiveInk.Ground }, func() float32 { return 1 })
+				a.fadeEdgesSolid(list, st)
 			})
 		}, 160, 120)
 		defer tt.Close()
@@ -610,7 +772,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		im := testImage(t, tt)
 		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(105, 99)
 		if d := colorDeltaMax(edge, outside); d > 3 {
-			t.Fatalf("video detail fadeEdgesSolid(\"album\") edge %v diverged from blue wallpaper %v (delta=%d)", edge, outside, d)
+			t.Fatalf("video detail edge %v diverged from blue wallpaper %v (delta=%d)", edge, outside, d)
 		}
 	})
 
@@ -643,7 +805,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 			ui.Box().Style(s.Width(100), s.Height(100)).Children(func() {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
-				a.fadeEdgesSolid("test", list, st, func() s.Color { return adaptiveInk.Ground }, nil)
+				a.fadeEdgesSolid(list, st)
 			})
 			sb := ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(0), s.Width(20), s.Height(100))
 			a.glassTintSurface(sb, func() s.Color { return adaptiveInk.SidebarBg })

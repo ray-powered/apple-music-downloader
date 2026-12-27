@@ -642,7 +642,7 @@ func (a *App) albumTracks(accent func() style.Color, bar *ui.Animated) {
 		}
 		a.bindScrollbar(listEl)
 		a.watchScroll("album", st)
-		a.fadeEdgesPanel("album", listEl, st, detailGround, a.detailEdgeFadeOpacity)
+		a.fadeEdgesPanel(listEl, st)
 	})
 }
 
