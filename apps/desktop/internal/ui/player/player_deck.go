@@ -235,6 +235,14 @@ func (a View) nowPlaying(travel *ui.Animated) {
 				}
 			})
 			narrow := func() bool { return NarrowPlayer(c.Size().Get()) }
+			portraitPadStart := func(base float32) float32 {
+				sa := a.EffectiveSafeArea()
+				return max(0, uikit.TitleBarInset(bar.Get().Left, base+sa.Left)-(base+sa.Left))
+			}
+			portraitPadEnd := func(base float32) float32 {
+				sa := a.EffectiveSafeArea()
+				return max(0, uikit.TitleBarInset(bar.Get().Right, base+sa.Right)-(base+sa.Right))
+			}
 			portraitActivePane := p.PortraitActivePane
 			isSpatial := func() bool { return p.Pane.Get() == SpatialPane }
 			// Remember the last non-spatial pane so entering, leaving, or auto-exiting
@@ -508,7 +516,12 @@ func (a View) nowPlaying(travel *ui.Animated) {
 					ui.Show(func() bool { return !paneOpen() && !isSpatial() }, func() {
 						var swipeStartY float32
 						var swiping bool
-						topBar := ui.Row().Style(s.Width(s.Fill), s.Height(44), s.Align(s.Center), s.NoShrink(true))
+						topBar := ui.Row().Style(
+							s.Width(s.Fill), s.Height(44),
+							s.PaddingStart(func() float32 { return portraitPadStart(24) }),
+							s.PaddingEnd(func() float32 { return portraitPadEnd(24) }),
+							s.Align(s.Center), s.NoShrink(true),
+						)
 						topBar.OnPointer(func(e ui.PointerEvent) {
 							switch e.Kind {
 							case ui.PointerPress:
@@ -536,7 +549,12 @@ func (a View) nowPlaying(travel *ui.Animated) {
 						})
 					})
 					ui.Show(paneOpen, func() {
-						paneHead := ui.Row().Style(s.Width(s.Fill), s.Height(56), s.Gap(8), s.Align(s.Center), s.NoShrink(true))
+						paneHead := ui.Row().Style(
+							s.Width(s.Fill), s.Height(56), s.Gap(8),
+							s.PaddingStart(func() float32 { return portraitPadStart(24) }),
+							s.PaddingEnd(func() float32 { return portraitPadEnd(24) }),
+							s.Align(s.Center), s.NoShrink(true),
+						)
 						deckPart(paneHead, travel, .52, -10).Children(func() {
 							// Tapping cover/title in Lyrics or Queue returns cleanly to
 							// the Now Playing artwork view (matching iOS Apple Music).
@@ -633,7 +651,12 @@ func (a View) nowPlaying(travel *ui.Animated) {
 					}),
 					s.Padding(8, 12, 8, 12),
 				).Children(func() {
-					ui.Row().PassThrough(true).Style(s.Width(s.Fill), s.Height(44), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+					ui.Row().PassThrough(true).Style(
+						s.Width(s.Fill), s.Height(44),
+						s.PaddingStart(func() float32 { return portraitPadStart(12) }),
+						s.PaddingEnd(func() float32 { return portraitPadEnd(12) }),
+						s.Align(s.Center), s.NoShrink(true),
+					).Children(func() {
 						GlassRow().Children(func() {
 							DeckTool("portrait-collapse", locales.PlayerCollapse(), uitheme.IcChevron, nil, collapse).KeyShortcuts(0, ui.KeyEscape)
 						})
@@ -650,8 +673,8 @@ func (a View) nowPlaying(travel *ui.Animated) {
 			head := ui.Row().PassThrough(true).Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
 				s.Height(func() s.Length { return s.Px(header()) }),
-				s.PaddingStart(func() float32 { return max(20, bar.Get().Left+uikit.CaptionGap) }),
-				s.PaddingEnd(func() float32 { return max(20, bar.Get().Right+uikit.CaptionGap) }),
+				s.PaddingStart(func() float32 { return uikit.TitleBarInset(bar.Get().Left, 20) }),
+				s.PaddingEnd(func() float32 { return uikit.TitleBarInset(bar.Get().Right, 20) }),
 				s.Align(s.Center),
 			)
 			deckPart(head, travel, .48, -10).Children(func() {

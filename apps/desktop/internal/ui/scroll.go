@@ -181,6 +181,7 @@ func (a *App) wallpaperScrimSurface(el ui.Element) {
 // scrim & shadow, and clamped viewport/safe-area margins on narrow screens).
 func (a *App) dialogBase(open *ui.Signal[bool], fn func(back, panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
+		bar := ui.Current().TitleBar()
 		back.Style(
 			s.Background(s.RGBA(0, 0, 0, 0.45)),
 			s.Dynamic(func() s.Attr {
@@ -193,7 +194,8 @@ func (a *App) dialogBase(open *ui.Signal[bool], fn func(back, panel ui.Element))
 					}
 				}
 				sa := a.effectiveSafeArea()
-				return s.Padding(pad+sa.Top, pad+sa.Right, pad+sa.Bottom+bottomExtra, pad+sa.Left)
+				topPad := max(pad+sa.Top, bar.Get().Height)
+				return s.Padding(topPad, pad+sa.Right, pad+sa.Bottom+bottomExtra, pad+sa.Left)
 			}),
 		)
 		panel.Style(

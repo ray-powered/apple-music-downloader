@@ -188,9 +188,9 @@ func (a View) RecognizeScreen() {
 					mainH -= ua.Bottom
 				}
 			}
-			top := float32(0)
+			top := bar.Get().Height
 			if !a.IsPhone() {
-				top = max(52, bar.Get().Height)
+				top = max(52, top)
 			}
 			return max(0, mainH-top-recognizeHeaderHeight)
 		}

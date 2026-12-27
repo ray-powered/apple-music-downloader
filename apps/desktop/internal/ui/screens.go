@@ -23,7 +23,7 @@ func (a *App) screens(page func() float32) {
 	bar := c.TitleBar()
 	barTop := func() style.Length {
 		if a.isPhone() {
-			return style.Px(0)
+			return style.Px(bar.Get().Height)
 		}
 		return style.Px(max(52, bar.Get().Height))
 	}
@@ -118,7 +118,7 @@ func (a *App) screens(page func() float32) {
 				return style.Px(0)
 			}
 			if a.isPhone() {
-				return style.Px(mobileTopBarHeight)
+				return style.Px(max(mobileTopBarHeight, bar.Get().Height))
 			}
 			return barTop()
 		})

@@ -270,8 +270,9 @@ func (a View) SetupScreen() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			ui.Row().Style(
 				style.Height(func() style.Length { return style.Px(max(52, bar.Get().Height)) }),
-				style.PaddingStart(func() float32 { return bar.Get().Left + 12 }),
-				style.PaddingEnd(18), style.Align(style.Center), style.Justify(style.SpaceBetween),
+				style.PaddingStart(func() float32 { return uikit.TitleBarInset(bar.Get().Left, 12) }),
+				style.PaddingEnd(func() float32 { return uikit.TitleBarInset(bar.Get().Right, 18) }),
+				style.Align(style.Center), style.Justify(style.SpaceBetween),
 			).DragWindow().Children(func() {
 				if a.Demo() && a.DemoScenario() != nil {
 					a.demoUpgradeScenarioBar()

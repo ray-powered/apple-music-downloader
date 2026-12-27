@@ -496,18 +496,21 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 	}
 	// On phone root tabs (Home, Queue, Library, Settings), omit the empty
 	// 52 DIP desktop drag strip so content starts cleanly near the top.
-	ui.Show(func() bool { return !a.isPhone() || album() }, func() {
+	ui.Show(func() bool { return !a.isPhone() || album() || bar.Get().Height > 0 }, func() {
 		ui.Row().Style(
 			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(2),
 			s.Height(func() s.Length {
+				if a.isPhone() && !album() {
+					return s.Px(bar.Get().Height)
+				}
 				if a.isPhone() {
-					return s.Px(mobileTopBarHeight)
+					return s.Px(max(mobileTopBarHeight, bar.Get().Height))
 				}
 				return s.Px(max(52, bar.Get().Height))
 			}),
 			s.PaddingStart(func() float32 {
 				if a.isPhone() {
-					return 10
+					return uikit.TitleBarInset(bar.Get().Left, 10)
 				}
 				minPad := float32(18)
 				if a.isStandaloneVideoScreen() {
@@ -516,16 +519,13 @@ func (a *App) titleBar(sideWidth func() float32, page func() bool, tc *titleClea
 				return max(minPad, uikit.ToggleRight(bar.Get())+10-sideWidth())
 			}),
 			s.PaddingEnd(func() float32 {
+				base := float32(18)
 				if a.isPhone() {
-					return 12
+					base = 12
+				} else if a.isStandaloneVideoScreen() {
+					base = a.videoDetailPadX()
 				}
-				if r := bar.Get().Right; r > 0 {
-					return r + uikit.CaptionGap
-				}
-				if a.isStandaloneVideoScreen() {
-					return a.videoDetailPadX()
-				}
-				return 18
+				return uikit.TitleBarInset(bar.Get().Right, base)
 			}),
 			s.Gap(10), s.Align(s.Center),
 		).DragWindow().Children(func() {

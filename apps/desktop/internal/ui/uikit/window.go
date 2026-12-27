@@ -40,6 +40,17 @@ func captionGapFor(goos string) float32 {
 	return 8
 }
 
+// TitleBarInset returns the edge padding needed for controls inside the
+// window's title-bar band so they stay clear of platform window buttons
+// (macOS traffic lights on the left, Windows/GTK CSD buttons on the right
+// or left) while preserving base padding when no controls sit on that side.
+func TitleBarInset(inset, base float32) float32 {
+	if inset > 0 {
+		return max(base, inset+CaptionGap)
+	}
+	return base
+}
+
 // TitleClearance tracks the active album title bar's leading (Back) and
 // trailing (actions) widths so the centered title-bar mini player can stay
 // fixed at window center whenever space permits and yield cleanly only when
