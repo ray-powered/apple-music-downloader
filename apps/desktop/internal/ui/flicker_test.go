@@ -375,9 +375,13 @@ func TestSettingsMultiControlKeysDoNotFlashWhileSaving(t *testing.T) {
 	ui.TakeTurn(t)
 
 	t.Run("embedded tags", func(t *testing.T) {
+		// The demo derives the server start time from each system read.
+		// Keep its displayed minute stable across the save and refresh.
+		now := time.Now()
+		backend, c := testkit.Demo(t, func() time.Time { return now })
+		a, until := threadApp(t, remoteSettings(), c, backend.Transport())
 		// Disable async sidebar cover decoding so a background thumbnail
 		// fade-in cannot race with full-frame pixel comparison during noFlash.
-		a, until := demoApp(t)
 		a.Art = nil
 		a.GoSettings("files")
 		tt := stillTester(a.View, 1280, 1750)
