@@ -1,10 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   parseGoTestJson,
   runGoTestWithRerun,
   splitGoTestArgs,
 } from './go-test-rerun.mjs';
+
+test('CLI flushes the original assertion even when a large failing package passes on retry', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'go-test-rerun-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  // Use Node as the go binary so `go test` runs this fixture with the real
+  // CLI's piped stdout/stderr. A short write can lose the entire failure.
+  writeFileSync(join(cwd, 'test'), `
+    if (process.argv.includes('-json')) {
+      const Package = 'example/ui', Test = 'TestLate';
+      console.log(JSON.stringify({ Package, Action: 'output', Output: 'x'.repeat(2 ** 20) }));
+      console.log(JSON.stringify({ Package, Test, Action: 'output', Output: 'detail.go:12: missing row\\n' }));
+      console.log(JSON.stringify({ Package, Test, Action: 'fail' }));
+      console.log(JSON.stringify({ Package, Action: 'fail' }));
+      process.exitCode = 1;
+    }
+  `);
+  const cli = fileURLToPath(new URL('./go-test-rerun.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, '--rerun-fails=1', '--', process.execPath, 'test'], {
+    cwd, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Reran flaky test\(s\) passed: example\/ui:TestLate/);
+  assert.match(result.stderr.slice(-80), /detail\.go:12: missing row/);
+});
 
 test('splitGoTestArgs preserves coverage and race flags while stripping -run/-count/-json and keeping -args at end', () => {
   const cover = splitGoTestArgs([

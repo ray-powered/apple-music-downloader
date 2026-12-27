@@ -1386,10 +1386,12 @@ func TestLoadRunFetchesOlderStationByIDAndHandles404AndDeletion(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}, "total": 0})
 		}
 	}))
-	s.OpenQueue(TabFailed)
-	settle(func() bool {
-		return s.Queue.FindRun(oldStation.ID) != nil && s.Queue.FindRun(missingStation.ID) != nil
-	})
+	// The initial feed snapshot replaces byID and opens the queue. Wait for
+	// both before loading a station outside that snapshot's recent window.
+	settle(func() bool { return s.Loaded })
+	if s.Queue.FindRun(oldStation.ID) == nil || s.Queue.FindRun(missingStation.ID) == nil {
+		t.Fatal("initial queue did not include both older stations")
+	}
 	if s.Job(oldStation.ID) != nil {
 		t.Fatalf("expected %q outside feed snapshot before LoadRun", oldStation.ID)
 	}

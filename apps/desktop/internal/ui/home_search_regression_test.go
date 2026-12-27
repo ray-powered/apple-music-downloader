@@ -307,7 +307,7 @@ func TestHomeSearchKeysArtistFlowAndLinkSubmit(t *testing.T) {
 		tt.Frame()
 		mustClick(t, tt, "Singles & EPs")
 		th.Until(func() bool {
-			return a.Store.Search.Artist.Include == domain.ArtistIncludeSingles && !a.Store.Search.Artist.Switching
+			return artistShelfReady(&a.Store.Search.Artist, domain.ArtistIncludeSingles)
 		})
 		tt.Advance(time.Second)
 		if st.Y() != 0 || singlesP2.Load() != 0 {

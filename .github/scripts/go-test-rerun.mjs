@@ -266,5 +266,6 @@ export function runGoTestWithRerun(argv, options = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  process.exit(runGoTestWithRerun(process.argv.slice(2)));
+  // Let piped CI logs drain, including the assertion at the end of a large package.
+  process.exitCode = runGoTestWithRerun(process.argv.slice(2));
 }

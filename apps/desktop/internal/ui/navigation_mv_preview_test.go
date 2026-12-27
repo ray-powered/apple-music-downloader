@@ -1017,17 +1017,20 @@ func TestNavigationHistoryRejectsStaleArtistParent(t *testing.T) {
 			t.Parallel()
 			ui.TakeTurn(t)
 			reset := make(chan struct{})
-			var snapshots atomic.Int32
+			// Queue pages and counts also read /downloads and can race the
+			// first event stream. Only the reset changes the feed cursor.
 			a, run := demoOver(t, map[string]http.HandlerFunc{
 				"GET /api/v1/downloads": func(w http.ResponseWriter, _ *http.Request) {
 					cursor := int64(10)
-					if snapshots.Add(1) > 1 {
+					select {
+					case <-reset:
 						cursor = 1
+					default:
 					}
 					testkit.Reply(w, 200, client.DownloadList{EventCursor: cursor})
 				},
 				"GET /api/v1/downloads/events": func(w http.ResponseWriter, r *http.Request) {
-					if snapshots.Load() == 1 {
+					if r.URL.Query().Get("cursor") == "10" {
 						select {
 						case <-reset:
 							testkit.Fail(w, http.StatusGone, "cursor_reset", "reset")

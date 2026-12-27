@@ -589,6 +589,7 @@ func TestMyGoMigrationHighFrequencySyncRetainsListsAndPreservesLibraryFilter(t *
 	run(func() bool { return a.Store.Loaded })
 
 	tt := ui.NewTester(a.View, 1280, 800)
+	defer tt.Close()
 
 	checkZeroChurn := func(label string) {
 		t.Helper()
@@ -616,6 +617,13 @@ func TestMyGoMigrationHighFrequencySyncRetainsListsAndPreservesLibraryFilter(t *
 
 	// Queue tabs & list.
 	a.Go(ScreenQueue)
+	// The hero replaces its plain byline with a link after an async
+	// lookup. Only count syncs once that data change has landed.
+	now := a.Store.Now()
+	if now == nil {
+		t.Fatal("demo queue has no current job")
+	}
+	waitForArtistLink(t, tt, locales.TileOpenItem(now.ArtistName))
 	checkZeroChurn("queue")
 
 	// Settings Status Board & Updates.

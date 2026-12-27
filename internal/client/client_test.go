@@ -842,28 +842,43 @@ func TestFollowFeed4xxBackoffPreventsSnapshotSpinLoop(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusGone} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			t.Parallel()
-			var attempts atomic.Int32
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/api/v1/downloads" {
-					w.Header().Set("Content-Type", "application/json")
-					_, _ = w.Write([]byte(`{}`))
-					return
+			synctest.Test(t, func(t *testing.T) {
+				// A missing endpoint backs off immediately. An expired cursor
+				// allows one immediate re-snapshot before the same backoff.
+				want := []time.Duration{0, 30 * time.Millisecond, 80 * time.Millisecond}
+				if status != http.StatusNotFound {
+					want = append([]time.Duration{0}, want...)
 				}
-				attempts.Add(1)
-				w.WriteHeader(status)
-			}))
-			defer srv.Close()
-			c, err := New(srv.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			c.RetryMin, c.RetryMax = 30*time.Millisecond, 50*time.Millisecond
-			ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
-			defer cancel()
-			c.FollowFeed(ctx, FeedHandlers{})
-			if got := attempts.Load(); got < 2 || got > 5 {
-				t.Fatalf("status=%d attempts=%d in 120ms, want bounded backoff [2,5]", status, got)
-			}
+				ctx, cancel := context.WithTimeout(t.Context(), 120*time.Millisecond)
+				defer cancel()
+				start := time.Now()
+				var attempts atomic.Int32
+				ln := newPipeListener()
+				srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/api/v1/downloads" {
+						writeJSON(w, http.StatusOK, `{}`)
+						return
+					}
+					n := int(attempts.Add(1))
+					if n > len(want) {
+						// A spin loop would keep the virtual clock from advancing.
+						cancel()
+					} else if elapsed := time.Since(start); elapsed != want[n-1] {
+						t.Errorf("attempt %d at %v, want %v", n, elapsed, want[n-1])
+					}
+					w.WriteHeader(status)
+				})}
+				go func() { _ = srv.Serve(ln) }()
+				defer srv.Close()
+				tr := &http.Transport{DialContext: ln.DialContext}
+				defer tr.CloseIdleConnections()
+				c := newClient("http://amdl.test", tr)
+				c.RetryMin, c.RetryMax = 30*time.Millisecond, 50*time.Millisecond
+				c.FollowFeed(ctx, FeedHandlers{})
+				if got := int(attempts.Load()); got != len(want) {
+					t.Fatalf("status=%d attempts=%d in 120ms, want %d", status, got, len(want))
+				}
+			})
 		})
 	}
 }

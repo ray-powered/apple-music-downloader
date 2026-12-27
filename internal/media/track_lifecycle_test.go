@@ -354,10 +354,21 @@ func TestSimulatedTrackMatchesTheRealLifecycle(t *testing.T) {
 		cfg.Download.SaveArtistCover = false
 		// Every meter move is published, so the gate never holds one back.
 		cfg.Download.ProgressEventIntervalMS = 0
+		c := bubbleClient()
+		transport := c.Transport
+		c.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Path == "/encrypted.mp4" {
+				// The simulated transfer outlasts its key prefetch. Let the
+				// real path's immediate fake prefetch finish too, so both
+				// lifecycles exercise the same uncontended stages.
+				synctest.Wait()
+			}
+			return transport.RoundTrip(req)
+		})
 		d := newTestDownloader(&Downloader{
 			cfg: cfg, catalog: fakeDownloaderCatalog{song: song},
 			wrapper: fakeDownloaderWrapper{m3u8: server.URL + "/master.m3u8", lyrics: simulatedLyricsTTML},
-			http:    bubbleClient(),
+			http:    c,
 		})
 		reporter := &recordingReporter{}
 		if err := d.processTrack(context.Background(), domain.Job{ID: "job-1"}, domain.JobItem{ID: "item-1", JobID: "job-1"},
@@ -371,9 +382,8 @@ func TestSimulatedTrackMatchesTheRealLifecycle(t *testing.T) {
 		return lifecycleSteps(reporter.events)
 	}
 
-	real := run(t, false)
-	// Simulate's transfer pauses run on the virtual clock.
-	var simulated []lifecycleStep
+	var real, simulated []lifecycleStep
+	synctest.Test(t, func(t *testing.T) { real = run(t, false) })
 	synctest.Test(t, func(t *testing.T) { simulated = run(t, true) })
 	if len(real) != len(simulated) {
 		t.Fatalf("real lifecycle has %d steps, simulated %d\nreal: %+v\nsimulated: %+v", len(real), len(simulated), real, simulated)

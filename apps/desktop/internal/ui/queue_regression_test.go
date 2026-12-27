@@ -191,23 +191,16 @@ func TestStandaloneMVFollowAndPhoneActions(t *testing.T) {
 	}
 	oldItems := []domain.JobItem{{ID: "i1", JobID: "mv-1", Index: 1, AdamID: mvID, Kind: "music-video", Title: "Hero", Status: domain.ItemCompleted, OutputPath: "/videos/Hero.mp4"}}
 
-	var mu sync.Mutex
-	var calls []string
-	resetSeq := 1
+	// Each subtest gets its own store, UI thread and server. Both layouts
+	// redownload the same completed mv-1 into a fresh mv-2.
 	runMV := mkMV("mv-run-ph", domain.JobRunning, 20*time.Second)
 	runMV.ResourceID = "159000222"
 	jobs := map[string]domain.Job{
 		"mv-1":      mkMV("mv-1", domain.JobCompleted, 0),
+		"mv-2":      mkMV("mv-2", domain.JobQueued, 2*time.Second),
 		"mv-run-ph": runMV,
 	}
-	releaseSubmit := make(chan struct{})
-	defer close(releaseSubmit)
-	submitted := make(chan struct{}, 1)
-
-	a, run := queueRegApp(t, func(w http.ResponseWriter, r *http.Request) bool {
-		mu.Lock()
-		calls = append(calls, r.Method+" "+r.URL.Path)
-		mu.Unlock()
+	mvHandler := func(w http.ResponseWriter, r *http.Request) bool {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/library/music-videos":
 			testkit.Reply(w, http.StatusOK, map[string]any{
@@ -234,32 +227,11 @@ func TestStandaloneMVFollowAndPhoneActions(t *testing.T) {
 			})
 			return true
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/library/music-videos/"+mvID+"/reset":
-			mu.Lock()
-			resetSeq++
-			next := mkMV(fmt.Sprintf("mv-%d", resetSeq), domain.JobQueued, time.Duration(resetSeq)*time.Second)
-			jobs[next.ID] = next
-			mu.Unlock()
-			testkit.Reply(w, http.StatusOK, map[string]any{"slots": 1, "job": next})
-			return true
-		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/cancel"):
-			testkit.Reply(w, http.StatusOK, map[string]any{"status": "cancelled"})
-			return true
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/downloads":
-			select {
-			case submitted <- struct{}{}:
-			default:
-			}
-			select {
-			case <-releaseSubmit:
-			case <-r.Context().Done():
-			}
-			testkit.Reply(w, http.StatusAccepted, map[string]any{})
+			testkit.Reply(w, http.StatusOK, map[string]any{"slots": 1, "job": jobs["mv-2"]})
 			return true
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/downloads/") && !strings.HasSuffix(r.URL.Path, "/events"):
 			id := strings.TrimPrefix(r.URL.Path, "/api/v1/downloads/")
-			mu.Lock()
 			j, ok := jobs[id]
-			mu.Unlock()
 			if !ok {
 				return false
 			}
@@ -271,9 +243,10 @@ func TestStandaloneMVFollowAndPhoneActions(t *testing.T) {
 			return true
 		}
 		return false
-	})
+	}
 
 	t.Run("desktop_mv_redownload_and_guards", func(t *testing.T) {
+		a, run := queueRegApp(t, mvHandler)
 		a.Screen = ScreenQueue
 		a.Store.ApplySnapshot(client.DownloadList{Downloads: []domain.Job{jobs["mv-1"]}})
 		a.Store.Job("mv-1").Items = oldItems
@@ -323,21 +296,37 @@ func TestStandaloneMVFollowAndPhoneActions(t *testing.T) {
 		}
 	})
 
-	ph := ui.NewTesterWith(a.View, 390, 844, ui.TesterOptions{Now: now, ReduceMotion: true, Preferences: ui.Preferences{ReduceMotion: true}})
-	defer ph.Close()
+	phone := func(t *testing.T, a *App) *ui.Tester {
+		ph := ui.NewTesterWith(a.View, 390, 844, ui.TesterOptions{Now: now, ReduceMotion: true, Preferences: ui.Preferences{ReduceMotion: true}})
+		t.Cleanup(ph.Close)
+		// SubmitHit and the delayed Starting label must use the same clock.
+		a.Store.SetClock(ph.Now)
+		return ph
+	}
 	t.Run("phone_running_mv_pause", func(t *testing.T) {
+		paused := make(chan struct{}, 1)
+		a, _ := queueRegApp(t, func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Method != http.MethodPost || r.URL.Path != "/api/v1/downloads/mv-run-ph/cancel" {
+				return mvHandler(w, r)
+			}
+			select {
+			case paused <- struct{}{}:
+			default:
+			}
+			testkit.Reply(w, http.StatusOK, map[string]any{"status": "cancelled"})
+			return true
+		})
+		ph := phone(t, a)
 		a.Store.ApplySnapshot(client.DownloadList{Downloads: []domain.Job{jobs["mv-run-ph"], jobs["mv-1"]}})
 		a.OpenJob("mv-run-ph")
 		a.Sync()
 		ph.Frame()
 		clickSeq(t, ph, locales.ActionMoreActions(), locales.ActionPause())
-		run(func() bool {
-			mu.Lock()
-			defer mu.Unlock()
-			return slices.Contains(calls, "POST /api/v1/downloads/mv-run-ph/cancel")
-		})
+		testkit.Await(t, paused)
 	})
 	t.Run("phone_completed_mv_download_again", func(t *testing.T) {
+		a, run := queueRegApp(t, mvHandler)
+		ph := phone(t, a)
 		a.Store.ApplySnapshot(client.DownloadList{Downloads: []domain.Job{jobs["mv-1"]}})
 		a.OpenJob("mv-1")
 		a.Sync()
@@ -348,26 +337,43 @@ func TestStandaloneMVFollowAndPhoneActions(t *testing.T) {
 		})
 		ph.Frame()
 		clickSeq(t, ph, locales.ActionDownloadAgain())
-		run(func() bool { return a.Store.Job("mv-3") != nil })
+		run(func() bool { return a.Store.Job("mv-2") != nil })
 		a.Sync()
 		ph.Frame()
-		if a.Store.DetailID != "mv-3" {
-			t.Fatalf("phone MV redownload did not follow mv-3: id=%q", a.Store.DetailID)
+		if a.Store.DetailID != "mv-2" {
+			t.Fatalf("phone MV redownload did not follow mv-2: id=%q", a.Store.DetailID)
 		}
 	})
 	t.Run("phone_album_starting", func(t *testing.T) {
-		a.Store.CloseDetail()
+		releaseSubmit := make(chan struct{})
+		defer close(releaseSubmit)
+		submitted := make(chan struct{}, 1)
+		a, _ := queueRegApp(t, func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Method != http.MethodPost || r.URL.Path != "/api/v1/downloads" {
+				return false
+			}
+			select {
+			case submitted <- struct{}{}:
+			default:
+			}
+			select {
+			case <-releaseSubmit:
+			case <-r.Context().Done():
+			}
+			testkit.Reply(w, http.StatusAccepted, map[string]any{})
+			return true
+		})
+		ph := phone(t, a)
 		hit := client.SearchHit{Type: "album", ID: "alb-start", Name: "Slow Start", URL: "https://music.apple.com/us/album/slow-start/alb-start"}
 		a.OpenAlbum(hit)
 		a.Sync()
 		ph.Frame()
 		clickSeq(t, ph, locales.TileDownloadItem(hit.Name))
-		select {
-		case <-submitted:
-		case <-time.After(testkit.Stall):
-			t.Fatal("submission did not start")
+		testkit.Await(t, submitted)
+		if ph.HasText(locales.LinkStarting()) {
+			t.Fatal("phone album showed Starting before the delay")
 		}
-		ph.Advance(statusDelay + 500*time.Millisecond)
+		ph.Advance(statusDelay)
 		ph.Frame()
 		if !ph.HasText(locales.LinkStarting()) || ph.HasText(locales.TileDownloadItem(hit.Name)) || len(ph.Untracked()) > 0 {
 			t.Fatalf("phone album Starting… failed: texts=%q untracked=%v", ph.Texts(), ph.Untracked())

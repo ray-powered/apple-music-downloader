@@ -7,6 +7,7 @@ import (
 	"image"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -482,7 +483,12 @@ func TestNowPlayingLyricTranslationHasStableAnchor(t *testing.T) {
 func TestLyricMetricsAndLiveSizeScaling(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
+	// Keep host load out of the lyric shaper's time budget. The three
+	// rows must still resize and keep their anchor in a single UI frame.
+	synctest.Test(t, testLyricMetricsAndLiveSizeScaling)
+}
 
+func testLyricMetricsAndLiveSizeScaling(t *testing.T) {
 	// Reference 1381x834 window lyric pane (587x714 DIP) matches Apple Music's
 	// ~37 DIP glyph size and generous row pitch, while large/xlarge presets
 	// still scale cleanly on fullscreen viewports above the 48 DIP base cap.

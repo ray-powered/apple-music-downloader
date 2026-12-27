@@ -16,6 +16,12 @@ import (
 	"amdl/internal/domain"
 )
 
+// A late account list can reload the selected shelf with Switching false.
+// Only a ready page has the controls for the requested shelf.
+func artistShelfReady(ar *store.ArtistPages, include string) bool {
+	return ar.Status == store.SearchReady && !ar.Switching && ar.Include == include && ar.LoadedInclude == include
+}
+
 // An artist's download button follows the active native Apple Music shelf pill
 // and asks for confirmation before queuing a bulk artist download.
 func TestArtistDownloadAllOffersThePartsOfTheDiscography(t *testing.T) {
@@ -85,9 +91,7 @@ func TestArtistDownloadAllOffersThePartsOfTheDiscography(t *testing.T) {
 	if err := tt.Click("Singles & EPs"); err != nil {
 		t.Fatalf("click Singles & EPs pill: %v in %q", err, tt.Texts())
 	}
-	run(func() bool {
-		return s.Search.Artist.Include == domain.ArtistIncludeSingles && !s.Search.Artist.Switching
-	})
+	run(func() bool { return artistShelfReady(&s.Search.Artist, domain.ArtistIncludeSingles) })
 	tt.Frame()
 	if err := tt.Click("Download Singles & EPs"); err != nil {
 		t.Fatalf("no singles download button: %v in %q", err, tt.Texts())
@@ -162,9 +166,7 @@ func TestArtistShelfPillsHideEmptyAndSyncSplitButton(t *testing.T) {
 	if err := tt.Click("Albums"); err != nil {
 		t.Fatalf("click Albums pill: %v in %q", err, tt.Texts())
 	}
-	run(func() bool {
-		return s.Search.Artist.Include == domain.ArtistIncludeAlbums && !s.Search.Artist.Switching
-	})
+	run(func() bool { return artistShelfReady(&s.Search.Artist, domain.ArtistIncludeAlbums) })
 	tt.Frame()
 	if _, ok := tt.Find("Download Albums"); !ok {
 		t.Fatalf("expected download button to sync to Download Albums, got %q", tt.Texts())
