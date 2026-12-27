@@ -111,4 +111,27 @@ func TestQueue(t *testing.T) { queue(); probe(t) }
   assert.equal(new Set(single.pidByTest.values()).size, 1);
   assert.equal(readdirSync(singleData).filter(name => name.startsWith('covcounters.')).length, 1);
   assert.match(execFileSync('go', ['tool', 'covdata', 'percent', `-i=${singleData}`], { cwd, env: baseEnv, encoding: 'utf8' }), /100\.0%/);
+
+  // UI_SHARD_GROUP=1/2 and 2/2 split the 4 shards into two disjoint halves whose
+  // union covers every test and reaches 100.0% merged coverage, while targeted
+  // retries still bypass the group filter and invalid specs fail closed.
+  const splitData = join(root, 'data-half');
+  mkdirSync(splitData);
+  const half1 = run('', '', { extraEnv: { UI_SHARD_GROUP: '1/2' }, coverData: splitData });
+  const half2 = run('', '', { extraEnv: { UI_SHARD_GROUP: '2/2' }, coverData: splitData });
+  const keys1 = new Set(half1.pidByTest.keys());
+  const keys2 = new Set(half2.pidByTest.keys());
+  assert.equal(new Set(half1.pidByTest.values()).size, 2, 'half 1/2 should run 2 shard PIDs');
+  assert.equal(new Set(half2.pidByTest.values()).size, 2, 'half 2/2 should run 2 shard PIDs');
+  assert.deepEqual([...keys1].filter(k => keys2.has(k)), [], '1/2 and 2/2 must be disjoint');
+  assert.deepEqual([...new Set([...keys1, ...keys2])].sort(), [...allNames].sort(), '1/2 union 2/2 must cover every test');
+  assert.match(execFileSync('go', ['tool', 'covdata', 'percent', `-i=${splitData}`], { cwd, env: baseEnv, encoding: 'utf8' }), /100\.0%/);
+
+  const halfRetry = run('TestQueue', '', { extraEnv: { UI_SHARD_GROUP: '1/2' }, args: ['-run', '^TestQueue$'] });
+  assert.deepEqual(halfRetry.rerunPlan[0].tests, ['TestQueue']);
+
+  const badGroup = spawnSync('go', ['test', '-count=1', `-exec=sh "${wrapper}"`, '.'], {
+    cwd, encoding: 'utf8', env: { ...baseEnv, UI_SHARD_GROUP: '3/2' },
+  });
+  assert.notEqual(badGroup.status, 0);
 });

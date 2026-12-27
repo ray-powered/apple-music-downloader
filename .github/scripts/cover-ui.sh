@@ -32,6 +32,20 @@ shard2='^TestGPUDiff[^S]'
 shard3='^Test(GPUVisual|[A-FH-N])'
 shard4_skip='^Test(GPUDiffSettings|Settings(Narrow|Wheel|Scroll)|Rule|RemoteWrapper|GPUDiff[^S]|GPUVisual|[A-FH-N])'
 
+# Optional UI_SHARD_GROUP selects half of the 4-way root partition for
+# multi-runner CI splits while keeping the union exact and disjoint:
+#   - "" (default): all 4 shards (s1, s2, s3, s4)
+#   - "1/2": s1 + s3 (balanced headless CPU half)
+#   - "2/2": s2 + s4 (balanced headless CPU half)
+group="${UI_SHARD_GROUP:-}"
+case "$group" in
+  ""|1/2|2/2) ;;
+  *)
+    echo "cover-ui.sh: unsupported UI_SHARD_GROUP=$group (want '', '1/2', or '2/2')" >&2
+    exit 2
+    ;;
+esac
+
 # Go names temporary metadata with the binary hash and a timestamp.
 # Concurrent copies of this binary can pick the same name. Give each its
 # own directory on the output filesystem, then publish completed files.
@@ -54,20 +68,29 @@ run_shard() {
   exec "$@"
 }
 
-run_shard s1 "$@" -test.run="$shard1" >"$tmp/ui-1" 2>&1 &
-pid1=$!
-run_shard s2 "$@" -test.run="$shard2" >"$tmp/ui-2" 2>&1 &
-pid2=$!
-run_shard s3 "$@" -test.run="$shard3" >"$tmp/ui-3" 2>&1 &
-pid3=$!
-run_shard s4 "$@" -test.skip="$shard4_skip" >"$tmp/ui-4" 2>&1 &
-pid4=$!
+if [ -z "$group" ] || [ "$group" = "1/2" ]; then
+  run_shard s1 "$@" -test.run="$shard1" >"$tmp/ui-1" 2>&1 &
+  pid1=$!
+fi
+if [ -z "$group" ] || [ "$group" = "2/2" ]; then
+  run_shard s2 "$@" -test.run="$shard2" >"$tmp/ui-2" 2>&1 &
+  pid2=$!
+fi
+if [ -z "$group" ] || [ "$group" = "1/2" ]; then
+  run_shard s3 "$@" -test.run="$shard3" >"$tmp/ui-3" 2>&1 &
+  pid3=$!
+fi
+if [ -z "$group" ] || [ "$group" = "2/2" ]; then
+  run_shard s4 "$@" -test.skip="$shard4_skip" >"$tmp/ui-4" 2>&1 &
+  pid4=$!
+fi
 
 # Replay whole streams in deterministic order: interleaving test2json records
 # loses test ownership. A normal assertion in one shard must not make a crash
 # in another retryable.
 result=0
 finish() {
+  [ -n "$1" ] || return 0
   status=0
   wait "$1" || status=$?
   cat "$2"

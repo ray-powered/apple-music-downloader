@@ -18,7 +18,7 @@ function keys(family, week, hash = 'sum', save = true) {
 test('a writer cannot carry old Go objects across generations; PRs stay warm', {
   skip: process.platform === 'win32',
 }, () => {
-  for (const family of ['plain', 'cover', 'race', 'dist', 'lint']) {
+  for (const family of ['plain', 'cover', 'race', 'race-ui', 'dist', 'lint']) {
     const previous = keys(family, '2026-W53').key;
     const writer = keys(family, '2027-W01');
     const reader = keys(family, '2027-W01', 'sum', false);

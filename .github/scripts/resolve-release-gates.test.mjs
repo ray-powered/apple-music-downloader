@@ -30,6 +30,9 @@ test('reuse is scoped to one full main CI push run, not same-named jobs from oth
     const jobs = full.map(j => j.name === 'Race detector (other 3/3)' ? { ...j, ...delta } : j);
     assert.notEqual(inspect(jobs).state, 'full');
   }
+  assert.notEqual(inspect(full.filter(j => j.name !== 'Cross-platform checks')).state, 'full');
+  assert.notEqual(inspect(full.filter(j => j.name !== 'Race detector (desktop UI 1/2)')).state, 'full');
+  assert.notEqual(inspect(full.filter(j => j.name !== 'Race detector (desktop UI 2/2)')).state, 'full');
   assert.notEqual(inspect(full.filter(j => j.name !== 'Lint and vulnerability scan')).state, 'full');
   assert.notEqual(inspect(full.filter(j => j.name !== 'Upgrade check')).state, 'full');
   assert.notEqual(inspect(full.filter(j => j.name !== 'Script tests')).state, 'full');

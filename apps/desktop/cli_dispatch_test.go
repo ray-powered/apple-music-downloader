@@ -5,6 +5,7 @@ package main
 import (
 	"debug/buildinfo"
 	"encoding/json"
+	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -161,6 +163,76 @@ func TestResolveCLIExecutable(t *testing.T) {
 	})
 }
 
+// desktopSubprocessBuildArgs mirrors the parent `go test` build settings
+// (-race, -trimpath, -cover/-covermode/-coverpkg) so building the desktop
+// binary reuses the parent test's GOCACHE instead of cold-compiling MyGo and
+// the full UI tree under `make cover` or `make test`, while preserving the
+// parent test's instrumented package scope.
+//
+// Go's debug.ReadBuildInfo omits -coverpkg and `go build -cover` otherwise
+// defaults to the entire module even when `go test -cover` only instrumented
+// this package. Callers running cross-package coverage (such as `make cover`)
+// pass canonical patterns via AMDL_TEST_COVERPKG (e.g. `amdl/...`); otherwise
+// default to `.` (`amdl/apps/desktop`) to match `go test -cover ./apps/desktop`.
+func desktopSubprocessBuildArgs() (args []string, coverEnabled bool) {
+	args = []string{"build"}
+	if desktopTestRaceEnabled {
+		args = append(args, "-race")
+	}
+	var trimpath bool
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			if s.Key == "-trimpath" && s.Value == "true" {
+				trimpath = true
+			}
+		}
+	}
+	if trimpath {
+		args = append(args, "-trimpath")
+	}
+	if mode := testing.CoverMode(); mode != "" {
+		coverEnabled = true
+		coverpkg := strings.TrimSpace(os.Getenv("AMDL_TEST_COVERPKG"))
+		if coverpkg == "" {
+			coverpkg = "."
+		}
+		args = append(args, "-cover", "-covermode="+mode, "-coverpkg="+coverpkg)
+	}
+	return args, coverEnabled
+}
+
+func resolveSubprocessCoverDir(t *testing.T, tmpDir string) string {
+	t.Helper()
+	// Prefer -test.gocoverdir over inherited GOCOVERDIR: Go 1.27 sets a temporary
+	// GOCOVERDIR on the test process even when `make cover` passes -test.gocoverdir
+	// for final aggregation, so inheriting GOCOVERDIR would drop subprocess counters.
+	if f := flag.Lookup("test.gocoverdir"); f != nil {
+		if dir := strings.TrimSpace(f.Value.String()); dir != "" {
+			return dir
+		}
+	}
+	if dir := strings.TrimSpace(os.Getenv("GOCOVERDIR")); dir != "" {
+		return dir
+	}
+	dir := filepath.Join(tmpDir, "gocover")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func withEnvOverride(env []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return append(out, prefix+value)
+}
+
 func TestDesktopBinaryMultiCallCLI(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skips compiling full desktop binary under -short")
@@ -173,27 +245,32 @@ func TestDesktopBinaryMultiCallCLI(t *testing.T) {
 		bin += ".exe"
 	}
 	// Instrument the CLI subprocess too and reuse the parent test's build cache.
-	args := []string{"build"}
-	if desktopTestRaceEnabled {
-		args = append(args, "-race")
-	}
+	args, coverEnabled := desktopSubprocessBuildArgs()
 	build := exec.Command("go", append(args, "-o", bin, ".")...)
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build desktop failed: %v\n%s", err, out)
 	}
-	if desktopTestRaceEnabled {
+	if desktopTestRaceEnabled || coverEnabled {
 		info, err := buildinfo.ReadFile(bin)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		if desktopTestRaceEnabled && !slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
 			t.Fatal("desktop CLI subprocess was built without race instrumentation")
 		}
+		if coverEnabled && !slices.Contains(info.Settings, debug.BuildSetting{Key: "-cover", Value: "true"}) {
+			t.Fatal("desktop CLI subprocess was built without coverage instrumentation")
+		}
+	}
+
+	subEnv := withEnvOverride(os.Environ(), "AMDL_URL", "http://127.0.0.1:1")
+	if coverEnabled {
+		subEnv = withEnvOverride(subEnv, "GOCOVERDIR", resolveSubprocessCoverDir(t, tmp))
 	}
 
 	// 1. Explicit --cli mode returns JSON version without touching GUI.
 	cmd := exec.Command(bin, "--cli", "version", "--fields", "client")
-	cmd.Env = append(os.Environ(), "AMDL_URL=http://127.0.0.1:1")
+	cmd.Env = subEnv
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("desktop --cli version failed: %v\n%s", err, out)
@@ -208,7 +285,7 @@ func TestDesktopBinaryMultiCallCLI(t *testing.T) {
 
 	// 2. Direct --cli setup includes --cli in MCP args so callers never launch GUI.
 	setupCmd := exec.Command(bin, "--cli", "cli", "setup")
-	setupCmd.Env = append(os.Environ(), "AMDL_URL=http://127.0.0.1:1")
+	setupCmd.Env = subEnv
 	setupOut, err := setupCmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("desktop --cli cli setup failed: %v\n%s", err, setupOut)
@@ -237,7 +314,7 @@ func TestDesktopBinaryMultiCallCLI(t *testing.T) {
 			t.Fatal(err)
 		}
 		linkCmd := exec.Command(link, "cli", "setup")
-		linkCmd.Env = append(os.Environ(), "AMDL_URL=http://127.0.0.1:1")
+		linkCmd.Env = subEnv
 		linkOut, err := linkCmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("symlink amdl cli setup failed: %v\n%s", err, linkOut)

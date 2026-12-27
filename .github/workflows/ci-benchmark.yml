@@ -42,7 +42,7 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: ${{ inputs.suite == 'cover' && 'cover' || 'plain' }}
-          scope: ${{ inputs.suite == 'cover' && 'cover' || 'plain' }}
+          scope: ${{ inputs.suite == 'cover' && 'cover' || 'native' }}
           save: 'false'
           build-cache: ${{ matrix.mode == 'build' }}
           extra-cache-paths: ${{ inputs.suite == 'plain' && matrix.mode == 'build' && '~/.cache/staticcheck' || '' }}
@@ -100,7 +100,7 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: plain
-          scope: plain
+          scope: native
           save: 'false'
           build-cache: ${{ matrix.mode == 'image-build' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

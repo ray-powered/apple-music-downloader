@@ -28,10 +28,13 @@ DEV_DIR := data/dev
 DEV_LISTEN := 127.0.0.1:18080
 DOCKER_IMAGE ?= amdl-backend:dev
 
-.PHONY: help build run dev fmt fmt-check vet vet-native vet-cross ci-checks i18n-check tui-web wasm-console desktop-web-app test test-short cover race lint lint-workflows lint-shell lint-release-notes release-notes-draft vuln node-test verify verify-gpu verify-gpu-publish verify-changed check console-e2e upgradecheck docker dist dist-check desktop desktop-web site
+.PHONY: help build build-amdl run dev fmt fmt-check vet vet-native vet-cross ci-checks i18n-check tui-web wasm-console desktop-web-app test test-short cover race lint lint-workflows lint-shell lint-release-notes release-notes-draft vuln node-test verify verify-gpu verify-gpu-publish verify-changed check console-e2e upgradecheck docker dist dist-check desktop desktop-web site
 
 help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-13s %s\n", $$1, $$2 }'
+
+build-amdl: ## Compile bin/amdl with the version stamped from git
+	$(GO) build $(GO_BUILD_FLAGS) -ldflags "$(LDFLAGS)" -o bin/amdl ./apps/amdl
 
 build: ## Compile every package, then bin/amdl with the version stamped from git
 	$(GO) build $(GO_BUILD_FLAGS) ./...
@@ -114,18 +117,29 @@ COVER_EXEC ?= -exec='sh "$(CURDIR)/.github/scripts/cover-ui.sh"'
 
 cover: ## Run the Go tests with coverage across packages and print a summary
 	@rm -rf build/cover && mkdir -p build/cover/data
-	$(GO_TEST) $(COVER_EXEC) -cover -covermode=set -coverpkg=./... ./... -args "-test.gocoverdir=$(CURDIR)/$(COVER_DIR)/data"
+	AMDL_TEST_COVERPKG=amdl/... $(GO_TEST) $(COVER_EXEC) -cover -covermode=set -coverpkg=./... ./... -args "-test.gocoverdir=$(CURDIR)/$(COVER_DIR)/data"
 	$(GO) tool covdata textfmt -i=$(COVER_DIR)/data -o=$(COVER_PROFILE)
 	@summary="$$(sh .github/scripts/cover-summary.sh $(COVER_PROFILE))" \
 		&& echo "$$summary" \
 		&& { [ -z "$$GITHUB_STEP_SUMMARY" ] || echo "$$summary" >> "$$GITHUB_STEP_SUMMARY"; } \
 		|| echo "cover: no coverage summary" >&2
 
-# Run the slower frame-by-frame UI tests in their own CI job. The exec
+# Run the slower frame-by-frame UI tests in their own CI jobs. The exec
 # wrapper shards the root binary and runs each feature package exactly once.
+# Set RACE_SHARD=ui:1/2 (root shards 1+3) or ui:2/2 (root shards 2+4 plus all
+# UI feature subpackages) to split across two CI runners without overlap.
 .PHONY: race-ui
 race-ui: ## Run the desktop UI and its feature packages under the race detector
-	$(GO_TEST) $(COVER_EXEC) -race -timeout=20m ./apps/desktop/internal/ui/...
+	@case "$(RACE_SHARD)" in \
+		""|ui) \
+			$(GO_TEST) $(COVER_EXEC) -race -timeout=20m ./apps/desktop/internal/ui/... ;; \
+		ui:1/2) \
+			UI_SHARD_GROUP=1/2 $(GO_TEST) $(COVER_EXEC) -race -timeout=20m ./apps/desktop/internal/ui ;; \
+		ui:2/2) \
+			UI_SHARD_GROUP=2/2 $(GO_TEST) $(COVER_EXEC) -race -timeout=20m ./apps/desktop/internal/ui/... ;; \
+		*) \
+			echo "race-ui: unsupported RACE_SHARD=$(RACE_SHARD) (want '', 'ui', 'ui:1/2', or 'ui:2/2')" >&2; exit 2 ;; \
+	esac
 
 # Ordinary shards exclude the separate UI job, golden rendering, and
 # tools/repocheck (static checks without concurrent production code).
@@ -225,8 +239,11 @@ verify-gpu-publish: ## Verify hardware GPU checks (if needed) and publish "GPU V
 	@GO="$(GO)" GO_BUILD_FLAGS="$(GO_BUILD_FLAGS)" STATICCHECK_VERSION="$(STATICCHECK_VERSION)" \
 		node .github/scripts/gpu-visual-gate.mjs --publish $(SHA)
 
-.PHONY: ci-go-build ci-go-lint ci-go-checks
-ci-go-build: fmt-check build vet i18n-check tui-web
+.PHONY: ci-go-native ci-go-cross ci-go-build ci-go-lint ci-go-checks
+ci-go-native: fmt-check build vet-native i18n-check
+ci-go-cross:
+	+@$(MAKE) --no-print-directory -j4 vet-cross tui-web
+ci-go-build: ci-go-native ci-go-cross
 ci-go-lint: lint vuln
 ci-go-checks: ci-go-build ci-go-lint
 ci-checks: ci-go-checks node-test lint-workflows lint-shell lint-release-notes ## Full checks excluding Go test and race
@@ -261,7 +278,7 @@ console-e2e: ## Run the console's browser tests (Playwright)
 # perl's alarm bounds each gh query the same on Linux and macOS, which has no timeout.
 PREV ?=
 
-upgradecheck: build ## Start this build on the previous release's files (needs gh; its own CI job)
+upgradecheck: build-amdl ## Start this build on the previous release's files (needs gh; its own CI job)
 	@set -e; \
 	tags="$(PREV)"; \
 	if [ -z "$$tags" ]; then \

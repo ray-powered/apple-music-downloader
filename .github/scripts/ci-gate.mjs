@@ -10,7 +10,7 @@ export function requireCI(needs, event) {
   const full = outputs.go === 'true';
   const release = event !== 'pull_request' && event !== 'push';
   const required = {
-    changes: true, unit: full, lint: full, scripts: full, test: full, dist: full, upgrade: full, docker: full, light: !full,
+    changes: true, unit: full, cross: full, lint: full, scripts: full, test: full, dist: full, upgrade: full, docker: full, light: !full,
     'gpu-gate': event === 'pull_request' && outputs.gpu_visual === 'true',
     'console-e2e': event !== 'pull_request' || outputs.console === 'true',
     'windows-os': (event !== 'pull_request' && full) || outputs.windows_os === 'true',

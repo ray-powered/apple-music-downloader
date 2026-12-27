@@ -21,11 +21,14 @@ FAIL\tamdl/apps/amdl\t0.02s
 --- FAIL: TestBad|secret (0.01s)
 FAIL\tamdl/apps/amdl\t0.03s`;
 
-function fixture({ pr = [], main = [], mainUnified = [], jobs = {}, suites = [], log = logs }) {
+function fixture({ pr = [], main = [], mainUnified = [], jobs = {}, suites = [], log = logs, cacheUsage = { active_caches_size_in_bytes: 0, active_caches_count: 0 } }) {
   const requests = [];
   const api = github(repo, 'test-token', async (url, options) => {
     requests.push(url);
     const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith('/actions/cache/usage')) {
+      return Response.json(cacheUsage);
+    }
     if (pathname.endsWith('/main.yml/runs')) {
       const offset = (Number(searchParams.get('page')) - 1) * 100;
       return Response.json({ total_count: mainUnified.length, workflow_runs: mainUnified.slice(offset, offset + 100) });
@@ -174,6 +177,60 @@ test('main.yml runs strip CI / prefixes for warnings, race timings, and failures
   assert.match(summary, /Still red \| 1 \| 0 \| 0 \| 0 /);
 });
 
+test('desktop UI race jobs (legacy single and 2-way shards), CI wall speed, and cache usage warning render cleanly', async () => {
+  const mk = (name, s) => ({
+    name,
+    startedAt: new Date(now - s * 1000).toISOString(),
+    completedAt: new Date(now).toISOString(),
+    conclusion: 'SUCCESS',
+    annotations: { totalCount: 0, nodes: [] },
+  });
+  const legacyMain = {
+    id: 'suite-31',
+    checkRuns: {
+      totalCount: 8,
+      nodes: [
+        mk('CI / Tests', 250),
+        mk('CI / Race detector (desktop UI)', 420),
+        mk('CI / Race detector (api 1/2)', 50),
+        mk('CI / Race detector (api 2/2)', 55),
+        mk('CI / Race detector (other 1/3)', 180),
+        mk('CI / Race detector (other 2/3)', 160),
+        mk('CI / Race detector (other 3/3)', 190),
+        mk('Build main web demo', 110),
+      ],
+    },
+  };
+  const splitMain = {
+    id: 'suite-32',
+    checkRuns: {
+      totalCount: 8,
+      nodes: [
+        mk('CI / Tests', 160),
+        mk('CI / Race detector (desktop UI 1/2)', 140),
+        mk('CI / Race detector (desktop UI 2/2)', 155),
+        mk('CI / Race detector (api 1/2)', 52),
+        mk('CI / Race detector (api 2/2)', 48),
+        mk('CI / Race detector (other 1/3)', 175),
+        mk('CI / Race detector (other 2/3)', 150),
+        mk('CI / Race detector (other 3/3)', 185),
+      ],
+    },
+  };
+  const { api } = fixture({
+    mainUnified: [run(31, 'success'), run(32, 'success')],
+    suites: [legacyMain, splitMain],
+    cacheUsage: { active_caches_size_in_bytes: Math.round(9.2 * 1024 * 1024 * 1024), active_caches_count: 60 },
+  });
+  const summary = render(await collect(api, now), repo);
+  assert.match(summary, /Actions cache: 9\.20 \/ 10\.00 GiB \(92\.0%, 60 caches\) — \*\*WARNING: near 10 GiB eviction limit\*\*/);
+  assert.match(summary, /main · desktop UI \| 2 \| 140 \/ 420 \| 155 \/ 420 \| 0 \/ 15 \| 0 \/ 1/);
+  assert.match(summary, /main · api \| 2 \|/);
+  assert.match(summary, /main · full CI \| 2 \| 185 \/ 420/);
+  assert.match(summary, /\| Race detector \(desktop UI\) \| 1 \| 420 \| 420 \|/);
+  assert.doesNotMatch(summary, /Build main web demo/);
+});
+
 test('leave a rate-limit reserve and do not leak API errors', async () => {
   const api = github(repo, 'test-token', async () =>
     new Response('secret', { status: 500, headers: { 'x-ratelimit-remaining': '95' } }));
@@ -191,6 +248,56 @@ test('a secondary limit honors Retry-After once and stops on a second refusal', 
   assert.deepEqual(waits, [17000]);
   assert.equal(api.calls, 2);
   assert.equal(api.stopped, true);
+});
+
+test('main GraphQL queries chunk at <=10 suites (avoiding RESOURCE_LIMITS_EXCEEDED) and speed summary discloses PR timing cap', async () => {
+  const gqlBatchSizes = [];
+  const prRuns = Array.from({ length: 205 }, (_, i) => run(1000 + i, 'success', 1, 1 + (i % 5)));
+  const mainRuns = Array.from({ length: 15 }, (_, i) => run(2000 + i, 'success', 1, 1));
+  const suites = [
+    ...prRuns.map(r => ({
+      id: r.check_suite_node_id,
+      checkRuns: {
+        totalCount: 1,
+        nodes: [{ name: 'Tests', conclusion: 'SUCCESS', startedAt: new Date(now - 120000).toISOString(), completedAt: new Date(now).toISOString() }],
+      },
+    })),
+    ...mainRuns.map(r => ({
+      id: r.check_suite_node_id,
+      checkRuns: {
+        totalCount: 1,
+        nodes: [{ name: 'CI / Tests', conclusion: 'SUCCESS', startedAt: new Date(now - 150000).toISOString(), completedAt: new Date(now).toISOString(), annotations: { totalCount: 0, nodes: [] } }],
+      },
+    })),
+  ];
+  const byId = new Map(suites.map(s => [s.id, s]));
+  const api = github(repo, 'test-token', async (url, options) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith('/actions/cache/usage')) {
+      return Response.json({ active_caches_size_in_bytes: 0, active_caches_count: 0 });
+    }
+    if (pathname.endsWith('/main.yml/runs')) {
+      const offset = (Number(searchParams.get('page')) - 1) * 100;
+      return Response.json({ total_count: mainRuns.length, workflow_runs: mainRuns.slice(offset, offset + 100) });
+    }
+    if (pathname.endsWith('/ci.yml/runs')) {
+      const list = searchParams.get('event') === 'push' ? [] : prRuns;
+      const offset = (Number(searchParams.get('page')) - 1) * 100;
+      return Response.json({ total_count: list.length, workflow_runs: list.slice(offset, offset + 100) });
+    }
+    if (pathname === '/graphql') {
+      const body = JSON.parse(options.body);
+      gqlBatchSizes.push({ warnings: body.variables.warnings, len: body.variables.ids.length });
+      return Response.json({ data: { nodes: body.variables.ids.map(id => byId.get(id) ?? null) } });
+    }
+    return new Response('', { status: 404 });
+  });
+  const summary = render(await collect(api, now), repo);
+  const mainBatches = gqlBatchSizes.filter(b => b.warnings);
+  const prBatches = gqlBatchSizes.filter(b => !b.warnings);
+  assert.ok(mainBatches.length === 2 && mainBatches.every(b => b.len <= 10));
+  assert.ok(prBatches.length === 8 && prBatches.every(b => b.len <= 25));
+  assert.match(summary, /PR sample capped at newest 200\/205 green first attempts \(limit 200\)/);
 });
 
 test('bound the run list, surface missing data, never rank diagnostics or truncated logs', async () => {

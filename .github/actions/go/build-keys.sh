@@ -4,7 +4,7 @@ goversion=$1 hash=$2 day=$3 week=$4 save=$5
 family="go-build-v2-$RUNNER_OS-$RUNNER_ARCH-$goversion-$BUILD_FAMILY-"
 generation=$family
 case "$BUILD_FAMILY" in
-  plain|cover|race|dist|lint) generation="$family$week-" ;;
+  plain|cover|race|race-ui|dist|lint) generation="$family$week-" ;;
 esac
 scope="$generation$BUILD_SCOPE-"
 

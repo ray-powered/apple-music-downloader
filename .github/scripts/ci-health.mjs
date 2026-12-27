@@ -22,7 +22,7 @@ const query = `query($ids: [ID!]!, $warnings: Boolean!) {
 }`;
 
 export function github(repo, token, request = fetch, pause = delay) {
-  const api = { calls: 0, errors: 0, stopped: false };
+  const api = { calls: 0, errors: 0, stopped: false, rateRetries: 0 };
   const deadline = Date.now() + 10 * 60000;
   api.read = async (path, ids, retry = true) => {
     if (api.stopped || api.calls >= 300 || Date.now() > deadline) {
@@ -43,7 +43,8 @@ export function github(repo, token, request = fetch, pause = delay) {
       if (left !== null && Number(left) < 100) api.stopped = true;
       if ([403, 429].includes(res.status)) {
         const wait = Number(res.headers.get('retry-after') || 60) * 1000;
-        if (!api.stopped && retry && wait > 0 && Date.now() + wait < deadline) {
+        if (!api.stopped && retry && api.rateRetries < 2 && wait > 0 && Date.now() + wait < deadline) {
+          api.rateRetries++;
           await pause(wait);
           return api.read(path, ids, false);
         }
@@ -157,11 +158,18 @@ async function readFailures(api, run) {
 }
 
 export function isSetupFailure(name = '') {
-  return /^(?:Checkout repository|Set up |Initialize containers|Retry Docker Buildx |Install test-only |Wait for test-only )/.test(name);
+  return /^(?:Checkout repository|Set up |Initialize containers|Retry Docker Buildx |Install test-only |Wait for test-only |Install CJK font |Wait for CJK font )/.test(name);
 }
 
-const raceGroups = ['api', 'other'];
-const raceShardName = /^Race detector \((api|other) (\d+)\/(\d+)\)$/;
+const raceGroups = ['desktop UI', 'api', 'other'];
+const requiredRaceGroups = ['api', 'other'];
+const raceShardName = /^Race detector \((desktop UI|api|other)(?: (\d+)\/(\d+))?\)$/;
+const MAX_RED_SCANS = 30;
+const MAX_PR_TIMING_SUITES = 200;
+const MAIN_GRAPHQL_BATCH = 10; // Main suites fetch nested annotations; >15 hits GitHub RESOURCE_LIMITS_EXCEEDED.
+const PR_GRAPHQL_BATCH = 25;
+const CACHE_LIMIT_BYTES = 10 * 1024 * 1024 * 1024;
+const CACHE_WARN_PCT = 85;
 
 function readRace(run, checks) {
   if (!checks || checks.totalCount !== checks.nodes.length) return;
@@ -180,9 +188,11 @@ function readRace(run, checks) {
     const match = raceShardName.exec(job.ciName);
     if (!match) return;
     const [, group, idxStr, totalStr] = match;
-    const idx = Number(idxStr);
-    const total = Number(totalStr);
-    if (!Number.isInteger(total) || total < 2 || idx < 1 || idx > total) return;
+    const idx = idxStr ? Number(idxStr) : 1;
+    const total = totalStr ? Number(totalStr) : 1;
+    if (!idxStr && group !== 'desktop UI') return;
+    const minTotal = group === 'desktop UI' ? 1 : 2;
+    if (!Number.isInteger(total) || total < minTotal || idx < 1 || idx > total) return;
     const bucket = parsed[group];
     if (bucket.total && bucket.total !== total) return;
     if (bucket.shards.has(idx)) return;
@@ -195,22 +205,72 @@ function readRace(run, checks) {
   const groups = {};
   for (const group of raceGroups) {
     const { total, shards } = parsed[group];
-    if (total < 2 || shards.size !== total) return;
+    if (total === 0) {
+      if (requiredRaceGroups.includes(group)) return;
+      continue;
+    }
+    const minTotal = group === 'desktop UI' ? 1 : 2;
+    if (total < minTotal || shards.size !== total) return;
     groups[group] = Array.from({ length: total }, (_, i) => shards.get(i + 1));
   }
   run.race = groups;
 }
 
-async function readSuites(api, runs, source) {
-  for (let i = 0; i < runs.length && !api.stopped; i += 25) {
-    const batch = runs.slice(i, i + 25);
-    const data = await api.read(source, batch.map(r => r.suite));
-    for (const run of batch) {
-      const suite = data?.data.nodes.find(s => s?.id === run.suite);
-      if (run.main) readWarnings(run, suite);
-      if (run.conclusion === 'success' && run.run_attempt === 1) readRace(run, suite?.checkRuns);
+function readTimings(run, checks) {
+  if (!checks || checks.totalCount !== checks.nodes.length) return;
+  const scoped = checks.nodes
+    .filter(j => !(run.main && run.workflow === 'main.yml') || String(j.name || '').startsWith('CI / '))
+    .map(j => ({ ...j, ciName: stripCI(j.name) }));
+  if (!scoped.length) return;
+  if (scoped.some(j => j.ciName === 'Light checks' && j.conclusion === 'SUCCESS')) {
+    run.timings = null; // Exclude light-only runs from full-CI speed baselines.
+    return;
+  }
+  const jobs = new Map();
+  let minStart = Infinity;
+  let maxEnd = -Infinity;
+  for (const j of scoped) {
+    if (j.conclusion !== 'SUCCESS') continue;
+    const start = Date.parse(j.startedAt);
+    const end = Date.parse(j.completedAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    if (start < minStart) minStart = start;
+    if (end > maxEnd) maxEnd = end;
+    const seconds = Math.round((end - start) / 1000);
+    if (seconds > 0 && j.ciName !== 'Build and test' && j.ciName !== 'Changed paths' && j.ciName !== 'GPU visual gate') {
+      jobs.set(j.ciName, seconds);
     }
   }
+  if (!Number.isFinite(minStart) || !Number.isFinite(maxEnd) || maxEnd <= minStart || !jobs.size) return;
+  run.timings = { wall: Math.round((maxEnd - minStart) / 1000), jobs };
+}
+
+async function readSuites(api, runs, source) {
+  const batchSize = source === 'main' ? MAIN_GRAPHQL_BATCH : PR_GRAPHQL_BATCH;
+  for (let i = 0; i < runs.length && !api.stopped; i += batchSize) {
+    const batch = runs.slice(i, i + batchSize);
+    const data = await api.read(source, batch.map(r => r.suite));
+    for (const run of batch) {
+      run.suiteQueried = true;
+      const suite = data?.data.nodes.find(s => s?.id === run.suite);
+      if (run.main) readWarnings(run, suite);
+      if (run.conclusion === 'success' && run.run_attempt === 1) {
+        readRace(run, suite?.checkRuns);
+        readTimings(run, suite?.checkRuns);
+      }
+    }
+  }
+}
+
+async function mapLimit(items, limit, fn) {
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      await fn(items[idx]);
+    }
+  });
+  await Promise.all(workers);
 }
 
 export async function collect(api, now = Date.now()) {
@@ -257,19 +317,67 @@ export async function collect(api, now = Date.now()) {
   const main = all.filter(r => r.main && (r.red || r.conclusion === 'success'));
   // Interleave REST and GraphQL budgets fairly. A secondary limit near
   // the end of a month of annotations must not erase every PR recovery.
-  for (const run of all.filter(r => r.rerun)) await readFailures(api, run);
+  await mapLimit(all.filter(r => r.rerun), 4, run => readFailures(api, run));
   await readSuites(api, main, 'main');
-  // Spend the bounded request budget on recoveries before unresolved reds.
-  for (const run of all.filter(r => r.red)) await readFailures(api, run);
+  // Spend the bounded request budget on recoveries and main suites before
+  // unresolved reds; cap unresolved reds and PR timing suites so daily
+  // health finishes comfortably under its timeout without tripping rate limits.
+  await mapLimit(all.filter(r => r.red).slice(0, MAX_RED_SCANS), 4, run => readFailures(api, run));
   // Optional PR timings must never crowd out the existing failure scan.
-  await readSuites(api, all.filter(r => !r.main && r.conclusion === 'success' && r.run_attempt === 1), 'pr');
-  return { all, now, coverage, api };
+  await readSuites(
+    api,
+    all.filter(r => !r.main && r.conclusion === 'success' && r.run_attempt === 1).slice(0, MAX_PR_TIMING_SUITES),
+    'pr',
+  );
+  const cacheUsage = !api.stopped ? await api.read('actions/cache/usage') : null;
+  return { all, now, coverage, api, cacheUsage };
 }
 
 function percentiles(values) {
-  values.sort((a, b) => a - b);
-  const at = p => values[Math.ceil(values.length * p) - 1];
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = p => Math.round(sorted[Math.ceil(sorted.length * p) - 1]);
   return `${at(0.5)} / ${at(0.95)}`;
+}
+
+function speedSummary(runs) {
+  const eligible = runs.filter(r => r.conclusion === 'success' && r.run_attempt === 1 && r.timings);
+  if (!eligible.length) return [];
+  const prFirstGreen = runs.filter(r => !r.main && r.conclusion === 'success' && r.run_attempt === 1);
+  const prQueried = prFirstGreen.filter(r => r.suiteQueried).length;
+  const prCapNote = prQueried < prFirstGreen.length
+    ? ` PR sample capped at newest ${prQueried}/${prFirstGreen.length} green first attempts (limit ${MAX_PR_TIMING_SUITES}).`
+    : '';
+  const lines = ['', '### CI speed & slowest jobs', '',
+    `Green first attempts on full CI (wall and job seconds, nearest-rank P50 / P95; light-only runs excluded).${prCapNote}`,
+    '', '| Scope | Runs | Wall P50 / P95 (s) |', '|---|---:|---:|'];
+  for (const [label, isMain] of [['PR · full CI', false], ['main · full CI', true]]) {
+    const group = eligible.filter(r => r.main === isMain);
+    if (!group.length) continue;
+    lines.push(`| ${label} | ${group.length} | ${percentiles(group.map(r => r.timings.wall))} |`);
+  }
+  const byJob = new Map();
+  for (const run of eligible) {
+    for (const [name, sec] of run.timings.jobs.entries()) {
+      if (!byJob.has(name)) byJob.set(name, []);
+      byJob.get(name).push(sec);
+    }
+  }
+  const ranked = [...byJob.entries()]
+    .map(([name, vals]) => {
+      const sorted = [...vals].sort((a, b) => a - b);
+      const p50 = sorted[Math.ceil(sorted.length * 0.5) - 1];
+      const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1];
+      return { name, count: vals.length, p50, p95 };
+    })
+    .sort((a, b) => b.p50 - a.p50 || b.p95 - a.p95 || a.name.localeCompare(b.name))
+    .slice(0, 8);
+  if (ranked.length) {
+    lines.push('', '| Slowest CI job | Runs | P50 (s) | P95 (s) |', '|---|---:|---:|---:|');
+    for (const row of ranked) {
+      lines.push(`| ${row.name} | ${row.count} | ${row.p50} | ${row.p95} |`);
+    }
+  }
+  return lines;
 }
 
 function raceSummary(runs) {
@@ -280,27 +388,32 @@ function raceSummary(runs) {
     '', '| Group | Runs | Fastest shard | Slowest shard | Spread | Slowest index (ties excluded) |',
     '|---|---:|---:|---:|---:|---:|'];
   for (const main of [false, true]) {
-    const complete = eligible.filter(r => r.main === main && r.race);
-    if (!complete.length) continue;
     for (const group of raceGroups) {
+      const complete = eligible.filter(r => r.main === main && r.race?.[group]);
+      if (!complete.length) continue;
       const tuples = complete.map(r => r.race[group]);
       const fastest = percentiles(tuples.map(t => Math.min(...t)));
       const slowest = percentiles(tuples.map(t => Math.max(...t)));
       const spread = percentiles(tuples.map(t => Math.max(...t) - Math.min(...t)));
       const maxShards = Math.max(...tuples.map(t => t.length));
-      const counts = Array.from({ length: maxShards }, () => 0);
-      for (const t of tuples) {
-        const hi = Math.max(...t);
-        const winners = t.map((v, i) => (v === hi ? i : -1)).filter(i => i >= 0);
-        if (winners.length === 1) counts[winners[0]]++;
+      let idxCol = '-';
+      if (maxShards >= 2) {
+        const counts = Array.from({ length: maxShards }, () => 0);
+        for (const t of tuples) {
+          if (t.length < 2) continue;
+          const hi = Math.max(...t);
+          const winners = t.map((v, i) => (v === hi ? i : -1)).filter(i => i >= 0);
+          if (winners.length === 1) counts[winners[0]]++;
+        }
+        idxCol = counts.join(' / ');
       }
-      lines.push(`| ${main ? 'main' : 'PR'} · ${group} | ${tuples.length} | ${fastest} | ${slowest} | ${spread} | ${counts.join(' / ')} |`);
+      lines.push(`| ${main ? 'main' : 'PR'} · ${group} | ${tuples.length} | ${fastest} | ${slowest} | ${spread} | ${idxCol} |`);
     }
   }
   return lines;
 }
 
-export function render({ all, now, coverage, api }, repo) {
+export function render({ all, now, coverage, api, cacheUsage }, repo) {
   const [pr, push] = coverage.map(({ count, total }) => `${count}/${total ?? '?'}`);
   const lines = [
     `# CI health · ${new Date(now).toISOString()}`,
@@ -309,6 +422,13 @@ export function render({ all, now, coverage, api }, repo) {
     'Candidates: a failed PR job passed on rerun in the same green run, or a main job emitted the retry warning.',
     'Still-red counts use the final attempt only. Cancelled runs, setup failures and crash/race diagnostics never rank.',
   ];
+  if (cacheUsage && Number.isFinite(cacheUsage.active_caches_size_in_bytes)) {
+    const gib = cacheUsage.active_caches_size_in_bytes / (1024 * 1024 * 1024);
+    const pct = (cacheUsage.active_caches_size_in_bytes / CACHE_LIMIT_BYTES) * 100;
+    const count = cacheUsage.active_caches_count ?? '?';
+    const warn = pct >= CACHE_WARN_PCT ? ' — **WARNING: near 10 GiB eviction limit**' : '';
+    lines.push(`Actions cache: ${gib.toFixed(2)} / 10.00 GiB (${pct.toFixed(1)}%, ${count} caches)${warn}.`);
+  }
   if (coverage.some(c => c.count !== c.total) || api.errors || api.stopped) {
     lines.push('', '**Partial data** — missing or truncated API results. Limits: 1,000 runs/event, 50 checks/suite, 10 annotations/check, 100 jobs/run, 1 MiB/log.');
   }
@@ -350,6 +470,7 @@ export function render({ all, now, coverage, api }, repo) {
     for (const { name, pr, main, red, example } of rows.slice(0, 20)) {
       lines.push(`| \`${name}\` | ${pr} | ${main} | ${red} | [run](https://github.com/${repo}/actions/runs/${example}) |`);
     }
+    lines.push(...speedSummary(runs));
     lines.push(...raceSummary(runs));
   }
   return lines.join('\n') + '\n';

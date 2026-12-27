@@ -136,9 +136,11 @@ jobs:
           AUTO_RELEASE_ACTORS: ${{ vars.AUTO_RELEASE_ACTORS }}
         run: node .github/scripts/gpu-visual-gate.mjs --verify-pr
 
-  # Split make ci-checks across three independent runners on full builds:
-  # `unit` (fmt, build, cross-OS/wasm vet, i18n, tui-web), `lint` (staticcheck,
-  # govulncheck), and `scripts` (node-test, workflow/shell/release-notes lint).
+  # Split make ci-checks across four independent runners on full builds:
+  # `unit` (fmt, native build, native/mygo vet, i18n), `cross` (windows/darwin/wasm
+  # vet, tui-web), `lint` (staticcheck, govulncheck), and `scripts` (node-test,
+  # workflow/shell/release-notes lint). Keeping cross-OS vet out of the native
+  # `plain` GOCACHE shrinks it by ~2 GiB and cuts cache restore time by ~50s.
   unit:
     name: Build and checks
     needs: changes
@@ -155,10 +157,35 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: plain
-          scope: plain
+          scope: native
 
       - name: Build, vet, and checks
-        run: make ci-go-build
+        run: make ci-go-native
+
+  cross:
+    name: Cross-platform checks
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      # Reuse the shared cross-OS/wasm `dist` build cache read-only so
+      # cross-platform vet and tui-web stay warm without bloating `plain`
+      # or adding another multi-GB cache entry against the 10 GiB quota.
+      - name: Set up Go
+        uses: ./.github/actions/go
+        with:
+          name: dist
+          scope: dist
+          save: 'false'
+
+      - name: Cross-OS/wasm vet and TUI web build
+        run: make ci-go-cross
 
   lint:
     name: Lint and vulnerability scan
@@ -215,9 +242,10 @@ jobs:
   # Every Go test (`make test`: unit, integration and the amdl end-to-end
   # scripts) with a coverage summary on the run page (display only: no
   # threshold, and it never fails a run), and the same tests under the race
-  # detector split across six shards (two test-level halves of
-  # amdl/internal/api on Blacksmith 4vCPU, a dedicated UI job, and three package shards of the rest
-  # on free GitHub ubuntu-latest), all running in parallel.
+  # detector split across seven shards (two balanced desktop UI halves with a
+  # dedicated `race-ui` build cache on Blacksmith 4vCPU, two test-level halves
+  # of amdl/internal/api, and three package shards of the rest on free GitHub
+  # ubuntu-latest), all running in parallel.
   test:
     name: ${{ matrix.name }}
     needs: changes
@@ -230,9 +258,10 @@ jobs:
       matrix:
         include:
           - { name: Tests, target: cover, cache_name: cover, cache_scope: cover, cache_save: auto, race_shard: '', heavy: true }
-          - { name: 'Race detector (desktop UI)', target: race-ui, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'ui', heavy: false }
-          - { name: 'Race detector (api 1/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:1/2', heavy: true }
-          - { name: 'Race detector (api 2/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:2/2', heavy: true }
+          - { name: 'Race detector (desktop UI 1/2)', target: race-ui, cache_name: race-ui, cache_scope: race-ui, cache_save: 'false', race_shard: 'ui:1/2', heavy: true }
+          - { name: 'Race detector (desktop UI 2/2)', target: race-ui, cache_name: race-ui, cache_scope: race-ui, cache_save: auto, race_shard: 'ui:2/2', heavy: true }
+          - { name: 'Race detector (api 1/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:1/2', heavy: false }
+          - { name: 'Race detector (api 2/2)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'api:2/2', heavy: false }
           - { name: 'Race detector (other 1/3)', target: race, cache_name: race, cache_scope: race, cache_save: auto, race_shard: 'other:1/3', heavy: false }
           - { name: 'Race detector (other 2/3)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'other:2/3', heavy: false }
           - { name: 'Race detector (other 3/3)', target: race, cache_name: race, cache_scope: race, cache_save: 'false', race_shard: 'other:3/3', heavy: false }
@@ -247,6 +276,27 @@ jobs:
         uses: ./.github/actions/ffmpeg
         with:
           phase: start
+
+      # Overlap CJK font install with Go cache restore on race-ui legs (no ffmpeg dpkg contention).
+      - name: Install CJK font in the background
+        if: ${{ matrix.target == 'race-ui' }}
+        run: |
+          rm -f "$RUNNER_TEMP/cjk-font.rc" "$RUNNER_TEMP/cjk-font.log" "$RUNNER_TEMP/cjk-font.sh"
+          if [ -n "$(fc-list :lang=ja)" ]; then
+            echo 0 > "$RUNNER_TEMP/cjk-font.rc"
+            exit 0
+          fi
+          cat <<'EOF' > "$RUNNER_TEMP/cjk-font.sh"
+          set -u
+          export DEBIAN_FRONTEND=noninteractive
+          if sudo -E apt-get -o Dpkg::Lock::Timeout=60 update -qq &&
+            sudo -E apt-get -o Dpkg::Lock::Timeout=60 install -yq --no-install-recommends fonts-noto-cjk; then
+            echo 0 > "$RUNNER_TEMP/cjk-font.rc"
+          else
+            echo 1 > "$RUNNER_TEMP/cjk-font.rc"
+          fi
+          EOF
+          nohup setsid bash "$RUNNER_TEMP/cjk-font.sh" </dev/null > "$RUNNER_TEMP/cjk-font.log" 2>&1 &
 
       - name: Set up Go
         uses: ./.github/actions/go
@@ -272,9 +322,22 @@ jobs:
           phase: wait
           save: ${{ (matrix.target == 'cover' || matrix.race_shard == 'other:1/3') && 'auto' || 'false' }}
 
+      - name: Wait for CJK font for desktop UI text-layout tests
+        if: ${{ matrix.target == 'race-ui' }}
+        run: |
+          for _ in $(seq 180); do
+            [ -f "$RUNNER_TEMP/cjk-font.rc" ] && break
+            sleep 1
+          done
+          if [ "$(cat "$RUNNER_TEMP/cjk-font.rc" 2>/dev/null)" != 0 ]; then
+            echo "::error::fonts-noto-cjk did not install within three minutes, or failed"
+            tail -40 "$RUNNER_TEMP/cjk-font.log" || true
+            exit 1
+          fi
+
       - name: Install CJK font for desktop UI text-layout tests
-        if: ${{ matrix.target == 'cover' || matrix.target == 'race-ui' }}
-        run: test -n "$(fc-list :lang=ja)" || (sudo apt-get update -qq && sudo apt-get install -yq --no-install-recommends fonts-noto-cjk)
+        if: ${{ matrix.target == 'cover' }}
+        run: test -n "$(fc-list :lang=ja)" || sudo DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Lock::Timeout=60 install -yq --no-install-recommends fonts-noto-cjk || (sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Lock::Timeout=60 install -yq --no-install-recommends fonts-noto-cjk)
 
       - name: Test
         env:
@@ -293,7 +356,7 @@ jobs:
     name: Console browser tests
     needs: changes
     if: needs.changes.outputs.console == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ${{ needs.changes.outputs.heavy_runner }}
+    runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host
@@ -303,7 +366,6 @@ jobs:
     # CONSOLE_E2E_SCREENSHOTS: '1' here.
     env:
       HOME: /root
-      # Match host module paths; keep the existing build cache on Blacksmith.
       GOMODCACHE: /home/runner/go/pkg/mod
       GOCACHE: /home/runner/.cache/go-build
     defaults:
@@ -319,11 +381,11 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: plain
-          scope: plain
+          scope: native
           save: 'false'
           # On GitHub runners, building the demo costs less than restoring
-          # the whole cross-platform vet cache. Blacksmith was not measured.
-          build-cache: ${{ needs.changes.outputs.use_blacksmith == 'true' }}
+          # the whole build cache.
+          build-cache: 'false'
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -369,7 +431,7 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: plain
-          scope: plain
+          scope: native
           save: 'false'
 
       - name: Set up Node.js
@@ -426,7 +488,7 @@ jobs:
   # as passing to branch protection.
   build-and-test:
     name: Build and test
-    needs: [changes, gpu-gate, unit, lint, scripts, test, light, console-e2e, dist, upgrade, docker, windows-os]
+    needs: [changes, gpu-gate, unit, cross, lint, scripts, test, light, console-e2e, dist, upgrade, docker, windows-os]
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -507,9 +569,9 @@ jobs:
         uses: ./.github/actions/go
         with:
           name: plain
-          scope: plain
+          scope: native
           save: 'false'
-          # A native rebuild was faster than restoring the multi-OS vet cache.
+          # A native rebuild of bin/amdl alone is faster than restoring GOCACHE.
           build-cache: 'false'
 
       - name: Start the build on the previous release's files
@@ -521,7 +583,7 @@ jobs:
     name: Docker build
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    runs-on: ${{ needs.changes.outputs.heavy_runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -531,7 +593,6 @@ jobs:
 
       - name: Set up Docker Buildx
         id: buildx
-        if: needs.changes.outputs.use_blacksmith != 'true'
         continue-on-error: true
         timeout-minutes: 3
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -558,24 +619,9 @@ jobs:
 
       # Single-arch and never pushed: this only proves deploy/server/Dockerfile
       # and .dockerignore still produce an image before a release tag depends on
-      # it. On Blacksmith, Sticky Disk persists BuildKit layers locally; on the
-      # GitHub fallback, only main pushes export the Buildx cache so PRs do not
-      # churn the repository cache quota or spend 15-20s uploading blobs.
-      - name: Build image (Blacksmith)
-        if: needs.changes.outputs.use_blacksmith == 'true'
-        uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2
-        with:
-          context: .
-          file: deploy/server/Dockerfile
-          platforms: linux/amd64
-          push: false
-          build-args: |
-            VERSION=dev
-            COMMIT=${{ steps.build.outputs.commit }}
-            BUILD_DATE=${{ steps.build.outputs.date }}
-
+      # it. Only main pushes export the Buildx cache so PRs do not churn the
+      # repository cache quota or spend 15-20s uploading blobs.
       - name: Build image
-        if: needs.changes.outputs.use_blacksmith != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
