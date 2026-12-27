@@ -385,7 +385,9 @@ func (a *App) detailEdgeFadeOpacity() float32 {
 	if !f.moving || f.growing() {
 		return 1
 	}
-	return f.groundShown(false) * textmorph.Smoothstep(0.5, 1, f.light())
+	// flyRows already fades the list and strip together. Delaying the
+	// strip beyond the ground reveals clipped rows in the meantime.
+	return f.groundShown(false)
 }
 
 // Reuse the edge gradients and uniforms across repaints. A toolbar paints
@@ -449,8 +451,11 @@ func (a *App) scrollEdgeOverlay(sc ui.Element, opts scrollEdgeOptions) func(top,
 					if *vals == nil {
 						*vals = uikit.WallpaperEdgeFade.NewValues()
 					}
+					// A fading screen can paint into an opacity layer with
+					// its own origin. Sample the wallpaper in window space.
+					x, y := overlay.LocalToWindow(strip.X-r.X, strip.Y-r.Y)
 					(*vals).
-						Vec2(uikit.WefStripOrigin, strip.X-rootRect.X, strip.Y-rootRect.Y).
+						Vec2(uikit.WefStripOrigin, x-rootRect.X, y-rootRect.Y).
 						Vec4(uikit.WefTexMap, texMap[0], texMap[1], texMap[2], texMap[3]).
 						Color(uikit.WefGround, ws.Ground).
 						Color(uikit.WefVeil, ws.Veil).
@@ -513,7 +518,12 @@ func (a *App) bindScrollEdges(sc ui.Element, st *ui.ScrollState, opts scrollEdge
 	var values *shader.Values
 	var topUniform, bottomUniform shader.Uniform
 	var lastTop, lastBottom float32
-	paint := func(y, maxY float32) {
+	type edgePaint struct {
+		fx                                 *shader.Shader
+		top, bottom, stripTop, stripBottom float32
+		wall                               bool
+	}
+	resolve := func(y, maxY float32) edgePaint {
 		var top, bottom, height float32
 		if a.sig.edgeFades.Get() {
 			depth := opts.depth
@@ -534,10 +544,13 @@ func (a *App) bindScrollEdges(sc ui.Element, st *ui.ScrollState, opts scrollEdge
 		_ = a.sig.revThemeDraft.Get()
 		wall := a.hasWallpaper(c)
 		preparing := c.PreparingGPU()
-		moving := flying.Get()
-		// Detail lists share one pass for glass and fades. Other glass
-		// views can reuse scrolled pixels by switching to flat strips.
-		glass := opts.panel && !moving || opts.cards && !a.scrolling()
+		// Lists can be fully visible while the cover is still moving.
+		// The toolbar hides independently of its list's bottom strip.
+		// A detail panel needs its own fade over wallpaper or the hero
+		// shadow at its top. Flat solid panels keep the light scrim path.
+		keepEdges := opts.toolbar != nil || opts.panel && (top > 0 || wall && bottom > 0)
+		suspend := !keepEdges && flying.Get()
+		glass := opts.panel && !suspend || opts.cards && !a.scrolling()
 		var fx *shader.Shader
 		var stripTop, stripBottom float32
 		if glass && !preparing && a.wallpaperCards() {
@@ -552,15 +565,19 @@ func (a *App) bindScrollEdges(sc ui.Element, st *ui.ScrollState, opts scrollEdge
 				// A settled wallpaper without an image is the theme ground.
 				canOverlay = a.wallpaperPresented.Settled && (!preparing || !a.wallpaperPresented.Ready)
 			}
-			if canOverlay && !(wall && moving && !opts.panel) {
+			if canOverlay && !(wall && suspend) {
 				stripTop, stripBottom = top, bottom
-			} else if !preparing && !(moving && (runtime.GOOS == "js" || wall || opts.panel)) {
+			} else if !preparing && !(suspend && (runtime.GOOS == "js" || wall || opts.panel)) {
 				fx = uikit.EdgeFade
 			}
 		}
+		return edgePaint{fx, top, bottom, stripTop, stripBottom, wall}
+	}
+	apply := func(edge edgePaint) {
 		if overlay != nil {
-			overlay(stripTop, stripBottom, wall)
+			overlay(edge.stripTop, edge.stripBottom, edge.wall)
 		}
+		fx, top, bottom := edge.fx, edge.top, edge.bottom
 		if fx == active && top == lastTop && bottom == lastBottom {
 			return
 		}
@@ -585,7 +602,22 @@ func (a *App) bindScrollEdges(sc ui.Element, st *ui.ScrollState, opts scrollEdge
 			sc.Repaint()
 		}
 	}
-	ui.Effect(func() { paint(st.Y(), st.MaxY()) })
+	paint := func(y, maxY float32) { apply(resolve(y, maxY)) }
+	if opts.panel {
+		// A fractional panel translation can round the scroll clip one
+		// pixel past the solid strip. Keep that pixel inside its opaque
+		// end without extending the strip into the next section.
+		edge := ui.NewMemo(func() edgePaint { return resolve(st.Y(), st.MaxY()) })
+		sc.Style(s.ClipInset(func() s.Inset {
+			if edge.Get().stripBottom == 0 {
+				return s.Inset{}
+			}
+			return s.Inset{Bottom: 1 / (c.Scale().Get() * c.Zoom())}
+		}))
+		ui.Effect(func() { apply(edge.Get()) })
+	} else {
+		ui.Effect(func() { paint(st.Y(), st.MaxY()) })
+	}
 	return paint
 }
 

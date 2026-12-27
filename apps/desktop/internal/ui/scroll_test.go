@@ -221,6 +221,69 @@ func TestDetailFadePreservesBackdrop(t *testing.T) {
 	}
 }
 
+// The queue is still visible when an album starts opening, and the log
+// is still visible when it starts closing. Neither list may expose clipped
+// text while the cover travels, even if the wallpaper is changing too.
+func TestListFadesSurviveAlbumFlight(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, _ := newTestApp(remoteSettings())
+	a.EdgeFades = true
+	a.Store.SetActiveTheme(themes.Selection{ThemeID: "album-glass"})
+	a.ensureSignals()
+	a.wallpaperPresented.Settled = true
+	logScroll := ui.NewScrollState()
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		a.syncTheme(c)
+		ui.OnCleanup(func() { a.forgetTheme(c) })
+		c.Root().Style(s.Background(adaptiveInk.Ground))
+		ui.Row().Style(s.MarginTop(toolbarGlassHeight)).Children(func() {
+			list := func(st *ui.ScrollState) ui.Element {
+				sc := ui.ScrollView().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0)).TrackScroll(st)
+				sc.Children(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(400), s.Background(s.RGB(200, 40, 40)))
+				})
+				return sc
+			}
+			ui.Box().Style(s.Width(60), s.Height(200)).Children(func() {
+				st := ui.NewScrollState()
+				a.toolbarListEdges(list(st), st, uitheme.ScrollFadeRow, &toolbarGlass{})
+			})
+			ui.Box().Style(s.Width(60), s.Height(200)).Children(func() {
+				a.fadeEdgesPanel(list(logScroll), logScroll)
+			})
+		})
+	}, 120, 240)
+	defer tt.Close()
+	tt.Frame()
+	logScroll.ScrollTo(0, 80)
+	tt.Frame()
+	tt.Frame()
+	rest := testImage(t, tt)
+	for _, state := range []struct{ moving, settled bool }{
+		{true, true}, {true, false}, {false, true},
+	} {
+		a.fly = flight{moving: state.moving, under: ScreenQueue}
+		a.bumpFly()
+		a.wallpaperPresented.Settled = state.settled
+		bumpSignal(a.sig.revWallpaperPresented)
+		tt.Frame()
+		im := testImage(t, tt)
+		// Include the middle of each fade to catch a mask left on top
+		// of the resting shader or strip after landing.
+		for _, p := range []image.Point{{30, 237}, {90, 42}, {90, 237}, {30, 216}, {90, 64}, {90, 216}} {
+			want := rest.RGBAAt(p.X, p.Y)
+			if colorDeltaMax(want, rest.RGBAAt(p.X, 140)) < 60 {
+				t.Fatalf("missing fade at rest at %v", p)
+			}
+			if got := im.RGBAAt(p.X, p.Y); colorDeltaMax(got, want) > 4 {
+				t.Errorf("%+v at %v: ink jumped from %v to %v", state, p, want, got)
+			}
+		}
+	}
+}
+
 // The hold can sleep. Once the thumb is fading, every display frame
 // must be requested, including on displays faster than a 16 ms timer.
 func TestScrollbarFadeFollowsFrames(t *testing.T) {
@@ -276,43 +339,82 @@ func TestSolidDetailScrollEdgeFadeAvoidsEffectDuringFlight(t *testing.T) {
 		t.Fatalf("growing detailEdgeFadeOpacity = %v, want 1", got)
 	}
 
-	// During Queue hero flight, scrim opacity fades smoothly with the lower
-	// panel's ground and light rather than snapping off/on at flight edges.
-	a.fly = flight{moving: true, under: ScreenQueue, q: 0.2}
-	if got := a.detailEdgeFadeOpacity(); got != 0 {
-		t.Fatalf("early open detailEdgeFadeOpacity = %v, want 0", got)
-	}
-	a.fly = flight{moving: true, under: ScreenQueue, q: 0.8}
-	if got := a.detailEdgeFadeOpacity(); got <= 0.5 || got >= 1 {
-		t.Fatalf("late open detailEdgeFadeOpacity = %v, want in (0.5, 1)", got)
-	}
-
-	// A solid panel should never allocate a scroll effect during a flight.
-	st := ui.NewScrollState()
-	st.ScrollTo(0, 0)
-	var listEl ui.Element
-	tt := ui.NewTester(func() {
+	// A short panel lies inside the hero's feather, so the flat strip
+	// cannot be drawn there. A tall panel can use its normal bottom
+	// strip as soon as the ground covers the queue.
+	for _, height := range []int{100, 240} {
 		a.fly = flight{moving: true, under: ScreenQueue, q: 0.5}
-		ui.Box().Style(s.Width(200), s.Height(100)).Children(func() {
-			listEl = ui.Column().Style(s.Width(200), s.Height(100), s.Overflow(s.Scroll)).TrackScroll(st)
-			listEl.Children(func() {
-				ui.Box().Style(s.Width(200), s.Height(400), s.Background(s.RGB(200, 200, 200)))
+		st := ui.NewScrollState()
+		tt := ui.NewTester(func() {
+			ctx := ui.Current()
+			a.syncTheme(ctx)
+			ui.OnCleanup(func() { a.forgetTheme(ctx) })
+			ui.Box().Style(s.Width(200), s.Height(float32(height))).Children(func() {
+				sc := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(st)
+				sc.Children(func() {
+					ui.Box().Style(s.Width(200), s.Height(400), s.Background(s.RGB(200, 200, 200)))
+				})
+				a.fadeEdgesPanel(sc, st)
 			})
-			a.fadeEdgesPanel(listEl, st)
-		})
-	}, 200, 100)
-	defer tt.Close()
-	tt.SetDark(true)
-	tt.Frame()
-	if st.MaxY() <= 1 {
-		t.Fatalf("expected scrollable content, got MaxY=%v", st.MaxY())
+		}, 200, float32(height))
+		defer tt.Close()
+		tt.SetDark(true)
+		tt.Frame()
+		if st.MaxY() <= 1 {
+			t.Fatalf("expected scrollable content, got MaxY=%v", st.MaxY())
+		}
+		mid := testImage(t, tt)
+		if n := tt.Stats().Layers; n != 0 {
+			t.Fatalf("height %d: solid list repainted %d layers during flight", height, n)
+		}
+		if height == 100 {
+			if px := mid.RGBAAt(100, 98); px.G < 180 {
+				t.Fatalf("solid strip painted over the hero feather: %v", px)
+			}
+			continue
+		}
+		a.fly = flight{}
+		a.bumpFly()
+		tt.Frame()
+		rest := testImage(t, tt)
+		for _, y := range []int{height - 3, height - 24} {
+			got, want := mid.RGBAAt(100, y), rest.RGBAAt(100, y)
+			if want.G >= 180 || colorDeltaMax(got, want) > 2 {
+				t.Errorf("bottom fade lagged visible rows at y=%d: flight %v, rest %v", y, got, want)
+			}
+		}
+		a.sig.edgeFades.Set(false)
+		tt.Frame()
+		if got := testImage(t, tt).RGBAAt(100, height-1); got.G != 200 {
+			t.Errorf("disabled fade still clipped the last pixel: %v", got)
+		}
 	}
-	// Because detailEdgeFadeOpacity is 0 at q=0.5 (light=0.5 -> smoothstep(0.5,1,0.5)=0)
-	// and edgeFade ColorEffect is NOT attached, the bottom edge pixel remains
-	// bright (200) instead of being faded to black by the offscreen edgeFade shader.
-	px := testImage(t, tt).RGBAAt(100, 98)
-	if px.G < 180 {
-		t.Fatalf("solid list fell back to offscreen edgeFade ColorEffect during flight: bottom pixel=%v, want bright >=180", px)
+}
+
+// Glass scroll effects round their origin to a device pixel. Let the
+// panel settle before the rows sharpen to avoid a final one-pixel step.
+func TestWallpaperPanelSettlesBeforeRowRevealEnds(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+	a, _ := newTestApp(remoteSettings())
+	a.Store.SetActiveTheme(themes.Selection{ThemeID: "album-glass"})
+	a.SyncStore()
+	var panel ui.Element
+	tt := ui.NewTester(func() {
+		panel = ui.Box().Style(s.Width(200), s.Height(240))
+		a.flyPanel(panel)
+	}, 200, 240)
+	defer tt.Close()
+	tt.SetScale(2)
+	tt.Frame()
+	rest := panel.Bounds().Y
+	for _, q := range []float32{0.92, 0.94, 0.96} {
+		a.fly = flight{moving: true, under: ScreenQueue, q: q}
+		a.bumpFly()
+		tt.Frame()
+		if y := panel.Bounds().Y; y != rest {
+			t.Errorf("panel still moving at q=%v: y=%v, rest=%v", q, y, rest)
+		}
 	}
 }
 
@@ -797,7 +899,7 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		a.wallpapers.PutLocked(urlA, ent)
 		a.sig.edgeFades.Set(true)
 
-		st := ui.NewScrollState()
+		st, st2 := ui.NewScrollState(), ui.NewScrollState()
 		tt := ui.NewTester(func() {
 			ctx := ui.Current()
 			a.syncTheme(ctx)
@@ -806,6 +908,13 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st)
 				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500)) })
 				a.fadeEdgesSolid(list, st)
+			})
+			// A fading group gets a local paint origin. Its strip must
+			// sample the right (red) half of the window, not the left.
+			ui.Box().Style(s.Position(s.Absolute), s.Left(190), s.Top(0), s.Width(100), s.Height(100), s.Opacity(0.8)).Children(func() {
+				list := ui.ScrollView().Style(s.Width(100), s.Height(100)).TrackScroll(st2)
+				list.Children(func() { ui.Box().Style(s.Width(80), s.Height(500), s.Background(s.RGB(0, 0, 0))) })
+				a.fadeEdgesSolid(list, st2)
 			})
 			sb := ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(0), s.Width(20), s.Height(100))
 			a.glassTintSurface(sb, func() s.Color { return adaptiveInk.SidebarBg })
@@ -824,6 +933,9 @@ func TestWallpaperPresentedEdgeAndSidebarParity(t *testing.T) {
 		edge, outside := im.RGBAAt(95, 99), im.RGBAAt(101, 99)
 		if d := colorDeltaMax(edge, outside); d > 3 {
 			t.Fatalf("post-resize scroll edge %v diverged from wallpaper %v (delta=%d)", edge, outside, d)
+		}
+		if edge, outside := im.RGBAAt(285, 99), im.RGBAAt(295, 99); colorDeltaMax(edge, outside) > 3 || outside.R <= outside.B {
+			t.Fatalf("opacity layer sampled the wrong part of the wallpaper: edge %v, outside %v", edge, outside)
 		}
 		sbPx := im.RGBAAt(130, 50)
 		if sbPx.B <= sbPx.R {

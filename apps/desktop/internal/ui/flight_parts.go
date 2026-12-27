@@ -108,8 +108,13 @@ func (a *App) flyPanel(el ui.Element) {
 				return style.Transform{}
 			}
 			t := f.travel()
-			y := flightRise * (1 - t)
 			wallpaper := a.hasWallpaper(c)
+			// Glass lists composite at whole device pixels. Finish their
+			// rise with the panel, before the rows are fully sharp.
+			if wallpaper {
+				t = f.wallpaperPanelShown()
+			}
+			y := flightRise * (1 - t)
 			if dst := el.LayoutBounds(); dst.H > 0 && f.tracksEdge(dst.Y, wallpaper) {
 				y = textmorph.Lerp(f.edge, dst.Y, t) - dst.Y
 			}
