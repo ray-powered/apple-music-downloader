@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -117,12 +118,36 @@ func TestApplyRouteColdStartFetchesDataAfterConnect(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
 
+	// job_cold_42 is older than the first page. A complete empty snapshot
+	// would instead tell the store to discard its in-flight detail as deleted.
+	page := make([]domain.Job, client.SnapshotLimit)
+	for i := range page {
+		page[i] = domain.Job{ID: "recent_" + strconv.Itoa(i), Status: domain.JobCompleted}
+	}
+	releaseSnapshot, releaseDetail := make(chan struct{}), make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/downloads":
-			testkit.Reply(w, http.StatusOK, client.DownloadList{Downloads: []domain.Job{}})
+			select {
+			case <-releaseSnapshot:
+			case <-r.Context().Done():
+				return
+			}
+			total := len(page) + 1
+			testkit.Reply(w, http.StatusOK, client.DownloadList{
+				Downloads: page, Total: total, Limit: len(page), EventCursor: 10,
+				StatusCounts: domain.JobStatusCounts{Total: total, Completed: total},
+			})
+		case "/api/v1/downloads/events":
+			<-r.Context().Done()
 		case "/api/v1/downloads/job_cold_42":
+			select {
+			case <-releaseDetail:
+			case <-r.Context().Done():
+				return
+			}
 			testkit.Reply(w, http.StatusOK, client.DownloadDetail{
+				EventCursor: 10,
 				Job: domain.Job{
 					ID:     "job_cold_42",
 					Type:   "song",
@@ -223,11 +248,20 @@ func TestApplyRouteColdStartFetchesDataAfterConnect(t *testing.T) {
 		t.Fatalf("CurrentRoute on artist = (%+v, %v)", cur, ok)
 	}
 
-	// Cold-start job not in initial snapshot loads asynchronously and opens detail.
+	// Deliver the first snapshot between starting and resolving the route.
 	if got := a.ApplyRoute(Route{Kind: RouteQueueJob, ID: "job_cold_42"}, true); got != RouteAsync {
 		t.Fatalf("cold job ApplyRoute = %v, want RouteAsync", got)
 	}
-	th.Until(func() bool { return a.Screen == ScreenAlbum && s.DetailID == "job_cold_42" && s.Detail() != nil })
+	close(releaseSnapshot)
+	th.Until(func() bool { return s.Loaded })
+	if !a.RouteAsyncPending() || s.Job("job_cold_42") != nil {
+		t.Fatal("first page unexpectedly resolved the out-of-window route")
+	}
+	close(releaseDetail)
+	th.Until(func() bool { return !a.RouteAsyncPending() })
+	if a.Screen != ScreenAlbum || s.DetailID != "job_cold_42" || s.Detail() == nil || s.Detail().Title != "Idol" {
+		t.Fatalf("cold job route settled on screen %v with detail %q, want job_cold_42 (Idol)", a.Screen, s.DetailID)
+	}
 	if cur, ok := a.CurrentRoute(); !ok || cur != (Route{Kind: RouteQueueJob, ID: "job_cold_42"}) {
 		t.Fatalf("CurrentRoute on job = (%+v, %v)", cur, ok)
 	}
