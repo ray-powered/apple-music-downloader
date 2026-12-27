@@ -188,10 +188,66 @@ func (a *App) beginSearchRegionSlide(dir int) {
 	a.searchSlide.pendingRegionTrm = a.searchSlide.shownTerm
 }
 
+// normalizeComposingQuery turns an IME preedit string into a clean query
+// segment without mutating the editor text. Syllable separators like
+// apostrophes ("zhou'jie'lun") or spaces between pure-ASCII pinyin tokens
+// ("zhou jie lun") break Apple Music prefix matching, while CJK/Kana
+// preedit strings ("周杰伦") stay intact.
+func normalizeComposingQuery(comp string) string {
+	cleaned := strings.NewReplacer("'", "", "’", "").Replace(comp)
+	if cleaned == "" {
+		return ""
+	}
+	asciiPinyin := true
+	for _, r := range cleaned {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == ' ' {
+			continue
+		}
+		asciiPinyin = false
+		break
+	}
+	if asciiPinyin {
+		return strings.ReplaceAll(cleaned, " ", "")
+	}
+	return cleaned
+}
+
+// liveFieldText returns the field's committed text merged with any active IME
+// composition (normalized for search/suggestions) without mutating Omni.Text.
+func (a *App) liveFieldText() string {
+	if a.sig.revOmni != nil {
+		_ = a.sig.revOmni.Get()
+	}
+	base := a.Store.Omni.Text
+	var comp string
+	if a.sig.fieldComposing != nil {
+		comp = a.sig.fieldComposing.Get()
+	}
+	if comp == "" {
+		return base
+	}
+	norm := normalizeComposingQuery(comp)
+	if norm == "" {
+		return base
+	}
+	if base == "" {
+		return norm
+	}
+	runes := []rune(base)
+	at := len(runes)
+	if a.field != nil && a.field.Valid() {
+		selStart, _ := a.field.TextSelection()
+		if selStart >= 0 && selStart <= len(runes) {
+			at = selStart
+		}
+	}
+	return string(runes[:at]) + norm + string(runes[at:])
+}
+
 // searchText is what the field searches for, and whether it is too long to.
 func (a *App) searchText() (term string, tooLong bool) {
 	o := &a.Store.Omni
-	return store.SearchTerm(o.Text, len(o.Links) > 0)
+	return store.SearchTerm(a.liveFieldText(), len(o.Links) > 0)
 }
 
 // searchStage hosts the search results and the inline artist view inside
@@ -2389,7 +2445,7 @@ func (a *App) searchKeys() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		switch {
 		case a.sig.suggestions.Peek() != nil:
-			a.sig.suggestions.Set(nil)
+			a.dismissSuggestions()
 		case s.Search.Artist.ID != "":
 			a.closeArtist(a.artistOpenedByKeys)
 			a.Sync()

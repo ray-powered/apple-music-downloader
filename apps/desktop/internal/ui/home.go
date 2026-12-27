@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"strings"
 	"time"
 
@@ -124,7 +125,7 @@ func (a *App) home(page func() float32) {
 	isDocked := func() bool {
 		_ = a.sig.revOmni.Get()
 		_ = a.sig.revArtist.Get()
-		return strings.TrimSpace(s.Omni.Text) != "" || s.Search.Artist.ID != ""
+		return strings.TrimSpace(a.liveFieldText()) != "" || s.Search.Artist.ID != ""
 	}
 	ui.Watch(isDocked, func(docked, _ bool) {
 		if docked != a.docked {
@@ -214,7 +215,7 @@ func (a *App) home(page func() float32) {
 		_ = a.sig.revOmni.Get()
 		_ = a.sig.revArtist.Get()
 		inArtist := s.Search.Artist.ID != ""
-		if strings.TrimSpace(s.Omni.Text) == "" && !inArtist {
+		if strings.TrimSpace(a.liveFieldText()) == "" && !inArtist {
 			return homeBodyNone
 		}
 		_, long := a.searchText()
@@ -250,7 +251,7 @@ func (a *App) home(page func() float32) {
 				// Keep the field shadow behind the scrolling content unless
 				// the suggestions need to receive input above it.
 				style.ZIndex(func() int {
-					if a.sig.suggestions.Get() != nil {
+					if a.suggestionsShown() {
 						return 1
 					}
 					return 0
@@ -375,7 +376,7 @@ func (a *App) homeField(width func() float32) {
 		return a.sig.linkOver.Get()
 	}
 	hasText := func() bool {
-		return a.sig.fieldTxt.Get() != ""
+		return a.sig.fieldTxt.Get() != "" || (a.sig.fieldComposing != nil && a.sig.fieldComposing.Get() != "")
 	}
 
 	drawnSig := ui.NewSignal(a.fieldDrawn)
@@ -383,7 +384,7 @@ func (a *App) homeField(width func() float32) {
 
 	// Clearing the field forgets any manually dragged height.
 	ui.Watch(func() bool {
-		return strings.TrimSpace(a.sig.fieldTxt.Get()) == ""
+		return strings.TrimSpace(a.sig.fieldTxt.Get()) == "" && (a.sig.fieldComposing == nil || a.sig.fieldComposing.Get() == "")
 	}, func(empty, _ bool) {
 		if empty {
 			a.fieldDrawn = 0
@@ -601,6 +602,11 @@ func (a *App) homeField(width func() float32) {
 					if a.sig.suppressHoverTip != nil && !a.sig.suppressHoverTip.Peek() {
 						a.sig.suppressHoverTip.Set(true)
 					}
+					if a.sig.fieldComposing != nil {
+						if comp := in.ComposingText(); a.sig.fieldComposing.Peek() != comp {
+							a.sig.fieldComposing.Set(comp)
+						}
+					}
 					a.cancelPendingRouteJob()
 					txt := a.sig.fieldTxt.Peek()
 					prevLinks := len(s.Omni.Links)
@@ -628,6 +634,16 @@ func (a *App) homeField(width func() float32) {
 				}
 			})
 			a.field = in
+			ui.Watch(in.ComposingText, func(comp, _ string) {
+				if a.sig.fieldComposing != nil && a.sig.fieldComposing.Peek() != comp {
+					a.sig.fieldComposing.Set(comp)
+				}
+			})
+			ui.OnCleanup(func() {
+				if a.sig.fieldComposing != nil && a.sig.fieldComposing.Peek() != "" {
+					a.sig.fieldComposing.Set("")
+				}
+			})
 			in.Key("field").
 				Label(locales.HomePlaceholder()).
 				FocusRing(false).
@@ -865,6 +881,12 @@ func (a *App) fieldKey(key ui.TextKey) bool {
 // clearField empties the field and keeps the keyboard in it on desktop.
 func (a *App) clearField() {
 	a.cancelPendingRouteJob()
+	if a.field != nil && a.field.Valid() && a.field.Composing() {
+		a.field.ReplaceText(0, math.MaxInt, "")
+	}
+	if a.sig.fieldComposing != nil && a.sig.fieldComposing.Peek() != "" {
+		a.sig.fieldComposing.Set("")
+	}
 	a.Store.SetOmniText("")
 	a.Store.OpenArtist("")
 	a.Store.WantSearch("")

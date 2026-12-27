@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -526,9 +527,9 @@ func TestSuggestionKeysCommitBeforeCatalogDebounce(t *testing.T) {
 	tt.Type("yoas")
 	run(func() bool {
 		tt.Frame()
-		return tt.HasText("sixth")
+		return tt.HasText("third")
 	})
-	if tt.HasText("YOAS") || tt.HasText("seventh") {
+	if tt.HasText("YOAS") || tt.HasText("fourth") {
 		t.Fatalf("redundant or excess suggestions: %q", tt.Texts())
 	}
 	edge, ok := tt.Find("Field height")
@@ -549,5 +550,334 @@ func TestSuggestionKeysCommitBeforeCatalogDebounce(t *testing.T) {
 	})
 	if tt.HasText("first") {
 		t.Fatal("committed term reopened the menu")
+	}
+}
+
+func TestSuggestionsUpdateInPlaceWithSmoothHeightAnimation(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+
+	var mu sync.Mutex
+	replies := map[string][]string{
+		"muji":    {"muji", "mujina", "muji bgm"},
+		"mujic":   {"mujica", "ave mujica", "ave mujica 顔"},
+		"mujica":  {"mujica", "ave mujica", "ave mujica 顔"},
+		"mujicaz": {},
+		"esc":     {"escape one", "escape two"},
+	}
+	a, run := demoOver(t, map[string]http.HandlerFunc{
+		"GET /api/v1/search/suggestions": func(w http.ResponseWriter, r *http.Request) {
+			term := r.URL.Query().Get("term")
+			mu.Lock()
+			sugs := replies[term]
+			mu.Unlock()
+			testkit.Reply(w, http.StatusOK, map[string]any{
+				"term":        term,
+				"storefront":  "us",
+				"suggestions": sugs,
+			})
+		},
+	})
+	a.Screen = ScreenHome
+	a.PageMotion = true
+	a.FlatBackdrop = true
+	a.EdgeFades = false
+
+	var pending []func()
+	a.Store.SetAfter(func(d time.Duration, fn func()) {
+		if d < 300*time.Millisecond {
+			pending = append(pending, fn)
+		}
+	})
+	flushSuggest := func() {
+		fns := pending
+		pending = nil
+		for _, fn := range fns {
+			fn()
+		}
+	}
+
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetScale(2)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	run(func() bool {
+		tt.Frame()
+		return a.Store.Loaded
+	})
+
+	if err := tt.Click(fieldLabel); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("muji")
+	flushSuggest()
+	run(func() bool {
+		tt.Frame()
+		return tt.HasText("muji bgm")
+	})
+	// Let open fade settle.
+	tt.Advance(240 * time.Millisecond)
+
+	// Highlight a row before typing the next character.
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	if cur := a.sig.suggestions.Peek(); cur == nil || cur.active.Peek() != 0 {
+		t.Fatalf("expected row 0 highlighted before typing, got %+v", cur)
+	}
+
+	panelRect := func() (ui.Rect, bool) {
+		if !a.suggestionsPanel.Valid() {
+			return ui.Rect{}, false
+		}
+		return a.suggestionsPanel.Bounds(), true
+	}
+	initialPanel := a.suggestionsPanel
+	r2, ok := panelRect()
+	if !ok {
+		t.Fatal("missing search-suggestions panel")
+	}
+	wantH2 := suggestionPanelHeight(2)
+	wantH3 := suggestionPanelHeight(3)
+	if math.Abs(float64(r2.H-wantH2)) > 0.5 {
+		t.Fatalf("2-row panel height = %.2f, want %.2f", r2.H, wantH2)
+	}
+
+	// 1. Typing "c" (now "mujic") while request is still debouncing must keep
+	// the existing panel mounted in place (no disappear/flash) and clear active.
+	tt.Type("c")
+	tt.Frame()
+	if a.sig.suggestions.Peek() == nil {
+		t.Fatal("typing cleared suggestions before replacement arrived")
+	}
+	if a.sig.suggestions.Peek().active.Peek() != -1 {
+		t.Fatalf("active highlight was not reset on edit: %d", a.sig.suggestions.Peek().active.Peek())
+	}
+	if !tt.HasText("muji bgm") {
+		t.Fatalf("existing suggestion vanished during debounce: %q", tt.Texts())
+	}
+
+	// 2. Delivering 3 suggestions grows height smoothly and monotonically (2 -> 3 rows).
+	flushSuggest()
+	run(func() bool {
+		tt.Frame()
+		return tt.HasText("ave mujica 顔")
+	})
+	prevH := wantH2
+	sawMidGrow := false
+	for range 16 {
+		r, ok := panelRect()
+		if !ok {
+			t.Fatal("panel disappeared during grow animation")
+		}
+		if r.H < prevH-0.5 || r.H > wantH3+0.5 {
+			t.Fatalf("non-monotonic or overshooting grow height: %.2f (prev=%.2f, target=%.2f)", r.H, prevH, wantH3)
+		}
+		if r.H > wantH2+1 && r.H < wantH3-1 {
+			sawMidGrow = true
+		}
+		prevH = r.H
+		tt.Frame()
+	}
+	if !sawMidGrow {
+		t.Fatal("panel height snapped instead of animating smoothly on grow")
+	}
+	if r3, ok := panelRect(); !ok || math.Abs(float64(r3.H-wantH3)) > 0.5 {
+		t.Fatalf("settled 3-row height = %.2f (ok=%v), want %.2f", r3.H, ok, wantH3)
+	}
+	if a.suggestionsPanel != initialPanel {
+		t.Fatal("search-suggestions panel was remounted during grow update")
+	}
+
+	// 3. Typing "a" ("mujica") shrinks height smoothly and monotonically (3 -> 2 rows).
+	tt.Type("a")
+	tt.Frame()
+	if a.sig.suggestions.Peek() == nil {
+		t.Fatal("typing cleared suggestions before shrink replacement arrived")
+	}
+	flushSuggest()
+	run(func() bool {
+		tt.Frame()
+		return !tt.HasText("mujica") || a.sig.suggestions.Peek() != nil && len(a.sig.suggestions.Peek().terms) == 2
+	})
+	prevH = wantH3
+	sawMidShrink := false
+	for range 16 {
+		r, ok := panelRect()
+		if !ok {
+			t.Fatal("panel disappeared during shrink animation")
+		}
+		if r.H > prevH+0.5 || r.H < wantH2-0.5 {
+			t.Fatalf("non-monotonic or undershooting shrink height: %.2f (prev=%.2f, target=%.2f)", r.H, prevH, wantH2)
+		}
+		if r.H < wantH3-1 && r.H > wantH2+1 {
+			sawMidShrink = true
+		}
+		prevH = r.H
+		tt.Frame()
+	}
+	if !sawMidShrink {
+		t.Fatal("panel height snapped instead of animating smoothly on shrink")
+	}
+	if r2End, ok := panelRect(); !ok || math.Abs(float64(r2End.H-wantH2)) > 0.5 {
+		t.Fatalf("settled 2-row height = %.2f (ok=%v), want %.2f", r2End.H, ok, wantH2)
+	}
+	if a.suggestionsPanel != initialPanel {
+		t.Fatal("search-suggestions panel was remounted during shrink update")
+	}
+
+	// 4. Empty response closes stale suggestions while keeping ZIndex raised
+	// throughout fade-out until settled.
+	tt.Type("z")
+	flushSuggest()
+	run(func() bool {
+		tt.Frame()
+		return a.sig.suggestions.Peek() == nil
+	})
+	if !a.suggestionsShown() {
+		t.Fatal("suggestionsShown dropped to false on frame 0 of fade-out (would drop ZIndex behind tabs)")
+	}
+	tt.Advance(220 * time.Millisecond)
+	if a.suggestionsShown() {
+		t.Fatal("suggestionsShown remained true after fade-out settled")
+	}
+	if _, ok := panelRect(); ok {
+		t.Fatal("search-suggestions stayed mounted after fade-out settled")
+	}
+
+	// 5. Escape mid-debounce cancels the pending request so menu does not reopen.
+	a.clearField()
+	tt.Frame()
+	if err := tt.Click(fieldLabel); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("esc")
+	tt.Frame()
+	a.dismissSuggestions()
+	flushSuggest()
+	tt.Advance(100 * time.Millisecond)
+	if a.sig.suggestions.Peek() != nil || tt.HasText("escape one") {
+		t.Fatalf("dismissed in-flight suggestion reopened menu: %q", tt.Texts())
+	}
+}
+
+func TestChineseIMEComposingDocksSearchesAndSuggests(t *testing.T) {
+	t.Parallel()
+	ui.TakeTurn(t)
+
+	a, run := demoOver(t, map[string]http.HandlerFunc{
+		"GET /api/v1/search/suggestions": func(w http.ResponseWriter, r *http.Request) {
+			term := r.URL.Query().Get("term")
+			switch term {
+			case "zhoujielun":
+				testkit.Reply(w, http.StatusOK, map[string]any{
+					"term":        term,
+					"storefront":  "cn",
+					"suggestions": []string{"周杰伦", "zhoujielun", "周杰伦演唱会", "周杰伦 live"},
+				})
+			case "周杰伦":
+				testkit.Reply(w, http.StatusOK, map[string]any{
+					"term":        term,
+					"storefront":  "cn",
+					"suggestions": []string{"周杰伦", "周杰伦演唱会", "周杰伦 live", "周杰伦 晴天", "周杰伦 稻香"},
+				})
+			default:
+				testkit.Reply(w, http.StatusOK, map[string]any{
+					"term":        term,
+					"storefront":  "cn",
+					"suggestions": []string{},
+				})
+			}
+		},
+		"GET /api/v1/search": func(w http.ResponseWriter, r *http.Request) {
+			term := r.URL.Query().Get("term")
+			testkit.Reply(w, http.StatusOK, map[string]any{
+				"term":       term,
+				"storefront": "cn",
+				"songs": map[string]any{
+					"items": []map[string]any{
+						{
+							"id":          "jay-1",
+							"type":        "song",
+							"name":        "晴天 (" + term + ")",
+							"url":         "https://music.apple.com/cn/song/qingtian/jay-1",
+							"artist_name": "周杰伦",
+							"album_name":  "叶惠美",
+							"duration_ms": 269000,
+						},
+					},
+				},
+			})
+		},
+	})
+	a.Screen = ScreenHome
+	tt := stillTester(a.View, 1280, 800)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	run(func() bool {
+		tt.Frame()
+		return a.Store.Loaded
+	})
+
+	if err := tt.Click(fieldLabel); err != nil {
+		t.Fatal(err)
+	}
+	fieldBefore, ok := tt.Find(fieldLabel)
+	if !ok {
+		t.Fatal("missing search field")
+	}
+
+	// 1. Typing segmented Pinyin in Chinese IME (before committing) must dock
+	// the search bar upward, trigger live catalog search, and show up to 3 suggestions.
+	tt.Compose("zhou'jie'lun", 12)
+	run(func() bool {
+		tt.Advance(20 * time.Millisecond)
+		return a.Store.Search.Status == store.SearchReady && tt.HasText("周杰伦演唱会")
+	})
+	fieldDocked, ok := tt.Find(fieldLabel)
+	if !ok || fieldDocked.Y >= fieldBefore.Y-50 {
+		t.Fatalf("search field did not dock during IME composition: beforeY=%.1f dockedY=%.1f", fieldBefore.Y, fieldDocked.Y)
+	}
+	if !tt.HasText("晴天 (zhoujielun)") {
+		t.Fatalf("live search results did not appear while composing: %q", tt.Texts())
+	}
+	if !tt.HasText("周杰伦") || !tt.HasText("周杰伦演唱会") || !tt.HasText("周杰伦 live") {
+		t.Fatalf("expected 3 distinct suggestions for IME preedit, got: %q", tt.Texts())
+	}
+
+	// 2. Updating preedit to inline Chinese updates suggestions in place and enforces 3-row cap.
+	tt.Compose("周杰伦", 3)
+	run(func() bool {
+		tt.Advance(20 * time.Millisecond)
+		return tt.HasText("周杰伦 晴天")
+	})
+	if tt.HasText("周杰伦 稻香") {
+		t.Fatalf("suggestions exceeded 3-row cap: %q", tt.Texts())
+	}
+
+	// 3. Clicking a suggestion while still composing commits it cleanly.
+	if err := tt.Click("周杰伦 晴天"); err != nil {
+		t.Fatalf("click suggestion during composition: %v", err)
+	}
+	run(func() bool {
+		tt.Frame()
+		return a.Store.Omni.Text == "周杰伦 晴天" && a.Store.Search.Term == "周杰伦 晴天"
+	})
+	if a.field.Composing() {
+		t.Fatal("composition stayed active after choosing suggestion")
+	}
+
+	// 4. Clearing and canceling composition on empty field returns field to center.
+	a.clearField()
+	tt.Frame()
+	if err := tt.Click(fieldLabel); err != nil {
+		t.Fatal(err)
+	}
+	tt.Compose("mijin", 5)
+	tt.Frame()
+	tt.Compose("", 0)
+	tt.Frame()
+	fieldReturned, ok := tt.Find(fieldLabel)
+	if !ok || math.Abs(float64(fieldReturned.Y-fieldBefore.Y)) > 2 {
+		t.Fatalf("field did not return to center after canceling IME: beforeY=%.1f returnedY=%.1f", fieldBefore.Y, fieldReturned.Y)
 	}
 }

@@ -8,12 +8,17 @@ import (
 
 const (
 	suggestionDelay = 140 * time.Millisecond
-	suggestionLimit = 6
+	// SuggestionLimit caps the number of completion rows shown beneath the
+	// search field so results underneath remain visible.
+	SuggestionLimit = 3
 )
 
 // Suggest reads completions for the focused field. Its lifetime is shorter
 // than the catalog query: losing focus cancels only this read. A backend
 // without the optional endpoint leaves the ordinary search untouched.
+// When the request finishes without cancellation, show is invoked with the
+// filtered terms (or nil on empty results / error) so an already-open popup
+// can update in place or dismiss stale suggestions cleanly.
 func (s *Store) Suggest(term string, show func([]string)) context.CancelFunc {
 	c, sf, epoch := s.client, s.searchStorefront(), s.dbEpoch
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -22,8 +27,11 @@ func (s *Store) Suggest(term string, show func([]string)) context.CancelFunc {
 			return
 		}
 		go func() {
-			r, err := c.SearchSuggestions(ctx, term, sf, suggestionLimit)
+			// Ask for one extra slot so filtering an exact match of term still
+			// leaves up to SuggestionLimit distinct completions.
+			r, err := c.SearchSuggestions(ctx, term, sf, SuggestionLimit+1)
 			if err != nil {
+				s.postEpoch(ctx, epoch, func() { show(nil) })
 				return
 			}
 			var items []string
@@ -33,13 +41,11 @@ func (s *Store) Suggest(term string, show func([]string)) context.CancelFunc {
 					continue
 				}
 				items = append(items, item)
-				if len(items) == suggestionLimit {
+				if len(items) == SuggestionLimit {
 					break
 				}
 			}
-			if len(items) > 0 {
-				s.postEpoch(ctx, epoch, func() { show(items) })
-			}
+			s.postEpoch(ctx, epoch, func() { show(items) })
 		}()
 	})
 	return cancel
