@@ -547,13 +547,7 @@ func (a View) nowPlaying(travel *ui.Animated) {
 								s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
 								s.Align(s.Center), s.Justify(s.Center),
 							).Children(func() {
-								handle := ui.Box().Key("portrait-handle").Style(s.Width(36), s.Height(4), s.Radius(2), s.Background(DeckWhite.Alpha(.34)))
-								p.PortraitHandle = handle
-								ui.OnCleanup(func() {
-									if p.PortraitHandle == handle {
-										p.PortraitHandle = ui.Element{}
-									}
-								})
+								ui.Box().Key("portrait-handle").Style(s.Width(36), s.Height(4), s.Radius(2), s.Background(DeckWhite.Alpha(.34)))
 							})
 						})
 					})

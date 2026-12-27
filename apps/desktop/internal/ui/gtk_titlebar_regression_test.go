@@ -327,9 +327,8 @@ func TestGTKTitleBarDownloadSheetContainmentAndBackdropDismiss(t *testing.T) {
 	for _, vp := range []struct {
 		name string
 		w, h float32
-		back bool
 	}{
-		{name: "580x510", w: 580, h: 510, back: true},
+		{name: "580x510", w: 580, h: 510},
 		{name: "820x460", w: 820, h: 460},
 	} {
 		t.Run(vp.name, func(t *testing.T) {
@@ -370,22 +369,20 @@ func TestGTKTitleBarDownloadSheetContainmentAndBackdropDismiss(t *testing.T) {
 			assertContained(t, "Cancel", cancelBtn.Bounds, panel.Bounds)
 			assertContained(t, "Download again", againBtn.Bounds, panel.Bounds)
 
-			if vp.back {
-				clickY := min(vp.h-4, panel.Bounds.Y+panel.Bounds.H+12)
-				if clickY <= panel.Bounds.Y+panel.Bounds.H+1 {
-					t.Fatalf("no backdrop space below panel to click: panel=%+v vpH=%.0f", panel.Bounds, vp.h)
-				}
-				tt.ClickAt(ui.Point{X: againBtn.Bounds.X + againBtn.Bounds.W/2, Y: clickY})
-				mobileSettleFrames(tt, 4)
-				if a.sig.downloadOpen.Peek() {
-					t.Fatal("expected backdrop click below dialog panel to dismiss sheet")
-				}
-				if got := posts.Load(); got != 0 {
-					t.Fatalf("backdrop click sent %d POST request(s), want 0", got)
-				}
-				if runs, total, err := dbStore.ListJobs(ctx, db.JobListFilter{}); err != nil || total != 0 || len(runs) != 0 {
-					t.Fatalf("backdrop click queued jobs: total=%d runs=%+v err=%v", total, runs, err)
-				}
+			clickY := min(vp.h-4, panel.Bounds.Y+panel.Bounds.H+12)
+			if clickY <= panel.Bounds.Y+panel.Bounds.H+1 {
+				t.Fatalf("no backdrop space below panel to click: panel=%+v vpH=%.0f", panel.Bounds, vp.h)
+			}
+			tt.ClickAt(ui.Point{X: againBtn.Bounds.Center().X, Y: clickY})
+			mobileSettleFrames(tt, 4)
+			if a.sig.downloadOpen.Peek() {
+				t.Fatal("expected backdrop click below dialog panel to dismiss sheet")
+			}
+			if got := posts.Load(); got != 0 {
+				t.Fatalf("backdrop click sent %d POST request(s), want 0", got)
+			}
+			if runs, total, err := dbStore.ListJobs(ctx, db.JobListFilter{}); err != nil || total != 0 || len(runs) != 0 {
+				t.Fatalf("backdrop click queued jobs: total=%d runs=%+v err=%v", total, runs, err)
 			}
 		})
 	}
@@ -409,7 +406,6 @@ func TestGTKTitleBarNarrowNowPlayingArtworkHandleCentered(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _ := newTestApp(remoteSettings())
-			a.FlatBackdrop = true
 			p := NewPlayback()
 			a.Player = p
 			p.Available.Set(true)
@@ -420,7 +416,6 @@ func TestGTKTitleBarNarrowNowPlayingArtworkHandleCentered(t *testing.T) {
 			tt := stillTester(a.View, winW, 560)
 			defer tt.Close()
 			tt.SetScale(1)
-			tt.SetDark(true)
 			tt.SetTitleBar(tc.bar)
 			tt.Advance(400 * time.Millisecond)
 
@@ -436,14 +431,26 @@ func TestGTKTitleBarNarrowNowPlayingArtworkHandleCentered(t *testing.T) {
 				}
 			}
 
-			if !p.PortraitHandle.Valid() {
-				t.Fatal("missing portrait-handle element in narrow artwork view")
+			// At 1x the decorative handle's painted bounds are in the same
+			// coordinates as the collapse button. No pixel readback is needed.
+			var handle ui.Rect
+			for _, op := range tt.Scene().Ops {
+				r := ui.Rect(op.Rect)
+				if r.W < 35.5 || r.W > 36.5 || r.H < 3.5 || r.H > 4.5 {
+					continue
+				}
+				if dy := r.Center().Y - collapse.Bounds.Center().Y; dy < -0.5 || dy > 0.5 {
+					continue
+				}
+				if handle.W != 0 {
+					t.Fatalf("multiple artwork handles in top bar: %+v and %+v", handle, r)
+				}
+				handle = r
 			}
-			handle := p.PortraitHandle.Bounds()
-			if handle.W < 35.5 || handle.W > 36.5 || handle.H < 3.5 || handle.H > 4.5 {
-				t.Fatalf("unexpected handle size: %+v, want ~36x4", handle)
+			if handle.W == 0 {
+				t.Fatalf("missing 36x4 artwork handle next to collapse button %+v", collapse.Bounds)
 			}
-			center := handle.X + handle.W/2
+			center := handle.Center().X
 			if diff := center - winW/2; diff < -0.5 || diff > 0.5 {
 				t.Fatalf("artwork handle center=%.1f, want %.1f (handle=%+v bar=%+v)",
 					center, winW/2, handle, tc.bar)
@@ -451,6 +458,12 @@ func TestGTKTitleBarNarrowNowPlayingArtworkHandleCentered(t *testing.T) {
 			if collapse.Bounds.X+collapse.Bounds.W > handle.X+0.5 {
 				t.Fatalf("portrait-collapse overlaps handle: collapseRight=%.1f > handleX=%.1f",
 					collapse.Bounds.X+collapse.Bounds.W, handle.X)
+			}
+			from := handle.Center()
+			tt.Drag(from, ui.Point{X: from.X, Y: from.Y + 100})
+			mobileSettleFrames(tt, 4)
+			if p.Expanded.Peek() {
+				t.Fatal("dragging down from the artwork handle did not collapse the player")
 			}
 		})
 	}
