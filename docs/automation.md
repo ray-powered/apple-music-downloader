@@ -71,7 +71,8 @@ are rejected). `method` is `POST` (the default), `PUT` or `GET`; a `GET` has no 
 is the JSON payload below, unless `body` sets one: a Go `text/template` rendered over the payload
 as its JSON reads (`.event`, `.job.title`, `.items`, `.system`), where `json` writes a value as a
 JSON literal. Setting `secret` (disallowed on `GET`) signs the exact rendered body bytes with
-HMAC-SHA256 and sends `X-AMDL-Signature-256: sha256=<hex>` without following HTTP redirects.
+HMAC-SHA256 and sends `X-AMDL-Signature-256: sha256=<hex>`.
+Use the final destination URL for both signed and unsigned webhooks. AMDL does not follow HTTP redirects.
 The `Content-Type` is `application/json` unless `headers` names another. For example, a
 Telegram message:
 

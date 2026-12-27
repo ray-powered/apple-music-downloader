@@ -14,6 +14,8 @@ One amdl server, two ways in:
 
 Find music with search_catalog (or list_artist_albums for an artist hit), pass the hits' url values to start_download, then follow each job_id with wait_for_job, calling it again while it answers done=false.
 
+If a result is still `pending`, check its `pending_id` with `get_library_pending`. When a link creates several jobs, follow every ID in `job_ids`.
+
 On the command line:
 
 1. `amdl search "<terms>" --types albums,songs`, then `amdl artists albums <artist_id>` for an artist hit; `amdl albums get <album_id>` lists an album's songs and `amdl playlists get <playlist_id>` a playlist's (the `tracks` key), each with a `url` that downloads it alone; `amdl lookup <url>` previews a pasted link.
@@ -48,13 +50,13 @@ For processing rules, fetch the guide at guide_url from list_rule_catalog. Inclu
 
 ## Output
 
-- Except for the Markdown guide, stdout is the result as JSON, the API's own response, and nothing else. `--fields a,b` keeps those keys (`search` and `lookup` hits carry an artwork color palette; `--fields id,name,url` cuts it).
+- Except for the Markdown guide, the CLI prints JSON to stdout. An HTTP 204 response produces `{"ok":true}`. `--fields a,b` keeps those keys (`search` and `lookup` hits carry an artwork color palette; `--fields id,name,url` cuts it).
 - stderr has progress notes and, on failure, `{"error":{"code","message","hint","details"}}`. The exit status is the class of failure; `error.code` is the exact cause, `error.hint` the next command.
 
 ## Before you change anything
 
 - `--dry-run` prints the request and sends nothing.
-- A destructive command (delete, logout, reset) stops with exit 10 unless it has `--yes`. Ask the user before you add `--yes`.
+- Destructive commands include `jobs cancel`, `config set` and `migrate run`, as well as deletes, logout and resets. Non-interactive runs exit with code 10 without `--yes`. Ask the user before you add `--yes`.
 - Do not route around a refusal. Exit 10, exit 6 and an Apple Music account that is not signed in are the user's to resolve.
 
 ## Exit codes

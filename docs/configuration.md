@@ -24,6 +24,9 @@ Any key absent from `amdl.db` and higher override layers takes the value `config
 
 Unknown keys in `config.yaml` fail startup with an error naming each one; keys removed in 2.0 are listed in [Upgrading to 2.0](upgrading-to-2.0.md#config-and-environment). Retired keys from earlier 2.x releases (`wrapper.data_dir`, `wrapper.login_timeout_seconds`, `tools.ffmpeg`, `catalog.media_user_token`, `download.force_overwrite`, `download.integrity_mode`) are dropped automatically at startup with a warning (`internal/config#RetiredKeys`); legacy `"aac-lc"` in `download.quality_priority` is migrated to `"aac"` on load. Other removed keys such as `download.max_parallel_tracks` (replaced by the process-wide pools in [download-pipeline.md](download-pipeline.md#concurrency)) still fail startup.
 
+If you override `download.downloads_dir` or `download.temp_dir`, specify a nonblank path.
+Remove the override to use the value from the next configuration layer.
+
 ## Runtime, restart and startup-only keys
 
 `PUT /api/v1/config` (the console's and the desktop app's Settings) writes only changed, unlocked keys into `amdl.db` and **never writes `config.yaml`**. It validates the effective merged configuration (and the underlying SQLite configuration alone, so removing a temporary override later cannot break startup). `internal/config#classOf` sorts the keys:

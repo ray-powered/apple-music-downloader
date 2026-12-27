@@ -458,8 +458,10 @@ confirmation again. If an older server rejects the field, do not retry without i
 **Pending adds.** A song link without its album (unless an album record already lists the
 song), an artist link and a library playlist's songs need a catalog read before they
 become records. `POST /downloads` answers them
-`pending`; the resolver reads them in the background, and one it gives up on is `failed`
-with `last_error` in `GET /library/pending` until a retry or a delete.
+`pending` with a `pending_id`. Poll `GET /library/pending/{pending_id}` while `status`
+is `resolving` or `queued_for_picker`. For `job_created`, follow each ID in `job_ids`.
+The other outcomes are `completed`, `failed` and `removed`. Failed adds remain in
+`GET /library/pending` with `last_error` until retried or deleted.
 
 ### Disk check
 
@@ -502,7 +504,7 @@ and, unless it was accepted, an `error` object `{code, message, details?}`:
 | `status` | `error.code` |
 | --- | --- |
 | `accepted` | — (`resource` names the record; `job` is its queued run, absent when the record waits for a retry, the queue is full, or a running run of the record downloads the rest first) |
-| `pending` | — (the link is read into records first; no `job` yet) |
+| `pending` | — (use `pending_id` to [track resolution](#library) before a job exists) |
 | `already_downloaded` | — (`resource` names the record; every wanted track is done, nothing was queued) |
 | `invalid` | `invalid_url`, `unsupported_input`, `decryptor_unavailable` (`details`: `storefront`, `supported_storefronts` when no signed-in account or remote wrapper serves the storefront the run reads in), `invalid_configuration` |
 | `duplicate_in_request` | `duplicate_in_request` |
@@ -858,15 +860,20 @@ curl 'http://localhost:18080/api/v1/search?term=Taylor+Swift&storefront=us&limit
    "url":"https://music.apple.com/us/artist/taylor-swift/159260351","genre":"Pop", …}]}}
 ```
 
-Searches the Apple Music catalog for songs, albums, playlists and artists, one page per group in
-Apple's relevance order. Nothing is downloaded and no job is created.
+Searches the Apple Music catalog for songs, albums, playlists, artists and music videos,
+one page per group in Apple's relevance order. A song may include `lyric_snippet` when
+the catalog supplies a matching excerpt. Search creates no download jobs.
 
 | Parameter | Meaning |
 | --- | --- |
 | `term` | Required. Runs of white space count as one space; at most 200 characters. |
-| `types` | A subset of `songs`, `albums`, `playlists`, `artists`, comma-separated or repeated; default all four. Groups come back in that order whatever order is given. |
+| `types` | A comma-separated or repeated subset of `songs`, `albums`, `playlists`, `artists` and `music-videos`. All five are included by default. The response key for videos is `music_videos`. |
 | `storefront` | A two-letter storefront code, normally one a logged-in account serves (`GET /accounts` lists their `region`); each hit's `url` carries it. Default `default_storefront` from `GET /system`. |
 | `limit`, `offset` | Hits per group, 1-50 (default 10), and where each group's page starts (default 0). |
+
+For autocomplete, `GET /api/v1/search/suggestions?term=tyc&storefront=us` returns
+`{term, storefront, suggestions}` with an array of strings in catalog order. It accepts
+the same `term` and `storefront` as search. Its `limit` ranges from 1 to 10 and defaults to 6.
 
 Each requested group is there, `items` empty when Apple has nothing, and carries
 `next_offset` when Apple has more: pass it as `offset` with that group alone in `types` to
@@ -901,6 +908,11 @@ Returns `storefront`, the `artist` as a search hit, and `albums`, one page of th
 albums in the order an artist download takes them, as album hits with `next_offset`,
 each with its `resource` as in a search. `limit` is 1-100 (default 25). The
 artist and the page are read at once, so every page carries the artist.
+
+For shelf previews, `sections` lists available categories. The default `include=all`
+covers albums, singles, live releases and compilations. Use `release_groups` to count
+a custom selection without duplicates. Add each group's `count` once if any of its
+`shelves` are selected. `track_count` is optional.
 
 | Case | Answer |
 | --- | --- |
@@ -1189,6 +1201,11 @@ configured `hooks.yaml` path without restarting (`422` leaves previous `exec` en
 Command (`exec`) hooks live in `hooks.yaml` and are read-only via the API: writing, deleting, testing or replaying one is `409 hook_read_only`, and
 a body with a `type` other than `webhook` is `400 invalid_request`. A result that would not
 load is `422 invalid_hook`.
+
+For a create-only `PUT /api/v1/hooks/{name}`, send `If-None-Match: *` to get
+`409 hook_exists` if the name is already in use. To edit a webhook, send its last
+known `revision` in `If-Match`. If the entry changed, reload it after `409 hook_conflict`
+and review the changes before retrying. A deleted entry returns `404 hook_not_found`.
 
 ## Library sync
 

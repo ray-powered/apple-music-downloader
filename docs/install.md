@@ -247,7 +247,9 @@ amdl serve
 ```
 
 The first start creates `data/db/amdl.db` in the current directory and
-serves the API and web console on `http://127.0.0.1:18080`. In a second terminal:
+serves the API and web console on `http://127.0.0.1:18080`. In a second terminal,
+run the following commands and confirm the configuration change when prompted.
+For unattended use, review the change with `--dry-run` before adding `--yes` to `amdl config set`.
 
 ```bash
 export AMDL_URL=http://127.0.0.1:18080
@@ -258,8 +260,7 @@ amdl download <album or song link> --wait
 For another port, pass `amdl serve --listen 127.0.0.1:18081` (or set `AMDL_SERVER_LISTEN`)
 and set `AMDL_URL` to match. In PowerShell, set each variable on a line of its own, such as
 `$env:AMDL_URL = 'http://127.0.0.1:18080'`.
-Change other settings with `amdl config set` too. Stop it with Ctrl-C and delete the
-directory when done.
+Stop the server with Ctrl-C and delete the directory when done.
 
 <a id="the-wrapper"></a>
 <a id="a-wrapper-amdl-runs"></a>
