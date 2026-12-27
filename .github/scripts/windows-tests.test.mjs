@@ -7,10 +7,26 @@ import test from 'node:test';
 
 import { classify } from './changed-paths.mjs';
 import { checkGoTests } from './go-test-results.mjs';
-import { optionalWindowsSkip, windowsBatches, windowsTests } from './windows-tests.mjs';
+import { optionalWindowsSkip, windowsBatches, windowsTestEnv, windowsTests } from './windows-tests.mjs';
+
+test('mixed-case Windows environment keys cannot leak vault paths or test filters', () => {
+  const env = windowsTestEnv({
+    GoFlags: '-skip=.', goos: 'linux', GoCache: 'old', AppData: 'real', LocalAppData: 'real',
+    amdl_media_samples: 'real', Path: 'toolchain',
+  }, 'build-cache', 'scratch');
+  assert.equal(env.Path, 'toolchain');
+  for (const [key, value] of Object.entries(env)) {
+    assert.doesNotMatch(value, /real|skip|old|linux/);
+    assert.ok(key === 'Path' || key === key.toUpperCase());
+  }
+  assert.equal(env.LOCALAPPDATA, 'scratch');
+  assert.equal(env.APPDATA, 'scratch');
+  assert.equal(env.GOFLAGS, '');
+});
 
 test('every registered package selects the native job and occurs in exactly one test command', () => {
   assert.throws(() => windowsBatches({}), /Empty Windows test plan/);
+  assert.throws(() => windowsBatches({ 'internal/db': { run: '^TestOpen' } }), /no required passes/);
   const seen = new Set();
   for (const { args, expected } of windowsBatches()) {
     assert.ok(args.includes('-count=1') && args.includes('-json') && args.includes('-short'));
@@ -49,7 +65,7 @@ func TestUnplanned(t *testing.T) { t.Skip("disabled") }
 `);
   const pkg = 'amdl/internal/media';
   const run = (pattern) => {
-    const [{ args }] = windowsBatches({ 'internal/media': { run: pattern } });
+    const [{ args }] = windowsBatches({ 'internal/media': { run: pattern, required: ['TestPublish/copy'] } });
     return execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, GOWORK: 'off', GOFLAGS: '' } });
   };
   const check = (output, required = []) => checkGoTests(output, { [pkg]: required }, optionalWindowsSkip);

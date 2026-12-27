@@ -3,20 +3,38 @@
   "apps/desktop": {},
   "apps/desktop/cmd/amdl-stub": {},
   "apps/desktop/internal/app": {
-    "run": "^Test(CredentialExportFilenameAndPrivatePermissions|PlayerStatePersistsAcrossRestartAndResumesAtSavedPosition)$"
+    "run": "^Test(CredentialExportFilename|PlayerStatePersistsAcrossRestart)",
+    "required": [
+      "TestCredentialExportFilenameAndPrivatePermissions",
+      "TestPlayerStatePersistsAcrossRestartAndResumesAtSavedPosition"
+    ]
   },
   "apps/desktop/internal/artwork": {},
   "apps/desktop/internal/cliinstall": {},
   "apps/desktop/internal/mode": {},
   "apps/desktop/internal/motion": {},
   "apps/desktop/internal/store": {
-    "run": "^Test(BatchNotifyHandlesMixedFailuresCancelsAndRetries|StoreSharedSSEBatcherPreservesEpochAndCancelFences)$"
+    "run": "^Test(BatchNotifyHandlesMixed|StoreSharedSSEBatcher)",
+    "required": [
+      "TestBatchNotifyHandlesMixedFailuresCancelsAndRetries",
+      "TestStoreSharedSSEBatcherPreservesEpochAndCancelFences"
+    ]
   },
   "apps/desktop/internal/updater": { "required": ["TestManualCheckInstallCancelAndRestart"] },
-  "apps/desktop/web/build": { "run": "^TestPublishBundleDir" },
+  "apps/desktop/web/build": {
+    "run": "^TestPublishBundleDir",
+    "required": ["TestPublishBundleDirPreservesUnrelatedFiles", "TestPublishBundleDirReplacesOwnedBundle"]
+  },
   "internal/api": {
     "run": "^Test(EvaluateStorageRelation|StorageProbe|InspectDiskRejectsRegularFileAndReadOnlyDirectory|LibraryRepairALACCoordinatesWithUpgradesAndReconcilesClean|QueuedCancelSSEDeliversHookOutcome)",
-    "required": ["TestQueuedCancelSSEDeliversHookOutcome"]
+    "required": [
+      "TestEvaluateStorageRelation/same_volume",
+      "TestEvaluateStorageRelation/same_physical_disk_different_partitions",
+      "TestStorageProbeEndpointSameVolumeAndLiveDir",
+      "TestInspectDiskRejectsRegularFileAndReadOnlyDirectory",
+      "TestLibraryRepairALACCoordinatesWithUpgradesAndReconcilesClean",
+      "TestQueuedCancelSSEDeliversHookOutcome"
+    ]
   },
   "internal/buildinfo": {},
   "internal/client": { "required": ["TestSSEStreamYieldsOnBudgetAndStopsWhenCanceled"] },
@@ -35,7 +53,13 @@
   },
   "internal/db": {
     "run": "^Test(InspectRuntimeConfig|ReadOnlySQLiteURI|MigrateFromEveryHistoricalSchemaTo13|Open.*Backup|UpdateItemAndAddEventLeaderAndFallbackCancellation)",
-    "required": ["TestOpenCreatesWALSafeBackupBeforeMigration"]
+    "required": [
+      "TestInspectRuntimeConfigDoesNotMutateV12DB",
+      "TestReadOnlySQLiteURIWindowsAndUnix",
+      "TestMigrateFromEveryHistoricalSchemaTo13AndRollback",
+      "TestOpenCreatesWALSafeBackupBeforeMigration",
+      "TestUpdateItemAndAddEventLeaderAndFallbackCancellation"
+    ]
   },
   "internal/drm": { "required": ["TestStoreImportProtectsBlobWithOwnerOnlyDACL"] },
   "internal/fontpack": {},
@@ -63,8 +87,15 @@
       "TestForcedRedownloadReplacesTheOldFiles",
       "TestForcedRedownloadCancelledAfterCommitFinishesSidecars",
       "TestLyricsOnlyCancellationDuringStagingPreservesSidecars",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/m4a",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/flac",
       "TestLyricsOnlyCancellationDuringRetry/lrc",
       "TestLyricsOnlyCancellationDuringRetry/ttml",
+      "TestLyricsOnlyCancellationDuringRetry/unchanged_m4a",
+      "TestLyricsOnlyCancellationDuringRetry/unchanged_flac",
+      "TestLyricsOnlyCancellationAfterEmbeddedCommit/m4a",
+      "TestLyricsOnlyCancellationAfterEmbeddedCommit/flac",
+      "TestCancelledFLACCommentWindowPreservesTrack",
       "TestCancelledMP3TagReplacementPreservesSource",
       "TestOutputReconciliation/sidecar",
       "TestOutputReconciliation/rename",
@@ -75,7 +106,14 @@
       "TestFinalizeToOutputWindowsNotSameDeviceFallback"
     ]
   },
-  "internal/server": { "run": "^Test(Bootstrap|MigrationE2E|SameFilePathOSCaseInsensitivity)" },
+  "internal/server": {
+    "run": "^Test(Bootstrap|MigrationE2E|SameFilePathOSCaseInsensitivity)",
+    "required": [
+      "TestBootstrapCrashRetryBetweenDBCommitAndSlimming",
+      "TestMigrationE2EWindowsStylePathsCRLFAndBOM",
+      "TestSameFilePathOSCaseInsensitivity"
+    ]
+  },
   "internal/sysproc": {},
   "internal/themes": {},
   "internal/upgrade": {

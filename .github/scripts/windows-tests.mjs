@@ -9,12 +9,27 @@ import { checkGoTests } from './go-test-results.mjs';
 export const windowsTests = JSON.parse(readFileSync(new URL('./windows-tests.json', import.meta.url), 'utf8'));
 
 export function windowsBatches(plan = windowsTests) {
-  const groups = Map.groupBy(Object.entries(plan), ([, spec]) => spec.run ?? '');
+  const groups = Map.groupBy(Object.entries(plan), ([pkg, spec]) => {
+    if (spec.run && !spec.required?.length) throw new Error(`Filtered package ${pkg} has no required passes`);
+    return spec.run ?? '';
+  });
   if (!groups.size) throw new Error('Empty Windows test plan');
   return Array.from(groups, ([run, entries]) => ({
     args: ['test', '-short', '-count=1', '-json', ...(run ? ['-run', run] : []), ...entries.map(([pkg]) => `./${pkg}`)],
     expected: Object.fromEntries(entries.map(([pkg, spec]) => [`amdl/${pkg}`, spec.required ?? []])),
   }));
+}
+
+// Windows key lookup is case insensitive. Drop inherited spelling variants
+// before setting the isolated vault paths and disabling ambient test filters.
+export function windowsTestEnv(parent, cache, scratch) {
+  const overrides = {
+    GOCACHE: cache, GOFLAGS: '', GOOS: 'windows', APPDATA: scratch, LOCALAPPDATA: scratch,
+    AMDL_SKIP_GPU_TESTS: '1',
+  };
+  const env = Object.fromEntries(Object.entries(parent).filter(([key]) =>
+    !/^AMDL_/i.test(key) && !Object.hasOwn(overrides, key.toUpperCase())));
+  return { ...env, ...overrides };
 }
 
 // Report even the expected environment skips. Unexpected skips, including
@@ -42,13 +57,7 @@ function runWindowsTests() {
   const cache = execFileSync('go', ['env', 'GOCACHE'], { encoding: 'utf8' }).trim();
   const scratch = mkdtempSync(join(tmpdir(), 'amdl-os-'));
   try {
-    // Keep shared vault locks out of the real user cache and leave the
-    // visual suites to the hardware job. Disallow inherited test filters.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^AMDL_/i.test(key)));
-    Object.assign(env, {
-      GOCACHE: cache, GOFLAGS: '', GOOS: 'windows', APPDATA: scratch, LOCALAPPDATA: scratch,
-      AMDL_SKIP_GPU_TESTS: '1',
-    });
+    const env = windowsTestEnv(process.env, cache, scratch);
     for (const { args, expected } of windowsBatches()) {
       const { error, status, stdout } = spawnSync('go', args, {
         env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,

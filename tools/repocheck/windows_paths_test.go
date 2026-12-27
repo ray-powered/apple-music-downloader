@@ -96,6 +96,11 @@ func TestWindowsTestCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for key, remaining := range allowed {
+		if remaining > 0 {
+			t.Errorf("remove the unused raw replacement exception for internal/media/%s", key)
+		}
+	}
 	for pkg, file := range missing {
 		t.Errorf("%s/%s: add %s to .github/scripts/windows-tests.json to run native tests for shared files", pkg, file, pkg)
 	}
@@ -110,6 +115,8 @@ func TestWindowsTestCoverage(t *testing.T) {
 // function can bypass cancellation just as easily as a direct call.
 func windowsOperations(f *ast.File) (boundary bool, replacements []string) {
 	imports := map[string]string{}
+	var usesRoot bool
+	var methodRenames []string
 	for _, imp := range f.Imports {
 		path, _ := strconv.Unquote(imp.Path.Value)
 		if path == "golang.org/x/sys/windows" || strings.HasPrefix(path, "golang.org/x/sys/windows/") {
@@ -138,11 +145,12 @@ func windowsOperations(f *ast.File) (boundary bool, replacements []string) {
 			var pkg, op string
 			switch expr := n.(type) {
 			case *ast.SelectorExpr:
+				op = expr.Sel.Name
 				if id, ok := expr.X.(*ast.Ident); ok {
-					pkg, op = imports[id.Name], expr.Sel.Name
-					if pkg == "" {
-						return false
-					}
+					pkg = imports[id.Name]
+				}
+				if pkg == "" && op == "Rename" {
+					methodRenames = append(methodRenames, fn)
 				}
 			case *ast.Ident:
 				pkg, op = imports["."], expr.Name
@@ -153,6 +161,10 @@ func windowsOperations(f *ast.File) (boundary bool, replacements []string) {
 				return true
 			}
 			switch op {
+			case "Root", "OpenRoot":
+				if pkg == "os" {
+					usesRoot = true
+				}
 			case "Rename", "Renameat", "Renameat2", "MoveFile", "MoveFileEx", "ReplaceFile":
 				boundary = true
 				replacements = append(replacements, fn)
@@ -161,6 +173,12 @@ func windowsOperations(f *ast.File) (boundary bool, replacements []string) {
 			}
 			return false
 		})
+	}
+	// Root.Rename is a method, so its receiver is not the os import.
+	// Limit this conservative match to files that use os.Root or os.OpenRoot.
+	if usesRoot && len(methodRenames) > 0 {
+		boundary = true
+		replacements = append(replacements, methodRenames...)
 	}
 	return boundary, replacements
 }
@@ -172,6 +190,9 @@ func TestWindowsOperationDiscovery(t *testing.T) {
 		boundary, replacement bool
 	}{
 		{`import files "os"; var move = files.Rename`, true, true},
+		{`import fs "os"; func save(dir string) { root, _ := fs.OpenRoot(dir); _ = root.Rename("a", "b") }`, true, true},
+		{`import "os"; func move(dir *os.Root) { _ = dir.Rename }`, true, true},
+		{`import "os"; var move = (*os.Root).Rename`, true, true},
 		{`import . "os"; func save() { _ = Rename("a", "b") }`, true, true},
 		{`import sys "golang.org/x/sys/windows"; var move = sys.MoveFileEx`, true, true},
 		{`import u "golang.org/x/sys/unix"; var lock = u.Flock`, true, false},
