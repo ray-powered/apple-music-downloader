@@ -98,7 +98,7 @@ func (r *trackRun) reconcileSidecars(ctx context.Context, path string) error {
 	if err := sidecars.stageLyrics(r.media, path, missing, result.lyrics); err != nil {
 		return err
 	}
-	return sidecars.install()
+	return sidecars.install(ctx)
 }
 
 // adoptExisting finishes the item as skipped_existing: the track is already
@@ -570,7 +570,9 @@ func (d *Downloader) finalizeTrackOutput(ctx context.Context, backend mediaBacke
 	logging.FromContext(ctx, d.logger).Debug("track output committed",
 		"item_id", out.item.ID, "adam_id", out.item.AdamID, "codec", outCodec,
 		"bytes", size, "alac_repaired", out.item.ALACDamage != nil)
-	if err := sidecars.install(); err != nil {
+	// Audio is already visible. Finish its associated files even if the
+	// job is cancelled immediately after the successful rename.
+	if err := sidecars.install(context.WithoutCancel(ctx)); err != nil {
 		if isVideo {
 			logging.FromContext(ctx, d.logger).Warn("install MV subtitle sidecars failed", "error", err)
 		} else {
@@ -812,12 +814,15 @@ func (d *Downloader) verifyStaged(ctx context.Context, backend mediaBackend, out
 // directory and a rename, so a crash, kill or full disk never leaves a
 // truncated file at path. Standalone covers depend on this: an existing cover
 // is never fetched again. The file ends up 0644 like every other output.
-func writeFileAtomic(path string, data []byte) error {
+func writeFileAtomic(ctx context.Context, path string, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	install, discard, err := stageFileAtomic(path, data)
 	if err != nil {
 		return err
 	}
-	if err := install(); err != nil {
+	if err := install(ctx); err != nil {
 		discard()
 		return err
 	}
@@ -828,7 +833,7 @@ func writeFileAtomic(path string, data []byte) error {
 // 0644, and returns the rename that puts it at path and the removal of the temp
 // file. Until install runs, path is untouched, so a file already there is
 // replaced in one step or not at all.
-func stageFileAtomic(path string, data []byte) (install func() error, discard func(), err error) {
+func stageFileAtomic(path string, data []byte) (install func(context.Context) error, discard func(), err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), stagingPattern(path))
 	if err != nil {
 		return nil, nil, err
@@ -848,13 +853,13 @@ func stageFileAtomic(path string, data []byte) (install func() error, discard fu
 		_ = os.Remove(tmpPath)
 		return nil, nil, writeErr
 	}
-	return func() error { return renameReplace(tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
+	return func(ctx context.Context) error { return replaceFile(ctx, tmpPath, path) }, func() { _ = os.Remove(tmpPath) }, nil
 }
 
 // stagedSidecars are the lyrics sidecars of one track, written to temp files
 // next to their final names until the track itself is committed.
 type stagedSidecars struct {
-	installs []func() error
+	installs []func(context.Context) error
 	discards []func()
 }
 
@@ -889,11 +894,15 @@ func (s *stagedSidecars) stage(backend mediaBackend, path string, data []byte) e
 	return nil
 }
 
-// install renames every staged file onto its final name.
-func (s *stagedSidecars) install() error {
-	for _, install := range s.installs {
-		if err := install(); err != nil {
+// After the first sidecar becomes visible, finish the set. A late
+// cancellation must not leave new LRC and old TTML for the same track.
+func (s *stagedSidecars) install(ctx context.Context) error {
+	for i, install := range s.installs {
+		if err := install(ctx); err != nil {
 			return err
+		}
+		if i == 0 {
+			ctx = context.WithoutCancel(ctx)
 		}
 	}
 	return nil
@@ -938,26 +947,9 @@ const maxStagingNameLen = 255
 // The finished file is forced to 0644 either way: staging goes through
 // os.CreateTemp (0600), so without this the download could inherit an
 // owner-only mode instead of the world-readable one the direct-write path used.
-func finalizeToOutput(src, dst string) error {
-	return finalizeToOutputWithLimit(src, dst, nil)
-}
-
-func finalizeToOutputWithLimit(src, dst string, commitLimit *limits.Semaphore) error {
-	return finalizeToOutputWithContext(context.Background(), src, dst, commitLimit)
-}
-
-func finalizeToOutputWithContext(ctx context.Context, src, dst string, commitLimit *limits.Semaphore) error {
-	_, err := commitToOutput(ctx, src, dst, commitLimit, renameReplace, nil)
+func finalizeToOutput(ctx context.Context, src, dst string, commitLimit *limits.Semaphore) error {
+	_, err := commitToOutput(ctx, src, dst, commitLimit, nil, nil)
 	return err
-}
-
-func finalizeToOutputWithRename(src, dst string, commitLimit *limits.Semaphore, rename func(string, string) error) error {
-	_, err := finalizeToOutputWithRenameSize(src, dst, commitLimit, rename)
-	return err
-}
-
-func finalizeToOutputWithRenameSize(src, dst string, commitLimit *limits.Semaphore, rename func(string, string) error) (int64, error) {
-	return commitToOutput(context.Background(), src, dst, commitLimit, rename, nil)
 }
 
 type commitFileOps struct {
@@ -1038,6 +1030,9 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if err := ctx.Err(); err != nil {
+		return -1, err
+	}
 	start := time.Now()
 	var wait time.Duration
 	recordCommit := false
@@ -1051,7 +1046,9 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 	if err := prepareStagedFileForRename(src, ops); err != nil {
 		return -1, err
 	}
-	if err := rename(src, dst); err != nil {
+	// Recheck cancellation after sync and before each OS attempt. Once a
+	// rename succeeds the file is visible and the commit must stand.
+	if err := renameReplaceWith(ctx, src, dst, rename); err != nil {
 		if !isCrossDeviceRenameError(err) {
 			return -1, err
 		}
@@ -1064,8 +1061,11 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 			wait = time.Since(queued)
 			defer release()
 		}
+		if err := ctx.Err(); err != nil {
+			return -1, err
+		}
 		recordCommit = true
-		written, _, err := copyIntoPlaceWithSizeOps(src, dst, ops)
+		written, _, err := copyIntoPlace(ctx, src, dst, ops)
 		if err != nil {
 			return -1, err
 		}
@@ -1090,24 +1090,19 @@ func commitToOutputWithOps(ctx context.Context, src, dst string, commitLimit *li
 // the lock is an optimisation of scheduling rather than a property of the file
 // layout. A per-call name makes "a staging file belongs to exactly one writer"
 // true of the naming itself.
-func copyIntoPlace(src, dst string) error {
-	_, _, err := copyIntoPlaceWithSize(src, dst)
-	return err
-}
-
-func copyIntoPlaceWithSize(src, dst string) (written int64, chmodDone bool, err error) {
-	return copyIntoPlaceWithSizeOps(src, dst, commitFileOps{})
-}
-
-func copyIntoPlaceWithSizeOps(src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
+func copyIntoPlace(ctx context.Context, src, dst string, ops commitFileOps) (written int64, chmodDone bool, err error) {
 	staging, err := os.CreateTemp(filepath.Dir(dst), stagingPattern(dst))
 	if err != nil {
 		return 0, false, err
 	}
 	partPath := staging.Name()
+	defer func() {
+		if err != nil {
+			_ = os.Remove(partPath)
+		}
+	}()
 	written, chmodDone, err = copyFileToHandleOps(src, staging, ops)
 	if err != nil {
-		_ = os.Remove(partPath)
 		return 0, false, err
 	}
 	if !chmodDone {
@@ -1115,8 +1110,7 @@ func copyIntoPlaceWithSizeOps(src, dst string, ops commitFileOps) (written int64
 		// never fail after dst is already committed.
 		chmodDone = ops.chmod(partPath, 0o644) == nil
 	}
-	if err := renameReplace(partPath, dst); err != nil {
-		_ = os.Remove(partPath)
+	if err := replaceFile(ctx, partPath, dst); err != nil {
 		return 0, false, err
 	}
 	return written, chmodDone, nil

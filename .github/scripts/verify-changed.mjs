@@ -7,7 +7,7 @@
 // reverse dependencies to run only affected Go vet/staticcheck/test packages
 // and relevant Node test suites while keeping cheap repo-wide invariants
 // (gofmt on touched files, tools/repocheck, cross-OS/WASM vet, i18n-check,
-// and compile-only verification of heavy desktop UI test suites).
+// and scoped desktop UI checks).
 //
 // Usage:
 //   node .github/scripts/verify-changed.mjs [--base <ref>] [--dry-run] [--all]
@@ -18,8 +18,10 @@ import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { styleText } from 'node:util';
 
 import { classify } from './changed-paths.mjs';
+import { checkGoTests } from './go-test-results.mjs';
 import { coveragePct, evaluateDiffCoverageGate, matchSceneIgnore, validateManifestStructure } from './gpu-visual-diff.mjs';
 import {
   canonicalizeGpuDiffAllowList,
@@ -88,6 +90,7 @@ const FULL_VERIFY_PATTERNS = [
   /^\.github\/workflows\/main\.yml$/,
   /^\.github\/scripts\/auto-release\.mjs$/,
   /^\.github\/scripts\/changed-paths\.mjs$/,
+  /^\.github\/scripts\/windows-tests\.json$/,
   /^\.github\/scripts\/cover-ui\.sh$/,
   /^\.github\/scripts\/gpu-visual-diff\.mjs$/,
   /^\.github\/scripts\/gpu-visual-gate\.mjs$/,
@@ -97,16 +100,32 @@ const FULL_VERIFY_PATTERNS = [
   /^scripts\/ui-preview\.sh$/,
 ];
 
-// Heavy desktop hardware-GPU pixel/golden test packages. We always
-// compile-check their tests (`go test -run ^$`) when reverse dependencies reach
-// them, and only execute them when changes touch UI/rendering/theme/locale
-// inputs covered by `isUiGpuStampFile`.
+// Only GPU stamp inputs run the full render suites. Other changes reaching
+// these packages compile-check them, with a CPU-only UI subset for business inputs.
+const DESKTOP_UI_IMPORT = 'amdl/apps/desktop/internal/ui';
 export const HEAVY_UI_RENDER_PKGS = new Set([
-  'amdl/apps/desktop/internal/ui',
+  DESKTOP_UI_IMPORT,
   'amdl/apps/desktop/internal/golden',
 ]);
 
-export const DESKTOP_UI_PKG = './apps/desktop/internal/ui';
+export const DESKTOP_UI_PKG = importPathToRelSpec(DESKTOP_UI_IMPORT);
+
+const UI_BEHAVIOR_TESTS = Object.freeze([
+  'TestPost28RedownloadPreviewAndExecutionParity',
+  'TestSearchSongOpenButtonActivation',
+  'TestTheKeyboardAndMenuMoveAQueuedJob',
+  'TestLibrarySameRegionDualAccountMVQuickPlayAndPreviewPlayCarrySelectedAccount',
+  'TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly',
+  'TestNavigationMVPreviewEdgeCasesLinksArtistAsyncCancelAndDBReset',
+]);
+
+function isUiBehaviorInput(file) {
+  if (file === 'internal/api/openapi.yaml') return true;
+  if (!file.endsWith('.go') || file.endsWith('_test.go') || file.endsWith('/doc.go')) return false;
+  const dir = path.posix.dirname(file);
+  return dir === 'apps/desktop/internal/store' ||
+    /^internal\/(accounts|api|applelibrary|client|cloudupload|config|db|domain|events|format|jobs|librarysync|media)$/.test(dir);
+}
 
 // Balanced 4-way RE2-safe disjoint partition for `apps/desktop/internal/ui`.
 // Kept identical across verify-changed.mjs, test-ui-split.sh, and cover-ui.sh.
@@ -135,7 +154,7 @@ export function planGoTestInvocations(pkgs, {
   if (pkgList.length === 0) return [];
 
   const uiPkg = splitUi
-    ? pkgList.find((p) => p === DESKTOP_UI_PKG || p === `${MODULE_PATH}/apps/desktop/internal/ui`)
+    ? pkgList.find((p) => p === DESKTOP_UI_PKG || p === DESKTOP_UI_IMPORT)
     : null;
   if (!uiPkg) {
     return [{
@@ -381,26 +400,27 @@ function isReleaseNotesLintFile(f) {
 // Pure planning function: returns an explicit verification plan for `files`.
 export function planVerification(rawFiles, graph, opts = {}) {
   const files = normalizeFiles(rawFiles);
+  const ciClass = classify(files);
+  const windowsOS = Boolean(opts.forceFull || opts.unknownChanges || (files.length && ciClass.windows_os));
   const resolveGlob = opts.resolveGlob || ((pattern) => globSync(pattern));
 
   if (opts.forceFull) {
-    return { mode: 'full', reason: '--all requested', files };
+    return { mode: 'full', windowsOS, reason: '--all requested', files };
   }
   if (opts.unknownChanges) {
-    return { mode: 'full', reason: 'changed files could not be determined', files };
+    return { mode: 'full', windowsOS, reason: 'changed files could not be determined', files };
   }
   if (files.length === 0) {
-    return { mode: 'noop', reason: 'no changed files relative to base', files };
+    return { mode: 'noop', windowsOS, reason: 'no changed files relative to base', files };
   }
 
   for (const f of files) {
     if (FULL_VERIFY_PATTERNS.some((re) => re.test(f))) {
-      return { mode: 'full', reason: `global build/gate file changed: ${f}`, files };
+      return { mode: 'full', windowsOS, reason: `global build/gate file changed: ${f}`, files };
     }
   }
 
   const nodeSelection = selectNodeSuites(files, resolveGlob);
-  const ciClass = classify(files);
   const lintWorkflows = files.some(isWorkflowLintFile);
   const lintShellFiles = files.filter((f) => f.endsWith('.sh'));
   const lintReleaseNotes = files.some(isReleaseNotesLintFile);
@@ -420,6 +440,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
 
     return {
       mode: 'light',
+      windowsOS,
       reason: 'only light paths touched (docs/site/console/scripts)',
       files,
       fmtFiles: [],
@@ -442,6 +463,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
 
   // Go-affecting changes: resolve directly touched Go packages.
   const seedPkgs = new Set();
+  const uiBehaviorSeeds = new Set();
   const unmappedGoAffecting = [];
   for (const f of files) {
     if (!classify([f]).go) continue; // light file alongside Go changes
@@ -457,6 +479,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
     const owner = findOwningPackage(f, graph);
     if (owner) {
       seedPkgs.add(owner);
+      if (isUiBehaviorInput(f)) uiBehaviorSeeds.add(owner);
       mapped = true;
     }
     if (!mapped) {
@@ -467,6 +490,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
   if (unmappedGoAffecting.length > 0 || seedPkgs.size === 0) {
     return {
       mode: 'full',
+      windowsOS,
       reason: `unmapped non-light file(s): ${unmappedGoAffecting.join(', ') || 'none'}`,
       files,
     };
@@ -499,13 +523,21 @@ export function planVerification(rawFiles, graph, opts = {}) {
     testRunSet.add('./tools/repocheck');
   }
 
+  // In mixed edits the path to UI must come from a business input itself.
+  const runUiBehavior = testCompileOnlySet.has(DESKTOP_UI_PKG) &&
+    computeReverseClosure(uiBehaviorSeeds, graph).has(DESKTOP_UI_IMPORT);
+  if (runUiBehavior) testCompileOnlySet.delete(DESKTOP_UI_PKG);
+  const uiScope = runUiBehavior ? 'CPU UI behavior, compile-only golden' :
+    `${runHeavyUI ? 'including' : 'compile-only'} heavy UI render tests`;
+
   const fmtFiles = files.filter((f) => f.endsWith('.go'));
   const touchesDesktop = affectedDesktopSpecs.length > 0;
   const touchesBackend = affectedBackendSpecs.length > 0;
 
   return {
     mode: 'scoped',
-    reason: `scoped to ${seedPkgs.size} touched package(s) -> ${affectedList.length} affected (${runHeavyUI ? 'including' : 'compile-only'} heavy UI render tests)`,
+    windowsOS,
+    reason: `scoped to ${seedPkgs.size} touched package(s) -> ${affectedList.length} affected (${uiScope})`,
     files,
     touchedPkgs: Array.from(seedPkgs).map(importPathToRelSpec).sort(),
     fmtFiles,
@@ -520,6 +552,7 @@ export function planVerification(rawFiles, graph, opts = {}) {
     lintShellFiles,
     lintReleaseNotes,
     testRunPkgs: Array.from(testRunSet).sort(),
+    uiBehaviorTests: runUiBehavior ? UI_BEHAVIOR_TESTS : [],
     testCompileOnlyPkgs: Array.from(testCompileOnlySet).sort(),
     nodeTestFiles: nodeSelection.files,
     nodeTestEnv: nodeSelection.env,
@@ -609,7 +642,19 @@ function runCommand(label, cmd, args, { cwd, env, capture = false } = {}) {
   });
 }
 
-export async function runPlan(plan, {
+export async function runPlan(plan, opts = {}) {
+  try {
+    return await executePlan(plan, opts);
+  } finally {
+    if (plan.windowsOS) {
+      const write = opts.writeErr || ((s) => process.stderr.write(s));
+      write(styleText('red', 'verify-changed did not run native Windows tests. ', { stream: process.stderr }) +
+        'Run node .github/scripts/windows-tests.mjs on Windows before sign-off.\n');
+    }
+  }
+}
+
+async function executePlan(plan, {
   baseRef,
   runCmd = runCommand,
   verifyGpu = verifyGPU,
@@ -722,8 +767,19 @@ export async function runPlan(plan, {
       console.log(`  ok go test (${plan.testRunPkgs.length} pkgs, ${DESKTOP_UI_TEST_SHARDS.length} UI shards, ${(wallMs / 1000).toFixed(2)}s)`);
     }
   }
+  if (plan.uiBehaviorTests?.length) {
+    const r = await runCmd('go test (UI behavior)', GO_BIN, [
+      'test', ...GO_BUILD_FLAGS, '-count=1', '-json', '-run', `^(${plan.uiBehaviorTests.join('|')})$`, DESKTOP_UI_PKG,
+    ], { capture: true });
+    const { problems } = checkGoTests(r.output, { [DESKTOP_UI_IMPORT]: plan.uiBehaviorTests });
+    if (r.code !== 0 || problems.length) {
+      writeErr(`FAIL go test (UI behavior, exit ${r.code}) ${problems.join(', ')}\n${r.output}\n`);
+      return r.code || 1;
+    }
+    console.log(`  ok go test UI behavior (${plan.uiBehaviorTests.length} tests, ${(r.ms / 1000).toFixed(2)}s)`);
+  }
   if (plan.testCompileOnlyPkgs.length > 0) {
-    const r = await runCommand('go test (compile-only)', GO_BIN, ['test', ...GO_BUILD_FLAGS, '-run', '^$', ...plan.testCompileOnlyPkgs], { capture: true });
+    const r = await runCmd('go test (compile-only)', GO_BIN, ['test', ...GO_BUILD_FLAGS, '-run', '^$', ...plan.testCompileOnlyPkgs], { capture: true });
     if (r.code !== 0) {
       console.error(`FAIL go test compile-only (${(r.ms / 1000).toFixed(2)}s):`);
       if (r.output.trim()) console.error(r.output.trim());

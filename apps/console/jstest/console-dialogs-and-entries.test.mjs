@@ -9,11 +9,12 @@ const { ShortcutSheet, CommandPalette } = await import('../static/js/views/palet
 const { QualityControls, CustomSheet } = await import('../static/js/views/download-preset.js');
 const { QualitySheet, PROBES } = await import('../static/js/views/download-quality.js');
 const { AppleLibrary } = await import('../static/js/views/library-apple.js');
+const { RecordDrawer } = await import('../static/js/views/record-drawer.js');
 const { AccountPanel } = await import('../static/js/views/settings-account.js');
 const { HookSheet } = await import('../static/js/views/settings-hook-sheet.js');
 const { RulesPanel } = await import('../static/js/views/settings-rules.js');
 const { SectionBody } = await import('../static/js/views/settings-section.js');
-const { CloudTransferDialog, CloudTracksDialog } = await import('../static/js/views/cloud-library-dialog.js');
+const { CloudTransferDialog, CloudTracksDialog, CloudUploadDialog } = await import('../static/js/views/cloud-library-dialog.js');
 const { AskDialog } = await import('../static/js/views/download-ask.js');
 const { MigrationsPanel } = await import('../static/js/views/settings-migrations.js');
 const { WasmConsoleCompatDialog } = await import('../static/js/ui/wasm-console.js');
@@ -21,7 +22,7 @@ const { useResults, ResultsCard } = await import('../static/js/views/download-re
 const { useFeed } = await import('../static/js/ui/feed.js');
 const { getSystem } = await import('../static/js/api.js');
 const { resultRows } = await import('../static/js/lib/submit.js');
-const { primeStatus } = await import('../static/js/ui/system-status.js');
+const { primeStatus, invalidateDomains } = await import('../static/js/ui/system-status.js');
 const { optionDefaults } = await import('../static/js/lib/overrides.js');
 const { FIELDS, FIELD_KEYS } = await import('../static/js/lib/settings.js');
 const { SETTINGS_SECTIONS } = await import('../static/js/lib/settings-sections.js');
@@ -623,6 +624,88 @@ test('A rejected bulk submit resumes preview for the new filter after reconnecti
     m.unmount();
   }
 });
+
+test('an upload opened with a file keeps its account when the library target resolves late', async (t) => {
+  const [a, b] = sessionAccounts;
+  const file = new File(['synthetic'], 'draft.flac');
+  const checks = [], uploads = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/uploads/check')) checks.push(JSON.parse(init.body).account_id);
+    if (path.endsWith('/uploads/file')) uploads.push([init.body.get('account_id'), init.body.get('file').name]);
+    return jsonRes({ total: 1, duplicates: [] });
+  });
+  const draft = (initialId) => html`<${CloudUploadDialog} accounts=${sessionAccounts} initialFile=${file}
+    initialId=${initialId} onClose=${() => {}} />`;
+  const m = mount(draft(''));
+  t.after(() => m.unmount());
+  await waitFor(() => checks.length);
+  m.draw(draft(b.id));
+  await flush();
+  const submit = await waitFor(() => m.host.querySelector('[data-dialog="cloud-upload"] .btn-primary:not([disabled])'));
+  submit.click();
+  await waitFor(() => uploads.length);
+  assert.deepEqual(uploads, [[a.id, file.name]]);
+  assert.deepEqual(checks, [a.id]);
+});
+
+for (const { scenario, pickB, removeA, expected } of [
+  { scenario: 'keeps the original target after reorder', expected: 'acc-a' },
+  { scenario: 'closes when the target disappears', removeA: true },
+  { scenario: 'honors a manual switch before the old target disappears', pickB: true, removeA: true, expected: 'acc-b' },
+]) {
+  test(`RecordDrawer cloud upload ${scenario}`, async (t) => {
+    const [a, b] = sessionAccounts.map((account) => ({ ...account, region: 'jp' }));
+    let accounts = [a, b];
+    const record = { kind: 'albums', id: '42' };
+    const checks = [];
+    const uploads = [];
+    t.mock.method(globalThis, 'fetch', async (url, init) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('/accounts')) return jsonRes({ accounts });
+      if (path.endsWith('/library/albums/42')) return jsonRes({ id: record.id, name: 'Album', tracks_done: 1 });
+      if (path.endsWith('/cloud-library/uploads/check')) {
+        checks.push(JSON.parse(init.body).account_id);
+        return jsonRes({ total: 1, duplicates: [] });
+      }
+      if (path.endsWith('/cloud-library/uploads')) uploads.push(JSON.parse(init.body));
+      return jsonRes({ downloads: [] });
+    });
+    primeStatus('accounts', { accounts });
+    const m = mount(html`<${RecordDrawer} record=${record} onClose=${() => {}} />`);
+    t.after(() => m.unmount());
+    const dialog = () => m.host.querySelector('[data-dialog="cloud-upload"]');
+    const open = await waitFor(() => m.host.querySelectorAll('.drawer-actions button').find((btn) => btn.textContent.includes('Upload')));
+    open.click();
+    await waitFor(() => checks.length);
+    assert.deepEqual(checks, [a.id]);
+    if (pickB) {
+      const select = dialog().querySelector('select');
+      select.value = b.id;
+      select.fire('change');
+      await waitFor(() => checks.includes(b.id));
+    }
+
+    accounts = removeA ? [b] : [b, a];
+    invalidateDomains(['accounts']);
+    await waitFor(() => removeA ? !dialog()?.querySelector('select') : dialog()?.querySelector('option')?.value === b.id);
+    await flush();
+    if (!expected) {
+      assert.ok(!dialog());
+      primeStatus('accounts', { accounts: [a, b] });
+      await flush();
+      assert.deepEqual(checks, [a.id]);
+      assert.ok(!dialog());
+      assert.deepEqual(uploads, []);
+      return;
+    }
+    const submit = await waitFor(() => dialog()?.querySelector('.btn-primary:not([disabled])'));
+    submit.click();
+    await waitFor(() => uploads.length);
+    assert.deepEqual(uploads.map(({ account_id, library }) => [account_id, library]), [[expected, record]]);
+    assert.deepEqual(checks, pickB ? [a.id, b.id] : [a.id]);
+  });
+}
 
 test('CloudTransferDialog warns instead of green-lighting when pure catalog transfer lacks a source account', async (t) => {
   let sourceAccountId = '';

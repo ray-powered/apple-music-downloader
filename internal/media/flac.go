@@ -817,22 +817,24 @@ func rewriteFLACLyrics(ctx context.Context, path, lyrics string, streamLimit *li
 		return err
 	}
 	defer unlock()
-	return rewriteFLACLyricsLocked(ctx, path, lyrics, streamLimit)
+	_, err = rewriteFLACLyricsLocked(ctx, path, lyrics, streamLimit)
+	return err
 }
 
 // rewriteFLACLyricsLocked requires the caller to hold processOutputLocks for path.
-func rewriteFLACLyricsLocked(ctx context.Context, path, lyrics string, streamLimit *limits.Semaphore) error {
+func rewriteFLACLyricsLocked(ctx context.Context, path, lyrics string, streamLimit *limits.Semaphore) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, err
 	}
 	if existing, ok, vcCount := readFLACLyricsAndCount(path); ok && vcCount == 1 && existing == lyrics {
-		return nil
+		return false, ctx.Err()
 	}
 	var updates []flacTag
 	if lyrics != "" {
 		updates = []flacTag{{Key: "LYRICS", Value: lyrics}}
 	}
-	return patchFLACVorbisCommentsLocked(ctx, path, updates, []string{"LYRICS"}, streamLimit)
+	err := patchFLACVorbisCommentsLocked(ctx, path, updates, []string{"LYRICS"}, streamLimit)
+	return err == nil, err
 }
 
 func patchFLACReplayGain(ctx context.Context, path string, rg replayGainTags, streamLimit *limits.Semaphore) error {
@@ -897,7 +899,7 @@ func flacCommentWindow(blocks []flacMetadataBlock, vcIdx, payloadLen int) ([]fla
 // rewriteFLACCommentWindow reassembles one bounded metadata span without
 // reading or copying audio. Keep opaque blocks verbatim and in relative order,
 // then place the comment next to the remaining padding for the next edit.
-func rewriteFLACCommentWindow(f *os.File, window []flacMetadataBlock, payload []byte, padding int64) error {
+func rewriteFLACCommentWindow(ctx context.Context, f *os.File, window []flacMetadataBlock, payload []byte, padding int64) error {
 	first, last := window[0].headerStart, window[len(window)-1]
 	original := make([]byte, last.payloadOff+last.payloadLen-first)
 	if _, err := f.ReadAt(original, first); err != nil {
@@ -923,6 +925,9 @@ func rewriteFLACCommentWindow(f *os.File, window []flacMetadataBlock, payload []
 	}
 	if out.Len() != len(original) {
 		return errors.New("flac: inconsistent comment window size")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if _, err := f.WriteAt(out.Bytes(), first); err != nil {
 		if _, restoreErr := f.WriteAt(original, first); restoreErr != nil {
@@ -1038,7 +1043,7 @@ func patchFLACVorbisCommentsLocked(ctx context.Context, path string, updates []f
 	if window, padding := flacCommentWindow(blocks, vcIdx, len(newVCPayload)); !isSymlink && len(window) > 0 {
 		last := window[len(window)-1]
 		if last.payloadOff+last.payloadLen-window[0].headerStart <= maxSingleWriteHeadSlotBytes {
-			if err := rewriteFLACCommentWindow(f, window, newVCPayload, padding); err != nil {
+			if err := rewriteFLACCommentWindow(ctx, f, window, newVCPayload, padding); err != nil {
 				return err
 			}
 			fileClosed = true
@@ -1140,7 +1145,7 @@ func patchFLACVorbisCommentsLocked(ctx context.Context, path string, updates []f
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := renameReplace(tmpPath, path); err != nil {
+	if err := replaceFile(ctx, tmpPath, path); err != nil {
 		return err
 	}
 	cleanupTmp = false

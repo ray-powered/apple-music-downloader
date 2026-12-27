@@ -149,13 +149,20 @@ func TestSaveConfigUsesRandomAtomicTempFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(victim, path+".tmp"); err != nil {
-		t.Fatal(err)
+		// Standard Windows users may lack symlink privileges. A hard
+		// link still detects truncation through the predictable name.
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+		if err := os.Link(victim, path+".tmp"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := saveConfig(path, Default()); err != nil {
 		t.Fatal(err)
 	}
 	if raw, err := os.ReadFile(victim); err != nil || string(raw) != "do not overwrite" {
-		t.Fatalf("fixed temp symlink target changed: %q, %v", raw, err)
+		t.Fatalf("fixed temp link target changed: %q, %v", raw, err)
 	}
 }
 

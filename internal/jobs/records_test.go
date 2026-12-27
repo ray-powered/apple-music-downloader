@@ -1032,6 +1032,121 @@ func TestRecoverUnfinishedReleasesRunningSlots(t *testing.T) {
 	}
 }
 
+// Both tracks have old files and both will be pending after recovery. Only
+// the explicit reset may replace its file or use the reset's codec order.
+func TestRecoverUnfinishedPreservesResetIntentPerSlot(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	cfg := config.Default()
+	cfg.Download.DownloadsDir = t.TempDir()
+	cfg.Download.QualityPriority = []string{"ec3"}
+	manager := func(store *db.Store) *Manager {
+		m := NewManager(store, events.NewHub(), keyedProcessor{}, 1, slog.Default())
+		m.SetConfig(func() config.Config { return cfg })
+		return m
+	}
+	store, path := dbtest.OpenPath(t, db.Options{})
+	m := manager(store)
+	saved := []string{"alac", "aac"}
+	if _, err := store.AddAlbum(ctx, db.AlbumAdd{ID: "album", Source: domain.SourceManual,
+		Overrides: &config.DownloadOverrides{QualityPriority: &saved}, Now: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	seedPendingAlbum(t, store, "album", domain.AudioDone, domain.AudioDone)
+	retry := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "album", SongID: "101", Slot: domain.SlotMain}
+	reset := retry
+	reset.SongID = "102"
+	if _, err := store.MarkFileFailed(ctx, retry, db.FileFailure{Error: "timeout", Now: time.Now().Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := []string{"102:main"}
+	codecs := []string{"aac", "alac"}
+	res, err := m.Reset(ctx, ResetRequest{Kind: reset.OwnerKind, ID: reset.OwnerID, What: ResetAudio,
+		SongIDs: []string{reset.SongID}, ReplaceSlots: &confirmed, Slot: domain.SlotMain, Codecs: codecs})
+	if err != nil || res.Run == nil || res.Slots != 1 {
+		t.Fatalf("reset = %+v, %v", res, err)
+	}
+	f := fileState(t, store, retry.OwnerID, retry.SongID, retry.Slot)
+	if f.AudioState != domain.AudioFailed || f.NextAttemptAt == nil || f.NextAttemptAt.After(time.Now()) {
+		t.Fatalf("101 should be due independently of the reset: %+v", f)
+	}
+
+	claimAndPlan := func(m *Manager) Plan {
+		t.Helper()
+		c, ok, err := m.claimNext(ctx)
+		if err != nil || !ok || c.job.ID != res.Run.ID || c.job.Trigger != domain.TriggerReset {
+			t.Fatalf("claim = %+v, %v, %v, want reset run %s", c.job, ok, err, res.Run.ID)
+		}
+		t.Cleanup(func() { c.cancel(nil) })
+		if got := c.job.Overrides.Apply(cfg).Download.QualityPriority; !slices.Equal(got, saved) {
+			t.Fatalf("run priority = %v, want %v", got, saved)
+		}
+		plan, err := m.PlanRun(ctx, c.job)
+		if err != nil || len(plan.Slots) != 2 {
+			t.Fatalf("plan = %+v, %v", plan, err)
+		}
+		byKey := map[domain.FileKey]PlannedSlot{}
+		for _, slot := range plan.Slots {
+			byKey[slot.FileKey] = slot
+		}
+		// The retry inherits the run's saved priority.
+		for key, wantCodecs := range map[domain.FileKey][]string{retry: nil, reset: codecs} {
+			slot := byKey[key]
+			wantPath := filepath.Join(cfg.Download.DownloadsDir, key.OwnerID, key.SongID+".m4a")
+			if slot.FixedPath != wantPath || slot.Replace != (key == reset) || !slices.Equal(slot.QualityPriority, wantCodecs) {
+				t.Fatalf("slot %+v = %+v, want path %q, replace %v, priority %v", key, slot, wantPath, key == reset, wantCodecs)
+			}
+		}
+		return plan
+	}
+	for _, slot := range claimAndPlan(m).Slots {
+		if err := m.ClaimSlot(ctx, res.Run.ID, slot.FileKey, slot.FixedPath); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A later front request must stay queued behind the interrupted run.
+	next := submitOne(t, m, "station|us|next")
+	if front, err := m.DownloadNow(ctx, next); err != nil || front.Priority != domain.PriorityNow || front.Priority >= res.Run.Priority {
+		t.Fatalf("promote = %+v, %v, want higher priority than %d", front, err, res.Run.Priority)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	if job, err := reopened.GetJob(ctx, res.Run.ID); err != nil || job.Status != domain.JobRunning {
+		t.Fatalf("interrupted run = %+v, %v", job, err)
+	}
+	for _, key := range []domain.FileKey{retry, reset} {
+		if f, err := reopened.GetFile(ctx, key); err != nil || f.AudioState != domain.AudioRunning || f.LastRunID != res.Run.ID {
+			t.Fatalf("interrupted slot = %+v, %v", f, err)
+		}
+	}
+	restarted := manager(reopened)
+	if n, err := restarted.RecoverUnfinished(ctx); err != nil || n != 2 {
+		t.Fatalf("recovered = %d, %v, want both runs", n, err)
+	}
+	if ids, err := reopened.QueuedJobIDs(ctx); err != nil || !slices.Equal(ids, []string{res.Run.ID, next}) {
+		t.Fatalf("queue = %v, %v, want [%s %s]", ids, err, res.Run.ID, next)
+	}
+	for key, failures := range map[domain.FileKey]int{retry: 1, reset: 0} {
+		if f, err := reopened.GetFile(ctx, key); err != nil || f.AudioState != domain.AudioPending || f.Failures != failures {
+			t.Fatalf("recovered slot = %+v, %v, want pending with %d failures", f, err, failures)
+		}
+	}
+	album, err := reopened.GetAlbum(ctx, "album")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := album.Overrides.Apply(cfg).Download.QualityPriority; !slices.Equal(got, saved) {
+		t.Fatalf("record priority = %v, want %v", got, saved)
+	}
+	claimAndPlan(restarted)
+}
+
 // restartProcessor writes items as internal/media does: song 1 fails, song 2
 // blocks until the run's context ends while block is set, else lands.
 type restartProcessor struct {

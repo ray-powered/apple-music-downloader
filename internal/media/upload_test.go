@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -90,6 +91,27 @@ func minimalFLACBytes() []byte {
 	binary.BigEndian.PutUint64(si[10:18], val)
 	buf.Write(si[:])
 	return buf.Bytes()
+}
+
+func TestCancelledMP3TagReplacementPreservesSource(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "track.mp3")
+	source := minimalMP3Bytes()
+	if err := os.WriteFile(path, source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := writeMP3Tags(ctx, path, applemusic.Song{Name: "Test"}, nil, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("writeMP3Tags returned %v, want context.Canceled", err)
+	}
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, source) {
+		t.Fatalf("source changed after cancellation (read error %v)", err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Fatalf("tagging left temporary files: %v, %v", files, err)
+	}
 }
 
 func TestUploadedTrackDownloadFormatsAndTags(t *testing.T) {
@@ -261,7 +283,7 @@ func TestUploadedTrackDownloadFormatsAndTags(t *testing.T) {
 	if err := os.WriteFile(badID3Path, badID3, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeMP3Tags(badID3Path, applemusic.Song{Name: "Bad"}, nil, nil); err == nil {
+	if err := writeMP3Tags(t.Context(), badID3Path, applemusic.Song{Name: "Bad"}, nil, nil); err == nil {
 		t.Fatal("writeMP3Tags accepted out-of-bounds ID3v2 header")
 	}
 

@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -281,6 +282,35 @@ func TestRewriteFLACLyricsInPlaceAndOverflow(t *testing.T) {
 	}
 }
 
+func TestCancelledFLACCommentWindowPreservesTrack(t *testing.T) {
+	t.Parallel()
+	fixture, _ := newLyricsRefreshFixture(t, "flac")
+	f, err := os.OpenFile(fixture.outPath, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	blocks, _, err := readFLACMetadataBlocks(f, int64(len(fixture.old[fixture.outPath])))
+	if err != nil {
+		t.Fatal(err)
+	}
+	update, err := encodeVorbisCommentPayload("test", []flacTag{{Key: "LYRICS", Value: "new tag"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment := slices.IndexFunc(blocks, func(b flacMetadataBlock) bool { return b.typ == flacBlockVorbisComment })
+	window, padding := flacCommentWindow(blocks, comment, len(update))
+	if len(window) == 0 {
+		t.Fatal("fixture must allow an in-place update")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel() // The tag was prepared, but no bytes were written yet.
+	if err := rewriteFLACCommentWindow(ctx, f, window, update, padding); !errors.Is(err, context.Canceled) {
+		t.Fatalf("in-place update after cancellation: %v", err)
+	}
+	fixture.assertFolder(t, fixture.old)
+}
+
 func TestFLACCommentGrowthAcrossPicture(t *testing.T) {
 	t.Parallel()
 	// TagLib moves VORBIS_COMMENT before the first PICTURE and pads the tail.
@@ -343,10 +373,7 @@ func TestFLACCommentGrowthAcrossPicture(t *testing.T) {
 			if err := os.WriteFile(path, src.Bytes(), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			before, err := os.Stat(path)
-			if err != nil {
-				t.Fatal(err)
-			}
+			before := snapshotFileInfo(t, path)
 			if err := rewriteFLACLyrics(t.Context(), path, lyrics, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -425,7 +452,7 @@ func TestFLACPathsAndResetRetarget(t *testing.T) {
 	// Extra quality suffix off a .flac main path must strip .flac cleanly.
 	cfg.Download.LibraryPathFormat = "library/{AlbumArtist}/{AlbumName}/{SongNumber:02d}. {SongName}"
 	extraTarget := trackTarget{collectionType: applemusic.TypeAlbum, extra: true, mainPath: "/music/library/Frank Ocean/Blonde/01. Nikes.flac"}
-	if got := extraTarget.outputPath(cfg, song, "ec3", "768Kbps"); got != "/music/library/Frank Ocean/Blonde/01. Nikes [EC3 768Kbps].m4a" {
+	if got := extraTarget.outputPath(cfg, song, "ec3", "768Kbps"); filepath.ToSlash(got) != "/music/library/Frank Ocean/Blonde/01. Nikes [EC3 768Kbps].m4a" {
 		t.Fatalf("extra ec3 off .flac main = %q", got)
 	}
 

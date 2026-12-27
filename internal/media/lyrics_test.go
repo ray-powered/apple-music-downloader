@@ -129,9 +129,9 @@ type lyricsRefreshMedia struct {
 	rewritten string
 }
 
-func (m *lyricsRefreshMedia) rewriteLyrics(_ context.Context, _ string, text string) error {
+func (m *lyricsRefreshMedia) rewriteLyrics(_ context.Context, _ string, text string) (bool, error) {
 	m.rewritten = text
-	return nil
+	return true, nil
 }
 
 func TestRefreshLyricsSeparatesTagAndFile(t *testing.T) {

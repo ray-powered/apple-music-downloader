@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -552,7 +553,28 @@ type resetRequest struct {
 	Songs        []string            `json:"songs,omitempty"`
 	Codecs       []string            `json:"codecs,omitempty"`
 	States       []domain.AudioState `json:"states,omitempty"`
-	ReplaceSlots *[]string           `json:"replace_slots,omitempty"`
+	ReplaceSlots replacementScope    `json:"replace_slots,omitempty"`
+}
+
+// Only omission permits a legacy reset. A pointer field alone would also
+// decode an explicit null as nil, bypassing the overwrite check.
+type replacementScope struct {
+	keys *[]string
+}
+
+func (s *replacementScope) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &s.keys); err != nil {
+		// The nested decoder only knows the path inside the array.
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) {
+			typeErr.Field = strings.TrimSuffix("replace_slots."+typeErr.Field, ".")
+		}
+		return err
+	}
+	if s.keys == nil {
+		return errors.New("replace_slots must be an array, got null")
+	}
+	return nil
 }
 
 // validate checks a reset's fields, answering 400 invalid_scope.
@@ -568,12 +590,12 @@ func (q resetRequest) validate(w http.ResponseWriter) (jobs.ResetWhat, bool) {
 		writeError(w, http.StatusBadRequest, CodeInvalidScope, "slot, codecs and states go with what: audio")
 		return "", false
 	}
-	if q.ReplaceSlots != nil {
+	if q.ReplaceSlots.keys != nil {
 		if what != jobs.ResetAudio && what != jobs.ResetAll {
 			writeError(w, http.StatusBadRequest, CodeInvalidScope, "replace_slots goes with what: audio or all")
 			return "", false
 		}
-		for _, entry := range *q.ReplaceSlots {
+		for _, entry := range *q.ReplaceSlots.keys {
 			_, slot, ok := format.ParseSlotKey(entry)
 			if !ok || (slot != domain.SlotMain && !slices.Contains(config.Codecs, slot)) {
 				writeError(w, http.StatusBadRequest, CodeInvalidScope, fmt.Sprintf("replace_slots entry %q must be <song_id>:<main|codec>", entry))
@@ -621,7 +643,8 @@ func (s *Server) resetRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.manager.Reset(r.Context(), jobs.ResetRequest{
-		Kind: kind, ID: id, What: what, SongIDs: req.Songs, Slot: req.Slot, Codecs: req.Codecs, States: req.States, ReplaceSlots: req.ReplaceSlots,
+		Kind: kind, ID: id, What: what, SongIDs: req.Songs, Slot: req.Slot, Codecs: req.Codecs, States: req.States,
+		ReplaceSlots: req.ReplaceSlots.keys,
 	})
 	if err != nil {
 		writeRecordError(w, kind, id, err)
@@ -660,7 +683,7 @@ func (s *Server) resetLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, CodeInvalidScope, "songs name tracks of one record: use POST /library/{kind}/{id}/reset")
 		return
 	}
-	if req.ReplaceSlots != nil {
+	if req.ReplaceSlots.keys != nil {
 		writeError(w, http.StatusBadRequest, CodeInvalidScope, "replace_slots names slots of one record: use POST /library/{kind}/{id}/reset")
 		return
 	}

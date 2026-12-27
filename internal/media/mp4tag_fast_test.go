@@ -260,7 +260,7 @@ func TestRewriteLyricsKeepsOtherTags(t *testing.T) {
 	cfg := config.Default()
 	cfg.Download.TempDir = t.TempDir()
 	d := newTestDownloader(&Downloader{cfg: cfg})
-	if err := (realMedia{d: d}).rewriteLyrics(context.Background(), path, "[00:01.00]new"); err != nil {
+	if _, err := (realMedia{d: d}).rewriteLyrics(context.Background(), path, "[00:01.00]new"); err != nil {
 		t.Fatal(err)
 	}
 	tags := readTestMP4Tags(t, path)
@@ -493,12 +493,9 @@ func TestRewriteLyricsSkipsUnchangedTrackAndUpdatesOnChange(t *testing.T) {
 	if err := os.Chtimes(path, oldTime, oldTime); err != nil {
 		t.Fatal(err)
 	}
-	beforeInfo, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.rewriteLyrics(context.Background(), path, initialLyrics); err != nil {
-		t.Fatalf("rewriteLyrics no-op: %v", err)
+	beforeInfo := snapshotFileInfo(t, path)
+	if changed, err := m.rewriteLyrics(context.Background(), path, initialLyrics); err != nil || changed {
+		t.Fatalf("rewriteLyrics no-op: changed=%v, err=%v", changed, err)
 	}
 	afterNoop, err := os.Stat(path)
 	if err != nil {
@@ -510,8 +507,8 @@ func TestRewriteLyricsSkipsUnchangedTrackAndUpdatesOnChange(t *testing.T) {
 
 	// Small lyrics update fits inside the 16 KiB head free padding (same inode).
 	const updatedLyrics = "[00:01.00]Updated\n[00:02.00]Lyrics"
-	if err := m.rewriteLyrics(context.Background(), path, updatedLyrics); err != nil {
-		t.Fatalf("rewriteLyrics update: %v", err)
+	if changed, err := m.rewriteLyrics(context.Background(), path, updatedLyrics); err != nil || !changed {
+		t.Fatalf("rewriteLyrics update: changed=%v, err=%v", changed, err)
 	}
 	afterUpdate, err := os.Stat(path)
 	if err != nil {
@@ -529,8 +526,8 @@ func TestRewriteLyricsSkipsUnchangedTrackAndUpdatesOnChange(t *testing.T) {
 
 	// Oversized lyrics (> 16 KiB padding) stream-remux atomically with refreshed 16 KiB padding.
 	hugeLyrics := string(bytes.Repeat([]byte("[00:01.00]Long synced lyric line\n"), 800))
-	if err := m.rewriteLyrics(context.Background(), path, hugeLyrics); err != nil {
-		t.Fatalf("rewriteLyrics overflow: %v", err)
+	if changed, err := m.rewriteLyrics(context.Background(), path, hugeLyrics); err != nil || !changed {
+		t.Fatalf("rewriteLyrics overflow: changed=%v, err=%v", changed, err)
 	}
 	afterOverflow, err := os.Stat(path)
 	if err != nil {
@@ -579,7 +576,7 @@ func TestRewriteLyricsSweepsStaleTrackPartWithoutRemovingSidecarPart(t *testing.
 	cfg.Download.TempDir = t.TempDir()
 	d := newTestDownloader(&Downloader{cfg: cfg})
 	m := realMedia{d: d}
-	if err := m.rewriteLyrics(context.Background(), path, "[00:01.00]Fresh"); err != nil {
+	if _, err := m.rewriteLyrics(context.Background(), path, "[00:01.00]Fresh"); err != nil {
 		t.Fatalf("rewriteLyrics: %v", err)
 	}
 	if _, err := os.Stat(staleTrackPart); !os.IsNotExist(err) {

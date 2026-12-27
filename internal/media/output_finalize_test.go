@@ -22,6 +22,24 @@ import (
 	"amdl/internal/jobs"
 )
 
+// On Windows os.Stat may look up the file ID lazily, after the path has
+// been replaced. Snapshot the ID now and release the handle before writing.
+func snapshotFileInfo(t *testing.T, path string) os.FileInfo {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.Stat()
+	if closeErr := f.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
 func TestHandleExistingOutputAdoptsOrReplaces(t *testing.T) {
 	t.Parallel()
 	newExisting := func(t *testing.T) string {
@@ -94,7 +112,7 @@ func TestWriteFileAtomicLeavesOnlyTheFinishedFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomic(path, []byte("new cover")); err != nil {
+	if err := writeFileAtomic(t.Context(), path, []byte("new cover")); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(path)
@@ -116,7 +134,7 @@ func TestWriteFileAtomicLeavesOnlyTheFinishedFile(t *testing.T) {
 	if err := os.Mkdir(blocked, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomic(blocked, []byte("x")); err == nil {
+	if err := writeFileAtomic(t.Context(), blocked, []byte("x")); err == nil {
 		t.Fatal("writing over a directory succeeded")
 	}
 	entries, _ = os.ReadDir(dir)
@@ -271,7 +289,7 @@ func TestFinalizeToOutputSameFilesystemRenames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := finalizeToOutput(src, dst); err != nil {
+	if err := finalizeToOutput(t.Context(), src, dst, nil); err != nil {
 		t.Fatalf("finalizeToOutput: %v", err)
 	}
 	got, err := os.ReadFile(dst)
@@ -303,7 +321,7 @@ func TestCopyIntoPlaceLeavesCompleteFileAndKeepsSource(t *testing.T) {
 
 	// copyIntoPlace is the cross-filesystem branch of finalizeToOutput; exercise
 	// it directly (a real EXDEV needs two filesystems).
-	if err := copyIntoPlace(src, dst); err != nil {
+	if _, _, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{}); err != nil {
 		t.Fatalf("copyIntoPlace: %v", err)
 	}
 	got, err := os.ReadFile(dst)
@@ -343,7 +361,7 @@ func TestCopyIntoPlaceWithSizePreservesModeAndExactByteCount(t *testing.T) {
 	if err := os.WriteFile(src, want, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	written, chmodDone, err := copyIntoPlaceWithSize(src, dst)
+	written, chmodDone, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{})
 	if err != nil {
 		t.Fatalf("copyIntoPlaceWithSize: %v", err)
 	}
@@ -432,7 +450,7 @@ func TestCopyIntoPlaceConcurrentWritersToSameDestination(t *testing.T) {
 			go func() {
 				defer done.Done()
 				start.Wait()
-				errs[i] = copyIntoPlace(srcs[i], dst)
+				_, _, errs[i] = copyIntoPlace(t.Context(), srcs[i], dst, commitFileOps{})
 			}()
 		}
 		start.Done()
@@ -544,7 +562,7 @@ func TestCopyIntoPlaceDoesNotClaimTheDestinationDerivedName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := copyIntoPlace(src, dst); err != nil {
+	if _, _, err := copyIntoPlace(t.Context(), src, dst, commitFileOps{}); err != nil {
 		t.Fatalf("copyIntoPlace: %v", err)
 	}
 
@@ -646,6 +664,7 @@ func assertMode0644(t *testing.T, path string) {
 type replaceMedia struct {
 	realMedia
 	tagErr, commitErr error
+	afterCommit       func()
 }
 
 func (m replaceMedia) tag(context.Context, stagedFile, applemusic.Song, string, []byte) error {
@@ -656,7 +675,11 @@ func (m replaceMedia) commit(ctx context.Context, staged stagedFile, outPath str
 	if m.commitErr != nil {
 		return 0, m.commitErr
 	}
-	return m.realMedia.commit(ctx, staged, outPath)
+	size, err := m.realMedia.commit(ctx, staged, outPath)
+	if err == nil && m.afterCommit != nil {
+		m.afterCommit()
+	}
+	return size, err
 }
 
 // replaceFixture is a library folder holding one finished track with both
@@ -671,6 +694,11 @@ type replaceFixture struct {
 
 func newReplaceFixture(t *testing.T) *replaceFixture {
 	t.Helper()
+	return newReplaceFixtureFor(t, "m4a")
+}
+
+func newReplaceFixtureFor(t *testing.T, ext string) *replaceFixture {
+	t.Helper()
 	cfg := config.Default()
 	cfg.Download.LyricsFiles = []string{"lrc", "ttml"}
 	cfg.Download.CheckIntegrity = false
@@ -680,7 +708,7 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f := &replaceFixture{d: d, media: replaceMedia{realMedia: realMedia{d: d}}, outPath: filepath.Join(dir, "01. Song.m4a")}
+	f := &replaceFixture{d: d, media: replaceMedia{realMedia: realMedia{d: d}}, outPath: filepath.Join(dir, "01. Song."+ext)}
 	f.old = map[string]string{
 		f.outPath:                            "old audio",
 		lyricsSidecarPath(f.outPath, "lrc"):  "[00:01.00]old",
@@ -691,7 +719,7 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 			t.Fatal(err)
 		}
 	}
-	f.staged = filepath.Join(t.TempDir(), "flat.m4a")
+	f.staged = filepath.Join(t.TempDir(), "flat."+ext)
 	if err := os.WriteFile(f.staged, []byte("new audio"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -700,18 +728,18 @@ func newReplaceFixture(t *testing.T) *replaceFixture {
 
 // forcedDownload runs the output steps of a forced re-download: the existing
 // check, then finalize, then the sweep the retry path runs after a failure.
-func (f *replaceFixture) forcedDownload(t *testing.T) error {
+func (f *replaceFixture) forcedDownload(t *testing.T, ctx context.Context, set publishStage) error {
 	t.Helper()
 	run := newOutputRun(f.d, &recordingReporter{}, true)
-	skip, err := run.handleExistingOutput(context.Background(), f.outPath)
+	skip, err := run.handleExistingOutput(ctx, f.outPath)
 	if err != nil || skip {
 		t.Fatalf("handleExistingOutput = skip %v, err %v, want a replacing download", skip, err)
 	}
 	item := run.item
-	err = f.d.finalizeTrackOutput(context.Background(), f.media, trackOutput{
+	err = f.d.finalizeTrackOutput(ctx, f.media, trackOutput{
 		item: &item, song: applemusic.Song{Name: "Song"}, codec: "alac",
 		lyrics: trackLyrics{lrc: "[00:01.00]new", ttml: "<tt>new</tt>"}, staged: stagedFile{path: f.staged}, outPath: f.outPath, labels: enhancedOutputLabels,
-	}, noopStage)
+	}, set)
 	if err != nil {
 		f.media.discardOutput(f.outPath)
 	}
@@ -756,7 +784,7 @@ func TestForcedRedownloadThatFailsKeepsTheOldFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newReplaceFixture(t)
 			fail(f)
-			if err := f.forcedDownload(t); err == nil {
+			if err := f.forcedDownload(t, t.Context(), noopStage); err == nil {
 				t.Fatal("forced download succeeded, want the injected failure")
 			}
 			f.assertFolder(t, f.old)
@@ -764,12 +792,32 @@ func TestForcedRedownloadThatFailsKeepsTheOldFiles(t *testing.T) {
 	}
 }
 
+func TestForcedRedownloadCancelledBeforeCommitKeepsTheOldFiles(t *testing.T) {
+	t.Parallel()
+	f := newReplaceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var progress domain.ItemProgress
+	err := f.forcedDownload(t, ctx, func(_ domain.ItemStatus, _ string, update func(*domain.ItemProgress)) {
+		if update != nil {
+			update(&progress)
+		}
+		if progress.Tagged {
+			cancel()
+		}
+	})
+	if !progress.Tagged || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancel after tagging: tagged=%v, error=%v, want context.Canceled", progress.Tagged, err)
+	}
+	f.assertFolder(t, f.old)
+}
+
 // A forced re-download that succeeds replaces the track and both sidecars and
 // leaves no staging file.
 func TestForcedRedownloadReplacesTheOldFiles(t *testing.T) {
 	t.Parallel()
 	f := newReplaceFixture(t)
-	if err := f.forcedDownload(t); err != nil {
+	if err := f.forcedDownload(t, t.Context(), noopStage); err != nil {
 		t.Fatal(err)
 	}
 	f.assertFolder(t, map[string]string{
@@ -805,7 +853,7 @@ func TestCommitToOutputSameFSChmodBeforeRename(t *testing.T) {
 			return statErr
 		}
 		modeAtRename = info.Mode().Perm()
-		return renameReplace(oldPath, newPath)
+		return os.Rename(oldPath, newPath)
 	}, nil)
 	if err != nil {
 		t.Fatalf("commitToOutput: %v", err)
@@ -845,7 +893,7 @@ func TestCommitToOutputSyncAndNonFatalChmodBeforeRename(t *testing.T) {
 		}
 		_, err := commitToOutputWithOps(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 			events = append(events, "rename")
-			return renameReplace(oldPath, newPath)
+			return os.Rename(oldPath, newPath)
 		}, nil, ops)
 		if err != nil {
 			t.Fatalf("commitToOutputWithOps failed on non-fatal chmod: %v", err)
@@ -874,7 +922,7 @@ func TestCommitToOutputSyncAndNonFatalChmodBeforeRename(t *testing.T) {
 		}
 		_, err := commitToOutputWithOps(t.Context(), src, dst, nil, func(oldPath, newPath string) error {
 			renamed = true
-			return renameReplace(oldPath, newPath)
+			return os.Rename(oldPath, newPath)
 		}, nil, ops)
 		if !errors.Is(err, syscall.EIO) {
 			t.Fatalf("commitToOutputWithOps err = %v, want EIO", err)
@@ -1041,7 +1089,7 @@ func TestRemoveSupersededOutputPathSerializesWithOutputLocksAndNoDeadlock(t *tes
 		case <-time.After(50 * time.Millisecond):
 		}
 
-		if err := copyIntoPlace(replacementSrc, oldM4A); err != nil {
+		if _, _, err := copyIntoPlace(t.Context(), replacementSrc, oldM4A, commitFileOps{}); err != nil {
 			unlockOld()
 			t.Fatalf("copyIntoPlace replacement: %v", err)
 		}
@@ -1236,7 +1284,7 @@ func TestRemoveSupersededOutputPathSerializesWithOutputLocksAndNoDeadlock(t *tes
 		if err := os.WriteFile(replacementSrc, []byte("concurrent-fresh-m4a-payload"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyIntoPlace(replacementSrc, oldM4A); err != nil {
+		if _, _, err := copyIntoPlace(t.Context(), replacementSrc, oldM4A, commitFileOps{}); err != nil {
 			t.Fatalf("copyIntoPlace: %v", err)
 		}
 		if err := os.WriteFile(newFLAC, []byte("new-flac"), 0o644); err != nil {

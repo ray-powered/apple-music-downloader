@@ -24,7 +24,7 @@ test('Windows-only tests are selected by both the path rule and the native test 
     assert.equal(classify([`${pkg}/shared.go`]).windows_os, true, pkg);
     assert.ok(Object.hasOwn(windowsTests, pkg), `missing Windows package ${pkg}`);
     for (const [, name] of source.matchAll(/^func (Test\w+)\(/gm)) {
-      assert.match(name, new RegExp(windowsTests[pkg]), path);
+      assert.match(name, new RegExp(windowsTests[pkg].run || ''), path);
     }
   }
 });
@@ -99,14 +99,17 @@ test('pages runs only when website, shared screenshots, Makefile, or main.yml ch
 });
 
 test('the windows OS boundary tests run only for Windows/OS-boundary paths', () => {
-  for (const f of ['internal/media/rename_windows.go', 'internal/media/rename.go',
+  for (const f of ['internal/media/rename_windows.go', 'internal/media/rename.go', 'internal/jobs/jobs.go',
+    'internal/credstore/credstore.go', 'internal/cloudupload/queue.go', 'internal/upgrade/upgrade.go',
+    '.github/scripts/windows-tests.json', '.github/scripts/windows-tests.mjs', '.github/scripts/go-test-results.mjs',
+    'tools/repocheck/windows_paths_test.go',
     'internal/sysproc/execfile.go', 'internal/local/lock.go', 'internal/hooks/dispatcher.go',
     'internal/hooks/testdata/input.json', 'apps/amdl/internal/service/testdata/service.conf',
     'internal/api/storage_info.go', 'internal/api/storage_probe.go', 'apps/amdl/internal/service/service.go',
     'go.mod', '.github/workflows/ci.yml', '.github/workflows/main.yml']) {
     assert.equal(classify([f]).windows_os, true, f);
   }
-  for (const f of ['README.md', 'internal/jobs/jobs.go', 'apps/desktop/internal/ui/home.go', 'apps/console/static/app.js']) {
+  for (const f of ['README.md', 'apps/desktop/internal/ui/home.go', 'apps/console/static/app.js']) {
     assert.equal(classify([f]).windows_os, false, f);
   }
 });

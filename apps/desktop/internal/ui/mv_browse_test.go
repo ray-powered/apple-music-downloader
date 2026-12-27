@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -16,6 +18,7 @@ import (
 	"amdl/apps/desktop/internal/testkit"
 	"amdl/apps/desktop/locales"
 	"amdl/internal/client"
+	"amdl/internal/demo"
 	"amdl/internal/domain"
 )
 
@@ -280,11 +283,12 @@ func TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly(t *testin
 	t.Parallel()
 	ui.TakeTurn(t)
 
-	var (
-		mu         sync.Mutex
-		submitted  []string
-		nextJobSeq int
-	)
+	synctest.Test(t, testMVCardActions)
+}
+
+func testMVCardActions(t *testing.T) {
+	var mu sync.Mutex
+	var submitted []string
 	mvHits := []client.SearchHit{
 		{
 			Type: "music-video", ID: "900", Name: "Preview Clip",
@@ -297,106 +301,106 @@ func TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly(t *testin
 			ArtistName: "Artist", Genre: "J-Pop", ReleaseDate: "2024-06-01", DurationMS: 185000,
 		},
 	}
-	c := testkit.Serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/events") {
-			<-r.Context().Done()
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/search" {
-			_ = json.NewEncoder(w).Encode(client.SearchResult{
-				Term:        "clip",
-				MusicVideos: &client.HitGroup{Items: mvHits},
-			})
-			return
-		}
-		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/downloads/mv-run-") {
-			id := strings.TrimPrefix(r.URL.Path, "/api/v1/downloads/")
-			_ = json.NewEncoder(w).Encode(client.DownloadDetail{
-				Job: domain.Job{
-					ID: id, Type: "music-video", Status: domain.JobRunning,
-					ResourceKind: domain.ResourceMusicVideo, ResourceID: "900",
-					Title: "Preview Clip", ArtistName: "Artist", TotalItems: 1,
-				},
-			})
-			return
-		}
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/downloads" {
+	result := client.SearchResult{Term: "clip", MusicVideos: &client.HitGroup{Items: mvHits}}
+	jobs := make(map[string]domain.Job)
+	routes := map[string]http.HandlerFunc{
+		"GET /api/v1/search": func(w http.ResponseWriter, _ *http.Request) {
+			testkit.Reply(w, http.StatusOK, result)
+		},
+		"POST /api/v1/downloads": func(w http.ResponseWriter, r *http.Request) {
 			var req domain.DownloadRequest
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			mu.Lock()
-			nextJobSeq++
-			seq := nextJobSeq
-			submitted = append(submitted, req.URLs...)
-			mu.Unlock()
-			id := "900"
-			if len(req.URLs) > 0 && strings.HasSuffix(req.URLs[0], "/901") {
-				id = "901"
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.URLs) != 1 {
+				t.Errorf("expected one MV per submit, got %v (decode error %v)", req.URLs, err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
 			}
-			w.WriteHeader(http.StatusAccepted)
-			_ = json.NewEncoder(w).Encode(domain.BatchSubmitResponse{
-				Accepted: 1,
-				Results: []domain.SubmitResult{{
-					URL:      req.URLs[0],
-					Status:   domain.SubmitAccepted,
-					Resource: &domain.ResourceRef{Kind: domain.ResourceMusicVideo, ID: id},
-					Job: &domain.Job{
-						ID: fmt.Sprintf("mv-run-%d", seq), Type: "music-video", Status: domain.JobRunning,
-						ResourceKind: domain.ResourceMusicVideo, ResourceID: id,
-						Title: "Preview Clip", ArtistName: "Artist", TotalItems: 1,
-					},
+			mu.Lock()
+			submitted = append(submitted, req.URLs[0])
+			mu.Unlock()
+			j, ok := jobs[req.URLs[0]]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			testkit.Reply(w, http.StatusAccepted, domain.BatchSubmitResponse{
+				Accepted: 1, Results: []domain.SubmitResult{{
+					URL: req.URLs[0], Status: domain.SubmitAccepted, Job: &j,
+					Resource: &domain.ResourceRef{Kind: j.ResourceKind, ID: j.ResourceID},
 				}},
 			})
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-	}))
-
-	a, run := threadApp(t, remoteSettings(), c, nil)
-	s := a.Store
-	s.Conn.Phase = client.Live
-	s.Loaded = true
-	a.Settings.HideSidebar = true
-
-	// 1. Home Search MV grid: clicking MV card body opens preview detail without starting download.
-	s.SetOmniText("clip")
-	s.Search.Term = "clip"
-	s.Search.Result = &client.SearchResult{
-		Term: "clip",
-		MusicVideos: &client.HitGroup{Items: []client.SearchHit{
-			{
-				Type: "music-video", ID: "900", Name: "Preview Clip",
-				URL:        "https://music.apple.com/jp/music-video/preview-clip/900",
-				ArtistName: "Artist", Genre: "J-Pop", ReleaseDate: "2024-05-12", DurationMS: 215000,
-			},
-			{
-				Type: "music-video", ID: "901", Name: "Direct Clip",
-				URL:        "https://music.apple.com/jp/music-video/direct-clip/901",
-				ArtistName: "Artist", Genre: "J-Pop", ReleaseDate: "2024-06-01", DurationMS: 185000,
-			},
-		}},
+		},
 	}
-	s.Search.Status = store.SearchReady
+	for _, h := range mvHits {
+		j := domain.Job{
+			ID: "mv-run-" + h.ID, Type: h.Type, Status: domain.JobRunning,
+			ResourceKind: domain.ResourceMusicVideo, ResourceID: h.ID,
+			Title: h.Name, ArtistName: h.ArtistName, TotalItems: 1,
+		}
+		jobs[h.URL] = j
+		routes["GET /api/v1/downloads/"+j.ID] = func(w http.ResponseWriter, _ *http.Request) {
+			testkit.Reply(w, http.StatusOK, client.DownloadDetail{Job: j})
+		}
+		routes["GET /api/v1/downloads/"+j.ID+"/events"] = func(_ http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+		}
+	}
+	rt := testkit.Override(demo.New(time.Now).Transport(), routes)
+	a, th := threadAppOn(t, remoteSettings(), testkit.Client(t, demo.Address, rt), rt)
+	s := a.Store
+	// Resolve the search owner before opening the grid. A late account
+	// refresh would invalidate the results while returning from a preview.
+	s.WatchAccounts()
+	th.Until(func() bool { return s.Loaded && len(s.Server.Accounts) > 0 })
+	a.Settings.HideSidebar = true
+	checkSubmissions := func(want ...string) {
+		t.Helper()
+		synctest.Wait()
+		th.Drain()
+		synctest.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if !slices.Equal(submitted, want) {
+			t.Fatalf("submitted %v, want %v", submitted, want)
+		}
+	}
+	s.SetOmniText("clip")
+	s.SearchNow("clip")
+	th.Until(func() bool { return s.Search.Status == store.SearchReady })
 	s.FocusGroup("music-videos")
 	a.Sync()
 
 	tt := stillTester(a.View, 1280, 800)
 	defer tt.Close()
+	a.FocusField()
+	tt.Frame()
+	checkPreview := func(h client.SearchHit) {
+		t.Helper()
+		tt.Frame()
+		checkSubmissions()
+		d := s.Detail()
+		if a.Screen != ScreenAlbum || a.asking != nil || d == nil || !d.PreviewOnly ||
+			d.ResourceKind != domain.ResourceMusicVideo || d.ResourceID != h.ID || d.Input != h.URL {
+			t.Fatalf("opening MV %s: screen=%v asking=%v detail=%+v", h.ID, a.Screen, a.asking, d)
+		}
+	}
+
+	// Move off the first result so Enter must honor the selected card.
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	if !tt.Focused(mvHits[1].Name) {
+		t.Fatal("Right did not focus the second MV poster")
+	}
+	tt.Key(0, ui.KeyEnter)
+	checkPreview(mvHits[1])
+	a.Back()
 	tt.Frame()
 
-	if err := tt.Click("Preview Clip"); err != nil {
-		t.Fatalf("click Search MV poster: %v in %q", err, tt.Texts())
+	if err := tt.Click(mvHits[0].Name); err != nil {
+		t.Fatal(err)
 	}
-	tt.Frame()
-	if a.Screen != ScreenAlbum || s.Detail() == nil || !s.Detail().PreviewOnly || s.Detail().ResourceID != "900" {
-		t.Fatalf("Search MV card body did not open preview detail: screen=%v detail=%+v", a.Screen, s.Detail())
-	}
-	mu.Lock()
-	afterBodyClick := len(submitted)
-	mu.Unlock()
-	if afterBodyClick != 0 {
-		t.Fatalf("Search MV card body click silently submitted %d downloads, want 0", afterBodyClick)
-	}
+	checkPreview(mvHits[0])
 	for _, want := range []string{"Preview Clip", "J-Pop", "3:35", locales.ActionDownload()} {
 		if !tt.HasText(want) {
 			t.Fatalf("MV preview detail missing %q in %q", want, tt.Texts())
@@ -411,30 +415,27 @@ func TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly(t *testin
 	if err := tt.Click(locales.ActionDownload()); err != nil {
 		t.Fatalf("click Download on MV preview detail: %v", err)
 	}
-	run(func() bool {
-		return s.Detail() != nil && !s.Detail().PreviewOnly && s.Detail().ID == "mv-run-1"
-	})
+	checkSubmissions(mvHits[0].URL)
+	if d := s.Detail(); d == nil || d.PreviewOnly || d.ID != jobs[mvHits[0].URL].ID || d.ResourceID != mvHits[0].ID {
+		t.Fatalf("preview did not promote to the submitted MV: %+v", d)
+	}
 	tt.Frame()
 	if !tt.HasText(locales.VideoStageDownload()) {
 		t.Fatalf("MV preview did not promote in-place to 5-stage pipeline: %q", tt.Texts())
 	}
 
-	// 2. Back to Search MV grid: clicking card's dedicated ↓ action button queues directly!
+	// The card's download button queues the other MV without opening it.
 	a.Back()
 	tt.Frame()
-	if err := tt.Click(a.tileActionLabel(tileLabelDownload, "Direct Clip")); err != nil {
+	if err := tt.Click(a.tileActionLabel(tileLabelDownload, mvHits[1].Name)); err != nil {
 		t.Fatalf("click MV card download action button: %v in %q", err, tt.Texts())
 	}
-	run(func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return len(submitted) == 2
-	})
-	if a.Screen != ScreenHome {
-		t.Fatalf("direct ↓ action button navigated away from Home: screen=%v", a.Screen)
+	checkSubmissions(mvHits[0].URL, mvHits[1].URL)
+	if j := s.Job(jobs[mvHits[1].URL].ID); a.Screen != ScreenHome || j == nil || j.PreviewOnly || j.ResourceID != mvHits[1].ID {
+		t.Fatalf("direct MV download: screen=%v job=%+v", a.Screen, j)
 	}
 
-	// 3. Artist page Music Videos shelf: clicking card body opens preview detail with 0 downloads.
+	// Artist and Library posters also open previews without new downloads.
 	s.Search.Artist = store.ArtistPages{
 		ID: "art-1", Artist: client.SearchHit{ID: "art-1", Type: "artist", Name: "Artist"},
 		Status: store.SearchReady, Include: domain.ArtistIncludeMusicVideos,
@@ -453,14 +454,8 @@ func TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly(t *testin
 	if a.Screen != ScreenAlbum || s.Detail() == nil || !s.Detail().PreviewOnly || s.Detail().ResourceID != "902" {
 		t.Fatalf("Artist MV shelf click did not open preview detail: screen=%v detail=%+v", a.Screen, s.Detail())
 	}
-	mu.Lock()
-	afterArtistClick := len(submitted)
-	mu.Unlock()
-	if afterArtistClick != 2 {
-		t.Fatalf("Artist MV shelf click silently triggered download: submitted=%d, want 2", afterArtistClick)
-	}
+	checkSubmissions(mvHits[0].URL, mvHits[1].URL)
 
-	// 4. Apple Library Music Videos tab: clicking MV card body opens preview detail with 0 downloads.
 	a.Back()
 	s.Server.Accounts = []client.Account{{ID: "acc-jp", Name: "jp", Region: "jp", Enabled: true, AppleLibrary: true, State: client.AccountActive}}
 	s.Library.AppleKind = "music-videos"
@@ -483,12 +478,7 @@ func TestMVCardBodyOpensPreviewDetailWhileDownloadButtonQueuesDirectly(t *testin
 	if a.Screen != ScreenAlbum || s.Detail() == nil || !s.Detail().PreviewOnly || s.Detail().ResourceID != "903" {
 		t.Fatalf("Apple Library MV click did not open preview detail: screen=%v detail=%+v", a.Screen, s.Detail())
 	}
-	mu.Lock()
-	afterLibClick := len(submitted)
-	mu.Unlock()
-	if afterLibClick != 2 {
-		t.Fatalf("Apple Library MV click silently triggered download: submitted=%d, want 2", afterLibClick)
-	}
+	checkSubmissions(mvHits[0].URL, mvHits[1].URL)
 }
 
 func TestMVPreviewOnlyNotHijackedByHistoricalFailedRunOnSnapshotReplay(t *testing.T) {

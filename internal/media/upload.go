@@ -573,7 +573,7 @@ func (r *trackRun) finalizeRawUpload(ctx context.Context, tempPath, outPath stri
 	if r.d.cfg.Download.EmbedCover {
 		cover = coverBytes
 	}
-	if err := writeMP3Tags(tempPath, r.song, cover, r.d.cfg.Download.DisabledTags); err != nil {
+	if err := writeMP3Tags(ctx, tempPath, r.song, cover, r.d.cfg.Download.DisabledTags); err != nil {
 		return fmt.Errorf("tag uploaded mp3: %w", err)
 	}
 	if r.d.cfg.Download.CheckIntegrity {

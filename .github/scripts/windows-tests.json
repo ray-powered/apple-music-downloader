@@ -1,0 +1,130 @@
+{
+  "apps/amdl/internal/service": {},
+  "apps/desktop": {},
+  "apps/desktop/cmd/amdl-stub": {},
+  "apps/desktop/internal/app": {
+    "run": "^Test(CredentialExportFilename|PlayerStatePersistsAcrossRestart)",
+    "required": [
+      "TestCredentialExportFilenameAndPrivatePermissions",
+      "TestPlayerStatePersistsAcrossRestartAndResumesAtSavedPosition"
+    ]
+  },
+  "apps/desktop/internal/artwork": {},
+  "apps/desktop/internal/cliinstall": {},
+  "apps/desktop/internal/mode": {},
+  "apps/desktop/internal/motion": {},
+  "apps/desktop/internal/store": {
+    "run": "^Test(BatchNotifyHandlesMixed|StoreSharedSSEBatcher)",
+    "required": [
+      "TestBatchNotifyHandlesMixedFailuresCancelsAndRetries",
+      "TestStoreSharedSSEBatcherPreservesEpochAndCancelFences"
+    ]
+  },
+  "apps/desktop/internal/updater": { "required": ["TestManualCheckInstallCancelAndRestart"] },
+  "apps/desktop/web/build": {
+    "run": "^TestPublishBundleDir",
+    "required": ["TestPublishBundleDirPreservesUnrelatedFiles", "TestPublishBundleDirReplacesOwnedBundle"]
+  },
+  "internal/api": {
+    "run": "^Test(EvaluateStorageRelation|StorageProbe|InspectDiskRejectsRegularFileAndReadOnlyDirectory|LibraryRepairALACCoordinatesWithUpgradesAndReconcilesClean|QueuedCancelSSEDeliversHookOutcome)",
+    "required": [
+      "TestEvaluateStorageRelation/same_volume",
+      "TestEvaluateStorageRelation/same_physical_disk_different_partitions",
+      "TestStorageProbeEndpointSameVolumeAndLiveDir",
+      "TestInspectDiskRejectsRegularFileAndReadOnlyDirectory",
+      "TestLibraryRepairALACCoordinatesWithUpgradesAndReconcilesClean",
+      "TestQueuedCancelSSEDeliversHookOutcome"
+    ]
+  },
+  "internal/buildinfo": {},
+  "internal/client": { "required": ["TestSSEStreamYieldsOnBudgetAndStopsWhenCanceled"] },
+  "internal/cloudupload": {
+    "required": [
+      "TestCloudQueueCancelRunningAndQueued",
+      "TestChaosTransferTempDirCleanupOnFaultsAndCancel/CancelQueuedThenDeleteCleansStagedFiles",
+      "TestDeleteAccountDuringInFlightManagedFormUploadCleansStagedFilesAfterWorkerExits"
+    ]
+  },
+  "internal/config": {
+    "required": ["TestWriteFileAtomicProtectsConfigWithOwnerOnlyDACL", "TestSaveConfigRoundTripUsesOwnerOnlyPermissions"]
+  },
+  "internal/credstore": {
+    "required": ["TestSharedVaultScopeSerializesAcrossDistinctStateDirs"]
+  },
+  "internal/db": {
+    "run": "^Test(InspectRuntimeConfig|ReadOnlySQLiteURI|MigrateFromEveryHistoricalSchemaTo13|Open.*Backup|UpdateItemAndAddEventLeaderAndFallbackCancellation)",
+    "required": [
+      "TestInspectRuntimeConfigDoesNotMutateV12DB",
+      "TestReadOnlySQLiteURIWindowsAndUnix",
+      "TestMigrateFromEveryHistoricalSchemaTo13AndRollback",
+      "TestOpenCreatesWALSafeBackupBeforeMigration",
+      "TestUpdateItemAndAddEventLeaderAndFallbackCancellation"
+    ]
+  },
+  "internal/drm": { "required": ["TestStoreImportProtectsBlobWithOwnerOnlyDACL"] },
+  "internal/fontpack": {},
+  "internal/hooks": { "required": ["TestExecHookWindowsTimeoutKillsProcessTree"] },
+  "internal/jobs": {
+    "required": [
+      "TestCancelRunningJobWinsOverNilProcessorReturn",
+      "TestCancelQueuedJobIsAllOrNothingWhenTheCallerGoesAway",
+      "TestManagerCleansArtifactsForQueuedCancelAndTerminalDelete"
+    ]
+  },
+  "internal/limits": { "required": ["TestSharedSchedulingContextAndGate"] },
+  "internal/local": { "required": ["TestOneBackendPerDataDirectory"] },
+  "internal/logging": {},
+  "internal/media": {
+    "required": [
+      "TestCommitToOutputExpiredBeforePreparation",
+      "TestCommitToOutputCancelledDuringSync/same_filesystem",
+      "TestCommitToOutputCancelledDuringSync/cross_filesystem",
+      "TestCommitToOutputCancellationDuringRetry/forced_download",
+      "TestCommitToOutputCancellationDuringRetry/cross-volume_copy",
+      "TestCommitToOutputCancellationAfterRenameKeepsSuccess",
+      "TestCommitToOutputRespectsContextCancellationAndPriority",
+      "TestForcedRedownloadCancelledBeforeCommitKeepsTheOldFiles",
+      "TestForcedRedownloadReplacesTheOldFiles",
+      "TestForcedRedownloadCancelledAfterCommitFinishesSidecars",
+      "TestProcessRecordRunCoverBackgroundTimeoutDoesNotFailAudioRun",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/m4a",
+      "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/flac",
+      "TestLyricsOnlyCancellationDuringRetry/lrc",
+      "TestLyricsOnlyCancellationDuringRetry/ttml",
+      "TestLyricsOnlyCancellationDuringRetry/unchanged_m4a",
+      "TestLyricsOnlyCancellationDuringRetry/unchanged_flac",
+      "TestLyricsOnlyCancellationAfterEmbeddedCommit/m4a",
+      "TestLyricsOnlyCancellationAfterEmbeddedCommit/flac",
+      "TestCancelledFLACCommentWindowPreservesTrack",
+      "TestCancelledMP3TagReplacementPreservesSource",
+      "TestOutputReconciliation/sidecar",
+      "TestOutputReconciliation/rename",
+      "TestLocalStorageFatalErrorStopsRetriesAndCodecFallback",
+      "TestOutputLockWaitHonorsContextCancellation",
+      "TestOutputLockSerializesNormalizedPathsAndReclaimsKey",
+      "TestRenameReplaceRetriesTransientWindowsContention",
+      "TestFinalizeToOutputWindowsNotSameDeviceFallback"
+    ]
+  },
+  "internal/server": {
+    "run": "^Test(Bootstrap|MigrationE2E|SameFilePathOSCaseInsensitivity)",
+    "required": [
+      "TestBootstrapCrashRetryBetweenDBCommitAndSlimming",
+      "TestMigrationE2EWindowsStylePathsCRLFAndBOM",
+      "TestSameFilePathOSCaseInsensitivity"
+    ]
+  },
+  "internal/sysproc": {},
+  "internal/themes": {},
+  "internal/upgrade": {
+    "required": [
+      "TestChaosFaststartCancelAndWriteErrorsPreserveOriginals/CancelMidBatchPreservesRemainingOriginals",
+      "TestChaosALACRepairCancelAndFaultsPreserveOriginals/CancelMidRemoteRequestPreservesOriginalAndCountsCancelledNotFailed",
+      "TestChaosALACRepairCancelAndFaultsPreserveOriginals/CancelRacingAfterDiskRepairStillSyncsDB"
+    ]
+  },
+  "internal/usertoken": { "required": ["TestSetManualProtectsTokenFileWithOwnerOnlyDACL"] },
+  "internal/wasmconsole": {},
+  "tools/mediareplay": {}
+}

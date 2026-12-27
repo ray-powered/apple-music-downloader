@@ -701,7 +701,7 @@ func (s *tagSpyMedia) tag(ctx context.Context, staged stagedFile, song applemusi
 	return s.mediaBackend.tag(ctx, staged, song, lyrics, cover)
 }
 
-func (s *tagSpyMedia) stageFile(path string, data []byte) (func() error, func(), error) {
+func (s *tagSpyMedia) stageFile(path string, data []byte) (func(context.Context) error, func(), error) {
 	if s.onStageFile != nil {
 		s.onStageFile(path, data)
 	}

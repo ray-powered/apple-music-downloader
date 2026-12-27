@@ -37,6 +37,9 @@ test('wait examples target new sleeps, not old calls, comments or virtual clock 
 });
 
 const SAMPLE_GRAPH = buildPackageGraph([
+  { ImportPath: 'amdl/internal/api', TestGoFiles: ['library_test.go'] },
+  { ImportPath: 'amdl/internal/jobs', TestGoFiles: ['records_test.go'] },
+  { ImportPath: 'amdl/internal/client', TestGoFiles: ['client_test.go'] },
   { ImportPath: 'amdl/internal/media', Imports: [], TestGoFiles: ['enhanced_test.go'] },
   { ImportPath: 'amdl/internal/server', Imports: ['amdl/internal/media'], TestGoFiles: ['server_test.go'] },
   { ImportPath: 'amdl/internal/capability', Imports: [], TestGoFiles: ['capability_test.go'] },
@@ -44,8 +47,9 @@ const SAMPLE_GRAPH = buildPackageGraph([
   { ImportPath: 'amdl/apps/desktop/internal/brand', Imports: [], TestGoFiles: ['brand_test.go'] },
   { ImportPath: 'amdl/apps/desktop/internal/shell', Imports: ['amdl/apps/desktop/internal/brand'], TestGoFiles: ['shell_test.go'] },
   { ImportPath: 'amdl/apps/desktop/internal/updater', Imports: [], TestGoFiles: ['updater_test.go'] },
+  { ImportPath: 'amdl/apps/desktop/internal/store', TestImports: ['amdl/internal/api', 'amdl/internal/jobs'], TestGoFiles: ['jobs_test.go'] },
   { ImportPath: 'amdl/apps/desktop/internal/listening', Imports: ['amdl/internal/server'], TestGoFiles: ['listening_test.go'] },
-  { ImportPath: 'amdl/apps/desktop/internal/ui', Imports: ['amdl/apps/desktop/internal/brand', 'amdl/apps/desktop/internal/shell', 'amdl/apps/desktop/internal/listening', 'amdl/apps/desktop/internal/updater', 'amdl/internal/themes'], TestGoFiles: ['ui_test.go'] },
+  { ImportPath: 'amdl/apps/desktop/internal/ui', Imports: ['amdl/apps/desktop/internal/brand', 'amdl/apps/desktop/internal/shell', 'amdl/apps/desktop/internal/listening', 'amdl/apps/desktop/internal/updater', 'amdl/apps/desktop/internal/store', 'amdl/internal/themes'], TestGoFiles: ['ui_test.go'] },
   { ImportPath: 'amdl/apps/desktop/internal/golden', Imports: ['amdl/apps/desktop/internal/ui'], TestGoFiles: ['golden_test.go'] },
   { ImportPath: 'amdl/apps/desktop/internal/app', Imports: ['amdl/apps/desktop/internal/ui'], TestGoFiles: ['app_test.go'] },
   { ImportPath: 'amdl/apps/desktop/web/build', Imports: [], TestGoFiles: ['main_test.go'] },
@@ -80,6 +84,7 @@ test('light-only docs or site edits skip Go vet/lint and run only repocheck + ma
   const docsPlan = planVerification(['docs/guide.md'], SAMPLE_GRAPH, { resolveGlob });
   assert.equal(docsPlan.mode, 'light');
   assert.deepEqual(docsPlan.testRunPkgs, ['./tools/repocheck']);
+  assert.ok(!docsPlan.uiBehaviorTests?.length);
   assert.deepEqual(docsPlan.nodeTestFiles, []);
   assert.equal(docsPlan.vetCrossOS, false);
 
@@ -118,7 +123,16 @@ test('workflow and shell script edits trigger workflow and shell linting in ligh
   assert.deepEqual(scopedBothPlan.lintShellFiles, ['.claude/hooks/session-start.sh']);
 });
 
-test('backend edits skip executing heavy desktop UI/golden tests while still compile-checking them', () => {
+test('business inputs reaching UI replace its compile-only check and keep golden compile-only', () => {
+  for (const file of ['internal/api/openapi.yaml', 'internal/api/library.go', 'internal/jobs/records.go',
+    'internal/media/enhanced.go', 'apps/desktop/internal/store/jobs.go']) {
+    const plan = planVerification([file], SAMPLE_GRAPH, { resolveGlob });
+    assert.equal(plan.gpuVisual, false, file);
+    assert.deepEqual(plan.testCompileOnlyPkgs, ['./apps/desktop/internal/golden'], file);
+    assert.ok(plan.uiBehaviorTests.includes('TestPost28RedownloadPreviewAndExecutionParity'), file);
+    assert.ok(!plan.testRunPkgs.includes(DESKTOP_UI_PKG), file);
+    assert.ok(!plan.testRunPkgs.includes('./apps/desktop/internal/golden'), file);
+  }
   const plan = planVerification(['internal/media/enhanced.go'], SAMPLE_GRAPH, { resolveGlob });
   assert.equal(plan.mode, 'scoped');
   assert.equal(plan.vetCrossOS, true);
@@ -126,10 +140,55 @@ test('backend edits skip executing heavy desktop UI/golden tests while still com
   assert.ok(plan.testRunPkgs.includes('./internal/media'));
   assert.ok(plan.testRunPkgs.includes('./internal/server'));
   assert.ok(plan.testRunPkgs.includes('./tools/repocheck'));
-  assert.ok(!plan.testRunPkgs.includes('./apps/desktop/internal/ui'));
-  assert.ok(!plan.testRunPkgs.includes('./apps/desktop/internal/golden'));
-  assert.deepEqual(plan.testCompileOnlyPkgs, ['./apps/desktop/internal/golden', './apps/desktop/internal/ui']);
   assert.deepEqual(plan.nodeTestFiles, []);
+});
+
+test('test-only and unrelated edits cannot promote UI through another changed package', () => {
+  for (const file of ['internal/jobs/records_test.go', 'internal/jobs/testdata/sample.go',
+    'apps/desktop/internal/store/jobs_test.go', 'internal/api/README.md', 'internal/api/doc.go', 'internal/client/client.go']) {
+    // In this graph the client has no path to UI, but updater does.
+    const plan = planVerification([file, 'apps/desktop/internal/updater/github.go'], SAMPLE_GRAPH, { resolveGlob });
+    assert.ok(!plan.uiBehaviorTests?.length, file);
+    assert.deepEqual(plan.testCompileOnlyPkgs, ['./apps/desktop/internal/golden', DESKTOP_UI_PKG], file);
+  }
+});
+
+test('runPlan executes one exact UI selection and requires every test to pass without skips', async () => {
+  const plan = planVerification(['internal/jobs/records.go', 'internal/api/openapi.yaml'], SAMPLE_GRAPH, { resolveGlob });
+  assert.ok(plan.uiBehaviorTests?.length > 1);
+  const [first, ...rest] = plan.uiBehaviorTests;
+  const event = (Test, Action = 'pass') => JSON.stringify({ Package: 'amdl/apps/desktop/internal/ui', Test, Action });
+  const passes = [...plan.uiBehaviorTests.map((name) => event(name)), event(undefined)];
+  const calls = [];
+  let errors = '';
+  const run = (events, code = 0) => verifyChanged.runPlan({
+    ...plan, fmtFiles: [], vetHostPkgs: [], vetCrossOS: false, vetWasm: false, mygoVet: false,
+    i18nCheck: false, lintPkgs: [], nodeTestFiles: [],
+  }, {
+    writeErr: (s) => { errors += s; },
+    runCmd: async (label, cmd, args, opts) => {
+      calls.push({ args, opts });
+      return args.includes(DESKTOP_UI_PKG)
+        ? { label, code, ms: 1, output: events.join('\n') }
+        : { label, code: 0, ms: 1, output: '' };
+    },
+  });
+  assert.equal(await run(passes), 0);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0].args.slice(-plan.testRunPkgs.length), plan.testRunPkgs);
+  assert.equal(calls[0].opts, undefined);
+  const ui = calls.find(({ args }) => args.includes(DESKTOP_UI_PKG));
+  assert.equal(ui.opts.capture, true);
+  assert.deepEqual(ui.args.slice(-5), ['-count=1', '-json', '-run', `^(${plan.uiBehaviorTests.join('|')})$`, DESKTOP_UI_PKG]);
+  assert.deepEqual(calls.find(({ args }) => args.includes('^$')).args.slice(-3), ['-run', '^$', './apps/desktop/internal/golden']);
+  assert.equal(await run([event(undefined)]), 1);
+  errors = '';
+  assert.equal(await run([...rest.map((name) => event(name)), event(`${first}/child`)]), 1);
+  assert.match(errors, new RegExp(first));
+  assert.equal(await run([...passes, event(`${first}/child`, 'skip')]), 1);
+  assert.equal(await run([...passes, '{invalid']), 1);
+  assert.equal(await run(['compiler diagnostic'], 2), 2);
+  assert.match(errors, /compiler diagnostic/);
 });
 
 test('desktop non-UI edits (updater) skip executing ui/golden while keeping desktop vet and compile-only checks', () => {
@@ -141,10 +200,16 @@ test('desktop non-UI edits (updater) skip executing ui/golden while keeping desk
   assert.equal(plan.i18nCheck, true);
   assert.ok(plan.testRunPkgs.includes('./apps/desktop/internal/updater'));
   assert.ok(plan.testRunPkgs.includes('./apps/desktop/internal/app'));
+  assert.ok(!plan.uiBehaviorTests?.length);
   assert.deepEqual(plan.testCompileOnlyPkgs, ['./apps/desktop/internal/golden', './apps/desktop/internal/ui']);
 });
 
 test('desktop UI, brand, theme, and locale edits execute heavy UI/golden tests and skip backend cross-OS vet', () => {
+  const mixed = planVerification(['internal/jobs/records.go', 'apps/desktop/internal/ui/home.go'], SAMPLE_GRAPH, { resolveGlob });
+  assert.equal(mixed.gpuVisual, true);
+  assert.ok(!mixed.uiBehaviorTests?.length);
+  assert.ok(mixed.testRunPkgs.includes(DESKTOP_UI_PKG));
+  assert.ok(mixed.testRunPkgs.includes('./apps/desktop/internal/golden'));
   for (const file of [
     'apps/desktop/internal/ui/flight_parts.go',
     'apps/desktop/internal/brand/brand.go',
@@ -728,4 +793,30 @@ test('planGoTestInvocations and runPlan execute 4 UI shards in parallel, replay 
     'ok go test (ui-3)\n',
   ]);
   assert.deepEqual(failErr, ['FAIL go test (ui-4) (exit 1)\n']);
+});
+
+test('scoped and full plans warn when native Windows validation remains outstanding', async () => {
+  for (const [files, opts, expected] of [
+    [['internal/media/enhanced.go'], {}, true],
+    [['internal/jobs/records.go'], {}, true],
+    [['internal/capability/shared.go'], {}, false],
+    [['docs/api.md'], {}, false],
+    [[], {}, false],
+    [[], { unknownChanges: true }, true],
+    [['.github/scripts/windows-tests.json'], {}, true],
+  ]) {
+    const plan = planVerification(files, SAMPLE_GRAPH, { resolveGlob, ...opts });
+    assert.equal(plan.windowsOS, expected, String(files));
+    let errors = '';
+    const code = await verifyChanged.runPlan({
+      ...plan, fmtFiles: [], vetHostPkgs: [], vetCrossOS: false, vetWasm: false, mygoVet: false,
+      i18nCheck: false, lintPkgs: [], nodeTestFiles: [], uiBehaviorTests: [],
+    }, {
+      runCmd: async () => ({ code: 0, output: '', ms: 1 }),
+      writeErr: (line) => { errors += line; },
+    });
+    assert.equal(code, 0);
+    assert.equal(errors.includes('did not run native Windows tests'), expected, String(files));
+    assert.equal(errors.includes('node .github/scripts/windows-tests.mjs'), expected);
+  }
 });

@@ -104,7 +104,7 @@ func TestThirdPartyTagEditors(t *testing.T) {
 		count++
 		t.Run(filepath.Base(src), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "copy"+ext)
-			if err := copyIntoPlace(src, path); err != nil {
+			if _, _, err := copyIntoPlace(t.Context(), src, path, commitFileOps{}); err != nil {
 				t.Fatal(err)
 			}
 			checkTagEditors(t, path, false, pyBin, pyPrefix)

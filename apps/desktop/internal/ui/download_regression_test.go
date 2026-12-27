@@ -4,12 +4,13 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,6 +19,9 @@ import (
 	"amdl/apps/desktop/internal/store"
 	"amdl/apps/desktop/internal/testkit"
 	"amdl/apps/desktop/locales"
+	"amdl/internal/accounts"
+	"amdl/internal/api"
+	"amdl/internal/applelibrary"
 	"amdl/internal/client"
 	"amdl/internal/config"
 	"amdl/internal/db"
@@ -46,19 +50,9 @@ func (uiResetNopProcessor) ProcessJob(context.Context, domain.Job, jobs.Reporter
 	return nil
 }
 
-// TestPost28RedownloadPreviewAndExecutionParity reproduces the post-v2.8.0
-// redownload preview/execution mismatches against real SQLite + jobs.Manager +
-// Desktop UI:
-//  1. Two completed ALAC tracks where track 2 failed a redownload while its
-//     old ALAC file remains on disk, overwrite_existing=false, global=AAC:
-//     Queue modal must warn 2 existing files (matching backend Replace=2),
-//     Cancel writes 0, and Partial "Missing tracks" queues Replace=0.
-//  2. Old record with saved overrides.quality_priority=[ec3, alac] and an
-//     extra secondary alac slot under global=[alac, aac] fallback=false:
-//     modal must preview Dolby Atmos (not ALAC) and must NOT disable Confirm.
-//  3. redl_growth: modal previews 1 existing file (s1 done, s2 failed with no
-//     file); another client completes s2 before Confirm (no SSE); Confirm
-//     must NOT expand replacement count to 2.
+// TestPost28RedownloadPreviewAndExecutionParity compares the desktop sheet
+// with the run planned through the production HTTP API and SQLite. A stale
+// confirmation must bound replacements by song and slot, even at equal counts.
 func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 	t.Parallel()
 	ui.TakeTurn(t)
@@ -67,11 +61,10 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 
 	type harness struct {
 		dbStore *db.Store
+		config  *config.Store
 		mgr     *jobs.Manager
-		cfg     config.Config
-		mu      sync.Mutex
-		posts   int
-		lastJob *domain.Job
+		posts   atomic.Int32
+		status  atomic.Int32
 		a       *App
 		run     func(func() bool)
 	}
@@ -79,152 +72,113 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 	newHarness := func(t *testing.T, cfg config.Config) *harness {
 		t.Helper()
 		dbStore := dbtest.Open(t)
-		mgr := jobs.NewManager(dbStore, events.NewHub(), uiResetNopProcessor{}, 4, slog.New(slog.DiscardHandler))
-		h := &harness{dbStore: dbStore, mgr: mgr, cfg: cfg}
-		mgr.SetConfig(func() config.Config {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.cfg
+		cfgStore := config.NewStore(cfg)
+		logger := slog.New(slog.DiscardHandler)
+		hub := events.NewHub()
+		mgr := jobs.NewManager(dbStore, hub, uiResetNopProcessor{}, 1, logger)
+		mgr.SetConfig(cfgStore.Get)
+		// Record detail consults local Apple Library membership. No account
+		// discovery, sync or download workers run in this test.
+		wrapper := struct{ api.WrapperService }{}
+		acc := accounts.New(dbStore, wrapper, nil, cfgStore.Get, logger)
+		server, err := api.New(api.Deps{
+			Config: cfgStore, Store: dbStore, Manager: mgr, Hub: hub, Logger: logger,
+			Accounts: acc, AppleLibrary: applelibrary.NewSet(cfgStore, nil, nil, dbStore, acc, logger),
+			Wrapper: wrapper, Quality: struct{ api.QualityService }{},
+			LibrarySync: struct{ api.LibrarySyncService }{}, Catalog: struct{ api.CatalogService }{},
 		})
-
-		c := testkit.Serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			if r.Method == http.MethodPost && r.URL.Path == "/api/v1/downloads" {
-				var req struct {
-					URLs      []string                  `json:"urls"`
-					Overrides *config.DownloadOverrides `json:"overrides,omitempty"`
-				}
-				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-					w.WriteHeader(http.StatusBadRequest)
-					return
-				}
-				resp := mgr.SubmitBatch(ctx, req.URLs, req.Overrides)
-				h.mu.Lock()
-				h.posts++
-				if len(resp.Results) > 0 && resp.Results[0].Job != nil {
-					j := *resp.Results[0].Job
-					h.lastJob = &j
-				}
-				h.mu.Unlock()
-				w.WriteHeader(http.StatusAccepted)
-				_ = json.NewEncoder(w).Encode(resp)
-				return
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(server.EndStreams)
+		routes := server.Routes()
+		h := &harness{dbStore: dbStore, config: cfgStore, mgr: mgr}
+		rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Body != nil {
+				defer r.Body.Close()
 			}
-			rest := strings.TrimPrefix(r.URL.Path, "/api/v1/library/albums/")
-			if rest == r.URL.Path {
-				w.WriteHeader(http.StatusNotFound)
-				return
+			// Hold SSE until disconnect so only the HTTP reply can update
+			// the preview or deliver the queued job to the desktop.
+			if r.Header.Get("Accept") == "text/event-stream" {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
 			}
-			if r.Method == http.MethodGet && !strings.Contains(rest, "/") {
-				id := rest
-				alb, err := dbStore.GetAlbum(ctx, id)
-				if err != nil {
-					w.WriteHeader(http.StatusNotFound)
-					return
-				}
-				files, err := dbStore.ListFiles(ctx, domain.ResourceAlbum, id)
-				if err != nil {
-					w.WriteHeader(http.StatusInternalServerError)
-					return
-				}
-				bySong := map[string][]map[string]any{}
-				var order []string
-				for _, f := range files {
-					if _, ok := bySong[f.SongID]; !ok {
-						order = append(order, f.SongID)
-					}
-					bySong[f.SongID] = append(bySong[f.SongID], map[string]any{
-						"slot":             f.Slot,
-						"audio_state":      f.AudioState,
-						"quality_priority": f.QualityPriority,
-						"codec":            f.Codec,
-						"quality_label":    f.QualityLabel,
-						"bit_depth":        f.BitDepth,
-						"sample_rate":      f.SampleRate,
-						"bitrate":          f.Bitrate,
-						"file_size":        f.FileSize,
-						"path":             f.Path,
-						"completed_at":     f.CompletedAt,
-					})
-				}
-				tracks := make([]map[string]any, 0, len(order))
-				for _, sid := range order {
-					tracks = append(tracks, map[string]any{"song_id": sid, "files": bySong[sid]})
-				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"id":                alb.ID,
-					"pinned_storefront": alb.PinnedStorefront,
-					"storefront_read":   alb.StorefrontRead,
-					"overrides":         alb.Overrides,
-					"tracks":            tracks,
-				})
-				return
+			if r.Method == http.MethodPost {
+				h.posts.Add(1)
 			}
-			if r.Method == http.MethodPost && strings.HasSuffix(rest, "/reset") {
-				id := strings.TrimSuffix(rest, "/reset")
-				var req client.RecordReset
-				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-					w.WriteHeader(http.StatusBadRequest)
-					return
-				}
-				h.mu.Lock()
-				h.posts++
-				h.mu.Unlock()
-				res, err := mgr.Reset(ctx, jobs.ResetRequest{
-					Kind:         domain.ResourceAlbum,
-					ID:           id,
-					What:         jobs.ResetWhat(req.What),
-					SongIDs:      req.Songs,
-					Slot:         req.Slot,
-					Codecs:       req.Codecs,
-					States:       req.States,
-					ReplaceSlots: req.ReplaceSlots,
-				})
-				if err != nil {
-					status := http.StatusInternalServerError
-					code := "store_error"
-					switch {
-					case errors.Is(err, db.ErrQualityPresent):
-						status, code = http.StatusConflict, "quality_present"
-					case errors.Is(err, db.ErrOverwriteChanged):
-						status, code = http.StatusConflict, "overwrite_changed"
-					}
-					w.WriteHeader(status)
-					_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": err.Error()}})
-					return
-				}
-				h.mu.Lock()
-				if res.Run != nil {
-					j := *res.Run
-					h.lastJob = &j
-				}
-				h.mu.Unlock()
-				_ = json.NewEncoder(w).Encode(map[string]any{"slots": res.Slots, "job": res.Run})
-				return
+			rec := httptest.NewRecorder()
+			routes.ServeHTTP(rec, r)
+			if r.Method == http.MethodPost {
+				h.status.Store(int32(rec.Code))
 			}
-			w.WriteHeader(http.StatusNotFound)
-		}))
-
-		a, run := threadApp(t, remoteSettings(), c, nil)
+			return rec.Result(), nil
+		})
+		c := testkit.Client(t, "http://amdl.test", rt)
+		a, run := threadApp(t, remoteSettings(), c, rt)
 		a.Screen = ScreenQueue
 		a.Settings.HideSidebar = true
+		a.Store.WatchConfig()
+		run(func() bool { return a.Store.Loaded && (a.Store.Config.Values != nil || a.Store.Config.Err != "") })
+		if err := a.Store.Config.Err; err != "" {
+			t.Fatal(err)
+		}
 		a.Store.Conn.Phase = client.Live
-		a.Store.Loaded = true
-		prioAny := make([]any, len(cfg.Download.QualityPriority))
-		for i, p := range cfg.Download.QualityPriority {
-			prioAny[i] = p
-		}
-		a.Store.Config.Values = map[string]any{
-			"download": map[string]any{
-				"quality_priority":   prioAny,
-				"codec_alternative":  cfg.Download.CodecAlternative,
-				"overwrite_existing": cfg.Download.OverwriteExisting,
-			},
-		}
-		a.Store.ApplySnapshot(client.DownloadList{})
 		h.a = a
 		h.run = run
 		return h
+	}
+
+	awaitPost := func(t *testing.T, h *harness, status int) {
+		t.Helper()
+		h.run(func() bool { return h.a.Store.Notice.Text != "" })
+		if n, got := h.posts.Load(), h.status.Load(); n != 1 || int(got) != status {
+			t.Errorf("got %d POSTs, HTTP %d, notice %q; want one HTTP %d", n, got, h.a.Store.Notice.Text, status)
+		}
+	}
+
+	queuedPlan := func(t *testing.T, h *harness, status int) []jobs.PlannedSlot {
+		t.Helper()
+		awaitPost(t, h, status)
+		runs, total, err := h.dbStore.ListJobs(ctx, db.JobListFilter{})
+		if err != nil || total != 1 || runs[0].Status != domain.JobQueued {
+			t.Fatalf("want one queued run, got %+v (%v)", runs, err)
+		}
+		job := h.a.Store.Job(runs[0].ID)
+		if job == nil || h.a.Store.Notice.Error {
+			t.Fatalf("desktop did not accept run %s: %q", runs[0].ID, h.a.Store.Notice.Text)
+		}
+		plan, err := h.mgr.PlanRun(ctx, job.Job)
+		if err != nil {
+			t.Fatalf("PlanRun: %v", err)
+		}
+		return plan.Slots
+	}
+
+	checkReplacements := func(t *testing.T, h *harness, want ...domain.FileKey) {
+		t.Helper()
+		slots := queuedPlan(t, h, http.StatusOK)
+		if len(slots) != len(want) {
+			t.Fatalf("planned %+v, want replacements for %+v", slots, want)
+		}
+		for _, key := range want {
+			if !slices.ContainsFunc(slots, func(slot jobs.PlannedSlot) bool { return slot.FileKey == key && slot.Replace }) {
+				t.Fatalf("planned %+v, want replacement for %+v", slots, key)
+			}
+		}
+	}
+
+	preview := func(t *testing.T, h *harness, tt *ui.Tester, hit client.SearchHit) {
+		t.Helper()
+		h.a.downloadAgain(hit)
+		if h.a.asking == nil || h.a.asking.overwriteSig == nil {
+			t.Fatal("redownload did not open an overwrite preview")
+		}
+		sig := h.a.asking.overwriteSig
+		h.run(func() bool { return sig.Peek().Loaded || sig.Peek().Err != "" })
+		if err := sig.Peek().Err; err != "" {
+			t.Fatalf("overwrite preview: %s", err)
+		}
+		tt.Frame()
 	}
 
 	seedAlbum := func(t *testing.T, s *db.Store, id string, songs []string, overrides *config.DownloadOverrides) {
@@ -248,33 +202,41 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		}
 	}
 
-	t.Run("failed_old_file_parity", func(t *testing.T) {
+	// s1 has a completed ALAC file. Each scenario sets up s2 separately.
+	newPair := func(t *testing.T, id string) (*harness, domain.FileKey, domain.FileKey) {
+		t.Helper()
 		cfg := config.Default()
 		cfg.Download.OverwriteExisting = false
 		cfg.Download.QualityPriority = []string{"aac", "alac"}
 		h := newHarness(t, cfg)
-		seedAlbum(t, h.dbStore, "alb-1", []string{"s1", "s2"}, nil)
-		k1 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-1", SongID: "s1", Slot: domain.SlotMain}
-		k2 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-1", SongID: "s2", Slot: domain.SlotMain}
+		seedAlbum(t, h.dbStore, id, []string{"s1", "s2"}, nil)
+		k1 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: id, SongID: "s1", Slot: domain.SlotMain}
+		k2 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: id, SongID: "s2", Slot: domain.SlotMain}
 		if err := h.dbStore.MarkFileDone(ctx, k1, db.FileOutcome{Path: "/music/1.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
 			t.Fatal(err)
 		}
+		return h, k1, k2
+	}
+
+	failedRedownload := func(t *testing.T, h *harness, k2 domain.FileKey) {
+		t.Helper()
 		if err := h.dbStore.MarkFileDone(ctx, k2, db.FileOutcome{Path: "/music/2.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := h.dbStore.MarkFileFailed(ctx, k2, db.FileFailure{Error: "timeout", RunID: "r0", Now: now.Add(time.Second), GiveUpAfter: 5}); err != nil {
 			t.Fatal(err)
 		}
+	}
+
+	t.Run("failed_old_file_parity", func(t *testing.T) {
+		h, k1, k2 := newPair(t, "alb-1")
+		failedRedownload(t, h, k2)
 
 		tt := stillTester(h.a.View, 1280, 800)
 		defer tt.Close()
 
 		hit := client.SearchHit{Type: "album", ID: "alb-1", Name: "Moonlight", URL: "https://music.apple.com/jp/album/moonlight/alb-1"}
-		h.a.downloadAgain(hit)
-		h.run(func() bool {
-			return h.a.asking != nil && h.a.asking.overwriteSig != nil && h.a.asking.overwriteSig.Peek().Loaded
-		})
-		tt.Frame()
+		preview(t, h, tt, hit)
 		wantTwo := locales.DownloadSheetOverwriteMany(2)
 		if !tt.HasText(wantTwo) {
 			t.Fatalf("Queue redownload modal must warn %q when s2 failed with old file still on disk, got %q", wantTwo, tt.Texts())
@@ -284,62 +246,21 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 			t.Fatalf("cancel: %v", err)
 		}
 		tt.Frame()
-		h.mu.Lock()
-		postsAfterCancel := h.posts
-		h.mu.Unlock()
-		if postsAfterCancel != 0 {
-			t.Fatalf("Cancel triggered %d POSTs, want 0", postsAfterCancel)
+		if n := h.posts.Load(); n != 0 {
+			t.Fatalf("Cancel triggered %d POSTs, want 0", n)
 		}
 
 		// Confirm resets and plans 2 replacements matching preview.
-		h.a.downloadAgain(hit)
-		h.run(func() bool {
-			return h.a.asking != nil && h.a.asking.overwriteSig != nil && h.a.asking.overwriteSig.Peek().Loaded
-		})
-		tt.Frame()
+		preview(t, h, tt, hit)
 		if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
 			t.Fatalf("confirm redownload: %v", err)
 		}
-		h.run(func() bool {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.lastJob != nil
-		})
-		h.mu.Lock()
-		job := *h.lastJob
-		h.mu.Unlock()
-		plan, err := h.mgr.PlanRun(ctx, job)
-		if err != nil {
-			t.Fatalf("PlanRun: %v", err)
-		}
-		replacements := 0
-		for _, sl := range plan.Slots {
-			if sl.Replace {
-				replacements++
-			}
-		}
-		if replacements != 2 {
-			t.Fatalf("actual backend Replace count = %d, want 2 matching preview", replacements)
-		}
+		checkReplacements(t, h, k1, k2)
 	})
 
 	t.Run("partial_missing_tracks_keeps_replace_false", func(t *testing.T) {
-		cfg := config.Default()
-		cfg.Download.OverwriteExisting = false
-		cfg.Download.QualityPriority = []string{"aac", "alac"}
-		h := newHarness(t, cfg)
-		seedAlbum(t, h.dbStore, "alb-partial-miss", []string{"s1", "s2"}, nil)
-		k1 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-partial-miss", SongID: "s1", Slot: domain.SlotMain}
-		k2 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-partial-miss", SongID: "s2", Slot: domain.SlotMain}
-		if err := h.dbStore.MarkFileDone(ctx, k1, db.FileOutcome{Path: "/music/1.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
-			t.Fatal(err)
-		}
-		if err := h.dbStore.MarkFileDone(ctx, k2, db.FileOutcome{Path: "/music/2.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := h.dbStore.MarkFileFailed(ctx, k2, db.FileFailure{Error: "timeout", RunID: "r0", Now: now.Add(time.Second), GiveUpAfter: 5}); err != nil {
-			t.Fatal(err)
-		}
+		h, _, k2 := newPair(t, "alb-partial-miss")
+		failedRedownload(t, h, k2)
 
 		tt := stillTester(h.a.View, 1280, 800)
 		defer tt.Close()
@@ -361,20 +282,9 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		if err := tt.Click(locales.ActionDownload()); err != nil {
 			t.Fatalf("click Download (Missing tracks): %v", err)
 		}
-		h.run(func() bool {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.lastJob != nil
-		})
-		h.mu.Lock()
-		job := *h.lastJob
-		h.mu.Unlock()
-		plan, err := h.mgr.PlanRun(ctx, job)
-		if err != nil {
-			t.Fatalf("PlanRun(missing tracks): %v", err)
-		}
-		if len(plan.Slots) != 1 || plan.Slots[0].SongID != "s2" || plan.Slots[0].Replace {
-			t.Fatalf("Missing tracks planned %+v, want 1 slot s2 with Replace=false", plan.Slots)
+		slots := queuedPlan(t, h, http.StatusAccepted)
+		if len(slots) != 1 || slots[0].FileKey != k2 || slots[0].Replace {
+			t.Fatalf("Missing tracks planned %+v, want 1 slot s2 with Replace=false", slots)
 		}
 	})
 
@@ -403,11 +313,7 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		defer tt.Close()
 
 		hit := client.SearchHit{Type: "album", ID: "alb-atmos", Name: "Atmos Album", URL: "https://music.apple.com/jp/album/atmos/alb-atmos"}
-		h.a.downloadAgain(hit)
-		h.run(func() bool {
-			return h.a.asking != nil && h.a.asking.overwriteSig != nil && h.a.asking.overwriteSig.Peek().Loaded
-		})
-		tt.Frame()
+		preview(t, h, tt, hit)
 		texts := strings.Join(tt.Texts(), " | ")
 		if !strings.Contains(texts, locales.QualityDolbyAtmos()) {
 			t.Fatalf("saved Atmos override preview must mention %q, got %q", locales.QualityDolbyAtmos(), texts)
@@ -418,100 +324,136 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
 			t.Fatalf("Confirm was falsely disabled under saved Atmos override: %v", err)
 		}
-		h.run(func() bool {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.lastJob != nil
-		})
+		checkReplacements(t, h, kMain, kSec)
 	})
 
-	t.Run("redl_growth_blocks_silent_expansion", func(t *testing.T) {
+	for _, tc := range []struct {
+		name                         string
+		completeSecond, missingFirst bool
+	}{
+		{name: "redl_one_file_unchanged"},
+		{name: "redl_growth_blocks_silent_expansion", completeSecond: true},
+		{name: "redl_same_count_different_song", completeSecond: true, missingFirst: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, k1, k2 := newPair(t, "alb-growth")
+			// s2 failed on first download with NO completed file yet.
+			if _, err := h.dbStore.MarkFileFailed(ctx, k2, db.FileFailure{Error: "network", RunID: "r0", Now: now.Add(time.Second), GiveUpAfter: 5}); err != nil {
+				t.Fatal(err)
+			}
+
+			tt := stillTester(h.a.View, 1280, 800)
+			defer tt.Close()
+
+			hit := client.SearchHit{Type: "album", ID: "alb-growth", Name: "Moonlight", URL: "https://music.apple.com/jp/album/moonlight/alb-growth"}
+			preview(t, h, tt, hit)
+			wantOne := locales.DownloadSheetOverwriteOne()
+			if !tt.HasText(wantOne) {
+				t.Fatalf("growth preview want %q, got %q", wantOne, tt.Texts())
+			}
+
+			if !tc.completeSecond {
+				if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
+					t.Fatalf("click confirm: %v", err)
+				}
+				slots := queuedPlan(t, h, http.StatusOK)
+				if len(slots) != 2 || slots[0].FileKey != k1 || !slots[0].Replace || slots[1].FileKey != k2 || slots[1].Replace {
+					t.Fatalf("planned %+v, want only s1 replaced and s2 filled", slots)
+				}
+				return
+			}
+
+			// Another client completes s2, optionally replacing s1 as the only
+			// existing file. The desktop still holds the s1:main confirmation.
+			wantFirst := domain.AudioDone
+			if tc.missingFirst {
+				if changed, err := h.dbStore.MarkFileMissing(ctx, k1, now.Add(2*time.Second)); err != nil || !changed {
+					t.Fatalf("mark s1 missing: changed=%v, err=%v", changed, err)
+				}
+				wantFirst = domain.AudioMissing
+			}
+			if err := h.dbStore.MarkFileDone(ctx, k2, db.FileOutcome{Path: "/music/newer.m4a", Codec: "alac", FileSize: 3200, Now: now.Add(2 * time.Second)}); err != nil {
+				t.Fatal(err)
+			}
+			files := func() []domain.File {
+				t.Helper()
+				rows, err := h.dbStore.ListFiles(ctx, k1.OwnerKind, k1.OwnerID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return rows
+			}
+			before := files()
+			if len(before) != 2 || before[0].FileKey != k1 || before[0].AudioState != wantFirst ||
+				before[1].FileKey != k2 || before[1].AudioState != domain.AudioDone {
+				t.Fatalf("unexpected slots before stale confirmation: %+v", before)
+			}
+
+			if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
+				t.Fatalf("click confirm: %v", err)
+			}
+			awaitPost(t, h, http.StatusConflict)
+			tt.Frame()
+			if want := locales.DownloadOverwriteChanged(); !h.a.Store.Notice.Error || !tt.HasText(want) {
+				t.Errorf("want visible overwrite rejection %q, got %q", want, tt.Texts())
+			}
+			if _, total, err := h.dbStore.ListJobs(ctx, db.JobListFilter{}); err != nil || total != 0 {
+				t.Errorf("jobs after stale confirmation = %d (%v), want none", total, err)
+			}
+			if after := files(); !reflect.DeepEqual(before, after) {
+				t.Errorf("stale confirmation changed slots: before %+v, after %+v", before, after)
+			}
+		})
+	}
+
+	t.Run("explicit_quality_survives_a_smaller_replacement_set_and_new_defaults", func(t *testing.T) {
 		cfg := config.Default()
-		cfg.Download.OverwriteExisting = false
-		cfg.Download.QualityPriority = []string{"aac", "alac"}
+		cfg.Download.QualityPriority = []string{"alac", "ec3", "aac"}
 		h := newHarness(t, cfg)
-
-		seedAlbum(t, h.dbStore, "alb-growth", []string{"s1", "s2"}, nil)
-		k1 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-growth", SongID: "s1", Slot: domain.SlotMain}
-		k2 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-growth", SongID: "s2", Slot: domain.SlotMain}
-		if err := h.dbStore.MarkFileDone(ctx, k1, db.FileOutcome{Path: "/music/1.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
-			t.Fatal(err)
+		hit := client.SearchHit{Type: "album", ID: "alb-choice", Name: "Moonlight", AudioTraits: []string{"lossless", "atmos"}}
+		seedAlbum(t, h.dbStore, hit.ID, []string{"s1", "s2"}, nil)
+		first := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: hit.ID, SongID: "s1", Slot: domain.SlotMain}
+		second := first
+		second.SongID = "s2"
+		for _, key := range []domain.FileKey{first, second} {
+			if err := h.dbStore.MarkFileDone(ctx, key, db.FileOutcome{Path: "/music/" + key.SongID + ".m4a", Codec: "alac", Now: now}); err != nil {
+				t.Fatal(err)
+			}
 		}
-		// s2 failed on first download with NO completed file yet.
-		if _, err := h.dbStore.MarkFileFailed(ctx, k2, db.FileFailure{Error: "network", RunID: "r0", Now: now.Add(time.Second), GiveUpAfter: 5}); err != nil {
-			t.Fatal(err)
-		}
-
 		tt := stillTester(h.a.View, 1280, 800)
 		defer tt.Close()
-
-		hit := client.SearchHit{Type: "album", ID: "alb-growth", Name: "Moonlight", URL: "https://music.apple.com/jp/album/moonlight/alb-growth"}
-		h.a.downloadAgain(hit)
-		h.run(func() bool {
-			return h.a.asking != nil && h.a.asking.overwriteSig != nil && h.a.asking.overwriteSig.Peek().Loaded
-		})
-		tt.Frame()
-		wantOne := locales.DownloadSheetOverwriteOne()
-		if !tt.HasText(wantOne) {
-			t.Fatalf("growth preview want %q, got %q", wantOne, tt.Texts())
-		}
-
-		// Simulate another client completing s2 right before user clicks Confirm (no SSE delivered).
-		if err := h.dbStore.MarkFileDone(ctx, k2, db.FileOutcome{Path: "/music/newer.m4a", Codec: "alac", FileSize: 3200, Now: now.Add(2 * time.Second)}); err != nil {
+		preview(t, h, tt, hit)
+		if err := tt.Click(locales.QualityDolbyAtmos()); err != nil {
 			t.Fatal(err)
 		}
+		tt.Frame()
+		if !tt.HasText(locales.DownloadSheetOverwriteMany(2)) {
+			t.Fatalf("want two files in the confirmation, got %q", tt.Texts())
+		}
 
+		// The dialog still holds the original choice when another client
+		// changes defaults and reports that the second file went missing.
+		cfg.Download.QualityPriority = []string{"aac", "alac"}
+		h.config.Set(cfg)
+		if changed, err := h.dbStore.MarkFileMissing(ctx, second, now.Add(time.Second)); err != nil || !changed {
+			t.Fatalf("mark s2 missing: changed=%v, err=%v", changed, err)
+		}
 		if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
-			t.Fatalf("click confirm: %v", err)
+			t.Fatal(err)
 		}
-		h.run(func() bool {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.posts == 1
-		})
-		// Give any response callback a beat to settle.
-		h.run(func() bool {
-			return h.a.Store.Notice.Text != ""
-		})
-
-		h.mu.Lock()
-		queued := h.lastJob
-		h.mu.Unlock()
-		if queued != nil {
-			plan, err := h.mgr.PlanRun(ctx, *queued)
-			if err != nil {
-				t.Fatalf("PlanRun: %v", err)
-			}
-			replacements := 0
-			for _, sl := range plan.Slots {
-				if sl.Replace {
-					replacements++
-				}
-			}
-			if replacements > 1 {
-				t.Fatalf("silent overwrite expansion: displayed 1, accepted %d replacements", replacements)
-			}
+		slots := queuedPlan(t, h, http.StatusOK)
+		if len(slots) != 2 || slots[0].FileKey != first || !slots[0].Replace || slots[1].FileKey != second || slots[1].Replace {
+			t.Fatalf("planned %+v, want only s1 replaced and s2 restored", slots)
 		}
-		if f1, _ := h.dbStore.GetFile(ctx, k1); f1.AudioState != domain.AudioDone {
-			t.Fatalf("k1 mutated on rejected growth reset: %+v", f1)
-		}
-		if f2, _ := h.dbStore.GetFile(ctx, k2); f2.AudioState != domain.AudioDone {
-			t.Fatalf("k2 mutated on rejected growth reset: %+v", f2)
+		for _, slot := range slots {
+			if !slices.Equal(slot.QualityPriority, []string{"ec3", "alac", "aac"}) {
+				t.Fatalf("slot %s lost the selected Atmos priority: %v", slot.SongID, slot.QualityPriority)
+			}
 		}
 	})
 
 	t.Run("redl_growth_plain_control", func(t *testing.T) {
-		cfg := config.Default()
-		cfg.Download.OverwriteExisting = false
-		cfg.Download.QualityPriority = []string{"aac", "alac"}
-		h := newHarness(t, cfg)
-
-		seedAlbum(t, h.dbStore, "alb-plain", []string{"s1", "s2"}, nil)
-		k1 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-plain", SongID: "s1", Slot: domain.SlotMain}
-		k2 := domain.FileKey{OwnerKind: domain.ResourceAlbum, OwnerID: "alb-plain", SongID: "s2", Slot: domain.SlotMain}
-		if err := h.dbStore.MarkFileDone(ctx, k1, db.FileOutcome{Path: "/music/1.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
-			t.Fatal(err)
-		}
+		h, k1, k2 := newPair(t, "alb-plain")
 		if err := h.dbStore.MarkFileDone(ctx, k2, db.FileOutcome{Path: "/music/2.m4a", Codec: "alac", FileSize: 3000, Now: now}); err != nil {
 			t.Fatal(err)
 		}
@@ -520,38 +462,14 @@ func TestPost28RedownloadPreviewAndExecutionParity(t *testing.T) {
 		defer tt.Close()
 
 		hit := client.SearchHit{Type: "album", ID: "alb-plain", Name: "Moonlight", URL: "https://music.apple.com/jp/album/moonlight/alb-plain"}
-		h.a.downloadAgain(hit)
-		h.run(func() bool {
-			return h.a.asking != nil && h.a.asking.overwriteSig != nil && h.a.asking.overwriteSig.Peek().Loaded
-		})
-		tt.Frame()
+		preview(t, h, tt, hit)
 		if !tt.HasText(locales.DownloadSheetOverwriteMany(2)) {
 			t.Fatalf("plain preview = %q, want 2 files", tt.Texts())
 		}
 		if err := tt.Click(locales.ActionDownloadAgain()); err != nil {
 			t.Fatalf("click confirm: %v", err)
 		}
-		h.run(func() bool {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.lastJob != nil
-		})
-		h.mu.Lock()
-		job := *h.lastJob
-		h.mu.Unlock()
-		plan, err := h.mgr.PlanRun(ctx, job)
-		if err != nil {
-			t.Fatalf("PlanRun: %v", err)
-		}
-		replacements := 0
-		for _, sl := range plan.Slots {
-			if sl.Replace {
-				replacements++
-			}
-		}
-		if replacements != 2 {
-			t.Fatalf("plain control replacement count = %d, want 2", replacements)
-		}
+		checkReplacements(t, h, k1, k2)
 	})
 }
 

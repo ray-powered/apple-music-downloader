@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -70,7 +71,7 @@ func (m interruptedCommit) commit(ctx context.Context, staged stagedFile, dst st
 				time.Sleep(time.Millisecond)
 			}
 		}()
-		return finalizeToOutputWithRenameSize("/dev/stdin", dst, nil, func(string, string) error { return syscall.EXDEV })
+		return commitToOutput(ctx, "/dev/stdin", dst, nil, func(string, string) error { return syscall.EXDEV }, nil)
 	}
 	size, err := m.realMedia.commit(ctx, staged, dst)
 	if err == nil && m.point == "rename" {
@@ -305,8 +306,18 @@ audio.m3u8
 	}
 	if point == "sidecar" {
 		items, err := store.ListItems(ctx, job.ID)
-		if err != nil || len(items) != 1 || items[0].Status != domain.ItemFailed || !strings.Contains(items[0].Error, "write lyrics file") || file.AudioState != domain.AudioFailed || file.LastError != items[0].Error {
+		if err != nil || len(items) != 1 || items[0].Status != domain.ItemFailed || !strings.Contains(items[0].Error, "write lyrics file") || file.LastError != items[0].Error {
 			t.Fatalf("failed item/slot: %+v %+v %v", items, file, err)
+		}
+		// Go's os.Rename reports EEXIST for the TTML directory on Unix
+		// and ERROR_ACCESS_DENIED on Windows. Permission errors stop automatic
+		// retries. An explicit RetryRun must recover either state below.
+		want := domain.AudioFailed
+		if runtime.GOOS == "windows" {
+			want = domain.AudioGivenUp
+		}
+		if file.Failures != 1 || file.AudioState != want || (file.NextAttemptAt != nil) != (want == domain.AudioFailed) {
+			t.Fatalf("sidecar failure: state=%s failures=%d next=%v, want %s after one failure", file.AudioState, file.Failures, file.NextAttemptAt, want)
 		}
 		if err := os.Remove(ttml); err != nil {
 			t.Fatal(err)
@@ -317,7 +328,7 @@ audio.m3u8
 		m := jobs.NewManager(store, events.NewHub(), nil, 1, discardLogger())
 		m.SetConfig(func() config.Config { return cfg })
 		retry, err := m.RetryRun(ctx, job.ID)
-		if err != nil || retry.Job == nil {
+		if err != nil || retry.Job == nil || retry.Job.ID == job.ID || retry.Job.Trigger != domain.TriggerReset {
 			t.Fatalf("retry: %+v %v", retry, err)
 		}
 		job = *retry.Job

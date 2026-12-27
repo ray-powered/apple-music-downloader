@@ -84,14 +84,14 @@ type mediaBackend interface {
 	repairALAC(ctx context.Context, staged stagedFile, damaged func(*domain.ALACDamage)) error
 	mkdirAll(dir string) error
 	// writeFile writes a standalone cover atomically.
-	writeFile(path string, data []byte) error
+	writeFile(ctx context.Context, path string, data []byte) error
 	// downloadMotionCover fetches one animated-cover HLS master playlist's
 	// selected rendition and commits the resulting MP4 atomically to path.
 	downloadMotionCover(ctx context.Context, masterURL, path, quality string) error
 	// stageFile writes a sidecar to a temp file beside path. install renames it
 	// onto path, replacing a file there; discard removes it unrenamed. path is
 	// untouched until install.
-	stageFile(path string, data []byte) (install func() error, discard func(), err error)
+	stageFile(path string, data []byte) (install func(context.Context) error, discard func(), err error)
 	// tag writes metadata, lyrics and cover art into the staged file.
 	tag(ctx context.Context, staged stagedFile, song applemusic.Song, lyrics string, cover []byte) error
 	// tagFLAC writes Vorbis Comment and optional PICTURE metadata into a staged
@@ -112,7 +112,8 @@ type mediaBackend interface {
 	// fits in the head [moov][free] slot are overwritten in place via a single
 	// WriteAt with error rollback; overflows, symlinks, and tail-moov files
 	// stream into a staging file and rename atomically over path.
-	rewriteLyrics(ctx context.Context, path, lyrics string) error
+	// changed is true only when the embedded tag was actually written.
+	rewriteLyrics(ctx context.Context, path, lyrics string) (changed bool, err error)
 	// measureLoudness computes ReplayGain track loudness for a staged stereo
 	// file (using inline PCM analysis when already captured, pure-Go ALAC PCM
 	// decoding for ALAC M4A, or Apple ludt metadata for lossy stereo).
@@ -798,7 +799,7 @@ func (m realMedia) normalizeRemainingALACTerminators(ctx context.Context, staged
 	if !dmg.HasDamage() {
 		return nil
 	}
-	if err := writeFileAtomic(staged.path, repaired); err != nil {
+	if err := writeFileAtomic(ctx, staged.path, repaired); err != nil {
 		return err
 	}
 	if err := ammp4.VerifyMP4FileLayout(ctx, staged.path); err != nil {
@@ -825,7 +826,7 @@ func (m realMedia) applyDeferredLocalConceal(ctx context.Context, staged stagedF
 	if !dmg.HasDamage() {
 		return false, nil
 	}
-	if err := writeFileAtomic(staged.path, repaired); err != nil {
+	if err := writeFileAtomic(ctx, staged.path, repaired); err != nil {
 		return false, err
 	}
 	if err := ammp4.VerifyMP4FileLayout(ctx, staged.path); err != nil {
@@ -850,15 +851,15 @@ type outputDirChecker interface {
 
 func (m realMedia) checkOutputDir(dir string) error { return checkOutputDir(dir) }
 
-func (m realMedia) writeFile(path string, data []byte) error {
-	return wrapLocalStorageError(writeFileAtomic(path, data))
+func (m realMedia) writeFile(ctx context.Context, path string, data []byte) error {
+	return wrapLocalStorageError(writeFileAtomic(ctx, path, data))
 }
 
 func (m realMedia) downloadMotionCover(ctx context.Context, masterURL, path, quality string) error {
 	return m.d.downloadMotionCoverFile(ctx, masterURL, path, quality)
 }
 
-func (m realMedia) stageFile(path string, data []byte) (func() error, func(), error) {
+func (m realMedia) stageFile(path string, data []byte) (func(context.Context) error, func(), error) {
 	return stageFileAtomic(path, data)
 }
 
@@ -949,28 +950,28 @@ func (m realMedia) transcodeToFLAC(ctx context.Context, staged stagedFile, song 
 
 // rewriteLyrics assumes the caller (trackRun.refreshLyrics) already holds
 // processOutputLocks for path, matching removeStagedFileParts's invariant.
-func (m realMedia) rewriteLyrics(ctx context.Context, path, lyrics string) error {
+func (m realMedia) rewriteLyrics(ctx context.Context, path, lyrics string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	// Sweep any crash-leftover "<track>.<digits>.part" for path itself while
 	// leaving staged lyrics sidecars untouched.
 	removeStagedFileParts(path)
-	if isFLACFilePath(path) || isFLACMagic(path) {
-		var commitLimit *limits.Semaphore
-		if m.d != nil {
-			commitLimit = m.d.commitLimit
-		}
-		return rewriteFLACLyricsLocked(ctx, path, lyrics, commitLimit)
-	}
-	if existing, ok := readMP4Lyrics(path); ok && existing == lyrics {
-		return nil
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	var commitLimit *limits.Semaphore
 	if m.d != nil {
 		commitLimit = m.d.commitLimit
 	}
-	return writeMP4LyricsWithLimitLocked(ctx, path, lyrics, commitLimit)
+	if isFLACFilePath(path) || isFLACMagic(path) {
+		return rewriteFLACLyricsLocked(ctx, path, lyrics, commitLimit)
+	}
+	if existing, ok := readMP4Lyrics(path); ok && existing == lyrics {
+		return false, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	err := writeMP4LyricsWithLimitLocked(ctx, path, lyrics, commitLimit)
+	return err == nil, err
 }
 
 func (m realMedia) measureLoudness(ctx context.Context, staged stagedFile, codec string, durationMS int) (*trackLoudness, error) {
@@ -1049,7 +1050,7 @@ func (m realMedia) commit(ctx context.Context, staged stagedFile, outPath string
 	if m.d != nil {
 		commitLimit, pressure = m.d.commitLimit, m.d.disk
 	}
-	size, err := commitToOutput(ctx, staged.path, outPath, commitLimit, renameReplace, pressure)
+	size, err := commitToOutput(ctx, staged.path, outPath, commitLimit, nil, pressure)
 	if err != nil {
 		return 0, err
 	}

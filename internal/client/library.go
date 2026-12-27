@@ -81,6 +81,10 @@ type RecordReset struct {
 // the run it queued, nil when none. A record with an active run answers
 // run_active.
 func (c *Client) ResetRecord(ctx context.Context, kind domain.ResourceKind, id string, r RecordReset) (*domain.Job, error) {
+	// A supplied nil slice authorizes no replacements. Only a nil pointer omits the field.
+	if r.ReplaceSlots != nil && *r.ReplaceSlots == nil {
+		r.ReplaceSlots = &[]string{}
+	}
 	var out struct {
 		Job *domain.Job `json:"job"`
 	}
