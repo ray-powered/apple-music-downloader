@@ -63,7 +63,7 @@
   },
   "internal/drm": { "required": ["TestStoreImportProtectsBlobWithOwnerOnlyDACL"] },
   "internal/fontpack": {},
-  "internal/hooks": {},
+  "internal/hooks": { "required": ["TestExecHookWindowsTimeoutKillsProcessTree"] },
   "internal/jobs": {
     "required": [
       "TestCancelRunningJobWinsOverNilProcessorReturn",
@@ -86,6 +86,7 @@
       "TestForcedRedownloadCancelledBeforeCommitKeepsTheOldFiles",
       "TestForcedRedownloadReplacesTheOldFiles",
       "TestForcedRedownloadCancelledAfterCommitFinishesSidecars",
+      "TestProcessRecordRunCoverBackgroundTimeoutDoesNotFailAudioRun",
       "TestLyricsOnlyCancellationDuringStagingPreservesSidecars",
       "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/m4a",
       "TestLyricsOnlyCancellationDuringStagingPreservesSidecars/flac",

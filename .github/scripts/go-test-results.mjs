@@ -22,7 +22,10 @@ export function checkGoTests(output, expected, allowSkip = () => false) {
       if (name) result.passed.add(name);
       else result.complete = true;
     }
-    if (action === 'fail') problems.push(`failed ${name ? key : pkg}`);
+    if (action === 'fail') {
+      const detail = reasons.get(key);
+      problems.push(`failed ${name ? key : pkg}${detail ? ' (' + detail + ')' : ''}`);
+    }
     if (action === 'skip') {
       const reason = reasons.get(key) || 'no reason';
       result.skipped.set(name, reason);

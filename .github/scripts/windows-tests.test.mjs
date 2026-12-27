@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,7 +49,7 @@ test('every registered package selects the native job and occurs in exactly one 
   }
 });
 
-test('a successful go exit still fails for no matches, unplanned skips or a missing required child', (t) => {
+test('native test summaries preserve failures and reject missing or skipped required results', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'amdl-win-gate-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'go.mod'), 'module amdl\n');
@@ -62,11 +62,14 @@ func TestPublish(t *testing.T) {
   t.Run("native", func(t *testing.T) { t.Skip("ffmpeg not installed") })
 }
 func TestUnplanned(t *testing.T) { t.Skip("disabled") }
+func TestFailure(t *testing.T) { t.Fatal("artist cover timed out") }
 `);
   const pkg = 'amdl/internal/media';
-  const run = (pattern) => {
+  const run = (pattern, status = 0) => {
     const [{ args }] = windowsBatches({ 'internal/media': { run: pattern, required: ['TestPublish/copy'] } });
-    return execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, GOWORK: 'off', GOFLAGS: '' } });
+    const result = spawnSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, GOWORK: 'off', GOFLAGS: '' } });
+    assert.equal(result.status, status, result.error?.message ?? result.stderr);
+    return result.stdout;
   };
   const check = (output, required = []) => checkGoTests(output, { [pkg]: required }, optionalWindowsSkip);
   const green = run('^TestPublish$');
@@ -74,10 +77,14 @@ func TestUnplanned(t *testing.T) { t.Skip("disabled") }
   assert.deepEqual(problems, []);
   assert.match(results.get(pkg).skipped.get('TestPublish/native'), /ffmpeg/);
   assert.match(check(run('^NoMatch$')).problems.join(), /no passing tests/);
-  assert.match(check(run('^Test')).problems.join(), /skipped .*TestUnplanned/);
+  assert.match(check(run('^Test(Publish|Unplanned)$')).problems.join(), /skipped .*TestUnplanned/);
   assert.match(check(green, ['TestPublish/native']).problems.join(), /skipped .*TestPublish\/native/);
   assert.match(check(green, ['TestPublish/renamed']).problems.join(), /missing pass .*renamed/);
   assert.match(check(green.trim().split('\n').slice(0, -1).join('\n')).problems.join(), /missing package pass/);
   const wrong = checkGoTests(green, { 'amdl/internal/local': [] });
   assert.match(wrong.problems.join(), /no passing tests/);
+
+  // The full JSON stream can be megabytes long. Keep the assertion with
+  // the failed test name in the final summary even when CI trims the log.
+  assert.match(check(run('^TestFailure$', 1)).problems.join(), /failed .*TestFailure.*fixture_test\.go:\d+: artist cover timed out/);
 });

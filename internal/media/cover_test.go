@@ -702,6 +702,10 @@ func TestPlaylistCoverFolderEnrichesAlbumArtistsWhenTemplateUsesThem(t *testing.
 // job open at 100%, and Downloader.Wait drains it cleanly once it unblocks.
 func TestRecordRunDetachesSlowArtistCoverAfterGraceWindow(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testRecordRunDetachesSlowArtistCover)
+}
+
+func testRecordRunDetachesSlowArtistCover(t *testing.T) {
 	artistStarted := make(chan struct{})
 	releaseArtist := make(chan struct{})
 	catalog := fakeDownloaderCatalog{
@@ -778,8 +782,8 @@ func TestRecordRunDetachesSlowArtistCoverAfterGraceWindow(t *testing.T) {
 	if err := d.processRecordRun(t.Context(), rec.job, rec); err != nil {
 		t.Fatalf("processRecordRun() error = %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
-		t.Fatalf("processRecordRun() blocked for %v waiting on slow saveArtistCover", elapsed)
+	if elapsed := time.Since(start); elapsed != d.standaloneCoverGrace {
+		t.Fatalf("audio returned after %v, want grace window %v", elapsed, d.standaloneCoverGrace)
 	}
 	// processRecordRun returned while releaseArtist is still open, proving slow
 	// saveArtistCover was detached instead of blocking job completion.
@@ -927,6 +931,12 @@ func TestAwaitEnrichPublishesWaitNoticeAndClearsOnFinish(t *testing.T) {
 // persisted (album done, artist failed).
 func TestProcessRecordRunCoverBackgroundTimeoutDoesNotFailAudioRun(t *testing.T) {
 	t.Parallel()
+	// Keep the real album write. Slow filesystem calls must not consume the
+	// short test clock budget intended for the blocked artist request.
+	synctest.Test(t, testRecordRunCoverBackgroundTimeout)
+}
+
+func testRecordRunCoverBackgroundTimeout(t *testing.T) {
 	catalog := fakeDownloaderCatalog{
 		albums: map[string]applemusic.Collection{
 			"alb-long": {
@@ -1004,10 +1014,14 @@ func TestProcessRecordRunCoverBackgroundTimeoutDoesNotFailAudioRun(t *testing.T)
 	if err := d.processRecordRun(t.Context(), rec.job, rec); err != nil {
 		t.Fatalf("processRecordRun() failed on detached cover timeout: %v", err)
 	}
+	detached := time.Now()
 	waitCtx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	if err := d.Wait(waitCtx); err != nil {
 		t.Fatalf("Downloader.Wait() error = %v", err)
+	}
+	if elapsed := time.Since(detached); elapsed != d.standaloneCoverBackground {
+		t.Fatalf("covers drained %v after audio returned, want background timeout %v", elapsed, d.standaloneCoverBackground)
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()

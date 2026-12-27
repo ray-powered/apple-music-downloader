@@ -4,9 +4,11 @@ package hooks
 
 import (
 	"context"
+	"errors"
+	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -68,79 +70,64 @@ func TestExecHookWindowsStderrTailOnFailure(t *testing.T) {
 	}
 }
 
-// TestExecHookWindowsTimeoutKillsProcessTree verifies that cancelling or timing
-// out a Windows exec hook terminates not only cmd.exe but also a detached
-// grandchild process spawned inside it via the Job Object.
+// The real cmd.exe hook starts a long-lived grandchild in the Job Object.
+// Have it report its PID over the hook pipe before cancelling the tree.
 func TestExecHookWindowsTimeoutKillsProcessTree(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	pidFile := filepath.Join(dir, "grandchild.pid")
+	if args := flag.Args(); len(args) == 1 && args[0] == "hook-grandchild" {
+		fmt.Printf("{\"type\":\"progress\",\"current\":%d}\n", os.Getpid())
+		time.Sleep(time.Minute)
+		return
+	}
 
-	// Spawn a long-lived PowerShell grandchild that writes its own PID and
-	// sleeps for 60s, while cmd.exe also waits.
-	psScript := "$PID | Out-File -Encoding ascii -NoNewline '" + strings.ReplaceAll(pidFile, "'", "''") + "'; Start-Sleep -Seconds 60"
-	cmd := `powershell.exe -NoProfile -NonInteractive -Command "` + psScript + `"`
-	entry := Entry{Name: "win-slow", Type: "exec", Events: []string{"job_finished"}, Command: cmd}
-
-	ctx, cancel := context.WithCancel(context.Background())
+	// Reuse the test executable so readiness doesn't depend on starting
+	// PowerShell or polling for a partly written PID file.
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := Entry{
+		Name: "win-slow", Type: "exec", Events: []string{"job_finished"}, Protocol: ProtocolJSONL,
+		Command: `"` + exe + `" "-test.run=^` + t.Name() + `$" -- hook-grandchild`,
+	}
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-
+	ready := make(chan uint32, 1)
+	runner := &execRunner{progress: func(p ActiveRun) { ready <- uint32(p.Current) }}
 	done := make(chan error, 1)
 	go func() {
-		done <- (&execRunner{}).Run(ctx, entry, Payload{Event: "job_finished"})
+		done <- runner.Run(ctx, entry, Payload{Event: "job_finished"})
 	}()
 
-	// Wait until grandchild has actually started and written its PID.
-	pid := waitForWindowsPIDFile(t, pidFile, 10*time.Second)
+	var pid uint32
+	select {
+	case pid = <-ready:
+	case err := <-done:
+		t.Fatalf("hook exited before reporting a grandchild PID: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out waiting for the hook grandchild to start")
+	}
+	// Hold the handle across cancellation. A failed lookup or a recycled
+	// PID must never count as proof that this process exited.
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
+	if err != nil {
+		t.Fatalf("open grandchild %d: %v", pid, err)
+	}
+	defer windows.CloseHandle(h)
+	if event, err := windows.WaitForSingleObject(h, 0); err != nil || event != uint32(windows.WAIT_TIMEOUT) {
+		t.Fatalf("grandchild %d not running before cancellation: wait=%d err=%v", pid, event, err)
+	}
 
 	cancel()
 	select {
 	case err := <-done:
-		if err == nil {
-			t.Fatal("Run() returned nil after cancel, want error")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Run() returned %v after cancel, want context.Canceled", err)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run() did not return promptly after cancel")
 	}
-
-	// Verify the grandchild PID is gone (terminated by Job Object).
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if !windowsProcessAlive(pid) {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	if event, err := windows.WaitForSingleObject(h, 5000); err != nil || event != windows.WAIT_OBJECT_0 {
+		t.Fatalf("grandchild %d did not exit after Job Object termination: wait=%d err=%v", pid, event, err)
 	}
-	t.Fatalf("grandchild pid %d still alive after Job Object termination", pid)
-}
-
-func waitForWindowsPIDFile(t *testing.T, path string, limit time.Duration) uint32 {
-	t.Helper()
-	deadline := time.Now().Add(limit)
-	for time.Now().Before(deadline) {
-		if raw, err := os.ReadFile(path); err == nil {
-			if s := strings.TrimSpace(string(raw)); s != "" {
-				if v, convErr := strconv.ParseUint(s, 10, 32); convErr == nil && v > 0 {
-					return uint32(v)
-				}
-			}
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	t.Fatalf("grandchild pid file %s not written within %s", path, limit)
-	return 0
-}
-
-func windowsProcessAlive(pid uint32) bool {
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, pid)
-	if err != nil {
-		return false
-	}
-	defer windows.CloseHandle(h)
-	var code uint32
-	if err := windows.GetExitCodeProcess(h, &code); err != nil {
-		return false
-	}
-	const stillActive = 259
-	return code == stillActive
 }
