@@ -50,6 +50,7 @@ type Playback struct {
 	Origin                            ui.Element
 	origins                           []ui.Element
 	VideoOrigin                       ui.Element
+	PortraitHandle                    ui.Element
 	PreMuteVolume                     float64
 	preferredStream                   playerstate.StreamSwitch
 	Order                             *ui.Signal[[]listening.Track]

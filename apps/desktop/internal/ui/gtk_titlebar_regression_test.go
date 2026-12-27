@@ -4,7 +4,6 @@ package ui
 
 import (
 	"context"
-	"image"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -437,41 +436,21 @@ func TestGTKTitleBarNarrowNowPlayingArtworkHandleCentered(t *testing.T) {
 				}
 			}
 
-			strip := tt.ImageRegion(image.Rect(0, 24, int(winW), 36))
-			bg := strip.RGBAAt(200, 30)
-			lum := func(x, y int) int {
-				c := strip.RGBAAt(x, y)
-				return int(c.R) + int(c.G) + int(c.B)
+			if !p.PortraitHandle.Valid() {
+				t.Fatal("missing portrait-handle element in narrow artwork view")
 			}
-			bgLum := lum(200, 30)
-			minX, maxX := int(winW), -1
-			for y := 24; y < 36; y++ {
-				for x := 180; x < 460; x++ {
-					if lum(x, y)-bgLum > 30 {
-						if x < minX {
-							minX = x
-						}
-						if x > maxX {
-							maxX = x
-						}
-					}
-				}
+			handle := p.PortraitHandle.Bounds()
+			if handle.W < 35.5 || handle.W > 36.5 || handle.H < 3.5 || handle.H > 4.5 {
+				t.Fatalf("unexpected handle size: %+v, want ~36x4", handle)
 			}
-			if maxX < minX {
-				t.Fatalf("could not find 36x4 artwork handle pixels in top bar strip (bg=%v bgLum=%d)", bg, bgLum)
+			center := handle.X + handle.W/2
+			if diff := center - winW/2; diff < -0.5 || diff > 0.5 {
+				t.Fatalf("artwork handle center=%.1f, want %.1f (handle=%+v bar=%+v)",
+					center, winW/2, handle, tc.bar)
 			}
-			width := maxX - minX + 1
-			if width < 32 || width > 40 {
-				t.Fatalf("measured handle width=%d px (minX=%d maxX=%d), want ~36", width, minX, maxX)
-			}
-			center := float32(minX+maxX) / 2.0
-			if diff := center - winW/2; diff < -1.0 || diff > 1.0 {
-				t.Fatalf("artwork handle center=%.1f, want %.1f (minX=%d maxX=%d bar=%+v)",
-					center, winW/2, minX, maxX, tc.bar)
-			}
-			if collapse.Bounds.X+collapse.Bounds.W > float32(minX)+0.5 {
-				t.Fatalf("portrait-collapse overlaps handle: collapseRight=%.1f > handleMinX=%d",
-					collapse.Bounds.X+collapse.Bounds.W, minX)
+			if collapse.Bounds.X+collapse.Bounds.W > handle.X+0.5 {
+				t.Fatalf("portrait-collapse overlaps handle: collapseRight=%.1f > handleX=%.1f",
+					collapse.Bounds.X+collapse.Bounds.W, handle.X)
 			}
 		})
 	}
