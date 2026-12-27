@@ -7,8 +7,8 @@ name: Desktop
 # Target matrix (resolved by .github/scripts/desktop-release-matrix.mjs):
 #   - Stable releases (vX.Y.Z): full 6-platform matrix
 #     (darwin/{arm64,amd64}, windows/{amd64,arm64}, linux/{amd64,arm64}).
-#   - Prereleases / RCs (vX.Y.Z-rc.N): narrowed 3-platform matrix
-#     (darwin/arm64, windows/amd64, linux/amd64).
+#   - Prereleases: darwin/arm64, windows/amd64 and linux/amd64 by default.
+#     Set full_desktop_matrix to include all 6 targets.
 #
 # release.yml calls this in parallel with the release gates (building
 # github.sha), then verifies and uploads all platform artifacts atomically in
@@ -16,23 +16,11 @@ name: Desktop
 # build; to build and upload directly to an existing release tag, run
 # desktop-upload.yml.
 #
-# macOS runner routing (per-arch parallel race):
-#   1. prepare resolves the target matrix for inputs.version and checks whether
-#      a repository self-hosted macOS runner ([self-hosted, macOS, amdl-macos])
-#      is online (via MACOS_RUNNER_PROBE_TOKEN with Administration: Read-only).
-#   2. When an online self-hosted runner is available (and not disabled via
-#      vars.MACOS_SELF_HOSTED_ENABLED=false), macos runs the planned macOS arch
-#      matrix ([arm64, amd64] for stable, [arm64] for RC) in parallel. Each
-#      arch dispatches two isolated desktop-macos-worker.yml runs — one on
-#      GitHub's official macos-latest runner and one on [self-hosted, macOS,
-#      amdl-macos].
-#   3. Whichever worker finishes first with a verified desktop-macOS-<arch>
-#      artifact wins; macos cancels the slower run immediately (even if still
-#      queued) and attaches the winning desktop-macOS-<arch> artifact to this
-#      run.
-#   4. If the self-hosted runner is offline, disabled, on a fork, missing the
-#      probe token, or worker dispatch is unavailable, desktop-macos-race.yml
-#      runs directly on macos-latest without dispatch overhead.
+# macOS packages build in parallel by architecture. RCs (vX.Y.Z-rc.N) from
+# github.sha use dedicated Linux jobs and skip native runner selection entirely.
+# Stable releases, other prereleases and explicit source_ref rebuilds (including
+# old RC tags from desktop-upload.yml) keep the native probe and per-arch
+# desktop-macos-race.yml workflow with its macos-latest fallback.
 on:
   workflow_call:
     inputs:
@@ -100,6 +88,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       build_matrix: ${{ steps.matrix.outputs.build_matrix }}
+      macos_on_linux: ${{ steps.matrix.outputs.macos_on_linux }}
       macos_arches: ${{ steps.matrix.outputs.macos_arches }}
       use_self_hosted: ${{ steps.pick.outputs.use_self_hosted }}
       use_worker: ${{ steps.pick.outputs.use_worker }}
@@ -128,10 +117,12 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           FULL_DESKTOP_MATRIX: ${{ inputs.full_desktop_matrix }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: node .github/scripts/desktop-release-matrix.mjs
 
       - name: Probe macOS runner availability
         id: pick
+        if: ${{ steps.matrix.outputs.macos_on_linux == 'false' }}
         env:
           AVREA_MACOS_ENABLED: ${{ vars.AVREA_MACOS_ENABLED }}
           MACOS_SELF_HOSTED_ENABLED: ${{ vars.MACOS_SELF_HOSTED_ENABLED }}
@@ -193,10 +184,47 @@ jobs:
           mygo-updater-public-key: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
           mygo-updater-private-key: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
 
+  macos_linux:
+    name: macOS (${{ matrix.arch }} on Linux)
+    needs: prepare
+    if: ${{ needs.prepare.result == 'success' && needs.prepare.outputs.macos_on_linux == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.prepare.outputs.macos_arches) }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Build and verify macOS packages on Linux
+        uses: ./.github/actions/desktop-darwin-linux
+        with:
+          arch: ${{ matrix.arch }}
+          version: ${{ inputs.version }}
+          commit: ${{ inputs.commit }}
+          build-date: ${{ inputs.build_date }}
+          mygo-updater-public-key: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
+          mygo-updater-private-key: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          macos-signing-identity: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          macos-certificate: ${{ secrets.MACOS_CERTIFICATE }}
+          macos-certificate-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          macos-provisioning-profile: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+          apple-notary-key: ${{ secrets.APPLE_NOTARY_KEY }}
+          apple-notary-key-id: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          apple-notary-issuer-id: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+
   macos:
     name: macOS (${{ matrix.arch }})
     needs: prepare
-    if: ${{ needs.prepare.result == 'success' }}
+    if: ${{ needs.prepare.result == 'success' && needs.prepare.outputs.macos_on_linux == 'false' }}
     permissions:
       contents: read
       actions: write

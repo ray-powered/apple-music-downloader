@@ -34,10 +34,13 @@ export function isPrereleaseVersion(version) {
   return version.includes('-');
 }
 
-export function resolveDesktopReleasePlan(version, { fullMatrix = false } = {}) {
+export function resolveDesktopReleasePlan(version, { fullMatrix = false, sourceRef = '' } = {}) {
   const prerelease = isPrereleaseVersion(version);
   const useFullMatrix = !prerelease || Boolean(fullMatrix);
   const targets = useFullMatrix ? DESKTOP_TARGETS_STABLE : DESKTOP_TARGETS_PRERELEASE;
+  // Historical sources may predate the Linux packaging tools. Keep those on
+  // native macOS regardless of the version or the requested target matrix.
+  const macosOnLinux = sourceRef === '' && /^v\d+\.\d+\.\d+-rc\.\d+$/.test(version);
 
   const buildMatrix = {
     include: [
@@ -92,6 +95,7 @@ export function resolveDesktopReleasePlan(version, { fullMatrix = false } = {}) 
     fullMatrix: useFullMatrix,
     targets,
     buildMatrix,
+    macosOnLinux,
     macosArches,
     artifactDirs,
     updateTargets,
@@ -105,6 +109,7 @@ export function formatGitHubOutputs(plan) {
       `prerelease=${plan.prerelease ? 'true' : 'false'}`,
       `full_matrix=${plan.fullMatrix ? 'true' : 'false'}`,
       `build_matrix=${JSON.stringify(plan.buildMatrix)}`,
+      `macos_on_linux=${plan.macosOnLinux ? 'true' : 'false'}`,
       `macos_arches=${JSON.stringify(plan.macosArches)}`,
       `artifact_dirs=${plan.artifactDirs.join(' ')}`,
       `update_targets=${plan.updateTargets.join(' ')}`,
@@ -149,13 +154,13 @@ function parseCliArgs(argv, env = process.env) {
       }
     }
   }
-  return { version, fullMatrix };
+  return { version, fullMatrix, sourceRef: env.SOURCE_REF };
 }
 
 if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { version, fullMatrix } = parseCliArgs(process.argv.slice(2));
-    const plan = resolveDesktopReleasePlan(version, { fullMatrix });
+    const { version, ...options } = parseCliArgs(process.argv.slice(2));
+    const plan = resolveDesktopReleasePlan(version, options);
     const out = formatGitHubOutputs(plan);
     if (process.env.GITHUB_OUTPUT) {
       appendFileSync(process.env.GITHUB_OUTPUT, out);

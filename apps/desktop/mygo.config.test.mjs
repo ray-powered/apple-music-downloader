@@ -160,3 +160,13 @@ test('AppIcon.icon/icon.json uses actool-valid specializations without invalid s
     { appearance: 'dark', value: 'marks-dark.svg' },
   ]);
 });
+
+test('the Linux RC hook signs before archiving and leaves native packaging alone', () => {
+  const env = { DESKTOP_VERSION: '2.8.1-rc.1', MYGO_UPDATER_PUBLIC_KEY: DUMMY_PUB_KEY };
+  const native = buildConfig(env);
+  const linux = buildConfig({ ...env, AMDL_DARWIN_RC_DIR: '/runner/temp/rc' });
+  assert.equal(native.macos.signCommand, undefined);
+  assert.equal(linux.macos.icon, '/runner/temp/rc/Resources/Assets.car');
+  assert.match(linux.macos.signCommand, /package\.py sign %1$/);
+  assert.deepEqual(linux.updates, native.updates);
+});
