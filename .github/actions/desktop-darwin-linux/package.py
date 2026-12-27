@@ -78,12 +78,9 @@ def build():
     stage = DESKTOP / "build" / f"darwin-{arch}"
     app = stage / "AMDL.app"
     dmg = stage / f"amdl-desktop-{version[1:]}-{arch}.dmg"
-    background = work / "background.png"
-    subprocess.run([shutil.which("magick") or "convert", DESKTOP / "dmg-background.png",
-                    "-units", "PixelsPerInch", "-density", "144", background], check=True)
     layout = dict(fileName=dmg, title="AMDL", icon=app / "Contents/Resources/AppIcon.icns",
                   labelSize=14, iconSize=128, windowWidth=660, windowHeight=400,
-                  background=background, contents=[
+                  background=work / "background.png", contents=[
                       dict(type="dir", path=app, x=180, y=190),
                       dict(type="link", path="/Applications", x=480, y=185)])
     subprocess.run([work / "mkdmg"], input=json.dumps(layout, default=str), text=True, check=True)
